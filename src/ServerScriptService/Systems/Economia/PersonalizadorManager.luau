@@ -604,13 +604,15 @@ local function abrir(player: Player, raizNpc: BasePart, categoria: string?, solo
 	NetworkBridge.Server.FireClient("PersonalizadorAbrir", player, raizNpc.Position, categoria, solo)
 end
 
--- El Maestro Personalizador no es uno de los 39 del catálogo (salió del pedido
--- del vendedor 3D), así que no le toca número: lleva la etiqueta "A MEDIDA"
--- con el mismo cartel que usan los demás, para que se vea igual de lejos.
+-- El Maestro Personalizador salió del pedido del vendedor 3D, no del catálogo
+-- de 39, pero el usuario decidió (29/11) que lleve número igual: es el **40**.
+-- Así se busca como cualquier otro y no hay dos formas de nombrar a un NPC.
+local NUMERO = 40
+
 local function etiquetar(modelo: Model)
 	local raiz = modelo.PrimaryPart or modelo:FindFirstChild("HumanoidRootPart")
 	if raiz and raiz:IsA("BasePart") and not modelo:FindFirstChild("NumeroNpc") then
-		NpcManager.PonerEtiqueta(modelo, raiz, "A MEDIDA", Color3.fromRGB(240, 190, 90))
+		NpcManager.PonerEtiqueta(modelo, raiz, `#{NUMERO}`, Color3.fromRGB(240, 190, 90))
 	end
 end
 

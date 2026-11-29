@@ -19,8 +19,10 @@ return {
 	-- Distancia máxima (studs) a un punto de bóveda para poder operar.
 	Distancia = 16,
 	-- Tags de CollectionService de los puntos de bóveda (BasePart):
-	--   BancoVault: banco de ciudad o Banquero.   CofreVault: cofre de una parcela.
-	Tags = { "BancoVault", "CofreVault" },
+	--   BancoVault:  banco de ciudad o Banquero (lo abre cualquiera).
+	--   CofreVault:  cofre de una parcela (atributo `Parcela`: hace falta permiso).
+	--   YunqueVault: Yunque Portátil del Chatarrero (atributo `Dueno`: solo él).
+	Tags = { "BancoVault", "CofreVault", "YunqueVault" },
 
 	LargoNombre = 16,
 	Iconos = { "📦", "⚔", "🛡", "💎", "🧪", "⛏", "🌿", "🧵", "⭐", "💰", "🔑", "🎁" },

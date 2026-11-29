@@ -189,3 +189,35 @@ prueba("asedios: el núcleo aguanta lo suficiente para que el asedio sea una pel
 		)
 	end
 end)
+
+prueba("asedios: el castillo es exclusivo de su hermandad hasta el próximo asedio", function()
+	-- Es lo que gana la hermandad que lo toma: nadie más entra al recinto.
+	exigir(A.RadioRecinto > 0, "el recinto tiene que tener tamaño")
+	exigir(A.EmpujeAfuera > 0, "a quien no entra hay que dejarlo afuera, no en el borde")
+
+	-- Sin dueño es de todos.
+	exigir(A.PuedeEntrar(nil, nil, AHORA), "un castillo sin registro es de todos")
+	exigir(A.PuedeEntrar({ Dueno = nil }, "G9", AHORA), "un castillo sin dueño también")
+
+	-- Con dueño, solo su hermandad.
+	local tomado = { Dueno = "G2", Desde = AHORA - 86400 }
+	exigir(A.PuedeEntrar(tomado, "G2", AHORA), "la hermandad dueña entra")
+	exigir(not A.PuedeEntrar(tomado, "G9", AHORA), "otra hermandad no entra")
+	exigir(not A.PuedeEntrar(tomado, nil, AHORA), "sin hermandad tampoco")
+
+	-- Durante la ventana del asedio entra cualquiera: de eso se trata.
+	local enAsedio = {
+		Dueno = "G2",
+		Desde = AHORA - 86400,
+		Asedio = { Hermandad = "G9", Empieza = AHORA - 10, Termina = AHORA + 100 },
+	}
+	exigir(A.PuedeEntrar(enAsedio, "G9", AHORA), "el atacante entra durante el asedio")
+	exigir(A.PuedeEntrar(enAsedio, nil, AHORA), "y cualquiera, durante el asedio")
+	-- Antes de que empiece, no.
+	local porVenir = {
+		Dueno = "G2",
+		Desde = AHORA - 86400,
+		Asedio = { Hermandad = "G9", Empieza = AHORA + 600, Termina = AHORA + 2400 },
+	}
+	exigir(not A.PuedeEntrar(porVenir, "G9", AHORA), "el asedio declarado todavía no abre la puerta")
+end)

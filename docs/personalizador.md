@@ -140,7 +140,8 @@ puede notarse poco o nada: conviene marcarlas `NoEditable`.
 
 El Maestro Personalizador **no es uno de los 39 del catálogo**: salió de este pedido, no del prompt de los NPC, y
 los 39 números están todos tomados. Para que igual se encuentre de lejos lleva el mismo cartel sobre la cabeza que
-los demás, pero con la etiqueta **"A MEDIDA"** en vez de un número (`NpcManager.PonerEtiqueta`). Así no se
+los demás, con el número **#40** (`NpcManager.PonerEtiqueta`). Antes llevaba la etiqueta "A MEDIDA" por no ser
+uno de los 39 del catálogo; desde el 29/11 lleva número como cualquier otro, así no se
 confunde con la numeración de la [matriz](npcs-matriz.md), que sigue siendo 1 a 39.
 
 Los que sí tienen número son los que trabajan sobre lo que ya tenés: el **Tintorero (#31)** para colores y el

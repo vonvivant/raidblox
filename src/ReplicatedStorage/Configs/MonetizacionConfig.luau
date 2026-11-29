@@ -151,14 +151,10 @@ local MonetizacionConfig = {
 			Tipo = "Ficha",
 			Ficha = "Reroll",
 		},
-		FichaBando = {
-			Id = 0,
-			Nombre = "Ficha de Cambio de Bando",
-			Descripcion = "Cambiá a Rojo, Azul o Violeta cuando quieras, sin pagar oro.",
-			Orden = 4,
-			Tipo = "Ficha",
-			Ficha = "Bando",
-		},
+		-- No hay ficha de cambio de bando: cambiar de bando se hace gratis en el
+		-- panel Personaje, así que vender una ficha para eso sería vender algo
+		-- que ya es gratis. Se sacó el 29/11 por pedido del usuario; las que
+		-- alguien tenga compradas se siguen pudiendo usar (DataManager.Fichas).
 		-- Skins del NPC Cosméticos (#30), pestaña Visual. Id = 0: hay que crear
 		-- el Developer Product en el Creator Hub y pegar su id acá; hasta
 		-- entonces figuran como "próximamente" y no se pueden comprar.

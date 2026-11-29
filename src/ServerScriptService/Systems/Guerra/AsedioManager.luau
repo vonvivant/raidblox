@@ -16,6 +16,10 @@
 -- defensores puedan juntarse. Un asedio sorpresa sería solo una forma de robar
 -- castillos de madrugada.
 --
+-- Lo que gana la hermandad dueña es **acceso exclusivo** hasta el próximo
+-- asedio: a quien no sea de la hermandad, el recinto lo empuja afuera. En la
+-- ventana del asedio el exclusivo se cae, porque de eso se trata un asedio.
+--
 -- En la ventana del asedio aparece el **núcleo** del castillo: un objetivo con
 -- mucha vida que **solo puede golpear la hermandad atacante** (CombatManager lo
 -- respeta con el campo `SoloLoAtaca` del combatiente). Si cae, el castillo
@@ -447,6 +451,11 @@ local function resumen(castillo: Castillo, registro: Registro?, player: Player?)
 			}
 			else nil,
 		Texto = CFG.Texto(comoEstado(registro), if registro then registro.DuenoNombre else nil, ahora),
+		PuedoEntrar = CFG.PuedeEntrar(
+			comoEstado(registro),
+			if player then HermandadManager.HermandadDe(player) else nil,
+			ahora
+		),
 	}
 end
 
@@ -654,6 +663,46 @@ function AsedioManager.Init()
 
 	Players.PlayerRemoving:Connect(function(player: Player)
 		enCurso[player] = nil
+	end)
+
+	-- El recinto: a quien no puede entrar, lo saca para afuera. Se mira dos
+	-- veces por segundo, que alcanza para que no se pueda cruzar corriendo, y
+	-- solo mira a los jugadores que están cerca de un castillo de esta zona.
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			for _, castillo in mios do
+				local registro = cache[castillo.Id] and cache[castillo.Id].registro
+				local estado = comoEstado(registro)
+				if not estado or not estado.Dueno then
+					continue -- sin dueño no hay recinto que cuidar
+				end
+				local ahora = os.time()
+				for _, player in Players:GetPlayers() do
+					local personaje = player.Character
+					local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart")
+					if not raiz or not raiz:IsA("BasePart") then
+						continue
+					end
+					local desde = raiz.Position - castillo.Centro
+					local plano = Vector3.new(desde.X, 0, desde.Z)
+					if plano.Magnitude > CFG.RadioRecinto then
+						continue
+					end
+					if CFG.PuedeEntrar(estado, HermandadManager.HermandadDe(player), ahora) then
+						continue
+					end
+					-- Se lo deja justo afuera, mirando para donde venía: menos
+					-- brusco que un teleport a la ciudad y no se puede abusar.
+					local direccion = if plano.Magnitude > 1 then plano.Unit else Vector3.new(0, 0, 1)
+					local afuera = castillo.Centro
+						+ direccion * (CFG.RadioRecinto + CFG.EmpujeAfuera)
+						+ Vector3.new(0, 4, 0)
+					raiz.CFrame = CFrame.new(afuera, afuera + direccion)
+					avisar(player, `{castillo.Nombre} es de otra hermandad. No podés entrar.`, "Aviso")
+				end
+			end
+		end
 	end)
 
 	-- El repaso abre y cierra las ventanas de asedio, paga la renta y refresca

@@ -88,6 +88,12 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | El pasaje del Navegante es más barato que el portal | Si costara lo mismo, nadie esperaría la salida y el NPC no tendría sentido |
 | Las salidas caen en múltiplos del reloj, no del arranque | "Sale cada 5 minutos" significa lo mismo en todos los servidores |
 | El pasaje no se guarda en el perfil | Se paga y se usa en el mismo minuto: no hay nada que reconciliar, y hay devolución |
+| El premio del asedio es acceso exclusivo al castillo | Un premio que no toca el combate, y que se cae durante el asedio siguiente |
+| A quien no puede entrar al recinto se lo empuja afuera | Menos brusco que un teleport a la ciudad, y no se puede abusar para viajar |
+| La ficha de cambio de bando se saca de la tienda | Cambiar de bando ya es gratis en el panel Personaje |
+| El Maestro Personalizador pasa a ser el #40 | Dos formas de nombrar a un NPC (número o etiqueta) era una de más |
+| El Yunque Portátil también es la bóveda de su dueño | Es un taller portátil: la bóveda ahí es la pieza que le faltaba |
+| Desmantelar un equipo roto rinde la mitad | Un umbral y no una rampa: con una rampa habría que calcular si repararlo antes deja ganancia |
 | Contratos de PvP: espera por víctima y tope diario | Los otros dos frenos para que no se los arreglen entre dos cuentas |
 | Un contrato de PvP pide bando | Un Violeta no tiene rivales: no podría completarlo nunca, mejor no dejarlo tomarlo |
 | El Tablón de misiones y el NPC-026 valen igual | Es el mismo oficio en dos lugares; dos tablones con reglas distintas serían un error |
@@ -105,7 +111,7 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 
 - El buzón de ítems reintenta recién al volver a entrar si el inventario estaba lleno.
 - **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`) y las reglas puras
-  (`python3 tests/run.py`, 138 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+  (`python3 tests/run.py`, 139 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
 - Falta arte y faltan ids: texturas de decals, pares ColorMap+NormalMap de las marcas, accesorios de peinado del
   barbero, modelos `.glb` de armas y armaduras, y los Developer Products de las tres skins premium.
 - La reparación de campo y las pujas gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto
@@ -168,9 +174,9 @@ de H que no necesita castillos ([arenas](arenas.md)).
    y el Navegante (#022), que es el último NPC.
 2. **Rebuild de las profesiones**: falta que el usuario diga qué quiere cambiar.
 
-Falta decidir: si la ficha "Bando" de la tienda sigue teniendo sentido ahora que cambiar de bando es gratis, y si
-el Maestro Personalizador debería llevar el número 40 (hoy lleva la etiqueta "A MEDIDA" porque no es uno de los
-39).
+Las cuatro decisiones que quedaban se tomaron el 29/11: el asedio ganado da **acceso exclusivo** al castillo, la
+ficha de cambio de bando **se sacó** de la tienda, el Maestro Personalizador es el **#40**, y el *rebuild de las
+profesiones* queda **sin cambios por ahora**.
 
 Sigue faltando lo mismo que al principio para que varios de estos pedidos se vean bien: **modelos 3D con partes**
 (hoy el equipo se dibuja con piezas simples hechas por código). Las razas, que eran el otro faltante, ya están.

@@ -3,7 +3,8 @@
 --
 -- * Hasta 8 pestañas de 30 ranuras, guardadas en el perfil (`Vault`).
 -- * Se opera solo cerca de un punto de bóveda: un Banquero, un banco de ciudad
---   (tag "BancoVault") o el cofre de bóveda de una parcela (tag "CofreVault").
+--   (tag "BancoVault"), el cofre de bóveda de una parcela (tag "CofreVault") o
+--   el Yunque Portátil del Chatarrero (tag "YunqueVault"), que solo abre él.
 -- * Todas las operaciones son del servidor y de "todo o nada": primero se
 --   verifica que la operación entera se pueda hacer y recién después se mueven
 --   los ítems, sin ceder el hilo en el medio (no hay forma de duplicar).
@@ -191,6 +192,14 @@ function VaultManager.Cerca(player: Player): boolean
 				-- Cofre de parcela: hace falta permiso de esa parcela.
 				local permitido = permisoParcela
 				if permitido and permitido(player, parcela) then
+					return true
+				end
+				continue
+			end
+			-- Punto de un jugador (el Yunque Portátil del Chatarrero): solo él.
+			local dueno = punto:GetAttribute("Dueno")
+			if typeof(dueno) == "number" then
+				if dueno == player.UserId then
 					return true
 				end
 				continue

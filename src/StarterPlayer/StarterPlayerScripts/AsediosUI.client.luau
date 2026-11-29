@@ -77,7 +77,8 @@ dibujar = function()
 	else
 		cabecera.Text = `Declarar un asedio cuesta {tostring(e.Costo)} de oro de tu bolsillo y hace falta ser líder u oficial`
 			.. ` de una hermandad de {tostring(e.MiembrosMinimos)} miembros o más.`
-			.. `\nSe agenda con aviso para que los defensores puedan juntarse.`
+			.. `\nSe agenda con aviso para que los defensores puedan juntarse. Al castillo solo entra su hermandad,`
+			.. ` salvo durante el asedio.`
 	end
 
 	for i, castillo in castillos do
@@ -94,6 +95,9 @@ dibujar = function()
 		titulo.TextColor3 = if datos.EsMia == true then UIKit.Colores.Oro else UIKit.Colores.Texto
 
 		local lineas = `{tostring(datos.Texto)}  ·  renta {tostring(datos.Renta)} de oro por día al banco`
+		if datos.Dueno ~= nil then
+			lineas ..= if datos.PuedoEntrar == true then "  ·  podés entrar" else "  ·  recinto cerrado"
+		end
 		if asedio then
 			lineas ..= if asedio.EnCurso == true
 				then `\n¡Asedio en curso! {tostring(asedio.Hermandad)} termina {falta(tonumber(asedio.Termina) or 0)}`

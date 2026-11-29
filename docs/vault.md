@@ -63,3 +63,14 @@ Vault = {
 ```
 
 Se sincroniza al cliente como la sección `Vault`.
+
+## Puntos de acceso
+
+| Tag | Qué es | Quién la abre |
+|---|---|---|
+| `BancoVault` | Banco de ciudad o el Banquero | cualquiera |
+| `CofreVault` | Cofre de una [parcela](parcelas.md) (atributo `Parcela`) | el dueño y quien tenga permiso |
+| `YunqueVault` | Yunque Portátil del [Chatarrero](chatarrero.md) (atributo `Dueno`) | solo su dueño, y los 60 s que dura |
+
+El punto decide quién lo abre con sus atributos, no con una lista de casos: si tiene `Parcela` se le pregunta a
+`ParcelaManager`, y si tiene `Dueno` solo entra ese jugador. Sumar un punto nuevo es ponerle el tag.

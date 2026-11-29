@@ -40,9 +40,6 @@ lo otro: lo que ya existe y tiene filo.
 - **Los castillos son un bloque sobre una base**: el núcleo funciona, pero no hay murallas, ni puertas, ni nada
   que defender además del núcleo. Cuando existan los mapas reales se reemplaza el modelo; lo único que el código
   necesita es que el núcleo conserve su tag y su atributo.
-- **Un asedio no tiene premio más allá del castillo**: no da honor, ni puntos de arena, ni botín. Sumarlo es
-  fácil (el gancho de la captura está en un solo lugar), pero conviene decidir primero cuánto, para no inflar la
-  economía.
 - **Las máquinas de asedio siguen siendo datos**: catapulta, ariete y barril figuran en los parámetros del NPC-039
   pero no se construyen ni hacen nada. El asedio hoy se gana pegándole al núcleo.
 - **El `SoloLoAtaca` del núcleo se apoya en la hermandad del atacante en este servidor.** Si alguien se cambia de
@@ -60,13 +57,21 @@ lo otro: lo que ya existe y tiene filo.
   triple) ya es el freno real.
 - **`Meta.Pers` va por la versión 3** y las tres versiones se siguen leyendo. Cada campo nuevo suma una rama;
   cuando haya arte definitiva conviene una migración que reescriba todo a la última y borre las ramas viejas.
-- **La ficha "Bando" de la tienda** quedó sin sentido cuando cambiar de bando pasó a ser gratis en el panel
-  Personaje. Está pendiente decidir si se saca.
-- **El Maestro Personalizador no tiene número.** Lleva la etiqueta "A MEDIDA" porque no es uno de los 39; si
-  conviene, puede pasar a ser el 40.
-- **El Chatarrero todavía no está conectado** a la durabilidad del equipo ni a la bóveda, aunque ambas existen.
 - **Webhook de Discord**: necesita un proxy y la URL en `ConfigServidor.WebhookAdmin` (ver [interfaz](interfaz.md)).
 - **PlaceId de prueba** en `ZoneConfig`: hay que poner los reales cuando existan los places.
+
+## Resuelto el 29/11 (quedan anotadas por qué se decidieron así)
+
+- **Premio del asedio:** la hermandad que gana se queda con el **acceso exclusivo** al castillo hasta el próximo
+  asedio, además de la renta. No se sumó honor ni botín: el exclusivo y la renta no tocan el combate, y eso es lo
+  que hace que un castillo no sea una ventaja de poder.
+- **La ficha de cambio de bando se sacó de la tienda:** cambiar de bando es gratis en el panel Personaje, así que
+  vender una ficha para eso era vender algo que ya es gratis. A quien le quedó alguna comprada se le sigue
+  mostrando para que la pueda usar.
+- **El Maestro Personalizador es el #40.** Antes llevaba la etiqueta "A MEDIDA" por no ser uno de los 39; ahora
+  lleva número como cualquier otro, así no hay dos formas de nombrar a un NPC.
+- **El Chatarrero quedó conectado:** su Yunque Portátil también es su **bóveda** mientras dura (solo para él), y
+  desmantelar un equipo **roto** rinde la mitad.
 
 ## Trampas conocidas del entorno
 
@@ -91,7 +96,7 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 138 pruebas de reglas puras, fuera de Roblox
+python3 tests/run.py       # 139 pruebas de reglas puras, fuera de Roblox
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 

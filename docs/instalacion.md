@@ -157,7 +157,7 @@ completa está en [economia.md](economia.md#probar-en-studio).
 | HUD y ajustes | Panel Personaje → Interfaz: mano (zurdo), tamaño, números de daño, minimapa. [interfaz.md](interfaz.md) |
 | Minimapa y mapa | Zoom con + y −; **M** abre el mapa del mundo |
 | Panel de admin | Botón 🛡 Admin (en Studio lo tiene cualquiera). Probá "Invocar RaidBlox" |
-| Chatarrero | Personaje → Cambiar clase → Chatarrero. **K** abre "Habilidades". Marcá un lobo con Extracción Rápida (3), matalo y volvé a usarla al lado de los restos. Los muñecos de práctica no dan Spoil. [chatarrero.md](chatarrero.md) |
+| Chatarrero | Personaje → Cambiar clase → Chatarrero. **K** abre "Habilidades". Marcá un lobo con Extracción Rápida (3), matalo y volvé a usarla al lado de los restos. Los muñecos de práctica no dan Spoil. Poné el **Yunque Portátil**: tiene que servir para fabricar, para desmantelar y como **bóveda** tuya (a otro jugador no se le tiene que abrir ahí). Desmantelá un equipo roto: tiene que rendir la mitad. [chatarrero.md](chatarrero.md) |
 
 Teclas: 1-4 habilidades · F parry · 5 y 6 pociones · G montura · Q mira · Tab objetivo · I mochila · M mapa ·
 K habilidades (Chatarrero: además Z X C V, 7 8 9 0 y Y U H J) · / chat.
@@ -233,7 +233,7 @@ Necesita el intérprete [`luau`](https://github.com/luau-lang/luau/releases) en 
 los NPC exista y no se pueda revender con ganancia, que las recetas usen ítems reales, que los consumibles tengan
 efecto, que haya 39 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `tests/*.spec.luau` cubren las reglas
 puras de cada sistema nuevo: arenas, pesca y cocina, minijuegos, parcelas, construcción, pergaminos, razas,
-stencils, cosméticos, subastas, talentos, asedios y rutas. **138 pruebas** en total.
+stencils, cosméticos, subastas, talentos, asedios y rutas. **139 pruebas** en total.
 
 No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz solo se pueden probar ahí.
 
@@ -282,7 +282,9 @@ No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz so
     caer en el banco de la hermandad una vez por día. Esperá a que empiece la ventana (3 min en Studio): el
     núcleo se tiene que poner rojo y solo lo tienen que poder golpear los de la hermandad atacante. Rompelo y el
     castillo tiene que cambiar de dueño con anuncio global; dejalo en pie y, al cerrar la ventana, tiene que
-    curarse y volver a ser intocable.
+    curarse y volver a ser intocable. Con el castillo tomado, entrá al recinto con un personaje de otra
+    hermandad: lo tiene que empujar afuera con un aviso. Durante la ventana del siguiente asedio, en cambio,
+    tiene que poder entrar.
 12. **Rutas (#22 Navegante):** hablale al Navegante y mirá los horarios. Probá subir lejos de la salida: tiene
     que rechazarlo diciendo cuánto falta. Esperá la ventana (el último minuto), parate en el muelle y subí: te
     tiene que cobrar el pasaje. Alejate del muelle y esperá la salida: te tiene que devolver el pasaje y

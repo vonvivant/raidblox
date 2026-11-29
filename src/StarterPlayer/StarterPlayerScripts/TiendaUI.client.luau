@@ -267,27 +267,28 @@ local function dibujarFichas(datos: any)
 			end)
 		end
 	end
-	local fb = tarjeta(84)
-	encabezado(fb, `Fichas de Cambio de Bando: {fichas.Bando}`, "Elegí tu nuevo bando:")
-	for i, bando in { "Rojo", "Azul", "Violeta" } do
-		local b = UIKit.Boton(
-			fb,
-			bando,
-			UDim2.new(0.3, -6, 0, 30),
-			UDim2.new((i - 1) * 0.32, 10, 0, 48),
-			if bando == "Rojo"
-				then Color3.fromRGB(170, 50, 50)
-				elseif bando == "Azul" then Color3.fromRGB(50, 80, 170)
-				else Color3.fromRGB(120, 70, 170)
-		)
-		b.Activated:Connect(function()
-			if fichas.Bando > 0 then
+	-- La ficha de cambio de bando ya no se vende (cambiar de bando es gratis en
+	-- el panel Personaje). A quien le quedó alguna comprada, se le sigue
+	-- mostrando para que la pueda usar.
+	if fichas.Bando > 0 then
+		local fb = tarjeta(84)
+		encabezado(fb, `Fichas de Cambio de Bando: {fichas.Bando}`, "Ya no se venden. Elegí tu nuevo bando:")
+		for i, bando in { "Rojo", "Azul", "Violeta" } do
+			local b = UIKit.Boton(
+				fb,
+				bando,
+				UDim2.new(0.3, -6, 0, 30),
+				UDim2.new((i - 1) * 0.32, 10, 0, 48),
+				if bando == "Rojo"
+					then Color3.fromRGB(170, 50, 50)
+					elseif bando == "Azul" then Color3.fromRGB(50, 80, 170)
+					else Color3.fromRGB(120, 70, 170)
+			)
+			b.Activated:Connect(function()
 				NetworkBridge.Client.Invoke("TiendaUsarBando", bando)
 				task.delay(0.3, recargar)
-			else
-				Avisos.Mostrar("No tenés fichas de cambio de bando.", "Error")
-			end
-		end)
+			end)
+		end
 	end
 end
 

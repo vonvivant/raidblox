@@ -23,12 +23,23 @@ otro". En caché quedan 60 segundos de lectura, para no pedir el mismo dato en c
 
 ## Lo que da tener un castillo
 
-Una **renta diaria al banco de la hermandad**, el estandarte de la hermandad en el castillo y el título *Señor
-del Castillo* para sus miembros.
+**Acceso exclusivo** hasta el próximo asedio, una **renta diaria al banco de la hermandad**, el estandarte de la
+hermandad y el título *Señor del Castillo* para sus miembros.
+
+El exclusivo es lo que hace que valga la pena pelear por uno: dentro del recinto (34 studs del centro) **solo
+entran los miembros de la hermandad dueña**; al resto el castillo los deja justo afuera, mirando para donde
+venían. Un empujón y no un teleport a la ciudad: menos brusco y no se puede abusar de él para viajar.
+
+El exclusivo **se cae durante la ventana del asedio**: esos 30 minutos entra cualquiera, porque de eso se trata
+un asedio. Y un castillo **sin dueño** es de todos.
+
+El recinto se mira dos veces por segundo, lo que alcanza para que no se pueda cruzar corriendo, y solo sobre los
+jugadores que están cerca de un castillo de esta zona.
 
 A propósito **no da poder de combate**. Un castillo lo gana la hermandad más organizada; si además pegara más
 fuerte, nadie se lo podría sacar nunca y el sistema se cerraría sobre el primero que llegó. Es la misma razón por
-la que los [cosméticos](cosmeticos.md) no tienen estadísticas.
+la que los [cosméticos](cosmeticos.md) no tienen estadísticas. El exclusivo y la renta son premios que no tocan
+el combate.
 
 La renta se paga **una vez por día y por castillo**: el id de la operación lleva el día
 (`asedio:<castillo>:<día>`), así que dos servidores que la paguen a la vez pagan una sola. Entra por el mismo
@@ -109,7 +120,8 @@ castillo rinde y se asedia aunque nadie abra el panel.
 ## Pruebas
 
 `python3 tests/run.py` (ver `tests/asedios.spec.luau`) cubre: que los castillos estén en zonas que existen y no
-se repitan; que la renta de un día no pague el asedio; que el aviso exista y en Studio sea más corto; la ventana
+se repitan; el acceso exclusivo (sin dueño entra cualquiera, con dueño solo su hermandad, y durante el asedio
+todos); que la renta de un día no pague el asedio; que el aviso exista y en Studio sea más corto; la ventana
 (antes no, durante sí, después no); que declarar pida hermandad grande, oro y castillo libre; las dos esperas; y
 que el permiso con el que se declara sea uno de los permisos de hermandad de verdad.
 

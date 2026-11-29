@@ -27,6 +27,7 @@ local Workspace = game:GetService("Workspace")
 local Types = require(ReplicatedStorage.Shared.Types)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local CFG = require(ReplicatedStorage.Configs.ChatarreroConfig)
+local ForjaConfig = require(ReplicatedStorage.Configs.ForjaConfig)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ProfesionesConfig = require(ReplicatedStorage.Configs.ProfesionesConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
@@ -509,6 +510,9 @@ local function registrar()
 			yunque.Parent = carpeta()
 			CollectionService:AddTag(yunque, "YunquePortatil")
 			CollectionService:AddTag(yunque, "EstacionCrafteo")
+			-- También es su bóveda mientras dura: el atributo `Dueno` ya está, y
+			-- VaultManager solo se la abre a él (VaultConfig.Tags).
+			CollectionService:AddTag(yunque, "YunqueVault")
 			Debris:AddItem(yunque, CFG.Yunque.Duracion)
 		end,
 	})
@@ -964,15 +968,26 @@ local function desmantelar(player: Player, clave: string): Respuesta
 		return NetworkBridge.Fail("INTERNAL_ERROR")
 	end
 	local doble = duplica(player)
+	-- Un fierro destruido rinde la mitad. Es un umbral y no una rampa a
+	-- propósito: con una rampa convendría calcular si repararlo antes de
+	-- desmantelarlo deja ganancia, y eso es un arbitraje, no una decisión.
+	local roto = ForjaConfig.Roto(item)
 	local partes: { string } = {}
 	for material, n in materialesDe(item.ItemId) do
 		local cantidad = if doble then n * 2 else n
+		if roto then
+			cantidad = math.max(1, cantidad // 2)
+		end
 		dar(player, material, cantidad, "Desmantelar")
 		local dm = ItemCatalog[material]
 		table.insert(partes, `{if dm then dm.Nombre else material} x{cantidad}`)
 	end
 	table.sort(partes)
-	avisar(player, `Desmantelaste {def.Nombre}: {table.concat(partes, ", ")}`, "Oro")
+	avisar(
+		player,
+		`Desmantelaste {def.Nombre}{if roto then " (roto: rinde la mitad)" else ""}: {table.concat(partes, ", ")}`,
+		"Oro"
+	)
 	return NetworkBridge.Ok(nil)
 end
 

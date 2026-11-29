@@ -50,7 +50,6 @@ fichas** de la Tienda.
 | Booster de Experiencia | 2× experiencia de juego por 1 hora; si ya hay uno, se suma otra hora (`BoosterXpHasta` en el perfil) |
 | Pack de Inicio | 1.000 de oro, Espada de Hierro Rara, 3 pociones de vida y 3 de maná; **una vez por cuenta** |
 | Ficha de Re-roll | se usa en "Mis fichas" sobre un equipo de la mochila: calidad (`Meta.Mult`) nueva entre x0,9 y x1,1 del multiplicador de su rareza (x1,1 extra si es Masterpiece) y efectos secundarios de nuevo en su rango |
-| Ficha de Cambio de Bando | pasar a Rojo, Azul o Violeta sin pagar oro (no durante la Guerra) |
 | Cajas (5) | Materiales (5 ítems), Armadura (1, rareza al azar), Consumibles (3), Mágica (1, mínimo Raro), Gemas (2) |
 
 Decisiones del usuario (2026-11-13): lo que sale de las cajas **se puede
@@ -131,3 +130,9 @@ Lumi (Premium 1) y Brasa (Premium 25). La equipada flota a tu lado y cada
 segundo te junta el botín personal a menos de **25 studs** (si la mochila se
 llena, para; las bolsas siguen ahí y al vencer van al buzón). No pelean ni dan
 stats.
+
+## Lo que ya no se vende
+
+La **Ficha de Cambio de Bando** se sacó de la tienda el 29/11: cambiar de bando pasó a ser gratis en el panel
+Personaje, así que era vender algo que ya es gratis. A quien le quedó alguna comprada se le sigue mostrando la
+sección para que la pueda usar, y el remote sigue existiendo por eso mismo.

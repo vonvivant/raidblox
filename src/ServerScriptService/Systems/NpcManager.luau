@@ -582,9 +582,9 @@ local function ponerNumero(modelo: Model, raiz: BasePart, arquetipo: Arquetipo, 
 	ponerCartel(modelo, raiz, `#{arquetipo.Numero}`, NpcArquetiposConfig.ColoresFaccion[faccion])
 end
 
--- Para los NPC que no vienen del catálogo de 39 (el Maestro Personalizador, por
--- ejemplo, que salió del otro pedido): mismo cartel, con una etiqueta corta en
--- vez de un número, para que no se confunda con la numeración de la matriz.
+-- Para los NPC que no vienen del catálogo de 39 y se registran por su cuenta
+-- (el Maestro Personalizador, que es el #40): el mismo cartel que los demás,
+-- con el texto que le pase quien lo pone.
 function NpcManager.PonerEtiqueta(modelo: Model, raiz: BasePart, etiqueta: string, color: Color3?)
 	ponerCartel(modelo, raiz, etiqueta, color or Color3.fromRGB(235, 225, 200))
 	modelo:SetAttribute("Etiqueta", etiqueta)

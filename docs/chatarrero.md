@@ -50,6 +50,9 @@ flowchart LR
 ```
 
 - Solo el Chatarrero que marcó al monstruo puede extraer, una vez por resto.
+- Desmantelar un equipo **roto** (durabilidad 0) rinde **la mitad**. Es un umbral y no una rampa a propósito: con
+  una rampa convendría calcular si repararlo antes de desmantelarlo deja ganancia, y eso es un arbitraje y no una
+  decisión.
 - Materiales nuevos: **Chatarra**, **Engranaje** y **Núcleo de Titán**
   (todavía no entran en ninguna receta).
 - **Sobreaceleración**: 60 s con 50% de duplicar lo del Spoil, lo desmantelado
@@ -60,7 +63,7 @@ flowchart LR
 
 | Qué | Dura | Detalle |
 |---|---|---|
-| Yunque Portátil | 60 s | Es un yunque normal para fabricar (cualquiera) y permite al dueño **desmantelar** equipo Común o Raro: devuelve la mitad de su receta, o Chatarra |
+| Yunque Portátil | 60 s | Es un yunque normal para fabricar (cualquiera), permite al dueño **desmantelar** equipo Común o Raro (la mitad de su receta, o Chatarra) y es **su bóveda** mientras dura (tag `YunqueVault`, solo para él) |
 | Trampa de Oso | 60 s | Primer enemigo a 4 studs: inmóvil 3 s y sangrado |
 | Pared de chatarra | 20 s | Corta el paso y las habilidades a distancia que la crucen |
 | Torreta | 40 s | Dispara cada 2 s a hasta 5 enemigos a 25 studs |

@@ -13,10 +13,14 @@
 --   3. Si cae el núcleo, el castillo cambia de dueño. Si termina la ventana sin
 --      que caiga, lo conserva quien lo tenía.
 --
--- Lo que da tener un castillo: el estandarte de tu hermandad, un punto de viaje
--- para sus miembros y una **renta diaria al banco** de la hermandad. A
--- propósito **no da poder de combate**: un castillo lo gana la hermandad más
--- organizada, y si además pegara más fuerte, nadie se lo podría sacar nunca.
+-- Lo que da tener un castillo: **acceso exclusivo** hasta el próximo asedio
+-- (solo sus miembros pueden entrar; al resto el castillo los empuja afuera),
+-- el estandarte de la hermandad y una **renta diaria al banco**. A propósito
+-- **no da poder de combate**: un castillo lo gana la hermandad más organizada,
+-- y si además pegara más fuerte, nadie se lo podría sacar nunca.
+--
+-- El exclusivo se cae solo en la ventana de un asedio: durante esos 30 minutos
+-- entran los atacantes, que es de lo que se trata un asedio.
 --
 -- Son reglas puras: el servidor las usa para validar y cobrar, la ventana para
 -- mostrar. Lo que decide siempre es el servidor.
@@ -80,6 +84,26 @@ Config.EsperaDelDuenoHoras = 48 -- un castillo recién tomado no se puede declar
 Config.MaxAsediosPorHermandad = 1 -- asedios declarados a la vez
 
 Config.TituloDueno = "Señor del Castillo" -- título para los miembros de la dueña
+
+-- Radio del recinto exclusivo alrededor del centro del castillo. Afuera de la
+-- ventana del asedio, solo entran los miembros de la hermandad dueña.
+Config.RadioRecinto = 34
+-- A dónde se saca a quien no puede entrar: hacia afuera del recinto.
+Config.EmpujeAfuera = 12
+
+-- ¿Puede estar dentro del recinto? Un castillo sin dueño es de todos; con
+-- dueño, solo de su hermandad; y en la ventana del asedio entra cualquiera,
+-- porque para eso se declaró.
+function Config.PuedeEntrar(estado: Estado?, hermandad: string?, ahora: number): boolean
+	if not estado or not estado.Dueno then
+		return true
+	end
+	local asedio = estado.Asedio
+	if asedio and Config.EnCurso(asedio.Empieza, asedio.Termina, ahora) then
+		return true
+	end
+	return hermandad ~= nil and hermandad == estado.Dueno
+end
 
 function Config.Buscar(id: unknown): Castillo?
 	if typeof(id) ~= "string" then
