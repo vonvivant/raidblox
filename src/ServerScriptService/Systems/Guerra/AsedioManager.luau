@@ -348,6 +348,20 @@ local function capturar(castillo: Castillo, atacante: string)
 		return actual
 	end)
 	if not ok then
+		-- El núcleo cayó pero la escritura no entró: el castillo no cambia de
+		-- dueño y el repaso lo reabre con vida completa en menos de un minuto,
+		-- así que hay que tirarlo otra vez con lo que quede de ventana. Antes no
+		-- se decía nada y la hermandad atacante creía que había ganado.
+		warn(`[Asedios] no se pudo escribir la captura de {castillo.Nombre} por {atacante}`)
+		for _, player in Players:GetPlayers() do
+			if HermandadManager.HermandadDe(player) == atacante then
+				avisar(
+					player,
+					`La toma de {castillo.Nombre} no se pudo registrar. El núcleo vuelve: tiralo otra vez.`,
+					"Aviso"
+				)
+			end
+		end
 		return
 	end
 	local nombre = if info then info.Nombre else atacante

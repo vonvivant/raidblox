@@ -70,8 +70,8 @@ lo otro: lo que ya existe y tiene filo.
   lo único que se gana es saltear la prueba de habilidad; cerrarlo del todo pediría exigir que la hora de recepción
   del servidor también caiga en la zona, y eso castiga a cualquiera con latencia real.
 - **Si `capturar` no logra escribir, el núcleo se cura y el castillo no cambia de dueño.** El repaso lo reabre con
-  vida completa en menos de 60 s, así que hay que volver a tirarlo con lo que quede de ventana. Es recuperable; lo
-  que falta es avisarle a la hermandad atacante que pasó.
+  vida completa en menos de 60 s, así que hay que volver a tirarlo con lo que quede de ventana. Es recuperable y
+  ahora se le avisa a la hermandad atacante (antes creía que había ganado), pero sigue siendo una ventana perdida.
 
 ## Resuelto el 29/11 (quedan anotadas por qué se decidieron así)
 

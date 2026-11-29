@@ -109,7 +109,9 @@ reales se reemplaza por el modelo del castillo y lo único que importa es que el
 - **El núcleo no se defiende**: no pega ni esquiva, solo aguanta. Es un objetivo, no un jefe.
 - **Si cae, el castillo cambia de dueño** en el momento, se anuncia a todo el servidor y empieza a correr la
   espera de 48 h. La captura se vuelve a validar dentro del `UpdateAsync`: si el núcleo cayó un segundo después
-  de que cerró la ventana, no vale.
+  de que cerró la ventana, no vale. Si esa escritura no entra, el castillo **no** cambia de manos y el repaso
+  reabre el núcleo con vida completa en menos de un minuto: se le avisa a la hermandad atacante que lo tire otra
+  vez, porque antes creía que había ganado y se quedaba esperando.
 - **Si la ventana termina con el núcleo en pie**, lo conserva quien lo tenía, el núcleo se cura y vuelve a ser
   intocable. Empieza a correr la espera de 24 h.
 - La renta del día se **libera** al cambiar de dueño (`RentaDia = nil`): la cobra el dueño nuevo, no el que
