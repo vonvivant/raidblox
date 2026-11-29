@@ -642,6 +642,28 @@ function Client.OnEvent(nombre: string, handler: (...any) -> ()): RBXScriptConne
 end
 
 -- Pide algo al servidor. Nunca tira error: siempre devuelve una Respuesta.
+-- Quién muestra los avisos locales. Va por hook porque requerir `Avisos` desde
+-- acá cerraría un ciclo (Avisos → Hud → EstadoCliente → NetworkBridge). Lo
+-- registra el script que ya atiende el remote "Notificacion".
+local avisador: ((string, string) -> ())? = nil
+
+function Client.SetAvisador(fn: (texto: string, tipo: string) -> ())
+	avisador = fn
+end
+
+-- Un fallo que el cliente arma solo (el servidor no contestó, o contestó algo
+-- que no es una respuesta) **no pasa por el aviso automático del servidor**, que
+-- es el que cubre los rechazos. El caso típico es un sistema que falló al
+-- arrancar: su remote quedó sin handler, el Invoke se queda sin respuesta y la
+-- pantalla no muestra nada. Es la misma forma del bug de la recolección, con el
+-- silencio en el otro lado del cable.
+local function avisarFalloLocal(codigo: CodigoError)
+	local texto = TEXTO_RECHAZO[codigo]
+	if texto and avisador then
+		avisador(texto, "Rojo")
+	end
+end
+
 function Client.Invoke(nombre: string, ...: any): Respuesta
 	local remote = remoteCliente(nombre)
 	assert(remote:IsA("RemoteFunction"), `[NetworkBridge] {nombre} no es una RemoteFunction`)
@@ -652,9 +674,12 @@ function Client.Invoke(nombre: string, ...: any): Respuesta
 		return remote:InvokeServer(table.unpack(args, 1, args.n))
 	end)
 	if not ok then
+		avisarFalloLocal(resultado :: CodigoError)
 		return NetworkBridge.Fail(resultado :: CodigoError)
 	end
 	if typeof(resultado) ~= "table" then
+		warn(`[NetworkBridge] {nombre} no contestó una Respuesta: ¿su sistema arrancó bien?`)
+		avisarFalloLocal("INTERNAL_ERROR")
 		return NetworkBridge.Fail("INTERNAL_ERROR")
 	end
 	return resultado :: Respuesta

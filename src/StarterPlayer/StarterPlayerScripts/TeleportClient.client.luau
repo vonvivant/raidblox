@@ -49,6 +49,14 @@ NetworkBridge.Client.OnEvent("TeleportEstado", function(estado: any, zonaId: any
 	end
 end)
 
+-- Los fallos que el cliente arma solo (el servidor no contestó, o contestó algo
+-- que no es una respuesta) no vienen por un remote, así que el puente los avisa
+-- por este hook. Va por hook y no por require para no cerrar el ciclo
+-- NetworkBridge → Avisos → Hud → EstadoCliente → NetworkBridge.
+NetworkBridge.Client.SetAvisador(function(texto: string, tipo: string)
+	Avisos.Mostrar(texto, tipo)
+end)
+
 -- Avisos generales del servidor (nivel insuficiente, zona no disponible...).
 NetworkBridge.Client.OnEvent("Notificacion", function(texto: any, tipo: any)
 	if tipo == "Guerra" then

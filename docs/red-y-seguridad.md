@@ -27,6 +27,12 @@ Es la única puerta de red del juego.
   - El aviso automático tiene un freno de 3 s por jugador: un cliente que martilla un remote recibiría un aviso por
     rechazo, o sea el doble del tráfico que provocó.
   - El rate limit, que antes solo dejaba un `warn` en el log del servidor, ahora también le dice al jugador.
+  - Hay un caso que el servidor no puede cubrir: el fallo que **el cliente arma solo** porque el servidor no
+    contestó, o contestó algo que no es una respuesta. Pasa cuando un sistema falló al arrancar y su remote quedó
+    sin handler. Ahí avisa el cliente, por un hook (`Client.SetAvisador`) que registra el script que ya atiende
+    "Notificacion": requerir `Avisos` desde el puente cerraría el ciclo
+    NetworkBridge → Avisos → Hud → EstadoCliente → NetworkBridge. Además queda un `warn` que nombra el remote, que
+    es la pista para ir a buscar el sistema que no arrancó en el informe `[RaidBlox]`.
 
 ### Recorrido de una petición
 

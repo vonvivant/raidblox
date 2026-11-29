@@ -313,7 +313,8 @@ No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz so
 15. **Informe de arranque:** en F9 → Server, al iniciar tiene que aparecer el resumen `[RaidBlox]` con el modo, la
    cuenta de nodos, estaciones, NPC, piedras y bóvedas, y la lista de sistemas que fallaron (idealmente vacía).
    Si algún sistema figura ahí, ese es el primer lugar a mirar: su error no frena a los demás, pero sus funciones
-   no van a andar. Junto al resumen salen dos líneas que valen para cualquier reporte de "los nodos no dan nada":
+   no van a andar. El síntoma del lado del jugador es "apreté y no pasó nada" con un aviso rojo genérico, y en el
+   log aparece `[NetworkBridge] <remote> no contestó una Respuesta: ¿su sistema arrancó bien?`. Junto al resumen salen dos líneas que valen para cualquier reporte de "los nodos no dan nada":
    `[Recoleccion] N de M nodos listos para recolectar` (si N < M, los nodos de la diferencia tienen la etiqueta
    pero su atributo `Nodo` no está en `ProfesionesConfig.Nodos`, y cada uno sale con su propio warn) y
    `[Guerra] arena lista: N nodos de recursos`.
