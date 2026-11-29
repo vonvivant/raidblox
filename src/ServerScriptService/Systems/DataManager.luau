@@ -1061,12 +1061,15 @@ function DataManager.RegistrarPendienteSubasta(
 	return true
 end
 
-function DataManager.RegistrarPendienteCompra(player: Player, id: string, precio: number): boolean
+-- `puja = true` cuando el oro salió por una puja y no por una compra a precio
+-- fijo: lo que cuenta como "salió bien" es distinto (ver la reconciliación de
+-- AuctionManager), así que la marca viaja en el diario.
+function DataManager.RegistrarPendienteCompra(player: Player, id: string, precio: number, puja: boolean?): boolean
 	local perfil = perfilActivo(player)
 	if not perfil then
 		return false
 	end
-	perfil.Data.Pendientes.Compras[id] = { Precio = precio, Creado = os.time() }
+	perfil.Data.Pendientes.Compras[id] = { Precio = precio, Creado = os.time(), Puja = puja }
 	return true
 end
 

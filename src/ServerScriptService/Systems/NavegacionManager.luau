@@ -31,6 +31,7 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
 local Types = require(ReplicatedStorage.Shared.Types)
 local DataManager = require(script.Parent.DataManager)
+local Buzon = require(script.Parent.Buzon)
 local NpcManager = require(script.Parent.NpcManager)
 local ZoneManager = require(script.Parent.ZoneManager)
 local CombatManager = require(script.Parent.Combate.CombatManager)
@@ -75,10 +76,18 @@ local function enElMuelle(player: Player, ruta: Ruta): boolean
 	return (raiz.Position - muelle.Position).Magnitude <= CFG.DistanciaMuelle
 end
 
+-- El pasaje vuelve con red: `AddGold` devuelve false si el jugador se fue o si
+-- el monto pasa el tope de oro, y un pasaje perdido en silencio es el tipo de
+-- cosa que el jugador vive como un robo aunque sean 15 monedas.
 local function devolver(player: Player, ruta: Ruta, monto: number, motivo: string)
 	pasajeros(ruta.Id)[player] = nil
-	if monto > 0 then
-		DataManager.AddGold(player, monto)
+	if monto > 0 and not DataManager.AddGold(player, monto) then
+		Buzon.EnviarOro(
+			player.UserId,
+			monto,
+			`Pasaje devuelto: {ruta.Nombre}`,
+			`ruta:{ruta.Id}:{player.UserId}:{os.time()}`
+		)
 	end
 	avisar(player, motivo, "Info")
 end
@@ -242,7 +251,14 @@ local function salir(ruta: Ruta)
 		-- carga. Si falla (ya está viajando, o el place no está), el pasaje se
 		-- devuelve: no llegó a ninguna parte.
 		if not ZoneManager.Teleportar(player, ruta.A) then
-			DataManager.AddGold(player, ruta.Costo)
+			if not DataManager.AddGold(player, ruta.Costo) then
+				Buzon.EnviarOro(
+					player.UserId,
+					ruta.Costo,
+					`Pasaje devuelto: {ruta.Nombre}`,
+					`ruta:{ruta.Id}:fallo:{player.UserId}:{os.time()}`
+				)
+			end
 			avisar(player, "El viaje no pudo salir. Te devolvimos el pasaje.")
 		end
 	end

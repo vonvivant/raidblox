@@ -56,6 +56,7 @@ type Reembolso = {
 	N: number, -- número de puja: da el id fijo del buzón
 	Para: number, -- userId del que pujó
 	Monto: number,
+	Pagado: boolean?, -- ya devuelto; queda anotado como prueba (ver marcarReembolsoPagado)
 }
 
 type Publicacion = {
@@ -284,23 +285,29 @@ local function quitarFlag(id: string, flag: "PendienteItem" | "PendienteOro")
 end
 
 -- Saca un reembolso ya entregado de la lista de la publicación.
-local function quitarReembolso(id: string, n: number)
+-- El reembolso pagado se **marca**, no se borra. La marca es la prueba de que
+-- esa puja llegó a la publicación, y la reconciliación la necesita: si el
+-- registro desapareciera, un diario de puja que sobrevivió a una desconexión no
+-- tendría forma de distinguir "mi puja entró y ya me devolvieron" de "mi puja
+-- nunca entró", y pagaría de nuevo por otro id. La lista se va con la
+-- publicación, así que no crece sin límite.
+local function marcarReembolsoPagado(id: string, n: number)
 	conReintentos(3, function()
 		obtenerStore():UpdateAsync(`L_{id}`, function(actual: Publicacion?): Publicacion?
 			local lista = if actual then actual.Reembolsos else nil
 			if not actual or not lista then
 				return nil
 			end
-			local quedan: { Reembolso } = {}
+			local cambio = false
 			for _, r in lista do
-				if r.N ~= n then
-					table.insert(quedan, r)
+				if r.N == n and not r.Pagado then
+					r.Pagado = true
+					cambio = true
 				end
 			end
-			if #quedan == #lista then
-				return nil -- no estaba: nada que escribir
+			if not cambio then
+				return nil -- no estaba, o ya figuraba pagado: nada que escribir
 			end
-			actual.Reembolsos = if #quedan == 0 then nil else quedan
 			return actual
 		end)
 		return true
@@ -327,10 +334,14 @@ local function entregarPendientes(p: Publicacion): boolean
 	-- nunca devuelve dos veces.
 	local reembolsos: { Reembolso } = p.Reembolsos or {}
 	for _, r in reembolsos do
+		if r.Pagado then
+			continue
+		end
 		if
 			Buzon.EnviarOroAsync(r.Para, r.Monto, `Puja superada: {nombreItem(p.Item)}`, `subasta:{p.Id}:puja:{r.N}`)
 		then
-			quitarReembolso(p.Id, r.N)
+			r.Pagado = true
+			marcarReembolsoPagado(p.Id, r.N)
 		else
 			completo = false
 		end
@@ -344,9 +355,9 @@ local function entregarPendientes(p: Publicacion): boolean
 			completo = false
 		end
 	end
-	if completo then
-		p.Reembolsos = nil
-	end
+	-- Ojo: `p.Reembolsos` **no** se borra aunque esté todo pagado. Las marcas de
+	-- pagado son la prueba que mira la reconciliación, y se van solas cuando se
+	-- borra la publicación.
 	return completo
 end
 
@@ -406,6 +417,24 @@ local operacionesPorId: { [string]: boolean } = {}
 local reconciliando: { [Player]: boolean } = {}
 
 local reconciliar: (Player) -> ()
+
+-- ¿La puja de este jugador quedó registrada en la publicación? Puede estar de
+-- dos formas, y las dos quieren decir "el oro llegó a destino": es la puja más
+-- alta (el oro sigue en juego), o ya la superaron y el reembolso quedó anotado
+-- en la publicación para que lo pague `entregarPendientes` con su id fijo.
+-- Devolver oro en cualquiera de los dos casos sería pagar dos veces.
+local function pujaResuelta(p: Publicacion, userId: number, monto: number): boolean
+	if p.PujadorId == userId and (p.Puja or 0) >= monto then
+		return true
+	end
+	local anotados: { Reembolso } = p.Reembolsos or {}
+	for _, r in anotados do
+		if r.Para == userId and r.Monto >= monto then
+			return true
+		end
+	end
+	return false
+end
 
 local function reconciliarDespues(player: Player)
 	task.delay(ESPERA_DIARIO + 5, function()
@@ -477,8 +506,19 @@ reconciliar = function(player: Player)
 				pendientes = pendientes or not okLeer
 				continue
 			end
-			if p and p.Estado == "Vendida" and p.CompradorId == player.UserId then
-				-- La compra se concretó: el ítem llega por la lista C_.
+			-- Dos formas de que el oro haya llegado a destino, y en las dos el
+			-- ítem (o el reembolso) llega por la lista C_ y no se devuelve nada:
+			--  * la compra se concretó;
+			--  * era una puja y quedó registrada en la publicación, sea porque
+			--    sigue siendo la más alta (el oro está en juego) o porque ya la
+			--    superaron y el reembolso está anotado ahí con su id fijo.
+			-- Sin el segundo caso, una puja ganadora caía en el `else` de abajo
+			-- y se devolvía el oro de una puja que seguía en pie: el jugador se
+			-- quedaba con el ítem gratis, el vendedor cobraba un neto que nadie
+			-- había pagado, y era repetible a voluntad.
+			local llego = (p ~= nil and p.Estado == "Vendida" and p.CompradorId == player.UserId)
+				or (pend.Puja == true and p ~= nil and pujaResuelta(p, player.UserId, pend.Precio))
+			if llego then
 				DataManager.QuitarPendiente(player, "Compras", id)
 				agregarALista(`C_{player.UserId}`, id)
 			elseif os.time() - pend.Creado < ESPERA_DIARIO and (not p or p.Estado == "Activa") then
@@ -928,7 +968,7 @@ local function pujar(player: Player, id: string, monto: number): Respuesta
 			avisar(player, "No tenés oro suficiente.")
 			return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
 		end
-		DataManager.RegistrarPendienteCompra(player, id, monto)
+		DataManager.RegistrarPendienteCompra(player, id, monto, true)
 		if not DataManager.SaveNowAsync(player, 8) then
 			DataManager.QuitarPendiente(player, "Compras", id)
 			DataManager.AddGold(player, monto)

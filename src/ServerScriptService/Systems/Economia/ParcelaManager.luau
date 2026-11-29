@@ -74,6 +74,7 @@ export type Reembolso = {
 	N: number, -- número de puja: da el id fijo del buzón
 	Para: number,
 	Monto: number,
+	Generacion: number?, -- `Desde` del remate que lo generó: completa el id fijo
 }
 
 -- Remate abierto sobre una parcela libre.
@@ -85,7 +86,7 @@ export type Remate = {
 	PujadorNombre: string,
 	Pujas: number,
 	Extensiones: number,
-	Reembolsos: { Reembolso }?,
+	Abierto: number, -- os.time() en que se abrió: la "generación" de este remate
 }
 
 -- Oferta de subalquiler que publica el dueño, y el alquiler en curso.
@@ -118,6 +119,13 @@ export type Registro = {
 	Mascotas: { string }?,
 	Bando: string?, -- bando del dueño, para el estandarte
 	Remate: Remate?, -- si está libre y alguien pujó
+	-- Pujas superadas que todavía se deben. Es campo del **registro**, no del
+	-- remate: se siguen debiendo cuando el remate termina. Antes vivían adentro
+	-- del remate y, al cerrar, se guardaba un `Remate` recortado con solo esta
+	-- lista; al drenarla quedaba un `Remate = {}` que al releerse era una tabla
+	-- verdadera sin `Base` ni `Cierra`, y eso hacía explotar el panel de
+	-- parcelas, las pujas y el `Init()` entero del sistema.
+	Reembolsos: { Reembolso }?,
 	Oferta: Oferta?, -- el dueño la ofrece en alquiler
 	Alquilado: Alquilado?, -- alguien la está alquilando
 }
@@ -186,6 +194,38 @@ end
 -- Lectura
 ------------------------------------------------------------------------
 
+-- Pone al día lo que se lee del DataStore. Hace falta por los registros que ya
+-- están guardados de antes: hasta ahora los reembolsos pendientes vivían
+-- adentro del remate, y al cerrar se guardaba un remate recortado con solo esa
+-- lista; cuando se drenaba quedaba un `Remate = {}`. Esa tabla vacía es
+-- verdadera al releerse, así que cualquier lugar que mire `remate.Cierra` o
+-- `remate.Base` encuentra nil y explota: el panel de parcelas, pujar, y el
+-- `Init()` entero del sistema (ningún barrio, ningún cartel, ninguna bóveda).
+-- Un remate sin `Cierra` no es un remate: se descarta y la deuda, si había,
+-- pasa a su lugar nuevo en el registro.
+local function sanear(registro: Registro?)
+	if not registro then
+		return
+	end
+	local remate = registro.Remate
+	if not remate then
+		return
+	end
+	local crudo = remate :: any
+	local legado = crudo.Reembolsos
+	if typeof(legado) == "table" then
+		local lista: { Reembolso } = registro.Reembolsos or {}
+		for _, r in legado :: { Reembolso } do
+			table.insert(lista, r)
+		end
+		registro.Reembolsos = if #lista == 0 then nil else lista
+		crudo.Reembolsos = nil
+	end
+	if typeof(remate.Cierra) ~= "number" or typeof(remate.Base) ~= "number" then
+		registro.Remate = nil
+	end
+end
+
 local function leer(id: string, frescura: number?): Registro?
 	local guardado = cache[id]
 	local tope = frescura or REFRESCO
@@ -199,6 +239,7 @@ local function leer(id: string, frescura: number?): Registro?
 		return if guardado then guardado.registro else nil
 	end
 	local registro: Registro? = if typeof(valor) == "table" then valor :: any else nil
+	sanear(registro)
 	cache[id] = { hora = os.clock(), registro = registro }
 	return registro
 end
@@ -340,6 +381,9 @@ local function escribir(id: string, cambiar: (Registro?) -> Registro?): (boolean
 		escrito = nil
 		gano = false
 		obtenerStore():UpdateAsync(clave(id), function(actual: Registro?): Registro?
+			-- También acá: lo que viene del DataStore puede ser un registro
+			-- viejo con un remate recortado, y la función de cambio lo mira.
+			sanear(actual)
 			local nuevo = cambiar(actual)
 			if nuevo == nil then
 				return nil -- abortar: no escribe
@@ -409,28 +453,75 @@ end
 -- Devuelve las pujas superadas que estén anotadas en la parcela. Cada una se
 -- borra recién cuando el buzón confirmó la entrega, con un id fijo por puja:
 -- un reintento nunca devuelve dos veces.
+-- El id fijo del buzón lleva la **generación** del remate (el `os.time()` en
+-- que se abrió) además del número de puja. Sin ella, `parcela:{id}:puja:1` era
+-- el mismo id en todos los remates de esa parcela: al segundo remate, el primer
+-- superado veía su reembolso descartado como repetido y perdía la puja entera
+-- en silencio.
+local function idReembolso(id: string, r: Reembolso): string
+	return if r.Generacion then `parcela:{id}:{r.Generacion}:puja:{r.N}` else `parcela:{id}:puja:{r.N}`
+end
+
+-- Saca `id` de la lista de fusiones de `vecina`. Si no se hace, la vecina queda
+-- apuntando a una parcela que ya no es de nadie.
+local function desfusionar(vecina: string, id: string)
+	escribir(vecina, function(actual: Registro?): Registro?
+		local lista = if actual then actual.Fusion else nil
+		if not actual or not lista then
+			return nil
+		end
+		local quedan: { string } = {}
+		for _, otro in lista do
+			if otro ~= id then
+				table.insert(quedan, otro)
+			end
+		end
+		if #quedan == #lista then
+			return nil
+		end
+		actual.Fusion = if #quedan == 0 then nil else quedan
+		return actual
+	end)
+end
+
+-- Devolución inmediata de oro, sin agujeros. `AddGold` devuelve false si el
+-- perfil ya no está activo (el jugador se fue mientras el UpdateAsync gastaba
+-- sus reintentos con backoff) o si el monto pasa el tope: ignorar ese false
+-- destruía el oro en silencio, sin buzón y sin un warn. El id fijo hace que un
+-- reintento no pague dos veces.
+local function devolverOro(player: Player, monto: number, idFijo: string, motivo: string)
+	if monto <= 0 then
+		return
+	end
+	if DataManager.AddGold(player, monto) then
+		return
+	end
+	if not Buzon.EnviarOroAsync(player.UserId, monto, motivo, idFijo) then
+		warn(`[Parcelas] no se pudo devolver {monto} de oro a {player.UserId} ({motivo})`)
+	end
+end
+
 local function drenarReembolsos(id: string, registro: Registro?)
-	local remate = if registro then registro.Remate else nil
-	local lista: { Reembolso } = if remate then remate.Reembolsos or {} else {}
+	local lista: { Reembolso } = if registro then registro.Reembolsos or {} else {}
 	for _, r in lista do
-		if not Buzon.EnviarOroAsync(r.Para, r.Monto, "Puja superada por una parcela", `parcela:{id}:puja:{r.N}`) then
+		if not Buzon.EnviarOroAsync(r.Para, r.Monto, "Puja superada por una parcela", idReembolso(id, r)) then
 			continue
 		end
 		escribir(id, function(actual: Registro?): Registro?
-			local abierto = if actual then actual.Remate else nil
-			if not actual or not abierto or not abierto.Reembolsos then
+			local pendientes = if actual then actual.Reembolsos else nil
+			if not actual or not pendientes then
 				return nil
 			end
 			local quedan: { Reembolso } = {}
-			for _, otro in abierto.Reembolsos do
-				if otro.N ~= r.N then
+			for _, otro in pendientes do
+				if otro.N ~= r.N or otro.Generacion ~= r.Generacion then
 					table.insert(quedan, otro)
 				end
 			end
-			if #quedan == #(abierto.Reembolsos :: { Reembolso }) then
+			if #quedan == #pendientes then
 				return nil
 			end
-			abierto.Reembolsos = if #quedan == 0 then nil else quedan
+			actual.Reembolsos = if #quedan == 0 then nil else quedan
 			return actual
 		end)
 	end
@@ -472,6 +563,7 @@ local function cerrarRemate(id: string, registro: Registro?): Registro?
 	local monto = remate.Puja
 	local nombre = remate.PujadorNombre
 	local limite = false
+	local fusionadas: { string } = {}
 	local ok, cerrado = escribir(id, function(actual: Registro?): Registro?
 		local abierto = if actual then actual.Remate else nil
 		-- Se vuelve a mirar adentro del UpdateAsync: una puja de último momento
@@ -486,9 +578,15 @@ local function cerrarRemate(id: string, registro: Registro?): Registro?
 		local datos = if ganador then DataManager.GetData(ganador) else nil
 		if datos and ganador and #misParcelas(ganador) >= CFG.MaxPorJugador then
 			limite = true
-			local lista: { Reembolso } = abierto.Reembolsos or {}
-			table.insert(lista, { N = abierto.Pujas, Para = abierto.PujadorId, Monto = abierto.Puja })
-			actual.Remate = { Reembolsos = lista } :: any
+			local lista: { Reembolso } = actual.Reembolsos or {}
+			table.insert(lista, {
+				N = abierto.Pujas,
+				Para = abierto.PujadorId,
+				Monto = abierto.Puja,
+				Generacion = abierto.Abierto,
+			})
+			actual.Reembolsos = lista
+			actual.Remate = nil -- el remate se cierra; la deuda queda en el registro
 			return actual
 		end
 		actual.Dueno = abierto.PujadorId
@@ -497,8 +595,17 @@ local function cerrarRemate(id: string, registro: Registro?): Registro?
 		actual.Hasta = ahora + CFG.DiasAlCompar * 86400
 		actual.Permisos = {}
 		actual.Nombre = nil
+		-- Lo construido, las fusiones, la oferta de alquiler y la foto de las
+		-- mascotas eran del dueño anterior: no se heredan con la parcela.
+		fusionadas = actual.Fusion or {}
+		actual.Piezas = nil
+		actual.Fusion = nil
+		actual.Oferta = nil
+		actual.Alquilado = nil
+		actual.Mascotas = nil
+		actual.Bando = nil
 		-- Los reembolsos pendientes sobreviven al cierre: se siguen debiendo.
-		actual.Remate = if abierto.Reembolsos then { Reembolsos = abierto.Reembolsos } :: any else nil
+		actual.Remate = nil
 		return actual
 	end)
 	if not ok then
@@ -518,6 +625,11 @@ local function cerrarRemate(id: string, registro: Registro?): Registro?
 	else
 		anotarGanador(id, ganadorId)
 		print(`[Parcelas] {id} rematada a {nombre} ({ganadorId}) por {monto} de oro`)
+		-- La parcela cambió de manos: las vecinas que la tenían de compañera
+		-- quedarían fusionadas con la parcela de otro jugador.
+		for _, vecina in fusionadas do
+			desfusionar(vecina, id)
+		end
 	end
 	drenarReembolsos(id, cerrado)
 	ParcelaManager.RefrescarCarteles()
@@ -573,10 +685,16 @@ local function pujar(player: Player, id: string, monto: number): Types.Respuesta
 		then
 			return nil -- otro ofreció más primero
 		end
-		local reembolsos: { Reembolso } = if previo then previo.Reembolsos or {} else {}
+		local generacion = if previo then previo.Abierto else os.time()
+		local reembolsos: { Reembolso } = if actual then actual.Reembolsos or {} else {}
 		local numero = if previo then previo.Pujas else 0
 		if previo then
-			table.insert(reembolsos, { N = numero, Para = previo.PujadorId, Monto = previo.Puja })
+			table.insert(reembolsos, {
+				N = numero,
+				Para = previo.PujadorId,
+				Monto = previo.Puja,
+				Generacion = generacion,
+			})
 			superado = previo.PujadorId
 		end
 		local cierra = if previo
@@ -591,7 +709,7 @@ local function pujar(player: Player, id: string, monto: number): Types.Respuesta
 			PujadorNombre = player.DisplayName,
 			Pujas = numero + 1,
 			Extensiones = (if previo then previo.Extensiones else 0) + (if extendido then 1 else 0),
-			Reembolsos = if #reembolsos == 0 then nil else reembolsos,
+			Abierto = generacion,
 		}
 		local base: Registro = actual
 			or {
@@ -603,10 +721,16 @@ local function pujar(player: Player, id: string, monto: number): Types.Respuesta
 				Permisos = {},
 			}
 		base.Remate = remate
+		base.Reembolsos = if #reembolsos == 0 then nil else reembolsos
 		return base
 	end)
 	if not ok then
-		DataManager.AddGold(player, monto)
+		devolverOro(
+			player,
+			monto,
+			`parcela:{id}:puja-rechazada:{player.UserId}:{monto}:{os.time()}`,
+			"Puja no aceptada"
+		)
 		avisar(player, "Alguien ofreció más primero. No se te cobró nada.")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
@@ -660,7 +784,12 @@ local function pagarAlquiler(player: Player, id: string, dias: number): Types.Re
 		return actual
 	end)
 	if not gano then
-		DataManager.AddGold(player, costo)
+		devolverOro(
+			player,
+			costo,
+			`parcela:{id}:alquiler-rechazado:{player.UserId}:{os.time()}`,
+			"Alquiler no registrado"
+		)
 		avisar(player, "No se pudo registrar el pago. No se te cobró nada.")
 		return NetworkBridge.Fail("INTERNAL_ERROR")
 	end
@@ -908,7 +1037,7 @@ local function tomar(player: Player, id: string, dias: number): Types.Respuesta
 		return actual
 	end)
 	if not gano then
-		DataManager.AddGold(player, costo)
+		devolverOro(player, costo, `parcela:{id}:toma-rechazada:{player.UserId}:{os.time()}`, "Alquiler no tomado")
 		avisar(player, "La oferta cambió o alguien la tomó primero. No se te cobró nada.")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
@@ -932,6 +1061,7 @@ local function tomar(player: Player, id: string, dias: number): Types.Respuesta
 end
 
 local function abandonar(player: Player, id: string): Types.Respuesta
+	local fusionadas: { string } = {}
 	local gano = escribir(id, function(actual: Registro?): Registro?
 		if not actual or actual.Dueno ~= player.UserId then
 			return nil
@@ -941,7 +1071,7 @@ local function abandonar(player: Player, id: string): Types.Respuesta
 		if inquilino and CFG.SubalquilerActivo(inquilino.Hasta, os.time()) then
 			return nil
 		end
-		-- Soltar también las fusiones que la tenían de compañera.
+		fusionadas = actual.Fusion or {}
 		return {
 			Id = id,
 			Dueno = 0,
@@ -949,10 +1079,18 @@ local function abandonar(player: Player, id: string): Types.Respuesta
 			Desde = 0,
 			Hasta = 0,
 			Permisos = {},
+			-- Una puja superada que todavía no se pudo devolver se sigue
+			-- debiendo aunque el dueño suelte la parcela.
+			Reembolsos = actual.Reembolsos,
 		}
 	end)
 	if not gano then
 		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	-- Soltar también las fusiones que la tenían de compañera: si no, la vecina
+	-- queda fusionada con una parcela libre.
+	for _, vecina in fusionadas do
+		desfusionar(vecina, id)
 	end
 	anotarEnPerfil(player, id, false)
 	avisar(player, "Dejaste la parcela. No hay devolución del oro.", "Aviso")
@@ -1208,7 +1346,12 @@ function ParcelaManager.Init()
 		return
 	end
 	iniciado = true
-	store = DataStoreService:GetDataStore(NOMBRE_STORE)
+	-- Studio escribe en su propio store, igual que los perfiles, las subastas y
+	-- los castillos. Sin el sufijo, probar en Studio con "Enable Studio Access
+	-- to API Services" prendido tocaba las parcelas **reales**: un remate que
+	-- cerraba en Studio le entregaba a la cuenta de prueba la parcela de un
+	-- jugador, y `abandonar` liberaba una parcela de verdad.
+	store = DataStoreService:GetDataStore(NOMBRE_STORE .. (if RunService:IsStudio() then "_Studio" else ""))
 	local opciones = Instance.new("DataStoreGetOptions")
 	opciones.UseCache = false
 	sinCache = opciones

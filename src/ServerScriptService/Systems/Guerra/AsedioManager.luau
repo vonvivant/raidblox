@@ -39,6 +39,7 @@ local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Types = require(ReplicatedStorage.Shared.Types)
 local DataManager = require(script.Parent.Parent.DataManager)
+local Buzon = require(script.Parent.Parent.Buzon)
 local NpcManager = require(script.Parent.Parent.NpcManager)
 local HermandadManager = require(script.Parent.Parent.HermandadManager)
 local CombatManager = require(script.Parent.Parent.Combate.CombatManager)
@@ -541,7 +542,18 @@ local function declarar(player: Player, id: string): Types.Respuesta
 		return base
 	end)
 	if not ok then
-		DataManager.AddGold(player, CFG.CostoDeclarar)
+		-- `AddGold` devuelve false si el jugador se fue mientras el UpdateAsync
+		-- gastaba sus reintentos, o si el monto pasa el tope de oro: ignorarlo
+		-- hacía desaparecer 25.000 de oro en silencio. El id fijo evita que un
+		-- reintento pague dos veces.
+		if not DataManager.AddGold(player, CFG.CostoDeclarar) then
+			Buzon.EnviarOro(
+				player.UserId,
+				CFG.CostoDeclarar,
+				"Asedio no declarado",
+				`asedio:{castillo.Id}:rechazado:{player.UserId}:{ahora}`
+			)
+		end
 		avisar(player, "Ese castillo ya tiene un asedio declarado. No se te cobró nada.")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end

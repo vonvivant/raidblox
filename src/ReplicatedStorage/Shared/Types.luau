@@ -108,7 +108,11 @@ export type Ajustes = {
 -- el perfil "sin el ítem" y sin rastro de adónde fue. Al entrar se reconcilia
 -- contra la subasta (DataStore) y se cierra o se devuelve.
 export type PendienteSubasta = { Item: ItemInstancia, Deposito: number, Creado: number }
-export type PendienteCompra = { Precio: number, Creado: number }
+-- `Puja = true` distingue una puja de una compra a precio fijo. Importa en la
+-- reconciliación: una puja que entró deja la publicación **Activa** (no
+-- "Vendida"), así que sin esta marca se la confundía con una compra que no se
+-- concretó y se devolvía el oro de una puja que seguía siendo la más alta.
+export type PendienteCompra = { Precio: number, Creado: number, Puja: boolean? }
 -- Diario del banco de hermandad (opcional: perfiles viejos no lo tienen).
 export type PendienteBanco = {
 	Gid: string,
