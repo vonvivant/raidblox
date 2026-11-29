@@ -185,7 +185,12 @@ end)
 
 local minijuego = Instance.new("Frame")
 minijuego.AnchorPoint = Vector2.new(0.5, 0.5)
-minijuego.Position = UDim2.fromScale(0.5, 0.68)
+-- Arriba del centro, no abajo: la pila de avisos arranca en y = 0,6 y crece
+-- hacia abajo con DisplayOrder 900, así que a la altura anterior (0,68) el
+-- cartel "+Mineral de Hierro x3" del golpe anterior **tapaba** la barra del
+-- intento siguiente durante 4 segundos. Con la barra escondida no se puede
+-- acertar la zona verde, y recolectar dejaba de dar nada sin motivo visible.
+minijuego.Position = UDim2.fromScale(0.5, 0.42)
 minijuego.Size = UDim2.fromScale(0.36, 0.13)
 minijuego.BackgroundColor3 = UIKit.Colores.Fondo
 minijuego.BackgroundTransparency = 0.1

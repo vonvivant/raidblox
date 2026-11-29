@@ -135,7 +135,11 @@ activá **Permitir solicitudes HTTP** en Configuración del juego → Seguridad.
 - **Avisos** (`Modules/Avisos.luau`): pastillas con franja e ícono del color
   del tipo (Info, Error, Oro, Zona, Guerra), debajo del centro de la pantalla.
   Máximo 4 a la vez; un mensaje repetido se junta en uno con "×N". Escalan con
-  el HUD.
+  el HUD. **Ocupan la franja desde y = 0,6 hacia abajo, 520 px de ancho, y se
+  dibujan por encima de todo** (`DisplayOrder` 900): ninguna ventana con la que
+  el jugador tenga que interactuar va ahí. Ya pasó con la barra del minijuego de
+  recolección, que estaba en 0,68 y quedaba tapada por el aviso del golpe
+  anterior; se movió a 0,42.
 - **Barras de RaidBlox:** debajo del marco del objetivo.
 - **Construcción** (`ConstruccionUI`): lista de piezas, vista fantasma que
   sigue al mouse (R gira, Q/E suben y bajan), modo sacar y el menú de semillas

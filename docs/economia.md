@@ -155,6 +155,12 @@ el aviso dice qué le falta y dónde consiguirla. De eso se desprenden dos regla
   faltaba la caña y las orillas quedaban inrecolectables para todo jugador nuevo) o el jugador vendió su pico, nadie
   queda sin forma de recolectar. Reponer una herramienta de 8 de oro vale menos que ese callejón sin salida.
 
+**La barra vive arriba del centro de la pantalla** (y = 0,42), no abajo. La pila de avisos arranca en y = 0,6, crece
+hacia abajo y se dibuja por encima de todo (`DisplayOrder` 900): en su lugar anterior (0,68), el cartel
+"+Mineral de Hierro x3" del golpe anterior **tapaba la barra** del intento siguiente durante sus 4 segundos. Con la
+barra escondida no hay forma de acertar la zona verde, así que recolectar seguido dejaba de pagar sin ningún motivo
+visible. Al mover una ventana del HUD conviene mirar esa franja.
+
 **Ningún rechazo es mudo.** Cada motivo por el que un golpe acertado puede no pagar (el nodo se agotó mientras corría
 la barra, el jugador se alejó, se quedó sin herramienta) manda su propio aviso. Un golpe que no paga y no explica nada
 se lee como un juego roto, y así se reportó este sistema. Además, un intento vencido no bloquea los siguientes: si uno

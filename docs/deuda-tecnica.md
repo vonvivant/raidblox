@@ -88,6 +88,11 @@ lo otro: lo que ya existe y tiene filo.
 
 Cosas que ya rompieron algo una vez y conviene no repetir.
 
+- **La franja de los avisos no se comparte.** Las pastillas de `Avisos` ocupan desde y = 0,6 hacia abajo, 520 px de
+  ancho, y se dibujan sobre todo (`DisplayOrder` 900). La barra del minijuego de recolección estaba en y = 0,68: el
+  aviso "+Mineral de Hierro x3" del golpe anterior la tapaba durante sus 4 segundos, y con la barra escondida no se
+  puede acertar la zona verde. Fue la otra mitad del mismo reporte de "recolectás y no te dan nada". Al poner una
+  ventana con la que haya que interactuar, mirar esa franja primero.
 - **Un ProximityPrompt encendido es una promesa.** Si aparece la E, apretarla tiene que hacer algo o decir por qué
   no. Rompió dos veces el mismo síntoma ("apretás, recolectás y no te dan nada"): los nodos de la Guerra de
   Arquitectos ofrecían la E sin partida en curso y para espectadores, y la recolección de profesiones tenía tres

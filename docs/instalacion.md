@@ -302,7 +302,9 @@ No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz so
    `[Recoleccion] N de M nodos listos para recolectar` (si N < M, los nodos de la diferencia tienen la etiqueta
    pero su atributo `Nodo` no está en `ProfesionesConfig.Nodos`, y cada uno sale con su propio warn) y
    `[Guerra] arena lista: N nodos de recursos`.
-16. **Recolección de profesiones:** apretá E en una veta sin equipar nada. Tiene que equiparse el pico solo,
+16. **Recolección de profesiones:** recolectá **tres veces seguidas** la misma veta sin pausa: la barra del
+   minijuego (arriba del centro) no tiene que quedar tapada por el aviso "+Mineral …" del golpe anterior.
+   Después apretá E en una veta sin equipar nada. Tiene que equiparse el pico solo,
    con el aviso "Equipaste Pico de Hierro", y pagar al acertar la zona verde. Pasá a una hierba y a la orilla sin
    tocar el inventario. Soltá la E dos veces rápido sobre un nodo: el primer toque no tiene que gastar el intento.
    Si algo rechaza el golpe, **siempre** tiene que decir por qué (lejos, agotado, sin herramienta, inventario lleno).
