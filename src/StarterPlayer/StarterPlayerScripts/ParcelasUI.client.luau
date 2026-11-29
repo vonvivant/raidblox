@@ -2,8 +2,8 @@
 -- ParcelasUI: la ventana del Arquitecto de Viviendas (NPC-033).
 --
 -- Muestra los barrios y sus parcelas con su estado, y desde ahí se puja en un
--- remate, se paga el alquiler, se ponen permisos, se renombra, se fusiona y se
--- abandona. Nada se decide acá: cada botón manda un pedido y el servidor
+-- remate, se paga el alquiler, se ofrece o se toma en alquiler, se ponen
+-- permisos, se renombra, se fusiona y se abandona. Nada se decide acá: cada botón manda un pedido y el servidor
 -- contesta con el estado nuevo. El monto que muestra el botón de pujar es una
 -- comodidad; el servidor recalcula el mínimo y rechaza el pedido si alguien
 -- pujó mientras tanto.
@@ -146,9 +146,38 @@ local function dibujarPanel(parcela: { [string]: any }?)
 	if parcela.MiPermiso then
 		table.insert(lineas, `Tu permiso: {parcela.MiPermiso}`)
 	end
+	local alquilada: { [string]: any }? = parcela.Alquilada
+	local oferta: { [string]: any }? = parcela.Oferta
+	if alquilada then
+		table.insert(
+			lineas,
+			`Alquilada por {tostring(alquilada.Inquilino)} como {tostring(alquilada.Nivel)}, hasta {fecha(
+				tonumber(alquilada.Hasta) or 0
+			)}`
+		)
+	elseif oferta then
+		table.insert(
+			lineas,
+			`Se alquila: {tostring(oferta.PorDia)} de oro por día, hasta {tostring(parcela.DiasOfrecibles)} día(s), como {tostring(
+				oferta.Nivel
+			)}`
+		)
+	end
 	detalle.Text = table.concat(lineas, "\n")
 
+	-- Si no es tuya y el dueño la ofrece, se puede tomar en alquiler.
 	if parcela.EsMia ~= true then
+		if oferta and not alquilada then
+			local tope = math.floor(tonumber(parcela.DiasOfrecibles) or 0)
+			local porDia = math.floor(tonumber(oferta.PorDia) or 0)
+			for _, dias in { 1, 3, 7 } do
+				if dias <= tope then
+					boton(`Alquilar {dias} día(s) ({dias * porDia} de oro)`, UIKit.Colores.BotonPrimario, function()
+						pedir("Tomar", id, dias)
+					end)
+				end
+			end
+		end
 		return
 	end
 
@@ -172,6 +201,38 @@ local function dibujarPanel(parcela: { [string]: any }?)
 			pedir("Renombrar", id, nombre)
 		end
 	end)
+
+	-- Alquilar la parcela a otro jugador. Con inquilino adentro no se toca: lo
+	-- que pactaron vale hasta que se le termine.
+	if alquilada then
+		boton("Alquilada: esperá a que termine", UIKit.Colores.Panel, function() end)
+	elseif oferta then
+		boton("Retirar la oferta de alquiler", UIKit.Colores.BotonPeligro, function()
+			pedir("Ofertar", id)
+		end)
+	else
+		local precio = UIKit.Entrada(
+			acciones,
+			`Oro por día ({CFG.Subalquiler.MinimoPorDia}-{CFG.Subalquiler.MaximoPorDia})`,
+			UDim2.new(1, 0, 0, 28)
+		)
+		local plazo =
+			UIKit.Entrada(acciones, `Días como máximo (1-{CFG.Subalquiler.MaxDias})`, UDim2.new(1, 0, 0, 28))
+		for nivel in CFG.Subalquiler.Niveles do
+			boton(`Ofrecer en alquiler como {nivel}`, UIKit.Colores.Boton, function()
+				local porDia = tonumber(precio.Text)
+				local maxDias = tonumber(plazo.Text)
+				if not porDia or not maxDias then
+					return
+				end
+				pedir("Ofertar", id, {
+					PorDia = math.floor(porDia),
+					MaxDias = math.floor(maxDias),
+					Nivel = nivel,
+				})
+			end)
+		end
+	end
 
 	-- Permisos: por nombre de alguien que esté en el servidor.
 	local quien = UIKit.Entrada(acciones, "Nombre de un jugador", UDim2.new(1, 0, 0, 28))

@@ -149,7 +149,10 @@ end)
 prueba("parcelas: el Arquitecto abre el panel y no cobra por mirar", function()
 	local arquitecto = NPC.Arquetipos.Arquitecto
 	exigir(arquitecto.Numero == 33, "el Arquitecto es el 033")
-	exigir(arquitecto.Estado == "Parcial", "está a medias a propósito: falta construir")
+	-- Ya está completo: remate, alquiler al barrio, alquiler entre jugadores,
+	-- permisos, fusión y construcción. Si vuelve a "Parcial", hay que decir
+	-- qué le falta en `Sistema` o en `Parametros.Falta`.
+	exigir(arquitecto.Estado == "Listo", "el Arquitecto ya hace todo lo que el diseño le pide")
 	local abre = false
 	for _, servicio in arquitecto.Servicios or {} do
 		exigir(servicio.Costo == 0, "mirar las parcelas no cuesta oro")
@@ -207,4 +210,56 @@ prueba("parcelas: ganar un remate no puede saltear el cupo de parcelas", functio
 	exigir(P.MaxPorJugador <= 4, "con 30 parcelas en total, un cupo alto las acapara")
 	-- Y una parcela recién ganada viene paga, como la compra directa de antes.
 	exigir(P.DiasAlCompar >= 1, "la parcela ganada tiene que venir con días pagos")
+end)
+
+prueba("parcelas: la oferta de alquiler entre jugadores tiene límites", function()
+	local S = P.Subalquiler
+	exigir(P.OfertaValida(S.MinimoPorDia, 1, "Invitado"), "el mínimo con un día es válido")
+	exigir(P.OfertaValida(S.MaximoPorDia, S.MaxDias, "Socio"), "el máximo también")
+	exigir(not P.OfertaValida(S.MinimoPorDia - 1, 1, "Invitado"), "por debajo del mínimo no")
+	exigir(not P.OfertaValida(S.MaximoPorDia + 1, 1, "Invitado"), "por encima del máximo tampoco")
+	exigir(not P.OfertaValida(100, 0, "Invitado"), "cero días no es una oferta")
+	exigir(not P.OfertaValida(100, S.MaxDias + 1, "Invitado"), "ni más días que el tope")
+	exigir(not P.OfertaValida(100.5, 1, "Invitado"), "el precio por día es entero")
+	exigir(not P.OfertaValida(100, 1, "Visita"), "Visita no se alquila: no podría usar nada")
+	exigir(not P.OfertaValida(100, 1, "Dueno"), "y el dueño no es un nivel que se ofrezca")
+	exigir(not P.OfertaValida("100" :: any, 1, "Invitado"), "ni un texto")
+	-- Los dos niveles que sí se pueden ofrecer existen como permisos reales.
+	for nivel in S.Niveles do
+		exigir(P.PermisoValido(nivel), nivel .. " tendría que ser un permiso de verdad")
+	end
+	exigir(P.PuedeConstruir("Socio"), "Socio construye: es lo que el dueño decide ceder")
+	exigir(not P.PuedeConstruir("Invitado"), "Invitado no construye")
+end)
+
+prueba("parcelas: el alquiler entre jugadores no puede exceder lo pago al barrio", function()
+	local ahora = os.time()
+	local S = P.Subalquiler
+	-- Si el dueño tiene 3 días pagos, no puede alquilar 7: la parcela vencería
+	-- con el inquilino adentro y la perderían los dos.
+	exigir(P.DiasSubalquilables(ahora + 3 * 86400, ahora, 7) == 3, "manda lo que tiene pago")
+	exigir(P.DiasSubalquilables(ahora + 30 * 86400, ahora, 2) == 2, "y si ofrece menos, manda la oferta")
+	exigir(P.DiasSubalquilables(ahora + 30 * 86400, ahora, 99) == S.MaxDias, "nunca más que el tope")
+	exigir(P.DiasSubalquilables(ahora - 86400, ahora, 7) == 0, "con el alquiler vencido, nada")
+	exigir(P.DiasSubalquilables(ahora + 3600, ahora, 7) == 0, "menos de un día tampoco")
+
+	-- Vigencia del alquiler ya tomado.
+	exigir(P.SubalquilerActivo(ahora + 60, ahora), "con tiempo por delante, activo")
+	exigir(not P.SubalquilerActivo(ahora - 1, ahora), "vencido, no")
+	exigir(not P.SubalquilerActivo(nil, ahora), "sin alquiler, no")
+end)
+
+prueba("parcelas: el alquiler entre jugadores le deja algo al dueño y quema el resto", function()
+	exigir(P.CostoSubalquiler(100, 3) == 300, "costo por días")
+	exigir(P.CostoSubalquiler(100, 0) == 0, "cero días no cuesta")
+	local neto = P.NetoSubalquiler(1000)
+	exigir(neto == 1000 - math.floor(1000 * P.Subalquiler.Comision), "neto del dueño: " .. neto)
+	exigir(neto < 1000, "la comisión siempre descuenta: es oro entre jugadores")
+	exigir(P.NetoSubalquiler(1) >= 1, "nunca se queda con todo")
+	exigir(P.NetoSubalquiler(0) == 0, "sin cobro no hay neto")
+	exigir(P.Subalquiler.Comision > 0 and P.Subalquiler.Comision < 1, "la comisión es una fracción")
+	-- Alquilar un día tiene que ser más caro que lo que el dueño le paga al
+	-- barrio, o alquilar sería un negocio para el inquilino y una pérdida para
+	-- el dueño.
+	exigir(P.Subalquiler.MinimoPorDia >= P.AlquilerDiario / 3, "el mínimo por día quedó demasiado bajo")
 end)

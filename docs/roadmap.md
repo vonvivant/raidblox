@@ -70,6 +70,9 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | Una parcela libre se remata, no se compra directo | Con 30 parcelas en todo el juego, la contestada va al que más la valora, no al que hace clic primero |
 | El remate de parcelas mira sus reglas con SubastaConfig | El paso de puja, los montos válidos y la extensión existen una sola vez en el código |
 | Parcelas ganadas estando desconectado en `Ganados_<userId>` | El dueño de verdad es el DataStore; el perfil es la copia que se pone al día al entrar |
+| Alquilar a otro jugador: nunca más días de los que hay pagos al barrio | La parcela podría vencer con el inquilino adentro y la perderían los dos |
+| Comisión del 10% en el alquiler entre jugadores | Es oro entre jugadores: conviene que el circuito pierda algo, como el impuesto de subastas |
+| Con inquilino adentro no se abandona ni se fusiona | Le cobraste por unos días: lo pactado vale hasta que se le termine |
 | Dueños de parcela en un DataStore global | Una parcela es de un jugador en todos los servidores a la vez |
 | Cobrar y después escribir, con devolución | El orden inverso dejaría la parcela trabada para todos si falla |
 | Arranque del servidor tolerante a fallas | Un sistema que explota en Init() no se lleva puestos los que vienen después |
@@ -84,7 +87,7 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 
 - El buzón de ítems reintenta recién al volver a entrar si el inventario estaba lleno.
 - **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`) y las reglas puras
-  (`python3 tests/run.py`, 109 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+  (`python3 tests/run.py`, 112 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
 - Falta arte y faltan ids: texturas de decals, pares ColorMap+NormalMap de las marcas, accesorios de peinado del
   barbero, modelos `.glb` de armas y armaduras, y los Developer Products de las tres skins premium.
 - La reparación de campo y las pujas gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto
@@ -105,7 +108,7 @@ Chatarrero, minimapa con marco y mapa del mundo, una pasada de buenas prácticas
 de misión que se expanden y se minimizan ([misiones](misiones.md)).
 
 **En curso: los 39 NPC.** Avance y orden de trabajo en la [matriz](npcs-matriz.md), que se regenera desde la
-config con `python3 tests/matriz.py`. Hoy: **33 implementados sin verificar, 3 en desarrollo, 3 pendientes**.
+config con `python3 tests/matriz.py`. Hoy: **34 implementados sin verificar, 2 en desarrollo, 3 pendientes**.
 Están hechos los grupos A ([consumibles](consumibles.md)), B ([forja](forja.md), con durabilidad del equipo),
 C (economía), D ([exploración](exploracion.md)), E ([progresión social](progresion-social.md)),
 F ([cosméticos](cosmeticos.md)), G ([parcelas](parcelas.md), cocina, pesca y [minijuegos](juegos.md)) y la parte
@@ -130,12 +133,14 @@ de H que no necesita castillos ([arenas](arenas.md)).
   de vista previa, deshacer que se encarece y skins premium por Robux.
 - [Forja](forja.md): sacar gemas, reparación de campo con tarifa de emergencia y vista previa de la reforja.
 - Pujas en la Casa de Subastas ([economía](economia.md)) y **remates de parcelas** con las mismas reglas.
+- Alquilar tu parcela a otro jugador, con lo que el **NPC-033 quedó Listo**.
 - Arreglo de la recolección: un material de terreno asignado a una Part tiraba error dentro de `Init()` y dejaba
   todos los nodos sin recolectar. Desde entonces el arranque es tolerante a fallas e imprime un informe.
 
 **En cola:**
 
-1. **Alquilar tu parcela a otro jugador**: lo único que le falta al NPC-033 para dejar de ser Parcial.
+1. **Contratos de PvP y semanales** del Tablón de Anuncios (#026), el último "En desarrollo" que no depende de
+   ninguna decisión.
 2. **Mapas de prueba** de la Ciudad y el Bosque (los arma el usuario).
 3. **Rebuild de las profesiones**: falta que el usuario diga qué quiere cambiar.
 

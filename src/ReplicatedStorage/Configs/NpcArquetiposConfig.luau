@@ -916,8 +916,7 @@ local Arquetipos: { [string]: Arquetipo } = {
 		Descripcion = "Remata, alquila y registra las parcelas del barrio.",
 		Interfaces = { "IVendor", "IServiceProvider" },
 		Facciones = TODAS,
-		Estado = "Parcial",
-		Sistema = "ParcelaManager y ConstruccionManager; falta alquilar entre jugadores",
+		Estado = "Listo",
 		Vende = {
 			{ ItemId = "SemillaHierba", Precio = 8 },
 			{ ItemId = "SemillaCocina", Precio = 12 },
@@ -929,7 +928,7 @@ local Arquetipos: { [string]: Arquetipo } = {
 			{
 				Id = "ParcelasAbrir",
 				Nombre = "Ver las parcelas",
-				Descripcion = "Pujar en un remate, pagar el alquiler, dar permisos y fusionar.",
+				Descripcion = "Pujar en un remate, pagar el alquiler, alquilarla a otro, dar permisos y fusionar.",
 				Costo = 0,
 				Accion = "ParcelasAbrir",
 			},
@@ -946,7 +945,8 @@ local Arquetipos: { [string]: Arquetipo } = {
 			Alquiler = "150 de oro por día; 7 días vienen con la parcela ganada",
 			Construccion = "10 piezas, hasta 40 por parcela; huerta con 4 cultivos",
 			Remate = "la parcela libre se remata: la primera puja es el precio del barrio (SubastaConfig)",
-			Falta = { "Alquilar entre jugadores" },
+			Subalquiler = "el dueño la alquila a otro jugador por días, con comisión del 10% que se quema",
+			Futuro = { "Barrios nuevos cuando haya mapas reales" },
 		},
 	},
 	Chef = {

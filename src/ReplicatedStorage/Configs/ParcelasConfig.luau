@@ -1,6 +1,6 @@
 --!strict
--- Parcelas: terrenos que el jugador gana en un remate, alquila, comparte y
--- fusiona.
+-- Parcelas: terrenos que el jugador gana en un remate, mantiene, le alquila a
+-- otro jugador, comparte y fusiona.
 -- Es el pedido de "parcelas" del usuario y el NPC-033 (Arquitecto de Viviendas).
 --
 -- Acá viven solo las reglas puras: dónde está cada parcela, cuánto cuesta, cómo
@@ -89,6 +89,19 @@ Config.Distancia = 20 -- para hablar con el Arquitecto o usar el cofre
 Config.Remate = {
 	Horas = 6, -- lo que dura un remate en un servidor publicado
 	MinutosEnStudio = 10, -- en Studio, para poder verlo cerrar
+}
+
+-- Subalquiler: el dueño ofrece su parcela a otro jugador por unos días. Es
+-- oro entre jugadores, así que se queda una comisión que se quema (como el
+-- impuesto de las subastas) y los bonos de VIP o booster no la tocan.
+Config.Subalquiler = {
+	MinimoPorDia = 50,
+	MaximoPorDia = 2000,
+	MaxDias = 14,
+	Comision = 0.1, -- se la queda el barrio
+	-- Niveles que el dueño puede ofrecerle al inquilino. "Socio" incluye
+	-- construir y abrir el cofre de bóveda: es decisión del dueño.
+	Niveles = { Invitado = true, Socio = true } :: { [string]: boolean },
 }
 
 -- Cuánto dura un remate que se abre ahora.
@@ -232,6 +245,54 @@ end
 -- ¿Ese nivel alcanza para construir y abrir el cofre?
 function Config.PuedeConstruir(nivel: string?): boolean
 	return nivel == "Socio"
+end
+
+------------------------------------------------------------------------
+-- Subalquiler (reglas puras)
+------------------------------------------------------------------------
+
+-- ¿La oferta que publica el dueño tiene sentido?
+function Config.OfertaValida(porDia: unknown, maxDias: unknown, nivel: unknown): boolean
+	local S = Config.Subalquiler
+	if typeof(porDia) ~= "number" or porDia ~= math.floor(porDia) then
+		return false
+	end
+	if typeof(maxDias) ~= "number" or maxDias ~= math.floor(maxDias) then
+		return false
+	end
+	if typeof(nivel) ~= "string" or not S.Niveles[nivel] then
+		return false
+	end
+	if porDia < S.MinimoPorDia or porDia > S.MaximoPorDia then
+		return false
+	end
+	return maxDias >= 1 and maxDias <= S.MaxDias
+end
+
+-- Lo que paga el inquilino por esos días.
+function Config.CostoSubalquiler(porDia: number, dias: number): number
+	return math.max(0, math.floor(porDia)) * math.max(0, math.floor(dias))
+end
+
+-- Lo que le queda al dueño después de la comisión del barrio.
+function Config.NetoSubalquiler(bruto: number): number
+	if bruto <= 0 then
+		return 0
+	end
+	return math.max(1, bruto - math.floor(bruto * Config.Subalquiler.Comision))
+end
+
+-- Cuántos días se pueden alquilar de verdad: nunca más de lo que el dueño
+-- tiene pago al barrio. Si no, la parcela podría vencer con el inquilino
+-- adentro y perderla los dos.
+function Config.DiasSubalquilables(hasta: number, ahora: number, maxDias: number): number
+	local pagos = math.floor((hasta - ahora) / 86400)
+	return math.max(0, math.min(math.floor(maxDias), pagos, Config.Subalquiler.MaxDias))
+end
+
+-- ¿El alquiler a otro jugador sigue vigente?
+function Config.SubalquilerActivo(hasta: number?, ahora: number): boolean
+	return typeof(hasta) == "number" and hasta > ahora
 end
 
 function Config.NombreValido(nombre: string): boolean

@@ -1,5 +1,6 @@
 --!strict
--- ParcelaManager: remates, dueños, alquiler, permisos y fusión de las parcelas.
+-- ParcelaManager: remates, dueños, alquiler (al barrio y entre jugadores),
+-- permisos y fusión de las parcelas.
 --
 -- Una parcela libre **no se compra directo: se remata**. Con 30 parcelas para
 -- todo el juego, la que dos jugadores quieren tiene que ir al que más la
@@ -29,6 +30,11 @@
 -- parcelas con el oro de una. La puja superada se anota en el registro de la
 -- parcela (no en memoria) y se devuelve por el buzón con un id fijo por puja,
 -- así la reintenta cualquier servidor que la toque y nunca paga dos veces.
+--
+-- El dueño puede alquilarle la parcela a otro jugador por días. Eso es oro
+-- entre jugadores, así que se queda una comisión que se quema, y nunca se
+-- alquila por más días de los que el dueño tiene pagos al barrio: la parcela
+-- podría vencer con el inquilino adentro y la perderían los dos.
 
 local CollectionService = game:GetService("CollectionService")
 local DataStoreService = game:GetService("DataStoreService")
@@ -82,6 +88,21 @@ export type Remate = {
 	Reembolsos: { Reembolso }?,
 }
 
+-- Oferta de subalquiler que publica el dueño, y el alquiler en curso.
+export type Oferta = {
+	PorDia: number,
+	MaxDias: number,
+	Nivel: Permiso,
+}
+
+export type Alquilado = {
+	Inquilino: number,
+	InquilinoNombre: string,
+	Hasta: number, -- os.time()
+	Nivel: Permiso,
+	PorDia: number,
+}
+
 export type Registro = {
 	Id: string,
 	Dueno: number,
@@ -97,6 +118,8 @@ export type Registro = {
 	Mascotas: { string }?,
 	Bando: string?, -- bando del dueño, para el estandarte
 	Remate: Remate?, -- si está libre y alguien pujó
+	Oferta: Oferta?, -- el dueño la ofrece en alquiler
+	Alquilado: Alquilado?, -- alguien la está alquilando
 }
 
 local ParcelaManager = {}
@@ -110,6 +133,8 @@ end
 -- Lo que acepta el remote (Guard.OneOf pide un mapa, no una lista).
 local ACCIONES = {
 	Pujar = true,
+	Ofertar = true,
+	Tomar = true,
 	Alquiler = true,
 	Permiso = true,
 	Renombrar = true,
@@ -195,6 +220,29 @@ local function comoSubasta(remate: Remate): SubastaConfig.Publicacion
 	}
 end
 
+-- Qué nivel tiene alguien sobre una parcela ya leída: dueño, inquilino con el
+-- nivel que le dio el dueño, permiso suelto, o nada. Un solo lugar lo decide,
+-- así `Nivel` y `resumen` no pueden contestar distinto.
+local function nivelDe(registro: Registro?, userId: number, ahora: number): string?
+	if not registro or CFG.Libre(registro.Hasta, ahora) then
+		return nil
+	end
+	if registro.Dueno == userId then
+		return "Dueno"
+	end
+	-- Con el alquiler al barrio vencido, nada de lo que dio el dueño vale.
+	if CFG.Vencida(registro.Hasta, ahora) then
+		return nil
+	end
+	-- El inquilino tiene el nivel que le dio el dueño mientras pagó, y pisa
+	-- cualquier permiso suelto que tuviera antes.
+	local alquilado = registro.Alquilado
+	if alquilado and alquilado.Inquilino == userId and CFG.SubalquilerActivo(alquilado.Hasta, ahora) then
+		return alquilado.Nivel
+	end
+	return registro.Permisos[tostring(userId)]
+end
+
 local function resumen(id: string, registro: Registro?, player: Player?): { [string]: any }
 	local barrio, numero = CFG.Partir(id)
 	local ahora = os.time()
@@ -229,9 +277,19 @@ local function resumen(id: string, registro: Registro?, player: Player?): { [str
 	datos.Nombre = registro.Nombre
 	datos.Hasta = registro.Hasta
 	datos.Fusion = registro.Fusion
+	local alquilado = registro.Alquilado
+	if alquilado and CFG.SubalquilerActivo(alquilado.Hasta, ahora) then
+		datos.Alquilada = { Inquilino = alquilado.InquilinoNombre, Hasta = alquilado.Hasta, Nivel = alquilado.Nivel }
+	elseif registro.Oferta then
+		datos.Oferta = registro.Oferta
+		datos.DiasOfrecibles = CFG.DiasSubalquilables(registro.Hasta, ahora, registro.Oferta.MaxDias)
+	end
 	if player then
 		datos.EsMia = registro.Dueno == player.UserId
-		datos.MiPermiso = registro.Permisos[tostring(player.UserId)]
+		datos.MiPermiso = nivelDe(registro, player.UserId, ahora)
+		datos.SoyInquilino = alquilado ~= nil
+			and alquilado.Inquilino == player.UserId
+			and CFG.SubalquilerActivo(alquilado.Hasta, ahora)
 		if datos.EsMia then
 			datos.Permisos = registro.Permisos
 			datos.DiasQuePuedePagar = CFG.DiasQuePuedePagar(registro.Hasta, ahora)
@@ -249,9 +307,15 @@ function ParcelaManager.Nivel(player: Player, id: string): string?
 	if registro.Dueno == player.UserId then
 		return "Dueno"
 	end
-	-- Con el alquiler vencido, los permisos de los demás no valen.
+	-- Con el alquiler al barrio vencido, nada de lo que dio el dueño vale.
 	if CFG.Vencida(registro.Hasta, os.time()) then
 		return nil
+	end
+	-- El inquilino tiene el nivel que le dio el dueño mientras pagó, y pisa
+	-- cualquier permiso suelto que tuviera antes.
+	local alquilado = registro.Alquilado
+	if alquilado and alquilado.Inquilino == player.UserId and CFG.SubalquilerActivo(alquilado.Hasta, os.time()) then
+		return alquilado.Nivel
 	end
 	return registro.Permisos[tostring(player.UserId)]
 end
@@ -673,6 +737,14 @@ local function fusionar(player: Player, idA: string, idB: string): Types.Respues
 		avisar(player, "Las dos parcelas tienen que ser tuyas.")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
+	-- Con un inquilino adentro no se fusiona: cambiaría lo que alquiló.
+	for _, registro in { a, b } do
+		local inquilino = registro.Alquilado
+		if inquilino and CFG.SubalquilerActivo(inquilino.Hasta, ahora) then
+			avisar(player, "No se puede fusionar una parcela alquilada.")
+			return NetworkBridge.Fail("NOT_ALLOWED")
+		end
+	end
 	if CFG.Vencida(a.Hasta, ahora) or CFG.Vencida(b.Hasta, ahora) then
 		avisar(player, "Primero poné al día el alquiler de las dos.")
 		return NetworkBridge.Fail("NOT_ALLOWED")
@@ -725,9 +797,148 @@ local function fusionar(player: Player, idA: string, idB: string): Types.Respues
 	return NetworkBridge.Ok({ Fusion = { idA, idB } })
 end
 
+-- El dueño publica (o retira) la oferta de alquiler de su parcela. `oferta`
+-- nil la retira. No se puede cambiar mientras hay un inquilino adentro: lo que
+-- pactaron vale hasta que se le termine.
+local function ofertar(player: Player, id: string, oferta: Oferta?): Types.Respuesta
+	local ahora = os.time()
+	local gano, escrito = escribir(id, function(actual: Registro?): Registro?
+		if not actual or actual.Dueno ~= player.UserId then
+			return nil
+		end
+		if CFG.Vencida(actual.Hasta, os.time()) then
+			return nil -- primero ponete al día con el barrio
+		end
+		local inquilino = actual.Alquilado
+		if inquilino and CFG.SubalquilerActivo(inquilino.Hasta, os.time()) then
+			return nil
+		end
+		actual.Oferta = oferta
+		actual.Alquilado = nil
+		return actual
+	end)
+	if not gano then
+		avisar(player, "No se puede cambiar la oferta ahora (¿alquiler vencido, o hay inquilino?).")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	if oferta then
+		local dias = CFG.DiasSubalquilables((escrito :: Registro).Hasta, ahora, oferta.MaxDias)
+		avisar(
+			player,
+			`La ofreciste a {oferta.PorDia} de oro por día, hasta {dias} día(s), como {oferta.Nivel}.`,
+			"Exito"
+		)
+	else
+		avisar(player, "Retiraste la oferta de alquiler.", "Info")
+	end
+	ParcelaManager.RefrescarCarteles()
+	return NetworkBridge.Ok({ Parcela = resumen(id, escrito, player) })
+end
+
+-- Otro jugador toma la parcela en alquiler por unos días. El oro va al dueño
+-- menos la comisión del barrio, que se quema: es oro entre jugadores y conviene
+-- que el circuito pierda algo, como el impuesto de las subastas.
+local function tomar(player: Player, id: string, dias: number): Types.Respuesta
+	local registro = leer(id, 0)
+	local ahora = os.time()
+	if not registro or CFG.Libre(registro.Hasta, ahora) or CFG.Vencida(registro.Hasta, ahora) then
+		avisar(player, "Esa parcela no está en alquiler.")
+		return NetworkBridge.Fail("NOT_FOUND")
+	end
+	if registro.Dueno == player.UserId then
+		avisar(player, "Es tu propia parcela.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	local oferta = registro.Oferta
+	if not oferta then
+		avisar(player, "El dueño no la está ofreciendo.")
+		return NetworkBridge.Fail("NOT_FOUND")
+	end
+	local inquilino = registro.Alquilado
+	if inquilino and CFG.SubalquilerActivo(inquilino.Hasta, ahora) then
+		avisar(player, "Ya la está alquilando alguien.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	-- Nunca más días de los que el dueño tiene pagos al barrio: si no, la
+	-- parcela podría vencer con el inquilino adentro y la pierden los dos.
+	local tope = CFG.DiasSubalquilables(registro.Hasta, ahora, oferta.MaxDias)
+	if tope <= 0 then
+		avisar(player, "Al dueño no le quedan días pagos para alquilar.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	if dias < 1 or dias > tope then
+		avisar(player, `Podés alquilarla entre 1 y {tope} día(s).`)
+		return NetworkBridge.Fail("INVALID_ARGS")
+	end
+	local costo = CFG.CostoSubalquiler(oferta.PorDia, dias)
+	local duenoId = registro.Dueno
+
+	-- Se cobra y después se escribe; si no entra, se devuelve.
+	if not DataManager.SpendGold(player, costo) then
+		avisar(player, `Alquilarla {dias} día(s) cuesta {costo} de oro.`)
+		return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
+	end
+	local gano, escrito = escribir(id, function(actual: Registro?): Registro?
+		if not actual or actual.Dueno ~= duenoId or CFG.Vencida(actual.Hasta, os.time()) then
+			return nil
+		end
+		local vigente = actual.Alquilado
+		if vigente and CFG.SubalquilerActivo(vigente.Hasta, os.time()) then
+			return nil -- otro la tomó primero
+		end
+		local actualOferta = actual.Oferta
+		-- La oferta tiene que seguir siendo la misma que vio el inquilino.
+		if
+			not actualOferta
+			or actualOferta.PorDia ~= oferta.PorDia
+			or actualOferta.Nivel ~= oferta.Nivel
+			or CFG.DiasSubalquilables(actual.Hasta, os.time(), actualOferta.MaxDias) < dias
+		then
+			return nil
+		end
+		actual.Alquilado = {
+			Inquilino = player.UserId,
+			InquilinoNombre = player.DisplayName,
+			Hasta = os.time() + dias * 86400,
+			Nivel = actualOferta.Nivel,
+			PorDia = actualOferta.PorDia,
+		}
+		-- La oferta se retira: una parcela, un inquilino.
+		actual.Oferta = nil
+		return actual
+	end)
+	if not gano then
+		DataManager.AddGold(player, costo)
+		avisar(player, "La oferta cambió o alguien la tomó primero. No se te cobró nada.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	-- Al dueño le llega el neto: directo si está acá, por buzón si no (con id
+	-- fijo, así un reintento no paga dos veces).
+	local neto = CFG.NetoSubalquiler(costo)
+	local dueno = Players:GetPlayerByUserId(duenoId)
+	local pagado = false
+	if dueno and DataManager.PerfilActivo(dueno) then
+		pagado = DataManager.AddGold(dueno, neto)
+		if pagado then
+			avisar(dueno, `{player.DisplayName} te alquiló {id} por {dias} día(s): +{neto} de oro.`, "Oro")
+		end
+	end
+	if not pagado then
+		Buzon.EnviarOro(duenoId, neto, `Alquiler de {id}`, `parcela:{id}:alquiler:{os.time()}:{player.UserId}`)
+	end
+	avisar(player, `Alquilaste {id} por {dias} día(s) como {oferta.Nivel}. Costó {costo} de oro.`, "Exito")
+	ParcelaManager.RefrescarCarteles()
+	return NetworkBridge.Ok({ Parcela = resumen(id, escrito, player) })
+end
+
 local function abandonar(player: Player, id: string): Types.Respuesta
 	local gano = escribir(id, function(actual: Registro?): Registro?
 		if not actual or actual.Dueno ~= player.UserId then
+			return nil
+		end
+		-- Con inquilino adentro no se suelta: le cobraste por unos días.
+		local inquilino = actual.Alquilado
+		if inquilino and CFG.SubalquilerActivo(inquilino.Hasta, os.time()) then
 			return nil
 		end
 		-- Soltar también las fusiones que la tenían de compañera.
@@ -781,6 +992,14 @@ local function textoCartel(id: string): string
 	local nombre = registro.Nombre or `Casa de {registro.DuenoNombre}`
 	if CFG.Vencida(registro.Hasta, os.time()) then
 		return `{titulo}\n{nombre}\nALQUILER VENCIDO`
+	end
+	local inquilino = registro.Alquilado
+	if inquilino and CFG.SubalquilerActivo(inquilino.Hasta, os.time()) then
+		local dias = math.max(1, math.ceil((inquilino.Hasta - os.time()) / 86400))
+		return `{titulo}\n{nombre}\nalquilada por {inquilino.InquilinoNombre} ({dias} día/s)`
+	end
+	if registro.Oferta then
+		return `{titulo}\n{nombre}\nSE ALQUILA · {registro.Oferta.PorDia} de oro por día`
 	end
 	return `{titulo}\n{nombre}\nde {registro.DuenoNombre}`
 end
@@ -991,6 +1210,29 @@ function ParcelaManager.Init()
 						return NetworkBridge.Fail("INVALID_ARGS")
 					end
 					return renombrar(player, parcelaId, nombre)
+				elseif nombreAccion == "Ofertar" then
+					-- extra = nil para retirar, o { PorDia, MaxDias, Nivel }
+					if extra == nil then
+						return ofertar(player, parcelaId, nil)
+					end
+					if typeof(extra) ~= "table" then
+						return NetworkBridge.Fail("INVALID_ARGS")
+					end
+					local tabla: { [string]: unknown } = extra :: any
+					if not CFG.OfertaValida(tabla.PorDia, tabla.MaxDias, tabla.Nivel) then
+						return NetworkBridge.Fail("INVALID_ARGS")
+					end
+					return ofertar(player, parcelaId, {
+						PorDia = tabla.PorDia :: number,
+						MaxDias = tabla.MaxDias :: number,
+						Nivel = tabla.Nivel :: Permiso,
+					})
+				elseif nombreAccion == "Tomar" then
+					local dias = NetworkBridge.Guard.Integer(extra, 1, CFG.Subalquiler.MaxDias)
+					if not dias then
+						return NetworkBridge.Fail("INVALID_ARGS")
+					end
+					return tomar(player, parcelaId, dias)
 				elseif nombreAccion == "Fusionar" then
 					local otra = NetworkBridge.Guard.String(extra, 48)
 					if not otra or not CFG.Valido(otra) then

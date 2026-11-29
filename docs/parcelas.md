@@ -75,6 +75,28 @@ subastas.
   diste a otros no valen. Pasada la gracia, la parcela **vuelve al mercado** y cualquiera puede abrir un remate.
 - **Abandonar:** la suelta en el momento, sin devolución.
 
+## Alquilar tu parcela a otro jugador
+
+El dueño puede **ofrecer su parcela en alquiler** y otro jugador tomarla por unos días. Es distinto del alquiler
+que se le paga al barrio: acá el oro va de un jugador a otro.
+
+- **La oferta** la publica el dueño: oro por día (entre 50 y 2.000), cuántos días como máximo (hasta 14) y con
+  qué nivel entra el inquilino: **Invitado** (usa lo que esté puesto) o **Socio** (además construye y abre el
+  cofre de bóveda). Que Socio pueda construir en tu parcela es la decisión que estás tomando al ofrecerlo.
+- **Nunca por más días de los que el dueño tiene pagos al barrio.** Si no, la parcela podría vencer con el
+  inquilino adentro y la perderían los dos. Ese tope lo calcula `DiasSubalquilables` y se vuelve a comprobar
+  dentro del `UpdateAsync`, por si el dueño perdió días en el medio.
+- **Una parcela, un inquilino.** Al tomarla, la oferta se retira. Mientras hay inquilino el dueño no puede
+  cambiar la oferta, **abandonar** ni **fusionar**: le cobró por unos días y eso vale hasta que se le termine.
+- **Comisión del 10% que se quema.** Es oro entre jugadores, así que el circuito pierde algo, igual que con el
+  impuesto de las subastas. Los bonos de VIP o booster no la tocan: nunca multiplican oro entre jugadores.
+- **El permiso del inquilino pisa** cualquier permiso suelto que tuviera de antes, y se cae solo al vencer: no
+  hay nada que revocar. Si el dueño deja vencer el alquiler al barrio, el inquilino también pierde el acceso —
+  por eso el tope de días.
+- **Al dueño le llega el neto** en el momento si está conectado, y por el **buzón** si no, con un id fijo para
+  que un reintento no pague dos veces.
+- El cartel de la parcela dice "SE ALQUILA" con el precio, o quién la está alquilando y cuántos días le quedan.
+
 ## Permisos
 
 El dueño puede dar hasta 12 permisos, por nombre de alguien que esté en el servidor:
@@ -159,10 +181,12 @@ Se muestran hasta cinco, que es todo lo que hay hoy en `MascotasConfig`.
 
 ## Lo que falta
 
-- **Alquilar tu parcela a otro jugador** (hoy el alquiler es el que se le paga al barrio, no entre jugadores).
-  Es lo único que le falta al NPC-033 para dejar de figurar como **Parcial**.
+El NPC-033 ya figura como **Listo** en la [matriz](npcs-matriz.md): hace todo lo que el diseño le pide. Lo que
+queda es contenido, no sistema: **barrios nuevos** cuando existan los mapas reales.
 
 Nada de esto se probó en Studio: las pruebas de `python3 tests/run.py` cubren la grilla, la vecindad, la fusión,
 los plazos del alquiler, los permisos, el encaje y la superposición de piezas, los tiempos de la huerta, que las
-mascotas no se escapen del patio y que el remate use las mismas reglas que las subastas (incluido que el paso de
-puja nunca supere el precio del barrio) — no el DataStore andando.
+mascotas no se escapen del patio, que el remate use las mismas reglas que las subastas (incluido que el paso de
+puja nunca supere el precio del barrio) y los límites del alquiler entre jugadores (que no se pueda alquilar más
+días de los que hay pagos, que la comisión siempre descuente y que Visita no se pueda ofrecer) — no el DataStore
+andando.

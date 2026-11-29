@@ -34,6 +34,8 @@ lo otro: lo que ya existe y tiene filo.
 - **Los remates de parcela se cierran cuando alguien los toca** (el panel, el refresco de carteles cada 45 s, u
   otra puja), igual que los vencimientos de subasta. Un remate puede quedar vencido y abierto en el DataStore un
   rato; nadie puede ganarlo en ese estado, porque la condición se revisa dentro del `UpdateAsync`.
+- **El alquiler entre jugadores se cae solo al vencer**, no hay aviso previo ni renovación automática: el
+  inquilino se entera cuando pierde el acceso. Un aviso un día antes sería mejor, y el lugar natural es el buzón.
 - **El enfriamiento de la reparación de campo vive en memoria** (`os.clock` por jugador), así que cambiar de
   servidor lo reinicia. Para que sea global habría que guardarlo en el perfil; se dejó así porque el costo (el
   triple) ya es el freno real.
@@ -70,7 +72,7 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 109 pruebas de reglas puras, fuera de Roblox
+python3 tests/run.py       # 112 pruebas de reglas puras, fuera de Roblox
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 
