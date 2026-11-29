@@ -21,6 +21,7 @@ local ZoneConfig = require(ReplicatedStorage.Configs.ZoneConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
 local Types = require(ReplicatedStorage.Shared.Types)
+local AntiCheat = require(script.Parent.AntiCheat)
 local DataManager = require(script.Parent.DataManager)
 local NpcManager = require(script.Parent.NpcManager)
 local ZoneManager = require(script.Parent.ZoneManager)
@@ -193,7 +194,15 @@ local function viajar(player: Player, destinoId: string): Types.Respuesta
 	end
 	-- Un paso al costado de la piedra, mirando hacia ella.
 	local lugar = parte.Position + Vector3.new(0, 3, 4)
-	raiz.CFrame = CFrame.lookAt(lugar, Vector3.new(parte.Position.X, lugar.Y, parte.Position.Z))
+	local destinoCFrame = CFrame.lookAt(lugar, Vector3.new(parte.Position.X, lugar.Y, parte.Position.Z))
+	-- Por `AntiCheat.Mover`, que pide la gracia en el mismo paso. Moviendo el
+	-- personaje a mano, el chequeo de velocidad leía el viaje como un salto
+	-- imposible: **devolvía al jugador a la piedra de la que había salido** y le
+	-- anotaba una infracción por cada viaje.
+	if not AntiCheat.Mover(player, destinoCFrame) then
+		DataManager.AddGold(player, costo)
+		return NetworkBridge.Fail("INTERNAL_ERROR")
+	end
 	avisar(player, `Viajaste a {destino.Nombre} por {costo} de oro.`, "Oro")
 	return NetworkBridge.Ok({ Costo = costo })
 end

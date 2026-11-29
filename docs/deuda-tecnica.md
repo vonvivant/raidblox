@@ -101,6 +101,14 @@ lo otro: lo que ya existe y tiene filo.
 
 Cosas que ya rompieron algo una vez y conviene no repetir.
 
+- **Mover un personaje sin avisarle al anti-cheat lo devuelve al punto de partida.** El chequeo de velocidad lee el
+  salto como imposible, lo manda a su última posición válida y además le anota una infracción (tres seguidas fuerzan
+  un respawn). Se reportó como "usás una piedra, te hace viajar pero volvés a la piedra donde warpeaste", y al
+  buscarlo aparecieron cuatro sistemas con el mismo olvido: las piedras, **dos de los tres pergaminos**, el empujón
+  del recinto de un castillo (que devolvía al intruso **adentro**) y el "Ir" de depuración. La forma correcta es
+  `AntiCheat.Mover(player, cframe)`, que pide la gracia en el mismo paso; `python3 tests/movimientos.py` falla si
+  algún archivo mueve un personaje sin nombrar al anti-cheat.
+
 - **`AntiCheat.SetVelocidadPermitida` tiene un solo cupo.** Montura, adrenalina y buffs escriben en el mismo lugar,
   así que quien quiera **devolver** el permiso tiene que mirar primero si el que está puesto sigue siendo el suyo
   (`AntiCheat.VelocidadPermitida`). Apagar la adrenalina sin mirar le saca el permiso a la montura y el anti-cheat

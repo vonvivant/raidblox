@@ -60,6 +60,11 @@ Ninguno anda **en combate, en la Guerra, en una arena ni en una mazmorra**. Los 
 rezo: hay que quedarse quieto, y si te pegan o te movés más de 6 studs se corta y **el pergamino no se gasta**.
 Al terminar el rezo se vuelve a revisar todo, porque en esos segundos pudo empezar una pelea.
 
+Los dos que te mueven dentro de la misma zona van por **`AntiCheat.Mover`**. Movían el personaje a mano, y el
+chequeo de velocidad leía el salto como imposible: te **devolvía al punto de partida** y te anotaba una infracción.
+A Reunión le pasaba siempre, porque es el salto más largo del juego dentro de una zona. Era el mismo bug que las
+piedras teleport, encontrado al arreglarlas.
+
 El de Fortaleza es su propia categoría de buff, así que no pisa al elixir ni al tónico, y lo reparte el servidor
 a cada miembro del grupo que esté a menos de 60 studs. El buff no existe como ítem (está marcado `SinItem`).
 

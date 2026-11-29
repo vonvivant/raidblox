@@ -23,6 +23,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local AntiCheat = require(script.Parent.AntiCheat)
 local DataManager = require(script.Parent.DataManager)
 
 local DebugStudio = {}
@@ -88,8 +89,9 @@ local function ir(player: Player, a: unknown, b: unknown, c: unknown): boolean
 		warn('[Debug] Usá Invoke("Ir", "nombre") o Invoke("Ir", x, y, z)')
 		return false
 	end
-	raiz.CFrame = CFrame.new((destino :: Vector3) + Vector3.new(0, 3, 0))
-	return true
+	-- Por `AntiCheat.Mover`: también en Studio el anti-cheat está mirando, y un
+	-- "Ir" sin gracia devolvía al probador al punto de partida.
+	return AntiCheat.Mover(player, CFrame.new((destino :: Vector3) + Vector3.new(0, 3, 0)))
 end
 
 local function ejecutar(primero: unknown, ...: any): any

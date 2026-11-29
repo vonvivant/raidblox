@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CFG = require(ReplicatedStorage.Configs.PergaminosConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
+local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local BandoManager = require(script.Parent.Parent.BandoManager)
 local CombatManager = require(script.Parent.Parent.Combate.CombatManager)
 local BuffManager = require(script.Parent.Parent.Combate.BuffManager)
@@ -129,11 +130,13 @@ local function regreso(player: Player): (boolean, string?)
 	if ZoneManager.ZonaActual() == casa then
 		-- Ya está en casa: lo deja en el punto de llegada de la zona.
 		if not ZoneManager.UbicarEnLlegada(player, casa) then
-			local raiz = raizDe(player)
 			local spawn = workspace:FindFirstChild("SpawnLocation")
-			if raiz and spawn and spawn:IsA("BasePart") then
-				raiz.CFrame = spawn.CFrame + Vector3.new(0, 5, 0)
-			else
+			-- Por `AntiCheat.Mover`: sin la gracia, el chequeo de velocidad lee
+			-- el salto como imposible y devuelve al jugador al punto de partida.
+			local movido = spawn ~= nil
+				and spawn:IsA("BasePart")
+				and AntiCheat.Mover(player, spawn.CFrame + Vector3.new(0, 5, 0))
+			if not movido then
 				return false, "No encontré a dónde llevarte."
 			end
 		end
@@ -203,7 +206,12 @@ local function reunion(player: Player): (boolean, string?)
 	end
 	local angulo = math.random() * math.pi * 2
 	local corrimiento = Vector3.new(math.cos(angulo), 0, math.sin(angulo)) * CFG.DistanciaReunion
-	personaje:PivotTo(CFrame.new(destino.Position + corrimiento + Vector3.new(0, 3, 0)))
+	-- Reunirse con el líder es el salto más largo del juego dentro de una zona,
+	-- así que era el caso más seguro de rebote: sin la gracia el anti-cheat
+	-- devolvía al jugador a donde estaba y le anotaba una infracción.
+	if not AntiCheat.Mover(player, CFrame.new(destino.Position + corrimiento + Vector3.new(0, 3, 0))) then
+		return false, "No podés usarlo ahora."
+	end
 	avisar(player, `Te reuniste con {lider.DisplayName}.`, "Exito")
 	avisar(lider, `{player.DisplayName} se reunió con vos.`, "Info")
 	return true

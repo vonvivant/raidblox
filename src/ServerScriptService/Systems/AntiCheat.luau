@@ -107,6 +107,36 @@ function AntiCheat.Gracia(player: Player, segundos: number)
 	estado.tiempoEnAire = 0
 end
 
+-- Mueve a un jugador y avisa en el mismo paso. **Es la única forma correcta de
+-- teletransportar a alguien dentro de la misma zona**: mover el personaje a mano
+-- sin pedir gracia hace que el chequeo de velocidad lo lea como un salto
+-- imposible, lo **devuelva al punto de partida** y además le anote una
+-- infracción. Pasó con las piedras y con dos de los tres pergaminos: el jugador
+-- viajaba y aparecía de nuevo donde había salido.
+function AntiCheat.Mover(player: Player, destino: CFrame, segundos: number?): boolean
+	local personaje = player.Character
+	if not personaje then
+		return false
+	end
+	-- `PivotTo` sin PrimaryPart usa el centro de la caja envolvente y deja al
+	-- personaje descolocado, así que se prefiere la raíz.
+	local raiz = personaje.PrimaryPart or personaje:FindFirstChild("HumanoidRootPart")
+	if not raiz or not raiz:IsA("BasePart") then
+		return false
+	end
+	-- La gracia va **antes** de mover: si fuera después, el chequeo podría
+	-- correr en el medio y devolver al jugador al punto de partida.
+	AntiCheat.Gracia(player, segundos or 2)
+	raiz.AssemblyLinearVelocity = Vector3.zero
+	if personaje.PrimaryPart then
+		-- El pivote es la PrimaryPart, así que queda justo en `destino`.
+		personaje:PivotTo(destino)
+	else
+		raiz.CFrame = destino
+	end
+	return true
+end
+
 -- Fija una velocidad máxima permitida mayor a la del Humanoid (montura +15%,
 -- buffs). nil vuelve al valor normal.
 function AntiCheat.SetVelocidadPermitida(player: Player, velocidad: number?)

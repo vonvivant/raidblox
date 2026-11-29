@@ -18,6 +18,11 @@ del pedido de los 39 NPC (ver [matriz](npcs-matriz.md)). Módulos: `Configs/Expl
 En un mapa real: una parte con el tag `PiedraTeleport` y el atributo `Piedra` (la clave de
 `ExploracionConfig.Piedras`). En la zona de pruebas, las que falten se crean solas como obeliscos con cartel.
 
+**El viaje dentro de la zona pasa por `AntiCheat.Mover`.** Antes movía el personaje a mano y el chequeo de
+velocidad leía el salto como imposible: **devolvía al jugador a la piedra de la que había salido** y le anotaba una
+infracción por cada viaje, así que usar las piedras varias veces lo acercaba a un respawn forzado. Era el bug que
+se reportó como "usás una piedra, te hace viajar pero volvés a la piedra donde warpeaste".
+
 ## Puntos de interés (NPC-023)
 
 Lugares marcados en el mapa del mundo: minas, claros de hierbas, el campo de práctica, la plaza de mercaderes, la

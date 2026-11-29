@@ -237,6 +237,16 @@ efecto, que haya 39 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `test
 puras de cada sistema nuevo: arenas, pesca y cocina, minijuegos, parcelas, construcción, pergaminos, razas,
 stencils, cosméticos, subastas, talentos, asedios, rutas y recolección. **146 pruebas** en total.
 
+Hay además una revisión estática que no necesita `luau`:
+
+```bash
+python3 tests/movimientos.py
+```
+
+Falla si algún sistema mueve el personaje de un jugador (`raiz.CFrame = …`, `PivotTo`) sin nombrar al anti-cheat.
+Mover a alguien sin pedir gracia hace que el chequeo de velocidad lo **devuelva al punto de partida** y le anote
+una infracción: así se rompieron las piedras teleport y dos de los tres pergaminos.
+
 No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz solo se pueden probar ahí.
 
 ## Probar los NPC y los consumibles
@@ -308,7 +318,10 @@ No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz so
    con el aviso "Equipaste Pico de Hierro", y pagar al acertar la zona verde. Pasá a una hierba y a la orilla sin
    tocar el inventario. Soltá la E dos veces rápido sobre un nodo: el primer toque no tiene que gastar el intento.
    Si algo rechaza el golpe, **siempre** tiene que decir por qué (lejos, agotado, sin herramienta, inventario lleno).
-17. **Nodos de la Guerra de Arquitectos:** sin partida en curso, los árboles, rocas y vetas de la arena (al norte,
+17. **Viajes dentro de la zona:** usá una **piedra teleport** y quedate quieto 3 segundos donde llegaste: no tenés
+   que volver a la piedra de la que salías. Lo mismo con el **Pergamino de Reunión** (junto al líder del grupo) y
+   con el de **Regreso**. En F9 → Server no tiene que aparecer ningún `[AntiCheat] Velocidad`.
+18. **Nodos de la Guerra de Arquitectos:** sin partida en curso, los árboles, rocas y vetas de la arena (al norte,
    hacia +Z) **no tienen que mostrar la E**. Entrá solo en Studio, esperá la cuenta regresiva y recién ahí tienen
    que encenderse. Al terminar la partida se apagan de nuevo.
 

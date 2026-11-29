@@ -38,6 +38,7 @@ local CFG = require(ReplicatedStorage.Configs.AsedioConfig)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Types = require(ReplicatedStorage.Shared.Types)
+local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local DataManager = require(script.Parent.Parent.DataManager)
 local Buzon = require(script.Parent.Parent.Buzon)
 local NpcManager = require(script.Parent.Parent.NpcManager)
@@ -802,7 +803,15 @@ function AsedioManager.Init()
 					local afuera = castillo.Centro
 						+ direccion * (CFG.RadioRecinto + CFG.EmpujeAfuera)
 						+ Vector3.new(0, 4, 0)
-					raiz.CFrame = CFrame.new(afuera, afuera + direccion)
+					-- Por `AntiCheat.Mover`, con una gracia corta: el empujón es
+					-- un salto instantáneo de 12 studs, y sin avisar el chequeo
+					-- de velocidad lo devolvía **adentro** del recinto (a su
+					-- última posición válida) y le anotaba una infracción por
+					-- cada medio segundo. La gracia es corta a propósito: cubre
+					-- una muestra del anti-cheat (que mira cada segundo) y nada
+					-- más, para no abrir una ventana de vuelo al lado de cada
+					-- castillo.
+					AntiCheat.Mover(player, CFrame.new(afuera, afuera + direccion), 1.5)
 					-- El empujón es cada medio segundo, el aviso no: parado en
 					-- el borde eran dos remotes por segundo para siempre.
 					if ahora - (ultimoAvisoRecinto[player] or 0) >= AVISO_RECINTO then

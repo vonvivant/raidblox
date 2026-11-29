@@ -64,15 +64,15 @@ local function cercaDeNpc(player: Player, npcId: string): boolean
 	if not raiz or not raiz:IsA("BasePart") then
 		return false
 	end
-	local raizNpc = raicesNpc[npcId]
 	-- Una Part destruida conserva su última posición, así que sin este chequeo
 	-- se podía entregar una misión parado en un lugar donde el NPC ya no está
 	-- (y la referencia quedaba colgada para siempre).
-	if raizNpc and not raizNpc.Parent then
+	local guardada: BasePart? = raicesNpc[npcId]
+	if guardada and not guardada.Parent then
 		raicesNpc[npcId] = nil
-		raizNpc = nil
+		guardada = nil
 	end
-	if raizNpc and (raiz.Position - raizNpc.Position).Magnitude <= MisionesConfig.DistanciaNpc then
+	if guardada and (raiz.Position - guardada.Position).Magnitude <= MisionesConfig.DistanciaNpc then
 		return true
 	end
 	-- El tablón de las misiones y el NPC-026 son el mismo oficio: los contratos
