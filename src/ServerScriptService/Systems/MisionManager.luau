@@ -6,10 +6,17 @@
 --     con lugar (máximo MisionesConfig.MaxActivas).
 --   * Progreso: "Matar" suma cuando muere el enemigo para todos los que
 --     participaron (EnemyManager.Derrotado); "Hablar" se cumple al hablarle al
---     NPC; "Recolectar" se cuenta en la mochila al entregar.
+--     NPC; "Recolectar" se cuenta en la mochila al entregar; "Rival" suma
+--     cuando cae un jugador del bando contrario (se lo avisa
+--     ProgresionSocialManager, que ya mira quién derrotó a quién).
 --   * Entregar: cerca del NPC de entrega y con todo cumplido. Los ítems de
 --     "Recolectar" se quitan (todo o nada) y se dan XP, oro e ítems (si no
 --     entran en la mochila, van al buzón).
+--
+-- Los contratos del Tablón son misiones normales con `Diaria`, `Semanal` o
+-- `Pvp` marcados: lo único distinto es el cupo que gastan, cuándo se renuevan
+-- y que rinden más (ProgresionSocialConfig). Se pueden tomar y entregar junto
+-- al tablón de misiones o junto al NPC-026, que son el mismo oficio.
 --
 -- El cliente solo pide (MisionAceptar / MisionEntregar / MisionAbandonar).
 
@@ -28,6 +35,9 @@ local Bonos = require(script.Parent.Monetizacion.Bonos)
 local PaseBatallaManager = require(script.Parent.Monetizacion.PaseBatallaManager)
 local PaseBatallaConfig = require(game:GetService("ReplicatedStorage").Configs.PaseBatallaConfig)
 local NpcFactory = require(script.Parent.NpcFactory)
+local BandoManager = require(script.Parent.BandoManager)
+local ProgresionSocialManager = require(script.Parent.ProgresionSocialManager)
+local NpcManager = require(script.Parent.NpcManager)
 local EnemyManager = require(script.Parent.Combate.EnemyManager)
 
 type Mision = MisionesConfig.Mision
@@ -44,14 +54,24 @@ local function avisar(player: Player, texto: string, tipo: string?)
 	NetworkBridge.Server.FireClient("Notificacion", player, texto, tipo or "Info")
 end
 
+-- Arquetipo de los 39 NPC que hace el mismo oficio que un NPC de misiones, para
+-- poder tomar y entregar contratos en los dos lugares.
+local ARQUETIPO_EQUIVALENTE: { [string]: string } = { Tablon = "TablonAnuncios" }
+
 local function cercaDeNpc(player: Player, npcId: string): boolean
-	local raizNpc = raicesNpc[npcId]
 	local personaje = player.Character
 	local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart")
-	if not raizNpc or not raiz or not raiz:IsA("BasePart") then
+	if not raiz or not raiz:IsA("BasePart") then
 		return false
 	end
-	return (raiz.Position - raizNpc.Position).Magnitude <= MisionesConfig.DistanciaNpc
+	local raizNpc = raicesNpc[npcId]
+	if raizNpc and (raiz.Position - raizNpc.Position).Magnitude <= MisionesConfig.DistanciaNpc then
+		return true
+	end
+	-- El tablón de las misiones y el NPC-026 son el mismo oficio: los contratos
+	-- se toman y se entregan junto a cualquiera de los dos.
+	local arquetipo = ARQUETIPO_EQUIVALENTE[npcId]
+	return arquetipo ~= nil and NpcManager.CercaDeArquetipo(player, arquetipo)
 end
 
 -- ¿Está cumplido el objetivo? (para Recolectar, mira la mochila)
@@ -66,6 +86,15 @@ end
 local function diariasDeHoy(datos: Types.DatosJugador): { string }
 	local registro = datos.Diarias
 	if registro and registro.Dia == ProgresionSocialConfig.DiaDe(os.time()) then
+		return registro.Tomadas
+	end
+	return {}
+end
+
+-- Contratos semanales que el jugador tomó esta semana.
+local function semanalesDeEstaSemana(datos: Types.DatosJugador): { string }
+	local registro = datos.Semanales
+	if registro and registro.Semana == ProgresionSocialConfig.SemanaDe(os.time()) then
 		return registro.Tomadas
 	end
 	return {}
@@ -93,6 +122,22 @@ local function motivoNoAceptar(player: Player, id: string, mision: Mision): stri
 			local horas = math.ceil(ProgresionSocialConfig.FaltaParaReinicio(os.time()) / 3600)
 			return `Ya tomaste {cupo} contratos hoy. Hay más en {horas} h.`
 		end
+	end
+	if mision.Semanal then
+		local semana = semanalesDeEstaSemana(datos)
+		local cupo = ProgresionSocialConfig.Semanales.PorSemana
+		if table.find(semana, id) then
+			return "Ese contrato semanal ya lo tomaste. Volvé la semana que viene."
+		end
+		if #semana >= cupo then
+			local dias = math.ceil(ProgresionSocialConfig.FaltaParaReinicioSemanal(os.time()) / 86400)
+			return `Ya tomaste {cupo} contratos semanales. Se renuevan en {dias} día(s).`
+		end
+	end
+	-- Un contrato de PvP necesita bando: un Violeta no tiene rivales a quien
+	-- derrotar, así que no podría completarlo nunca.
+	if mision.Pvp and BandoManager.De(player) == "Violeta" then
+		return "Los contratos de guerra son para quien eligió bando."
 	end
 	if datos.Nivel < mision.NivelRequerido then
 		return `Necesitás nivel {mision.NivelRequerido}.`
@@ -134,6 +179,14 @@ local function aceptar(player: Player, id: string): Respuesta
 		table.insert(tomadas, id)
 		DataManager.Mutar(player, "Social", function(d)
 			d.Diarias = { Dia = ProgresionSocialConfig.DiaDe(os.time()), Tomadas = tomadas }
+		end)
+	end
+	if mision.Semanal then
+		local datos = DataManager.GetData(player)
+		local tomadas = table.clone(if datos then semanalesDeEstaSemana(datos) else {})
+		table.insert(tomadas, id)
+		DataManager.Mutar(player, "Social", function(d)
+			d.Semanales = { Semana = ProgresionSocialConfig.SemanaDe(os.time()), Tomadas = tomadas }
 		end)
 	end
 	-- Los objetivos de "Hablar" con el mismo NPC que la da se cumplen enseguida.
@@ -181,8 +234,9 @@ local function entregar(player: Player, id: string): Respuesta
 	DataManager.CompletarMision(player, id)
 	PaseBatallaManager.SumarXp(player, PaseBatallaConfig.Xp.Mision)
 
-	-- Recompensas. Las diarias rinden más que una misión normal del mismo tamaño.
-	local factor = if mision.Diaria then ProgresionSocialConfig.Diarias.MultiplicadorRecompensa else 1
+	-- Recompensas. Los contratos del Tablón rinden más que una misión normal del
+	-- mismo tamaño, y el semanal mucho más (ProgresionSocialConfig).
+	local factor = ProgresionSocialConfig.FactorContrato(mision.Diaria, mision.Semanal)
 	local base = mision.Recompensas
 	local r = { Xp = base.Xp * factor, Oro = base.Oro * factor, Items = base.Items }
 	if r.Xp > 0 then
@@ -272,6 +326,63 @@ local function alDerrotar(tipo: string, participantes: { Player })
 	end
 end
 
+-- Un jugador del bando rival cayó: suma a los contratos de PvP del que lo
+-- derrotó. Lo llama ProgresionSocialManager, que ya tiene el gancho de muertes
+-- y la comprobación de rivalidad, así que acá no hace falta mirar el combate.
+--
+-- Dos frenos para que no se arregle entre dos cuentas: la misma víctima no
+-- vuelve a contar hasta que pase la espera, y hay un tope por contrato y por
+-- día. Los dos se guardan en el perfil (`PvpHoy`), así reconectarse no los
+-- reinicia.
+function MisionManager.RivalDerrotado(player: Player, victimaId: number)
+	local datos = DataManager.GetData(player)
+	if not datos then
+		return
+	end
+	local CFGP = ProgresionSocialConfig.Pvp
+	local dia = ProgresionSocialConfig.DiaDe(os.time())
+	local registro = datos.PvpHoy
+	local cuenta: { [string]: number } = if registro and registro.Dia == dia then registro.Cuenta else {}
+	local ultima: { [string]: number } = if registro and registro.Dia == dia then registro.Ultima else {}
+	local clave = tostring(victimaId)
+	local ahora = os.time()
+	if (ultima[clave] or 0) + CFGP.EsperaMismaVictima > ahora then
+		return -- esa víctima ya contó hace poco
+	end
+	local sumado = false
+	for id, progreso in datos.MisionesActivas do
+		local mision = MisionesConfig.Misiones[id]
+		if not mision or not mision.Pvp then
+			continue
+		end
+		if (cuenta[id] or 0) >= CFGP.MaximoPorDia then
+			continue -- este contrato ya dio todo lo que podía hoy
+		end
+		for _, obj in mision.Objetivos do
+			if obj.Tipo ~= "Rival" then
+				continue
+			end
+			local actual = progreso.Objetivos[obj.Id] or 0
+			if actual >= obj.Cantidad then
+				continue
+			end
+			DataManager.ProgresoMision(player, id, obj.Id, actual + 1)
+			cuenta[id] = (cuenta[id] or 0) + 1
+			sumado = true
+			if actual + 1 >= obj.Cantidad then
+				avisar(player, `{mision.Nombre}: objetivo cumplido. Volvé a entregarlo.`, "Oro")
+			end
+		end
+	end
+	if not sumado then
+		return
+	end
+	ultima[clave] = ahora
+	DataManager.Mutar(player, "Social", function(d)
+		d.PvpHoy = { Dia = dia, Cuenta = cuenta, Ultima = ultima }
+	end)
+end
+
 local function registrarNpc(modelo: Instance)
 	if not modelo:IsA("Model") then
 		return
@@ -314,6 +425,15 @@ function MisionManager.Init()
 	CollectionService:GetInstanceAddedSignal(TAG_NPC):Connect(registrarNpc)
 
 	EnemyManager.Derrotado:Connect(alDerrotar)
+	-- Los contratos de PvP se alimentan del gancho de ProgresionSocialManager,
+	-- que ya mira quién derrotó a quién y si son rivales.
+	ProgresionSocialManager.RegistrarRivalDerrotado(MisionManager.RivalDerrotado)
+
+	-- NPC-026: abre la misma ventana de contratos que el tablón de las misiones.
+	NpcManager.RegistrarAccion("ContratosAbrir", function(player: Player): boolean
+		NetworkBridge.Server.FireClient("MisionDialogo", player, "Tablon")
+		return true
+	end)
 
 	local function idValido(valor: unknown): string?
 		return NetworkBridge.Guard.OneOf(valor, MisionesConfig.Misiones)

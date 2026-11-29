@@ -188,6 +188,10 @@ export type DatosJugador = {
 	Reputacion: { [string]: number }?,
 	ReputacionHoy: { Dia: number, Puntos: number }?,
 	Diarias: { Dia: number, Tomadas: { string } }?,
+	-- Contratos semanales tomados esta semana, y lo que ya contó cada contrato
+	-- de PvP hoy (con la última víctima, para que no se arreglen entre dos).
+	Semanales: { Semana: number, Tomadas: { string } }?,
+	PvpHoy: { Dia: number, Cuenta: { [string]: number }, Ultima: { [string]: number } }?,
 	MonturasCompradas: { string }?,
 	MonturaAlquiler: { Id: string, Hasta: number }?,
 	MonturaVelocidad: number?,

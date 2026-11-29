@@ -1,6 +1,7 @@
 --!strict
--- ProgresionSocialConfig: descanso del Tabernero, misiones diarias del Tablón
--- y reputación de facción del Emisario (Grupo E de los 39 NPC).
+-- ProgresionSocialConfig: descanso del Tabernero, contratos del Tablón
+-- (diarios, semanales y de guerra) y reputación de facción del Emisario
+-- (Grupo E de los 39 NPC).
 --
 -- Son reglas puras: el servidor las usa para validar y cobrar, y el cliente
 -- para mostrar. Lo que decide siempre es el servidor.
@@ -43,7 +44,11 @@ function Config.AplicarDescanso(xp: number, saldo: number): (number, number)
 end
 
 ------------------------------------------------------------------------
--- Misiones diarias (NPC-026 Tablón de Anuncios)
+-- Contratos del Tablón (NPC-026)
+--
+-- Tres clases, con cupos separados: tomar el semanal no gasta un contrato del
+-- día. Los de guerra (PvP) son diarios o semanales con `Pvp = true` y se
+-- cumplen derrotando jugadores del bando rival.
 ------------------------------------------------------------------------
 
 Config.Diarias = {
@@ -64,6 +69,52 @@ function Config.FaltaParaReinicio(ahora: number): number
 	local proximo = (Config.DiaDe(ahora) + 1) * 86400 + Config.Diarias.HoraReinicio * 3600
 	return math.max(0, proximo - ahora)
 end
+
+-- Contratos semanales: menos, más largos y mucho mejor pagos. El cupo es
+-- aparte del de las diarias (tomar el semanal no te gasta un contrato del día).
+Config.Semanales = {
+	PorSemana = 2,
+	-- La semana cambia el lunes a la misma hora que las diarias.
+	MultiplicadorRecompensa = 6,
+}
+
+-- Número de semana de una fecha, contando el reinicio a HoraReinicio del lunes.
+-- El 1/1/1970 fue jueves, así que se corre el origen 4 días para que el corte
+-- caiga lunes.
+function Config.SemanaDe(ahora: number): number
+	return math.floor((Config.DiaDe(ahora) + 4) / 7)
+end
+
+-- Segundos hasta que se renueven los contratos semanales.
+function Config.FaltaParaReinicioSemanal(ahora: number): number
+	local diasPasados = (Config.DiaDe(ahora) + 4) % 7
+	local diasQueFaltan = 7 - diasPasados
+	local finDelDia = (Config.DiaDe(ahora) + 1) * 86400 + Config.Diarias.HoraReinicio * 3600
+	return math.max(0, finDelDia - ahora + (diasQueFaltan - 1) * 86400)
+end
+
+-- Cuánto multiplica las recompensas un contrato del Tablón. Un contrato no
+-- puede ser diario y semanal a la vez (hay una prueba que lo verifica), pero si
+-- lo fuera, manda el semanal, que es el que pide más trabajo.
+function Config.FactorContrato(diaria: boolean?, semanal: boolean?): number
+	if semanal then
+		return Config.Semanales.MultiplicadorRecompensa
+	elseif diaria then
+		return Config.Diarias.MultiplicadorRecompensa
+	end
+	return 1
+end
+
+-- Contratos de PvP: los paga el Tablón y solo cuentan derrotando jugadores del
+-- bando rival. Un Violeta no puede tomarlos: no tiene rivales.
+Config.Pvp = {
+	-- Para que no se arreglen entre dos cuentas: la misma víctima no vuelve a
+	-- contar hasta que pase esto.
+	EsperaMismaVictima = 600,
+	-- Y nunca más de este tanto por contrato y por día, por si aparecen diez
+	-- enemigos distintos de una cuenta amiga.
+	MaximoPorDia = 10,
+}
 
 ------------------------------------------------------------------------
 -- Reputación de facción (NPC-027 Emisario)

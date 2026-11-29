@@ -20,10 +20,16 @@ El saldo vive en `DatosJugador.Descanso` y se aplica en un gancho de `DataManage
 Por 10 de oro, el Tabernero dice si hay un jefe de mundo vivo en el servidor y en qué coordenadas
 (`RaidBloxManager.JefeActivo()`). Si no hay ninguno, lo dice.
 
-## Contratos diarios (NPC-026 Tablón de Anuncios)
+## Contratos (NPC-026 Tablón de Anuncios)
 
-El **Tablón de Anuncios** es un NPC de misiones (como el Capitán o el Herrero): está en la plaza y tiene el signo
-de misión. Da **5 contratos**, de los que se pueden tomar **3 por día**:
+Los contratos se toman en **dos lugares que son el mismo oficio**: el tablón de misiones de la plaza (un NPC de
+misiones, como el Capitán o el Herrero) y el **NPC-026** de los 39 arquetipos, que tiene el servicio "Ver los
+contratos". Tomar y entregar valen junto a cualquiera de los dos (`cercaDeNpc` acepta el arquetipo equivalente),
+así no hay dos tablones con reglas distintas.
+
+Hay tres clases de contrato, con **cupos separados**: tomar el semanal no gasta un contrato del día.
+
+### Diarios — 3 por día, de 6
 
 | Contrato | Objetivo | Nivel |
 |---|---|---|
@@ -32,17 +38,47 @@ de misión. Da **5 contratos**, de los que se pueden tomar **3 por día**:
 | Hierbas sanadoras | 8 hierbas | 1 |
 | Entrenamiento diario | 10 muñecos | 1 |
 | Bandidos del camino | 6 bandidos | 3 |
+| Escaramuza (guerra) | 3 rivales | 5 |
 
-- El día cambia a las **19:00 UTC** (16:00 en Argentina). El mismo contrato no se puede tomar dos veces el mismo
-  día; el juego avisa cuántas horas faltan para los próximos.
-- Las diarias **rinden el doble** de experiencia y oro que una misión normal del mismo tamaño
-  (`Diarias.MultiplicadorRecompensa`).
-- Se guardan en `DatosJugador.Diarias = { Dia, Tomadas }`; la lista se reinicia sola al cambiar el día.
+El día cambia a las **19:00 UTC** (16:00 en Argentina). El mismo contrato no se puede tomar dos veces el mismo
+día; el juego avisa cuántas horas faltan. **Rinden el doble** que una misión normal del mismo tamaño.
 
-En `MisionesConfig`, una misión diaria lleva `Diaria = true` y `Repetible = true`.
+### Semanales — 2 por semana, de 3
 
-El arquetipo NPC-026 queda como "en desarrollo": existe como dato, pero los contratos se toman hablándole al
-Tablón de misiones, no a ese NPC.
+| Contrato | Objetivo | Nivel |
+|---|---|---|
+| Caza mayor | 25 lobos y 15 bandidos | 5 |
+| Abastecimiento | 40 minerales y 30 hierbas | 3 |
+| Ofensiva (guerra) | 15 rivales | 8 |
+
+La semana corta los **lunes** a la misma hora que las diarias. Rinden **seis veces** lo que una misión normal, que
+es más que un diario: si no, nadie los tomaría. Un contrato **no puede ser diario y semanal a la vez** (hay una
+prueba que lo verifica): el cupo que gasta y el reinicio que lo libera serían dos distintos.
+
+### De guerra (PvP)
+
+Llevan `Pvp = true` y su objetivo es del tipo **`Rival`**: se cumple derrotando jugadores del **bando rival**.
+
+- **Piden bando.** Un Violeta no tiene rivales, así que no podría completarlo nunca: el servidor no lo deja
+  tomarlo en lugar de dejarlo trabado.
+- **Dos frenos para que no se arreglen entre dos cuentas:** la misma víctima no vuelve a contar hasta que pasan
+  **10 minutos**, y cada contrato cuenta como máximo **10 rivales por día** (`ProgresionSocialConfig.Pvp`). Los
+  dos se guardan en el perfil, así que reconectarse no los reinicia.
+- El conteo no mira el combate por su cuenta: `ProgresionSocialManager` ya tiene el gancho de muertes y la
+  comprobación de rivalidad, así que le avisa al Tablón por un registro (`RegistrarRivalDerrotado`). Un sistema
+  no toca al otro, y no hay `require` cruzado.
+
+### Dónde se guarda
+
+| Clave del perfil | Qué guarda |
+|---|---|
+| `Diarias = { Dia, Tomadas }` | contratos diarios tomados hoy |
+| `Semanales = { Semana, Tomadas }` | contratos semanales tomados esta semana |
+| `PvpHoy = { Dia, Cuenta, Ultima }` | cuánto contó cada contrato de guerra hoy y cuándo contó cada víctima |
+
+Las tres listas se reinician solas al cambiar el día o la semana: no hay nada que limpiar. El multiplicador de
+recompensa lo calcula `ProgresionSocialConfig.FactorContrato`, que usan el servidor para pagar y la ventana para
+mostrar, así que lo que se ve es lo que se cobra.
 
 ## Reputación de facción (NPC-027 Emisario)
 
@@ -85,5 +121,5 @@ ceder el hilo.
   no hay puntos que gastar. Las dos opciones son que el entrenador venda habilidades extra por oro (acotado) o
   armar un sistema de talentos con puntos por nivel (mucho más grande, y también lo necesita el NPC-004 Borrador
   de Recuerdos).
-- Contratos de PvP y semanales; monturas y equipo exclusivo por reputación; experiencia de descanso que se
-  acumule sola con el tiempo desconectado.
+- Contratos de **hermandad** (los de PvP y semanales ya están); monturas y equipo exclusivo por reputación;
+  experiencia de descanso que se acumule sola con el tiempo desconectado.

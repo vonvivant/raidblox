@@ -233,7 +233,7 @@ Necesita el intérprete [`luau`](https://github.com/luau-lang/luau/releases) en 
 los NPC exista y no se pueda revender con ganancia, que las recetas usen ítems reales, que los consumibles tengan
 efecto, que haya 39 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `tests/*.spec.luau` cubren las reglas
 puras de cada sistema nuevo: arenas, pesca y cocina, minijuegos, parcelas, construcción, pergaminos, razas,
-stencils, cosméticos y subastas. **112 pruebas** en total.
+stencils, cosméticos y subastas. **114 pruebas** en total.
 
 No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz solo se pueden probar ahí.
 
@@ -264,11 +264,16 @@ No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz so
    como Socio). Con el segundo jugador, tomala por 1 día: al dueño le tiene que llegar el neto (90) y al
    inquilino le tiene que alcanzar para construir. Probá abandonar o fusionar con el inquilino adentro: tiene
    que rechazarlo. Ofrecé más días de los que tenés pagos al barrio: el tope tiene que bajarlo solo.
-9. **NPC Cosméticos (#30):** con un arma equipada, entrá y mirá que la cámara enfoque al personaje. Cambiá un
+9. **Contratos del Tablón (#26):** hablale al NPC-026 o al tablón de la plaza (valen los dos). Tomá tres
+   contratos diarios: el cuarto tiene que rechazarse diciendo cuántas horas faltan. Tomá un semanal: no tiene
+   que gastarte un contrato del día, y la recompensa que muestra tiene que ser seis veces la base. Con un
+   personaje Violeta, un contrato de guerra tiene que rechazarse; con bando, derrotá a un rival y tiene que
+   sumar (la misma víctima no vuelve a contar por 10 minutos).
+10. **NPC Cosméticos (#30):** con un arma equipada, entrá y mirá que la cámara enfoque al personaje. Cambiá un
    color y mirá la vista previa **antes** de aplicar; cerrá sin aplicar y tiene que volver a como estaba. Aplicá,
    deshacé una vez (gratis) y deshacé de nuevo: lo segundo tiene que cobrar oro.
-10. **Guardián de Portales** de cada color con un personaje de cada bando: el contrario te tiene que rechazar.
-11. **Informe de arranque:** en F9 → Server, al iniciar tiene que aparecer el resumen `[RaidBlox]` con el modo, la
+11. **Guardián de Portales** de cada color con un personaje de cada bando: el contrario te tiene que rechazar.
+12. **Informe de arranque:** en F9 → Server, al iniciar tiene que aparecer el resumen `[RaidBlox]` con el modo, la
    cuenta de nodos, estaciones, NPC, piedras y bóvedas, y la lista de sistemas que fallaron (idealmente vacía).
    Si algún sistema figura ahí, ese es el primer lugar a mirar: su error no frena a los demás, pero sus funciones
    no van a andar.

@@ -32,6 +32,15 @@ local ProgresionSocialManager = {}
 
 local iniciado = false
 
+-- Gancho del Tablón: a quién avisarle que cayó un rival. Lo registra
+-- MisionManager, así este módulo no tiene que saber de misiones (y se evita el
+-- require cruzado entre los dos).
+local rivalDerrotado: ((Player, number) -> ())? = nil
+
+function ProgresionSocialManager.RegistrarRivalDerrotado(fn: (Player, number) -> ())
+	rivalDerrotado = fn
+end
+
 local function avisar(player: Player, texto: string, tipo: string?)
 	NetworkBridge.Server.FireClient("Notificacion", player, texto, tipo or "Info")
 end
@@ -236,6 +245,10 @@ function ProgresionSocialManager.Init()
 			and BandoManager.SonRivales(atacante, victima)
 		then
 			ProgresionSocialManager.DarReputacion(atacante, CFG.Reputacion.PorJugadorRival, "enemigo derrotado")
+			-- Y, si tiene un contrato de guerra del Tablón, le cuenta ahí.
+			if rivalDerrotado then
+				rivalDerrotado(atacante, victima.UserId)
+			end
 		end
 	end)
 

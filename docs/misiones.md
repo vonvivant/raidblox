@@ -9,6 +9,11 @@ cada objetivo) y `MisionesCompletadas` (con la fecha).
 | **Matar** | Cuando muere el enemigo (`EnemyManager.Derrotado`), para **todos los que participaron** en la pelea. El id es el de `EnemigosConfig.Enemigos` o `RaidBloxConfig.Jefes`. |
 | **Recolectar** | Se cuenta lo que tenés en la mochila; al entregar, esos ítems se quitan (todo o nada). |
 | **Hablar** | Se cumple al hablarle al NPC indicado. |
+| **Rival** | Se cumple derrotando jugadores del **bando rival**. Solo lo usan los contratos de guerra del Tablón, que piden bando y tienen tope diario y espera por víctima (ver [progresión social](progresion-social.md)). |
+
+Los **contratos del Tablón** (diarios, semanales y de guerra) son misiones normales con `Diaria`, `Semanal` o
+`Pvp` marcados: lo único distinto es el cupo que gastan, cuándo se renuevan y que rinden más. El detalle está en
+[progresión social](progresion-social.md).
 
 ```mermaid
 sequenceDiagram

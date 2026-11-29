@@ -80,6 +80,8 @@ classDiagram
         map? Reputacion
         map? ReputacionHoy
         map? Diarias
+        map? Semanales
+        map? PvpHoy
         list? Waypoints
         list? Interes
         list? MonturasCompradas
@@ -90,6 +92,8 @@ classDiagram
         list? Parcelas
         string? Raza
         list? Stencils
+        number? CosmeticosDeshechos
+        map? CosmeticosAnterior
     }
 
     DatosJugador *-- Inventario

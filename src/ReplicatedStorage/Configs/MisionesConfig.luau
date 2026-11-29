@@ -8,8 +8,10 @@
 --   Recolectar Objetivo = id del ítem. Se cuenta lo que tenés en la mochila y
 --              se entrega (se quita) al completar la misión.
 --   Hablar     Objetivo = id del NPC. Se cumple al hablarle.
+--   Rival      Objetivo = "" (cualquiera). Se cumple derrotando jugadores del
+--              bando rival; solo lo usan los contratos de PvP del Tablón.
 
-export type TipoObjetivo = "Matar" | "Recolectar" | "Hablar"
+export type TipoObjetivo = "Matar" | "Recolectar" | "Hablar" | "Rival"
 export type Objetivo = { Id: string, Tipo: TipoObjetivo, Objetivo: string, Cantidad: number, Texto: string }
 export type RecompensaItem = { ItemId: string, Cantidad: number, Rareza: string? }
 export type Mision = {
@@ -23,6 +25,11 @@ export type Mision = {
 	-- Misión diaria del Tablón: se puede tomar una vez por día y hay un tope
 	-- de cuántas por día (ProgresionSocialConfig.Diarias).
 	Diaria: boolean?,
+	-- Contrato semanal: una vez por semana, con su propio cupo y mucho mejor
+	-- pago (ProgresionSocialConfig.Semanales).
+	Semanal: boolean?,
+	-- Contrato de PvP: necesita bando (un Violeta no tiene rivales).
+	Pvp: boolean?,
 	Objetivos: { Objetivo },
 	Recompensas: { Xp: number, Oro: number, Items: { RecompensaItem }? },
 }
@@ -132,6 +139,74 @@ local MisionesConfig = {
 				{ Id = "b", Tipo = "Matar", Objetivo = "Bandido", Cantidad = 6, Texto = "Derrotá bandidos" },
 			},
 			Recompensas = { Xp = 80, Oro = 40 },
+		},
+		-- Contratos de PvP: solo para quien tiene bando. Cuentan derrotas de
+		-- jugadores del bando rival, con tope diario y espera por víctima
+		-- (ProgresionSocialConfig.Pvp), para que no se arreglen entre amigos.
+		PvpEscaramuza = {
+			Nombre = "Contrato de guerra: escaramuza",
+			Descripcion = "El tablón paga por cada enemigo del bando rival que caiga.",
+			NivelRequerido = 5,
+			Npc = "Tablon",
+			Repetible = true,
+			Diaria = true,
+			Pvp = true,
+			Objetivos = {
+				{ Id = "r", Tipo = "Rival", Objetivo = "", Cantidad = 3, Texto = "Derrotá enemigos del bando rival" },
+			},
+			Recompensas = { Xp = 90, Oro = 45 },
+		},
+		PvpOfensiva = {
+			Nombre = "Contrato de guerra: ofensiva",
+			Descripcion = "Una semana de presión sobre el bando rival, bien paga.",
+			NivelRequerido = 8,
+			Npc = "Tablon",
+			Repetible = true,
+			Semanal = true,
+			Pvp = true,
+			Objetivos = {
+				{ Id = "r", Tipo = "Rival", Objetivo = "", Cantidad = 15, Texto = "Derrotá enemigos del bando rival" },
+			},
+			Recompensas = { Xp = 150, Oro = 70 },
+		},
+		-- Contratos semanales: pocos, largos y mucho mejor pagos.
+		SemanalCazaMayor = {
+			Nombre = "Contrato semanal: caza mayor",
+			Descripcion = "El tablón junta encargos de toda la semana: hay que limpiar el camino.",
+			NivelRequerido = 5,
+			Npc = "Tablon",
+			Repetible = true,
+			Semanal = true,
+			Objetivos = {
+				{ Id = "l", Tipo = "Matar", Objetivo = "Lobo", Cantidad = 25, Texto = "Derrotá lobos" },
+				{ Id = "b", Tipo = "Matar", Objetivo = "Bandido", Cantidad = 15, Texto = "Derrotá bandidos" },
+			},
+			Recompensas = { Xp = 120, Oro = 60 },
+		},
+		SemanalAbastecimiento = {
+			Nombre = "Contrato semanal: abastecimiento",
+			Descripcion = "La fragua y el boticario hacen pedido grande para la semana.",
+			NivelRequerido = 3,
+			Npc = "Tablon",
+			Repetible = true,
+			Semanal = true,
+			Objetivos = {
+				{
+					Id = "m",
+					Tipo = "Recolectar",
+					Objetivo = "MineralHierro",
+					Cantidad = 40,
+					Texto = "Entregá mineral de hierro",
+				},
+				{
+					Id = "h",
+					Tipo = "Recolectar",
+					Objetivo = "HierbaSanadora",
+					Cantidad = 30,
+					Texto = "Entregá hierbas sanadoras",
+				},
+			},
+			Recompensas = { Xp = 100, Oro = 55 },
 		},
 		Bienvenida = {
 			Nombre = "Bienvenida al reino",

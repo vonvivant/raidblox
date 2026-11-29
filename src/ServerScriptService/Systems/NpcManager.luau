@@ -139,6 +139,28 @@ function NpcManager.Cerca(player: Player, npcId: unknown, arquetipo: string?): b
 	return npc ~= nil and (arquetipo == nil or npc.ArquetipoId == arquetipo)
 end
 
+-- ¿Hay algún NPC de ese arquetipo al lado del jugador, sin saber su id?
+-- Lo usa MisionManager: los contratos se pueden tomar junto al tablón de las
+-- misiones o junto al NPC-026, que son el mismo oficio en dos lugares.
+function NpcManager.CercaDeArquetipo(player: Player, arquetipo: string): boolean
+	local raiz = raizDe(player)
+	if not raiz then
+		return false
+	end
+	for _, npc in npcs do
+		if npc.ArquetipoId ~= arquetipo then
+			continue
+		end
+		if (raiz.Position - npc.Raiz.Position).Magnitude > NpcArquetiposConfig.DistanciaInteraccion then
+			continue
+		end
+		if NpcManager.PuedeInteractuar(player, npc.Faccion) then
+			return true
+		end
+	end
+	return false
+end
+
 ------------------------------------------------------------------------
 -- Guardián de Portales
 ------------------------------------------------------------------------

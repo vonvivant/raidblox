@@ -21,14 +21,14 @@ Lo que comparten todos los NPC (ya implementado, sin verificar en Studio):
 | UI | Una sola ventana (`NpcUI`) que arma secciones según lo que ofrece el NPC; bóveda, crafteo y subastas abren sus propias ventanas |
 | Seguridad | Remotes con `Guard` y límite de frecuencia; precios, ofertas y destinos solo del servidor; operaciones de todo o nada |
 | Persistencia | Perfil del jugador con ProfileStore (sesión única, guardado periódico y al salir) |
-| Pruebas | `python3 tests/run.py`: coherencia de datos y reglas puras de la forja, el personalizador, la exploración, la progresión social, las arenas, la pesca y la cocina, los minijuegos, las parcelas, la construcción, los pergaminos, las razas, los stencils, los cosméticos y las subastas (112 pruebas, pasan). Pruebas en Studio: **pendientes** |
+| Pruebas | `python3 tests/run.py`: coherencia de datos y reglas puras de la forja, el personalizador, la exploración, la progresión social, las arenas, la pesca y la cocina, los minijuegos, las parcelas, la construcción, los pergaminos, las razas, los stencils, los cosméticos y las subastas (114 pruebas, pasan). Pruebas en Studio: **pendientes** |
 
 ## Por NPC
 
 Esta tabla se genera con `python3 tests/matriz.py` a partir de `NpcArquetiposConfig`.
 
 <!-- MATRIZ:INICIO -->
-Hoy: **34** implementados sin verificar, **2** en desarrollo y **3** pendientes (total 39).
+Hoy: **35** implementados sin verificar, **1** en desarrollo y **3** pendientes (total 39).
 
 ### Grupo A — Alquimia, magia y consumibles
 
@@ -79,7 +79,7 @@ Hoy: **34** implementados sin verificar, **2** en desarrollo y **3** pendientes 
 | ID | NPC (clave) | Versiones | Funciona hoy | Falta | Estado |
 |---|---|---|---|---|---|
 | NPC-025 | Tabernero (`Tabernero`) | Rojo, Azul, Neutral | Alquilar una habitación, Preguntar por rumores | — | Implementado sin verificar |
-| NPC-026 | Tablón de Anuncios (`TablonAnuncios`) | Rojo, Azul, Neutral | el sistema existe en: El Tablón de Anuncios de las misiones (3 contratos diarios; hablale a él, no a este NPC) | Contratos de PvP; Contratos semanales | En desarrollo |
+| NPC-026 | Tablón de Anuncios (`TablonAnuncios`) | Rojo, Azul, Neutral | Ver los contratos | Contratos de hermandad | Implementado sin verificar |
 | NPC-027 | Emisario de Facción (`EmisarioFaccion`) | Rojo, Azul | Ver recompensas de facción | Monturas y equipo exclusivo por reputación | Implementado sin verificar |
 | NPC-028 | Entrenador de Clase (`EntrenadorClase`) | Rojo, Azul, Neutral | el sistema existe en: Las habilidades vienen con la clase (panel Personaje; el Chatarrero elige con K) | Habilidades que se aprenden | En desarrollo |
 

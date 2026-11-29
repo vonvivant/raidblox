@@ -455,6 +455,90 @@ prueba("diarias: el día cambia una vez cada 24 h y hay contratos para llenar el
 	exigir(Social.Diarias.MultiplicadorRecompensa >= 1, "las diarias no pueden rendir menos")
 end)
 
+prueba("semanales: la semana corta los lunes y hay contratos para el cupo", function()
+	local base = 1800000000
+	exigir(Social.SemanaDe(base) == Social.SemanaDe(base + 86400), "un día después, la misma semana")
+	exigir(Social.SemanaDe(base + 7 * 86400) == Social.SemanaDe(base) + 1, "una semana después, la siguiente")
+	local falta = Social.FaltaParaReinicioSemanal(base)
+	exigir(falta > 0 and falta <= 7 * 86400, "falta para el reinicio semanal: " .. falta)
+	exigir(Social.SemanaDe(base + falta + 1) == Social.SemanaDe(base) + 1, "pasado el reinicio cambia la semana")
+
+	local semanales = 0
+	for id, mision in Misiones.Misiones do
+		if mision.Semanal then
+			semanales += 1
+			exigir(mision.Repetible, id .. " es semanal pero no repetible")
+			exigir(mision.Npc == "Tablon", id .. " es semanal y no la da el tablón")
+			-- Un contrato no puede ser diario y semanal a la vez: el cupo que
+			-- gasta y el reinicio que lo libera serían dos distintos.
+			exigir(not mision.Diaria, id .. " no puede ser diario y semanal a la vez")
+		end
+	end
+	exigir(
+		semanales >= Social.Semanales.PorSemana,
+		"hay " .. semanales .. " semanales y el cupo es " .. Social.Semanales.PorSemana
+	)
+	-- Un semanal tiene que rendir más que un diario, o nadie lo tomaría.
+	exigir(
+		Social.Semanales.MultiplicadorRecompensa > Social.Diarias.MultiplicadorRecompensa,
+		"el semanal tiene que pagar mejor que el diario"
+	)
+	exigir(Social.FactorContrato(nil, nil) == 1, "una misión normal no multiplica")
+	exigir(Social.FactorContrato(true, nil) == Social.Diarias.MultiplicadorRecompensa, "factor diario")
+	exigir(Social.FactorContrato(nil, true) == Social.Semanales.MultiplicadorRecompensa, "factor semanal")
+	exigir(Social.FactorContrato(true, true) == Social.Semanales.MultiplicadorRecompensa, "manda el semanal")
+end)
+
+prueba("contratos de PvP: piden bando y no se pueden arreglar entre dos", function()
+	local pvp = 0
+	for id, mision in Misiones.Misiones do
+		if not mision.Pvp then
+			continue
+		end
+		pvp += 1
+		exigir(mision.Npc == "Tablon", id .. " es de guerra y no lo da el tablón")
+		exigir(mision.Diaria or mision.Semanal, id .. " es de guerra pero no es contrato: no tendría cupo")
+		-- Todo contrato de PvP tiene que medirse en rivales derrotados; si no,
+		-- un Violeta podría completarlo igual y el requisito de bando sobraría.
+		local tieneRival = false
+		for _, obj in mision.Objetivos do
+			if obj.Tipo == "Rival" then
+				tieneRival = true
+				exigir(obj.Cantidad >= 1, id .. ": objetivo de rivales sin cantidad")
+			end
+		end
+		exigir(tieneRival, id .. " es de guerra pero no cuenta rivales")
+		-- Pide nivel: tirarle PvP a alguien que recién empieza es tirarlo a los leones.
+		exigir(mision.NivelRequerido >= 5, id .. " manda a pelear PvP demasiado temprano")
+	end
+	exigir(pvp >= 1, "el Tablón tiene que tener al menos un contrato de guerra")
+
+	-- Y al revés: un objetivo de tipo Rival solo puede estar en un contrato de PvP.
+	for id, mision in Misiones.Misiones do
+		for _, obj in mision.Objetivos do
+			if obj.Tipo == "Rival" then
+				exigir(mision.Pvp == true, id .. " cuenta rivales sin ser contrato de guerra")
+			end
+		end
+	end
+
+	-- Los dos frenos contra arreglarse entre dos cuentas.
+	exigir(Social.Pvp.EsperaMismaVictima >= 60, "la misma víctima tiene que tardar en volver a contar")
+	exigir(Social.Pvp.MaximoPorDia >= 1, "tiene que poder contar algo por día")
+	-- El tope diario tiene que alcanzar para terminar el contrato más corto.
+	local minimo = math.huge
+	for _, mision in Misiones.Misiones do
+		if mision.Pvp then
+			for _, obj in mision.Objetivos do
+				if obj.Tipo == "Rival" then
+					minimo = math.min(minimo, obj.Cantidad)
+				end
+			end
+		end
+	end
+	exigir(Social.Pvp.MaximoPorDia >= minimo, "con ese tope diario el contrato más corto no se puede terminar")
+end)
+
 prueba("reputación: niveles ordenados y ofertas alcanzables", function()
 	local previo = -1
 	for _, nivel in Social.Niveles do

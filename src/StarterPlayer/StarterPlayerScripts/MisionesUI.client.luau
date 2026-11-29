@@ -14,6 +14,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MisionesConfig = require(ReplicatedStorage.Configs.MisionesConfig)
+local ProgresionSocialConfig = require(ReplicatedStorage.Configs.ProgresionSocialConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local EstadoCliente = require(ReplicatedStorage.Modules.EstadoCliente)
@@ -109,9 +110,20 @@ end
 
 local function textoRecompensa(mision: Mision): string
 	local r = mision.Recompensas
-	local texto = `{r.Xp} XP · {r.Oro} de oro`
+	-- Lo que se muestra es lo que se va a cobrar: el mismo factor que aplica el
+	-- servidor al entregar (un contrato diario o semanal rinde más).
+	local factor = ProgresionSocialConfig.FactorContrato(mision.Diaria, mision.Semanal)
+	local texto = `{r.Xp * factor} XP · {r.Oro * factor} de oro`
 	if r.Items and #r.Items > 0 then
 		texto ..= " · +objetos"
+	end
+	if mision.Semanal then
+		texto ..= " · semanal"
+	elseif mision.Diaria then
+		texto ..= " · diario"
+	end
+	if mision.Pvp then
+		texto ..= " · guerra"
 	end
 	return texto
 end

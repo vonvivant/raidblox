@@ -17,9 +17,9 @@ el cliente solo pide y muestra; el servidor valida y decide.
 | 7 | HUD, números de combate, minimapa, mapa y panel de admin | ✅ Lista |
 | + | Clase Chatarrero (30 habilidades), esquiva y fallo | ✅ Lista |
 
-Las 7 fases del diseño están programadas y pasan el chequeo de tipos, el linter y 112 pruebas de reglas fuera de
+Las 7 fases del diseño están programadas y pasan el chequeo de tipos, el linter y 114 pruebas de reglas fuera de
 Roblox. **Nada se probó todavía en Studio**, y por eso ningún NPC figura como "Probado" en la
-[matriz](docs/npcs-matriz.md): hoy van 34 implementados sin verificar, 2 en desarrollo y 3 pendientes.
+[matriz](docs/npcs-matriz.md): hoy van 35 implementados sin verificar, 1 en desarrollo y 3 pendientes.
 
 Después del catálogo se sumaron los 39 NPC, la [bóveda global](docs/vault.md), el
 [personalizador 3D](docs/personalizador.md) con stencils y marcas, las [razas](docs/razas.md), las
@@ -88,7 +88,7 @@ flowchart LR
 - [NPCs](docs/npcs.md): 39 arquetipos, facciones Rojo / Azul / Neutral, vendedores, artesanos y Guardián de Portales.
 - [Matriz de los 39 NPC](docs/npcs-matriz.md): qué funciona hoy, qué falta y el estado de cada uno.
 - [Cosméticos](docs/cosmeticos.md): el NPC #30 (visual, colores, decals y marcas), barbero, mascotas y skins.
-- [Descanso, diarias y reputación](docs/progresion-social.md): Tabernero, contratos del Tablón y Emisario.
+- [Descanso, contratos y reputación](docs/progresion-social.md): Tabernero, contratos diarios, semanales y de guerra del Tablón, y Emisario.
 - [Viajes y exploración](docs/exploracion.md): piedras de viaje rápido, puntos de interés y establo.
 - [Arenas clasificatorias](docs/arenas.md): 1v1, 2v2 y 3v3 con rating, del Reclutador de Arenas.
 - [Juegos del Crupier](docs/juegos.md): memoria de runas y pares, sin apuestas.
