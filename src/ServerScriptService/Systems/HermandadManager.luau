@@ -180,6 +180,21 @@ local function nivelRango(rango: string?): number
 	return if rango then NIVEL_RANGO[rango] or 0 else 0
 end
 
+local function leerFresco(clave: string): (boolean, any)
+	for intento = 1, 3 do
+		local ok, valor = pcall(function(): any
+			local opciones = Instance.new("DataStoreGetOptions")
+			opciones.UseCache = false
+			return obtenerStore():GetAsync(clave, opciones)
+		end)
+		if ok then
+			return true, valor
+		end
+		task.wait(intento)
+	end
+	return false, nil
+end
+
 local function rangoDe(g: Hermandad, userId: number): string?
 	local m = g.Miembros[tostring(userId)]
 	return m and m.Rango
@@ -810,6 +825,30 @@ local function disolver(player: Player): Respuesta
 	end
 	local resultado: Respuesta = NetworkBridge.Fail("INTERNAL_ERROR")
 	trabajo(function()
+		-- Primero se pregunta si este jugador puede disolver, **antes** de tocar
+		-- el banco. La autoridad sigue siendo el transform de `G_` más abajo,
+		-- pero sin este filtro cualquier Recluta podía invocar el remote y
+		-- cerrar el banco de los otros 99 miembros durante todo el ida y vuelta
+		-- de DataStore, cada 5 segundos, con solo apretar un botón.
+		local okLectura, crudo = leerFresco(`G_{gid}`)
+		if not okLectura then
+			return
+		end
+		if typeof(crudo) ~= "table" or crudo.Disuelta then
+			resultado = NetworkBridge.Fail("NOT_FOUND")
+			return
+		end
+		local actualG = crudo :: Hermandad
+		if rangoDe(actualG, player.UserId) ~= "Lider" then
+			avisar(player, "Solo el líder puede disolver la hermandad.", "Error")
+			resultado = NetworkBridge.Fail("NOT_ALLOWED")
+			return
+		end
+		if contar(actualG.Miembros) > 1 then
+			avisar(player, "Solo se puede disolver cuando quedás solo en la hermandad.", "Error")
+			resultado = NetworkBridge.Fail("NOT_ALLOWED")
+			return
+		end
 		-- Se cierra el banco en la misma escritura que verifica que esté vacío:
 		-- después de esto ningún depósito puede entrar.
 		local conItems = false
@@ -858,18 +897,39 @@ local function disolver(player: Player): Respuesta
 			nombre = g.Nombre
 			return { Id = gid, Disuelta = true }
 		end)
+		-- Reabrir el banco no es opcional: si queda `Cerrado = true` y la
+		-- hermandad sigue existiendo, **ningún otro camino del código lo
+		-- borra**. `operar` rechaza todo con CERRADO y la renta de castillos se
+		-- va en silencio: habría que editar el DataStore a mano. Así que se
+		-- insiste hasta confirmarlo.
+		local function reabrirBanco()
+			for intento = 1, 5 do
+				local okReabrir = actualizar(`B_{gid}`, function(actual: any): any
+					if typeof(actual) == "table" and actual.Cerrado then
+						actual.Cerrado = nil
+						return actual
+					end
+					return nil -- ya estaba abierto
+				end)
+				if okReabrir then
+					return
+				end
+				task.wait(intento)
+			end
+			warn(`[Hermandades] no pude reabrir el banco de {gid}: quedó cerrado y hay que destrabarlo a mano`)
+		end
 		if not ok then
+			-- "No se sabe": la escritura pudo entrar igual. Si la hermandad no
+			-- quedó disuelta, el banco cerrado es un estado del que nadie sale.
+			local okRelectura, despues = leerFresco(`G_{gid}`)
+			if not okRelectura or typeof(despues) ~= "table" or not despues.Disuelta then
+				reabrirBanco()
+			end
 			return
 		end
 		if not escrito then
 			-- No se disolvió: se vuelve a abrir el banco.
-			actualizar(`B_{gid}`, function(actual: any): any
-				if typeof(actual) == "table" and actual.Cerrado then
-					actual.Cerrado = nil
-					return actual
-				end
-				return nil
-			end)
+			reabrirBanco()
 			avisar(
 				player,
 				if motivo == "MIEMBROS"
@@ -1141,21 +1201,6 @@ end
 
 -- Lectura SIN caché (GetAsync guarda cada clave unos segundos): para verificar
 -- si una operación quedó escrita hay que ver el valor real.
-local function leerFresco(clave: string): (boolean, any)
-	for intento = 1, 3 do
-		local ok, valor = pcall(function(): any
-			local opciones = Instance.new("DataStoreGetOptions")
-			opciones.UseCache = false
-			return obtenerStore():GetAsync(clave, opciones)
-		end)
-		if ok then
-			return true, valor
-		end
-		task.wait(intento)
-	end
-	return false, nil
-end
-
 -- ¿Quedó aplicada la operación? "si", "no" o "desconocido".
 -- `inicio`: os.time() de cuando se anotó. Solo se responde "no" si la lista de
 -- operaciones del banco cubre todo ese tiempo (si se recortó, no se sabe).

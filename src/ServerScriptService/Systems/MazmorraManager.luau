@@ -64,6 +64,10 @@ type Instancia = {
 	Vivos: { [Npc]: boolean },
 	Jefe: Npc?,
 	Estado: Estado,
+	-- Ya se limpió: la carpeta está destruida y la instancia salió del registro.
+	-- Lo miran los `task.delay` pendientes, que si no siguen armando salas sobre
+	-- una instancia que ya no existe (ver `limpiar`).
+	Cerrada: boolean?,
 	Inicio: number,
 	Fin: number?,
 	Intentos: number,
@@ -407,7 +411,7 @@ local function iniciarSala(inst: Instancia)
 end
 
 revisarSala = function(inst: Instancia)
-	if inst.Estado ~= "Jugando" or inst.Jefe ~= nil or next(inst.Vivos) ~= nil then
+	if inst.Cerrada or inst.Estado ~= "Jugando" or inst.Jefe ~= nil or next(inst.Vivos) ~= nil then
 		return
 	end
 	local puerta = inst.Puertas[inst.Sala]
@@ -423,7 +427,7 @@ revisarSala = function(inst: Instancia)
 		"Oro"
 	)
 	task.delay(2, function()
-		if inst.Estado == "Jugando" then
+		if not inst.Cerrada and inst.Estado == "Jugando" then
 			iniciarSala(inst)
 		end
 	end)
@@ -462,7 +466,7 @@ local function golpeEnArea(inst: Instancia, jefe: Npc, centro: Vector3, m: Mazmo
 	CombatManager.Anunciar(jefe.Combatiente, m.Nombre)
 	task.delay(m.Aviso or 1.5, function()
 		zona:Destroy()
-		if jefe.Muerto or inst.Estado ~= "Jugando" then
+		if jefe.Muerto or inst.Cerrada or inst.Estado ~= "Jugando" then
 			return
 		end
 		for player in inst.Jugadores do
@@ -539,6 +543,13 @@ local function ubicar(inst: Instancia, player: Player)
 end
 
 local function limpiar(inst: Instancia)
+	-- La marca va **primero**: entre que una sala se despeja y que arranca la
+	-- siguiente hay 2 segundos de `task.delay`, y en esa ventana el último
+	-- jugador puede salir. Sin la marca, ese delay creaba los enemigos de la
+	-- sala siguiente fuera de una carpeta ya destruida, referenciados solo por
+	-- una instancia inalcanzable: nadie los volvía a borrar, seguían con su IA
+	-- corriendo para siempre y atacaban al próximo grupo que reusara el Lugar.
+	inst.Cerrada = true
 	quitarEnemigos(inst)
 	inst.Carpeta:Destroy()
 	instancias[inst.Id] = nil
