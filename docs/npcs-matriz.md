@@ -21,14 +21,14 @@ Lo que comparten todos los NPC (ya implementado, sin verificar en Studio):
 | UI | Una sola ventana (`NpcUI`) que arma secciones según lo que ofrece el NPC; bóveda, crafteo y subastas abren sus propias ventanas |
 | Seguridad | Remotes con `Guard` y límite de frecuencia; precios, ofertas y destinos solo del servidor; operaciones de todo o nada |
 | Persistencia | Perfil del jugador con ProfileStore (sesión única, guardado periódico y al salir) |
-| Pruebas | `python3 tests/run.py`: coherencia de datos y reglas puras de la forja, el personalizador, la exploración, la progresión social, las arenas, la pesca y la cocina, los minijuegos, las parcelas, la construcción, los pergaminos, las razas, los stencils, los cosméticos y las subastas (114 pruebas, pasan). Pruebas en Studio: **pendientes** |
+| Pruebas | `python3 tests/run.py`: coherencia de datos y reglas puras de la forja, el personalizador, la exploración, la progresión social, las arenas, la pesca y la cocina, los minijuegos, las parcelas, la construcción, los pergaminos, las razas, los stencils, los cosméticos y las subastas (122 pruebas, pasan). Pruebas en Studio: **pendientes** |
 
 ## Por NPC
 
 Esta tabla se genera con `python3 tests/matriz.py` a partir de `NpcArquetiposConfig`.
 
 <!-- MATRIZ:INICIO -->
-Hoy: **35** implementados sin verificar, **1** en desarrollo y **3** pendientes (total 39).
+Hoy: **37** implementados sin verificar, **0** en desarrollo y **2** pendientes (total 39).
 
 ### Grupo A — Alquimia, magia y consumibles
 
@@ -37,7 +37,7 @@ Hoy: **35** implementados sin verificar, **1** en desarrollo y **3** pendientes 
 | NPC-001 | Boticario (`Boticario`) | Rojo, Azul, Neutral | vende 5 ítems, fabrica en MesaAlquimia | — | Implementado sin verificar |
 | NPC-002 | Boticario Espiritual (`BoticarioEspiritual`) | Rojo, Azul, Neutral | vende 4 ítems, fabrica en MesaAlquimia | — | Implementado sin verificar |
 | NPC-003 | Alquimista Experimental (`AlquimistaExperimental`) | Rojo, Azul, Neutral | vende 5 ítems, fabrica en MesaAlquimia | — | Implementado sin verificar |
-| NPC-004 | Borrador de Recuerdos (`BorradorRecuerdos`) | Rojo, Azul, Neutral | — | Sistema de talentos (hoy la clase define todas las habilidades) | Pendiente |
+| NPC-004 | Borrador de Recuerdos (`BorradorRecuerdos`) | Rojo, Azul, Neutral | Olvidar mis talentos | Olvidar una sola rama | Implementado sin verificar |
 | NPC-005 | Inscriptor (`Inscriptor`) | Rojo, Azul, Neutral | vende 6 ítems, fabrica en Telar | Ítems sin identificar y el mapa que los revela | Implementado sin verificar |
 | NPC-006 | Barista de Tés (`BaristaTes`) | Rojo, Azul, Neutral | vende 4 ítems, fabrica en MesaAlquimia | Recetas raras por bioma; Resistencia a estados negativos (hoy: +defensa) | Implementado sin verificar |
 
@@ -81,7 +81,7 @@ Hoy: **35** implementados sin verificar, **1** en desarrollo y **3** pendientes 
 | NPC-025 | Tabernero (`Tabernero`) | Rojo, Azul, Neutral | Alquilar una habitación, Preguntar por rumores | — | Implementado sin verificar |
 | NPC-026 | Tablón de Anuncios (`TablonAnuncios`) | Rojo, Azul, Neutral | Ver los contratos | Contratos de hermandad | Implementado sin verificar |
 | NPC-027 | Emisario de Facción (`EmisarioFaccion`) | Rojo, Azul | Ver recompensas de facción | Monturas y equipo exclusivo por reputación | Implementado sin verificar |
-| NPC-028 | Entrenador de Clase (`EntrenadorClase`) | Rojo, Azul, Neutral | el sistema existe en: Las habilidades vienen con la clase (panel Personaje; el Chatarrero elige con K) | Habilidades que se aprenden | En desarrollo |
+| NPC-028 | Entrenador de Clase (`EntrenadorClase`) | Rojo, Azul, Neutral | Ver mis talentos | Libros de técnica que agreguen talentos sueltos | Implementado sin verificar |
 
 ### Grupo F — Cosméticos y personalización
 

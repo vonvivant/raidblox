@@ -195,6 +195,10 @@ export type DatosJugador = {
 	MonturasCompradas: { string }?,
 	MonturaAlquiler: { Id: string, Hasta: number }?,
 	MonturaVelocidad: number?,
+	-- Talentos: rangos puestos por talento y cuántas veces los reseteó (el
+	-- reseteo se encarece, ver TalentosConfig).
+	Talentos: { [string]: number }?,
+	TalentosResets: number?,
 	Waypoints: { string }?,
 	-- Arenas clasificatorias: rating y récord por modo ("1v1", "2v2", "3v3")
 	-- y honor ya cobrado hoy (tope diario).
@@ -246,6 +250,7 @@ export type SeccionDatos =
 	| "Pvp"
 	| "Juegos"
 	| "Parcelas"
+	| "Talentos"
 
 -- Respuesta estándar de todas las RemoteFunctions.
 export type CodigoError =

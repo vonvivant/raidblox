@@ -44,6 +44,7 @@ src/
 │   │   ├── StencilsConfig.luau       Stencils: libros, límites de escala y opacidad (reglas puras)
 │   │   ├── CosmeticosConfig.luau     NPC Cosméticos: pestañas, cámara y precio de deshacer (reglas puras)
 │   │   ├── SubastaConfig.luau        Subastas: tipo, paso de puja, extensión y permisos (reglas puras)
+│   │   ├── TalentosConfig.luau       Talentos: árbol por clase, puntos, costos y modificadores (reglas puras)
 │   │   ├── ProgresionSocialConfig.luau Descanso, contratos diarios y reputación de facción
 │   │   ├── VaultConfig.luau          Bóveda global: pestañas, precios y puntos de acceso
 │   │   ├── VisualConfig.luau         Animación y efectos de cada habilidad
@@ -99,6 +100,7 @@ src/
 │       ├── DebugStudio.luau          Comandos de prueba (solo Studio)
 │       ├── JuegosManager.luau        Juegos del Crupier (el tablero vive en el servidor)
 │       ├── RazaManager.luau          Razas: elección, espera y bonos (por gancho, sin tocar otros sistemas)
+│       ├── TalentoManager.luau       Talentos: subir, resetear y los modificadores que aplica el combate
 │       ├── Guerra/
 │       │   ├── ArenaGuerra.luau          Mapa, planos holográficos y construcción
 │       │   ├── ArchitectWarManager.luau  Lógica de la partida
@@ -158,6 +160,7 @@ src/
         ├── PiedrasUI.client.luau         Viaje rápido entre piedras activadas
         ├── EmisarioUI.client.luau        Recompensas de facción por reputación
         ├── BarberoUI.client.luau         Color de piel, peinado y marcas
+        ├── TalentosUI.client.luau        Árbol de talentos, agrupado por habilidad
         ├── CosmeticosUI.client.luau      NPC Cosméticos: 4 pestañas, decals por grupo y cámara de preview
         ├── ParcelasUI.client.luau        Parcelas: comprar, alquilar, permisos y fusión
         ├── ConstruccionUI.client.luau    Piezas, huerta y patio dentro de la parcela
@@ -320,6 +323,8 @@ devuelven siempre `{ Success, ErrorCode, Data }`.
 | Fase 4: Casa de Subastas | `SubastaAbrir` | Event | S → C |
 | Fase 4: Casa de Subastas | `SubastaBuscar`, `SubastaPublicar`, `SubastaComprar`, `SubastaPujar`, `SubastaCancelar`, `SubastaMias` | Function | C → S |
 | Forja | `ForjaCampoCotizar`, `ForjaCampoReparar` | Function | C → S |
+| Talentos | `TalentosPanel` | Event | S → C |
+| Talentos | `TalentosEstado`, `TalentosSubir`, `TalentosResetear` | Function | C → S |
 | NPC Cosméticos | `CosmeticosAbrir` | Event | S → C |
 | NPC Cosméticos | `CosmeticosCerrar` | Event | C → S |
 | NPC Cosméticos | `CosmeticosEstado`, `CosmeticosAplicar`, `CosmeticosDeshacer` | Function | C → S |

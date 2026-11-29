@@ -34,6 +34,11 @@ lo otro: lo que ya existe y tiene filo.
 - **Los remates de parcela se cierran cuando alguien los toca** (el panel, el refresco de carteles cada 45 s, u
   otra puja), igual que los vencimientos de subasta. Un remate puede quedar vencido y abierto en el DataStore un
   rato; nadie puede ganarlo en ese estado, porque la condición se revisa dentro del `UpdateAsync`.
+- **Los talentos no están balanceados contra nada**: los números por punto (−4% de recarga, +3% de potencia…)
+  son razonables sobre el papel, pero nadie jugó 60 niveles con ellos. El primer ajuste de verdad va a salir de
+  ver el combate andando, y como son datos del config, cambiarlos no toca código.
+- **El Chatarrero tiene talentos genéricos** (`Habilidad = "*"`) porque sus 30 habilidades no caben en un árbol
+  de 9. Funciona, pero se siente menos específico que el de las otras clases; lo prolijo sería un árbol por barra.
 - **El alquiler entre jugadores se cae solo al vencer**, no hay aviso previo ni renovación automática: el
   inquilino se entera cuando pierde el acceso. Un aviso un día antes sería mejor, y el lugar natural es el buzón.
 - **El enfriamiento de la reparación de campo vive en memoria** (`os.clock` por jugador), así que cambiar de
@@ -72,7 +77,7 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 114 pruebas de reglas puras, fuera de Roblox
+python3 tests/run.py       # 122 pruebas de reglas puras, fuera de Roblox
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 

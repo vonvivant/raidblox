@@ -120,9 +120,7 @@ ceder el hilo.
 
 ## Lo que falta de este grupo
 
-- **NPC-028 Entrenador de Clase:** pendiente, y necesita una decisión. Hoy las habilidades vienen con la clase y
-  no hay puntos que gastar. Las dos opciones son que el entrenador venda habilidades extra por oro (acotado) o
-  armar un sistema de talentos con puntos por nivel (mucho más grande, y también lo necesita el NPC-004 Borrador
-  de Recuerdos).
-- Contratos de **hermandad** (los de PvP y semanales ya están); monturas y equipo exclusivo por reputación;
-  experiencia de descanso que se acumule sola con el tiempo desconectado.
+- El **NPC-028 Entrenador de Clase** ya está: se decidió armar el sistema de **[talentos](talentos.md)** con
+  puntos por nivel, que es también lo que destrabó al NPC-004 Borrador de Recuerdos.
+- Queda: contratos de **hermandad** (los de PvP y semanales ya están); monturas y equipo exclusivo por
+  reputación; experiencia de descanso que se acumule sola con el tiempo desconectado.

@@ -91,6 +91,12 @@ sequenceDiagram
     S-->>C: CombateEvento (números flotantes a jugadores cercanos)
 ```
 
+El costo, la recarga, el alcance, el radio y la potencia que se usan en ese camino **no son los de la ficha de la
+habilidad**: salen de multiplicarlos por los [talentos](talentos.md) del jugador. `CombatManager` no sabe de
+talentos — `TalentoManager` le registra un gancho (`SetTalentos`) y el combate pregunta, igual que con la prisa
+de los consumibles (`SetPrisa`). Los NPC no tienen talentos, así que el gancho solo se consulta cuando el
+combatiente es un jugador.
+
 ## Fórmulas
 
 | Concepto | Fórmula |

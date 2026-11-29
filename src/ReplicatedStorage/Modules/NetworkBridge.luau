@@ -112,6 +112,11 @@ local DEFINICIONES: { [string]: Definicion } = {
 	CosmeticosAplicar = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (pestaña, slot, datos)
 	CosmeticosDeshacer = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (slot)
 	CosmeticosCerrar = { Tipo = "Event", Critico = false }, -- ()
+	-- Talentos (NPC-028 Entrenador de Clase y NPC-004 Borrador de Recuerdos)
+	TalentosPanel = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (abrir)
+	TalentosEstado = { Tipo = "Function", Critico = false }, -- () -> estado del árbol
+	TalentosSubir = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (talentoId)
+	TalentosResetear = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (npcId)
 	-- Reparación de campo: arreglar lo puesto sin ir hasta el Reparador, caro.
 	ForjaCampoCotizar = { Tipo = "Function", Critico = false }, -- () -> {Costo, Piezas, Espera}
 	ForjaCampoReparar = { Tipo = "Function", Critico = true, Timeout = 15 }, -- ()

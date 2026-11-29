@@ -41,7 +41,7 @@ type Faccion = NpcArquetiposConfig.Faccion
 type Arquetipo = NpcArquetiposConfig.Arquetipo
 type Servicio = NpcArquetiposConfig.Servicio
 
-type Npc = { Id: string, ArquetipoId: string, Arquetipo: Arquetipo, Faccion: Faccion, Raiz: BasePart }
+export type Npc = { Id: string, ArquetipoId: string, Arquetipo: Arquetipo, Faccion: Faccion, Raiz: BasePart }
 
 -- Una acción devuelve true si se hizo (recién ahí se cobra el servicio).
 export type Accion = (player: Player, npc: Npc, servicio: Servicio) -> boolean

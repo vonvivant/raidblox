@@ -82,6 +82,8 @@ classDiagram
         map? Diarias
         map? Semanales
         map? PvpHoy
+        map? Talentos
+        number? TalentosResets
         list? Waypoints
         list? Interes
         list? MonturasCompradas

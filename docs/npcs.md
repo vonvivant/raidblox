@@ -153,6 +153,10 @@ Al arrancar, la consola del servidor también imprime el rango de posiciones y e
 
 ## Pendiente de decidir
 
+**Talentos: decidido que sí.** El NPC-028 (Entrenador de Clase) y el NPC-004 (Borrador de Recuerdos) esperaban
+un sistema de talentos, que ya existe: un punto por nivel desde el 10, y talentos que afinan las habilidades que
+ya tenés en lugar de dar porcentajes. Detalle en [talentos](talentos.md).
+
 **Subastas separadas por bando: decidido que no.** El diseño pedía que el Subastador Rojo y el Azul tuvieran
 mercados distintos. Se descartó: separarla parte la economía y deja a los jugadores Violeta, que son pocos, sin
 mercado real. La casa queda una sola (`GameConfig.Subastas.PorBando = false`, y el flag del arquetipo

@@ -493,6 +493,18 @@ end
 local efectosExtra: (Player) -> { { Nombre: string, Hasta: number } } = function(_player: Player)
 	return {}
 end
+-- Gancho de TalentoManager: multiplicadores de una habilidad según el árbol de
+-- talentos del jugador. Sin talentos, todo en 1.
+local SIN_TALENTOS = { Recarga = 1, Costo = 1, Danio = 1, Rango = 1, Radio = 1 }
+local talentosDe: (Player, string) -> { [string]: number } = function(_player: Player, _habilidad: string)
+	return SIN_TALENTOS
+end
+
+-- Multiplicadores de esa habilidad para ese combatiente (los NPC no tienen).
+local function mods(c: Combatiente, idHabilidad: string): { [string]: number }
+	local player = c.Player
+	return if player then talentosDe(player, idHabilidad) else SIN_TALENTOS
+end
 
 local function publicarEfectos(c: Combatiente)
 	local t = ahora()
@@ -540,21 +552,24 @@ end
 
 local function aplicarEfecto(fuente: Combatiente, objetivo: Combatiente, efecto: Efecto, idHabilidad: string)
 	local t = ahora()
+	-- Talentos: lo que hace más fuerte a una habilidad vale igual para el daño
+	-- y para la cura (una rama del Healer sube "potencia", no "daño").
+	local potencia = mods(fuente, idHabilidad).Danio
 	if efecto.Tipo == "Danio" then
 		if golpeEvitado(fuente, objetivo, efecto.Escuela) then
 			return
 		end
 		local cantidad, critico = calcularDanio(fuente, objetivo, efecto.Base, efecto.Escala, efecto.Factor)
-		aplicarDanio(fuente, objetivo, cantidad, efecto.Escuela, critico, false)
+		aplicarDanio(fuente, objetivo, cantidad * potencia, efecto.Escuela, critico, false)
 	elseif efecto.Tipo == "Cura" then
 		local critico = math.random() < fuente.Stats.Critico
 		local cantidad = (efecto.Base + statEfectivo(fuente, "Poder") * efecto.Factor)
 			* (if critico then ClassConfig.MultiplicadorCritico else 1)
-		curar(fuente, objetivo, cantidad, critico)
+		curar(fuente, objetivo, cantidad * potencia, critico)
 	elseif efecto.Tipo == "CuraTiempo" then
 		table.insert(objetivo.Periodicos, {
 			Tipo = "Cura",
-			Cantidad = efecto.Base + statEfectivo(fuente, "Poder") * efecto.Factor,
+			Cantidad = (efecto.Base + statEfectivo(fuente, "Poder") * efecto.Factor) * potencia,
 			Escuela = "Magico",
 			Fuente = fuente,
 			Siguiente = t + efecto.Intervalo,
@@ -565,6 +580,7 @@ local function aplicarEfecto(fuente: Combatiente, objetivo: Combatiente, efecto:
 		local defensa = statEfectivo(objetivo, "Defensa")
 		local porTick = (efecto.Base + statEfectivo(fuente, efecto.Escala) * efecto.Factor)
 			* fuente.MultiplicadorDanio
+			* potencia
 			* (1 - defensa / (defensa + 100))
 		table.insert(objetivo.Periodicos, {
 			Tipo = "Danio",
@@ -672,6 +688,11 @@ end
 -- Fracción (0..1) que se descuenta de las recargas del jugador.
 function CombatManager.SetPrisa(fn: (Player) -> number)
 	prisaDe = fn
+end
+
+-- Multiplicadores por talentos (TalentosConfig.Modificadores).
+function CombatManager.SetTalentos(fn: (Player, string) -> { [string]: number })
+	talentosDe = fn
 end
 
 -- Efectos que no son del combate pero se muestran junto a los buffs
@@ -855,9 +876,15 @@ end
 -- Habilidades: validación, casteo y ejecución
 ------------------------------------------------------------------------
 
+-- Alcance real de una habilidad: el de la ficha, estirado por los talentos.
+local function rangoDe(c: Combatiente, hab: Habilidad): number
+	return hab.Rango * mods(c, hab.Id).Rango
+end
+
 -- Resuelve el objetivo según el tipo de habilidad. Devuelve (ok, objetivo, motivo).
 local function resolverObjetivo(c: Combatiente, hab: Habilidad, pedido: Combatiente?): (boolean, Combatiente?, string?)
-	local alcance = hab.Rango + ClassConfig.ToleranciaRango
+	local rango = rangoDe(c, hab)
+	local alcance = rango + ClassConfig.ToleranciaRango
 	local centro: string? = hab.Centro
 	local tipo: string = hab.Objetivo
 	if tipo == "Propio" then
@@ -892,7 +919,7 @@ local function resolverObjetivo(c: Combatiente, hab: Habilidad, pedido: Combatie
 		if distancia(c, pedido) > alcance then
 			return false, nil, "Fuera de alcance."
 		end
-		if hab.Rango > ClassConfig.RangoCuerpoACuerpo and hayObstaculo(c.Raiz.Position, pedido.Raiz.Position) then
+		if rango > ClassConfig.RangoCuerpoACuerpo and hayObstaculo(c.Raiz.Position, pedido.Raiz.Position) then
 			return false, nil, "Hay una pared en el medio."
 		end
 		return true, pedido, nil
@@ -918,7 +945,8 @@ local function resolverApuntado(
 	preferido: Combatiente?
 ): (boolean, Combatiente?, string?, Vector3?, { Combatiente }?)
 	local tipo: string = hab.Objetivo
-	local alcance = hab.Rango + ClassConfig.ToleranciaRango
+	local rango = rangoDe(c, hab)
+	local alcance = rango + ClassConfig.ToleranciaRango
 	local ojo = c.Raiz.Position + Vector3.new(0, 1.5, 0)
 	local hacia = punto - ojo
 	if hacia.Magnitude < 0.1 then
@@ -943,11 +971,11 @@ local function resolverApuntado(
 			punto = choque.Position
 		end
 		local desdeRaiz = punto - c.Raiz.Position
-		local centro = if desdeRaiz.Magnitude > hab.Rango then c.Raiz.Position + desdeRaiz.Unit * hab.Rango else punto
+		local centro = if desdeRaiz.Magnitude > rango then c.Raiz.Position + desdeRaiz.Unit * rango else punto
 		return true, nil, nil, centro, nil
 	end
 
-	if tipo == "Enemigo" and hab.Rango <= ClassConfig.RangoCuerpoACuerpo then
+	if tipo == "Enemigo" and rango <= ClassConfig.RangoCuerpoACuerpo then
 		local plano = Vector3.new(dir.X, 0, dir.Z)
 		plano = if plano.Magnitude > 0.01 then plano.Unit else c.Raiz.CFrame.LookVector
 		local coseno = math.cos(math.rad(ClassConfig.MedioAnguloCono))
@@ -1030,16 +1058,20 @@ local function ejecutar(
 	listaForzada: { Combatiente }?
 )
 	local t = ahora()
-	if c.Mana < hab.CostoMana then
+	-- Talentos: pueden abaratar la habilidad, acortar su recarga, agrandar su
+	-- radio o pegar más fuerte (TalentosConfig).
+	local m = mods(c, hab.Id)
+	local costo = math.max(0, math.floor(hab.CostoMana * m.Costo))
+	if c.Mana < costo then
 		avisar(c.Player, `No tenés {nombreRecurso(c)} suficiente.`)
 		c.Estado = "Idle"
 		return
 	end
-	c.Mana -= hab.CostoMana
+	c.Mana -= costo
 	sincronizarMana(c)
 	local duenio = c.Player
 	-- Tónicos, elixires e infusiones pueden acortar las recargas.
-	local recarga = hab.Cooldown * (if duenio then 1 - math.clamp(prisaDe(duenio), 0, 0.9) else 1)
+	local recarga = hab.Cooldown * m.Recarga * (if duenio then 1 - math.clamp(prisaDe(duenio), 0, 0.9) else 1)
 	c.Cooldowns[hab.Id] = t + recarga
 	if duenio and hab.Cooldown >= ClassConfig.CooldownLargo then
 		local largos = cooldownsLargos[duenio] or {}
@@ -1061,9 +1093,10 @@ local function ejecutar(
 	elseif hab.Objetivo == "AreaEnemigos" or hab.Objetivo == "AreaAliados" then
 		local centro = centroForzado
 			or (if hab.Centro == "Objetivo" and objetivo then objetivo.Raiz.Position else c.Raiz.Position)
+		local radio = (hab.Radio or 10) * m.Radio
 		objetivos = if hab.Objetivo == "AreaEnemigos"
-			then enemigosEnRadio(c, centro, hab.Radio or 10)
-			else aliadosEnRadio(c, centro, hab.Radio or 10)
+			then enemigosEnRadio(c, centro, radio)
+			else aliadosEnRadio(c, centro, radio)
 		-- Cono hacia adelante (áreas centradas en quien lanza).
 		local cono = hab.Cono
 		if cono then
@@ -1147,7 +1180,7 @@ local function ejecutar(
 	emitir(c.Raiz.Position, "Accion", c.Modelo, hab.Id, {
 		Objetivo = if objetivo then objetivo.Modelo else nil,
 		Centro = centroArea,
-		Radio = hab.Radio,
+		Radio = if hab.Radio then hab.Radio * m.Radio else nil,
 		Alcanzados = alcanzados,
 	})
 end
