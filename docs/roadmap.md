@@ -62,10 +62,30 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | Minimapa como radar 2D, no ViewportFrame | No hay que clonar ni redibujar el mapa; con muchos jugadores cuesta casi lo mismo |
 | Chatarrero dentro del combate existente | Comparte validación, mira, marco de objetivo y reglas de PvP en vez de duplicarlas |
 | Recargas largas guardadas en el perfil | Morir o reconectar no saltea una ulti de 20 minutos |
+| Casa de Subastas única, sin separar por bando | Separarla dejaría a los Violeta, que son pocos, sin mercado real |
+| El oro de una puja se cobra al pujar | Si solo se reservara, la misma moneda podría pujar en diez subastas a la vez |
+| El reembolso del superado se anota en la publicación | Lo reintenta cualquier servidor que la toque, con id fijo: nunca paga dos veces |
+| Una subasta con pujas no se puede retirar | Si no, el vendedor mira la oferta y cancela cuando no le gusta |
+| Pujar sobre el final corre el cierre (con tope) | No se gana apareciendo un segundo antes, ni se estira para siempre |
+| Dueños de parcela en un DataStore global | Una parcela es de un jugador en todos los servidores a la vez |
+| Cobrar y después escribir, con devolución | El orden inverso dejaría la parcela trabada para todos si falla |
+| Arranque del servidor tolerante a fallas | Un sistema que explota en Init() no se lleva puestos los que vienen después |
+| Arte faltante con Id 0 y aviso "próximamente" | El sistema se prueba completo y se enciende solo al pegar el id |
+| Sacar una gema cuesta más que ponerla | Si no, mover gemas de un ítem a otro saldría casi gratis |
+| La vista previa de la reforja no muestra el resultado | El sorteo pasa en el servidor al confirmar: no se puede espiar el premio |
+| Deshacer en Cosméticos: una foto, un paso atrás | Guardar el historial completo por ítem crecería sin límite |
 
 ## Pendientes conocidos
 
+El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.md). Lo principal:
+
 - El buzón de ítems reintenta recién al volver a entrar si el inventario estaba lleno.
+- **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`) y las reglas puras
+  (`python3 tests/run.py`, 107 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+- Falta arte y faltan ids: texturas de decals, pares ColorMap+NormalMap de las marcas, accesorios de peinado del
+  barbero, modelos `.glb` de armas y armaduras, y los Developer Products de las tres skins premium.
+- La reparación de campo y las pujas gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto
+  queda corto, lo primero a tocar son los enfriamientos por jugador de `AuctionManager.ESPERAS`.
 - La búsqueda de subastas lee las 200 publicaciones más baratas del índice; con mucho volumen conviene un índice por
   tipo de ítem.
 - Webhook de Discord: necesita un proxy y la URL en `ConfigServidor.WebhookAdmin` (ver [interfaz](interfaz.md)).
@@ -81,25 +101,47 @@ Chatarrero, minimapa con marco y mapa del mundo, una pasada de buenas prácticas
 [bóveda global](vault.md), la elección de bando y el ajuste "Ignorar Guerra" en el panel Personaje, y las tarjetas
 de misión que se expanden y se minimizan ([misiones](misiones.md)).
 
-**En curso: los 39 NPC.** Avance y orden de trabajo en la [matriz](npcs-matriz.md). Hecho hasta ahora: la
-infraestructura y los grupos A ([consumibles](consumibles.md)), B ([forja](forja.md), con durabilidad del equipo),
-C (economía), D ([exploración](exploracion.md)), E ([progresión social](progresion-social.md)) y F
-([cosméticos](cosmeticos.md)). Quedan los grupos G (vivienda, cocina, pesca, minijuegos) y H (PvP), más el
-Entrenador de Clase, el Borrador de Recuerdos, el Inscriptor, el Navegante y el Tintorero.
+**En curso: los 39 NPC.** Avance y orden de trabajo en la [matriz](npcs-matriz.md), que se regenera desde la
+config con `python3 tests/matriz.py`. Hoy: **33 implementados sin verificar, 3 en desarrollo, 3 pendientes**.
+Están hechos los grupos A ([consumibles](consumibles.md)), B ([forja](forja.md), con durabilidad del equipo),
+C (economía), D ([exploración](exploracion.md)), E ([progresión social](progresion-social.md)),
+F ([cosméticos](cosmeticos.md)), G ([parcelas](parcelas.md), cocina, pesca y [minijuegos](juegos.md)) y la parte
+de H que no necesita castillos ([arenas](arenas.md)).
 
-**Hecho (sin probar en Studio):** [NPC vendedor y personalizador 3D](personalizador.md), con probador sobre el
-avatar y material y color por pieza. Cubre también la parte de materiales y colores del pedido de forja estética;
-faltan stencils, escala y opacidad.
+**Los tres pendientes están trabados por sistemas que no existen**, no por falta de trabajo:
 
-Pedidos en cola, en este orden:
+| NPC | Qué necesita |
+| --- | --- |
+| Borrador de Recuerdos (004) y Entrenador de Clase (028) | Un sistema de talentos o puntos |
+| Maestro de Asedio (039) | Castillos de hermandad |
+| Navegante (022) | Mapas reales (hoy las zonas son de prueba) |
 
-1. **Stencils:** tres libros, desbloqueo con libros consumibles y renderizado.
-2. **Raza Artesano y firma de autoría** en los ítems.
-3. **Forja y personalización por partes** (materiales, colores, stencils) con NPCs Maestro de Armas y de Armaduras.
-5. **Parcelas subastables** con fusión de contiguas, construcción, huerta y patio de mascotas.
-6. **Mapas de prueba** de la Ciudad y el Bosque.
+**Pedidos posteriores al catálogo, ya hechos** (sin probar en Studio):
 
-Falta decidir: si la Casa de Subastas se separa por bando (ver [NPCs](npcs.md)).
+- [NPC vendedor y personalizador 3D](personalizador.md): catálogo dinámico, probador sobre el avatar, material y
+  color por pieza, **stencils** (tres libros que se desbloquean leyéndolos) y **marcas de normal map**.
+- [Razas](razas.md): Humano y Artesano, con firma de autoría en lo que fabrica el Artesano.
+- [Parcelas](parcelas.md): compra y alquiler sobre DataStore global, fusión de vecinas, permisos, construcción,
+  huerta, patio de mascotas y muebles que se usan.
+- [Cosméticos](cosmeticos.md) (#30): un solo NPC para la estética del equipo puesto, con cuatro pestañas, cámara
+  de vista previa, deshacer que se encarece y skins premium por Robux.
+- [Forja](forja.md): sacar gemas, reparación de campo con tarifa de emergencia y vista previa de la reforja.
+- Pujas en la Casa de Subastas ([economía](economia.md)).
+- Arreglo de la recolección: un material de terreno asignado a una Part tiraba error dentro de `Init()` y dejaba
+  todos los nodos sin recolectar. Desde entonces el arranque es tolerante a fallas e imprime un informe.
 
-Sistemas que todavía no existen y varios de esos pedidos necesitan: razas y modelos 3D con partes (hoy el equipo se dibuja con piezas simples hechas por código).
+**En cola:**
+
+1. **Parcelas en remate con pujas**: aplicar las reglas de `SubastaConfig` sobre el registro de la parcela. Ya no
+   está trabado por ninguna decisión.
+2. **Alquilar tu parcela a otro jugador.**
+3. **Mapas de prueba** de la Ciudad y el Bosque (los arma el usuario).
+4. **Rebuild de las profesiones**: falta que el usuario diga qué quiere cambiar.
+
+Falta decidir: si la ficha "Bando" de la tienda sigue teniendo sentido ahora que cambiar de bando es gratis, y si
+el Maestro Personalizador debería llevar el número 40 (hoy lleva la etiqueta "A MEDIDA" porque no es uno de los
+39).
+
+Sigue faltando lo mismo que al principio para que varios de estos pedidos se vean bien: **modelos 3D con partes**
+(hoy el equipo se dibuja con piezas simples hechas por código). Las razas, que eran el otro faltante, ya están.
 

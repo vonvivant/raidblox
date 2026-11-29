@@ -231,7 +231,9 @@ python3 tests/run.py
 Necesita el intérprete [`luau`](https://github.com/luau-lang/luau/releases) en el PATH. Carga los módulos de
 `ReplicatedStorage/Configs` con un entorno mínimo y revisa que los catálogos cierren entre sí: que lo que venden
 los NPC exista y no se pueda revender con ganancia, que las recetas usen ítems reales, que los consumibles tengan
-efecto, que haya 39 arquetipos, etc. (`tests/datos.spec.luau`).
+efecto, que haya 39 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `tests/*.spec.luau` cubren las reglas
+puras de cada sistema nuevo: arenas, pesca y cocina, minijuegos, parcelas, construcción, pergaminos, razas,
+stencils, cosméticos y subastas. **107 pruebas** en total.
 
 No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz solo se pueden probar ahí.
 
@@ -246,8 +248,22 @@ No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz so
 4. **Banquero**: abrí la bóveda, guardá y sacá ítems, alejate y probá operar (tiene que rechazarlo).
 5. **Forja:** morí unas veces y mirá la durabilidad en el detalle del equipo; reparalo con el **Reparador**.
    Con un equipo Raro o mejor en la mochila probá **Desencantador**, **Reforjador** y **Maestro Encantador**
-   (las gemas las vende el Mercado Negro).
-6. **Guardián de Portales** de cada color con un personaje de cada bando: el contrario te tiene que rechazar.
+   (las gemas las vende el Mercado Negro). En el Reforjador, antes de pagar tiene que mostrarse qué efectos tiene
+   el ítem y qué puede salir; en el Encantador, **Sacar gema** tiene que devolverla a la mochila. Lejos de
+   cualquier NPC, abrí la mochila: al pie del equipo tiene que aparecer **Reparación de campo** con el triple del
+   precio, y al usarla una segunda vez tiene que decir cuántos minutos faltan.
+6. **Casa de Subastas con pujas:** publicá algo en modo "subasta por pujas" y, con un segundo jugador
+   (Test → Clients and Servers), pujá desde la otra cuenta. El oro tiene que salir al pujar; al superarte, tiene
+   que volver por el buzón. Probá cancelar la subasta con una puja hecha: tiene que rechazarlo. Con
+   `ModoPruebas` las subastas duran 30 min, así que para ver el cierre conviene bajar `DuracionEnStudioMinutos`.
+7. **NPC Cosméticos (#30):** con un arma equipada, entrá y mirá que la cámara enfoque al personaje. Cambiá un
+   color y mirá la vista previa **antes** de aplicar; cerrá sin aplicar y tiene que volver a como estaba. Aplicá,
+   deshacé una vez (gratis) y deshacé de nuevo: lo segundo tiene que cobrar oro.
+8. **Guardián de Portales** de cada color con un personaje de cada bando: el contrario te tiene que rechazar.
+9. **Informe de arranque:** en F9 → Server, al iniciar tiene que aparecer el resumen `[RaidBlox]` con el modo, la
+   cuenta de nodos, estaciones, NPC, piedras y bóvedas, y la lista de sistemas que fallaron (idealmente vacía).
+   Si algún sistema figura ahí, ese es el primer lugar a mirar: su error no frena a los demás, pero sus funciones
+   no van a andar.
 
 ## Probar el vendedor personalizador
 

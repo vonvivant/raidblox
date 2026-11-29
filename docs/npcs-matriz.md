@@ -21,7 +21,7 @@ Lo que comparten todos los NPC (ya implementado, sin verificar en Studio):
 | UI | Una sola ventana (`NpcUI`) que arma secciones según lo que ofrece el NPC; bóveda, crafteo y subastas abren sus propias ventanas |
 | Seguridad | Remotes con `Guard` y límite de frecuencia; precios, ofertas y destinos solo del servidor; operaciones de todo o nada |
 | Persistencia | Perfil del jugador con ProfileStore (sesión única, guardado periódico y al salir) |
-| Pruebas | `python3 tests/run.py`: coherencia de datos y reglas puras de la forja, el personalizador, la exploración y la progresión social (89 pruebas, pasan). Pruebas en Studio: **pendientes** |
+| Pruebas | `python3 tests/run.py`: coherencia de datos y reglas puras de la forja, el personalizador, la exploración, la progresión social, las arenas, la pesca y la cocina, los minijuegos, las parcelas, la construcción, los pergaminos, las razas, los stencils, los cosméticos y las subastas (107 pruebas, pasan). Pruebas en Studio: **pendientes** |
 
 ## Por NPC
 
@@ -59,7 +59,7 @@ Hoy: **33** implementados sin verificar, **3** en desarrollo y **3** pendientes 
 |---|---|---|---|---|---|
 | NPC-014 | Banquero (`Banquero`) | Rojo, Azul, Neutral | Abrir la bóveda | — | Implementado sin verificar |
 | NPC-015 | Banquero de Clan (`BanqueroClan`) | Rojo, Azul, Neutral | Banco de la hermandad | Límite diario de retiro por rango; Exigir estar junto al NPC para operar | Implementado sin verificar |
-| NPC-016 | Subastador (`Subastador`) | Rojo, Azul | Casa de Subastas | Pujas con reserva de fondos y devolución al superado; Filtro por nivel | Implementado sin verificar |
+| NPC-016 | Subastador (`Subastador`) | Rojo, Azul | Casa de Subastas | Filtro por nivel | Implementado sin verificar |
 | NPC-017 | Comerciante de Excedentes (`ComercianteExcedentes`) | Rojo, Azul, Neutral | vende 2 ítems, compra excedentes | Hacha; Caña de pescar | Implementado sin verificar |
 | NPC-018 | Cambista (`Prestamista`) | Rojo, Azul, Neutral | Cambiar 10 de honor, Cambiar 100 de honor, Cambiar 1.000 de honor | Divisas de evento; Mostrar el oro como Bronce / Plata / Oro | Implementado sin verificar |
 | NPC-019 | Vendedor del Mercado Negro (`MercadoNegro`) | Neutral | vende 9 ítems | Requisito de reputación; Recetas exclusivas; Cosméticos raros | Implementado sin verificar |
@@ -125,7 +125,7 @@ Hoy: **33** implementados sin verificar, **3** en desarrollo y **3** pendientes 
 1. ~~Infraestructura: registro, facciones, vendedor, artesano, servicios, viajes~~ (hecho).
 2. ~~Efectos de consumibles y Grupo A: NPC 001, 002, 003 y 006~~ (hecho). Faltan 004 (necesita talentos) y 005 (pergaminos).
 3. ~~Grupo B: durabilidad y reparación (009), gemas (010), desencantar (011), reforja (012), transmutación (013)~~ (hecho). Quedan mejoras menores anotadas en cada fila.
-4. ~~Grupo C: banco de clan desde el NPC (015), filtros de subastas (016), cambista (018), stock rotativo del mercado negro (019)~~ (hecho). **Falta decidir** las pujas y la separación de subastas por bando.
+4. ~~Grupo C: banco de clan desde el NPC (015), filtros de subastas (016), cambista (018), stock rotativo del mercado negro (019), pujas (016)~~ (hecho). La separación de subastas por bando **se descartó**: dejaría a los Violeta sin mercado.
 5. Grupo D: waypoints (024), cartógrafo (023), establo (021), rutas con vehículo (022), pergaminos de viaje (005).
 6. ~~Grupo E: descanso y rumores (025), diarias (026), reputación (027)~~ (hecho, ver [progresión social](progresion-social.md)). Queda 028 (entrenador): **falta decidir** si vende habilidades por oro o si se hace un sistema de talentos.
 7. ~~Grupo F completo: barbero (029), transfigurador (030), tintorero (031, retoca lo que ya tenés) y mascotas por oro (032)~~ (hecho, ver [cosméticos](cosmeticos.md)).

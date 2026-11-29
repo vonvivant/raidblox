@@ -1,5 +1,6 @@
 --!strict
--- InventarioUI: mochila, equipamiento y detalles de ítems.
+-- InventarioUI: mochila, equipamiento y detalles de ítems. Al pie del equipo
+-- aparece la reparación de campo cuando hay algo gastado (ver ForjaConfig).
 --
 -- Abrir/cerrar: tecla I, cruceta abajo del gamepad (B cierra) o el botón "Mochila".
 -- PC:      arrastrar y soltar entre ranuras (mover, combinar o intercambiar) y

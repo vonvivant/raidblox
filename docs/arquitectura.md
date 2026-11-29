@@ -42,6 +42,8 @@ src/
 │   │   ├── PergaminosConfig.luau     Pergaminos del Inscriptor: efectos, rezo y recargas (reglas puras)
 │   │   ├── RazasConfig.luau          Razas: bonos de oficio y firma de autoría (reglas puras)
 │   │   ├── StencilsConfig.luau       Stencils: libros, límites de escala y opacidad (reglas puras)
+│   │   ├── CosmeticosConfig.luau     NPC Cosméticos: pestañas, cámara y precio de deshacer (reglas puras)
+│   │   ├── SubastaConfig.luau        Subastas: tipo, paso de puja, extensión y permisos (reglas puras)
 │   │   ├── ProgresionSocialConfig.luau Descanso, contratos diarios y reputación de facción
 │   │   ├── VaultConfig.luau          Bóveda global: pestañas, precios y puntos de acceso
 │   │   ├── VisualConfig.luau         Animación y efectos de cada habilidad
@@ -95,6 +97,8 @@ src/
 │       ├── MazmorraManager.luau      Mazmorras instanciadas
 │       ├── AdminManager.luau         Panel de administración, baneos y webhook
 │       ├── DebugStudio.luau          Comandos de prueba (solo Studio)
+│       ├── JuegosManager.luau        Juegos del Crupier (el tablero vive en el servidor)
+│       ├── RazaManager.luau          Razas: elección, espera y bonos (por gancho, sin tocar otros sistemas)
 │       ├── Guerra/
 │       │   ├── ArenaGuerra.luau          Mapa, planos holográficos y construcción
 │       │   ├── ArchitectWarManager.luau  Lógica de la partida
@@ -118,7 +122,8 @@ src/
 │       │   ├── ForjaManager.luau        Desgaste del equipo y servicios de herrería de los NPC
 │       │   ├── PersonalizadorManager.luau NPC vendedor y personalizador: catálogo, presupuesto y compra
 │       │   ├── RecoleccionManager.luau  Nodos y minijuego
-│       │   ├── AuctionManager.luau      Casa de Subastas
+│       │   ├── CosmeticosManager.luau Estética del equipo puesto: visual, colores, decals y marcas
+│       │   ├── AuctionManager.luau      Casa de Subastas: precio fijo y pujas
 │       │   └── TradeManager.luau        Comercio 1v1
 │       ├── Monetizacion/
 │       │   ├── Bonos.luau               Multiplicadores de XP y oro (VIP, booster)
@@ -153,7 +158,12 @@ src/
         ├── PiedrasUI.client.luau         Viaje rápido entre piedras activadas
         ├── EmisarioUI.client.luau        Recompensas de facción por reputación
         ├── BarberoUI.client.luau         Color de piel, peinado y marcas
-        ├── SubastaUI.client.luau         Casa de Subastas
+        ├── CosmeticosUI.client.luau      NPC Cosméticos: 4 pestañas, decals por grupo y cámara de preview
+        ├── ParcelasUI.client.luau        Parcelas: comprar, alquilar, permisos y fusión
+        ├── ConstruccionUI.client.luau    Piezas, huerta y patio dentro de la parcela
+        ├── ArenaUI.client.luau           Arenas clasificatorias: cola, rating y marcador
+        ├── JuegosUI.client.luau          Juegos del Crupier
+        ├── SubastaUI.client.luau         Casa de Subastas (buscar, pujar, vender)
         ├── ComercioUI.client.luau        Comercio 1v1
         ├── MisionesUI.client.luau        Diálogos, seguimiento y marcadores
         ├── GrupoUI.client.luau           Grupo
@@ -308,7 +318,11 @@ devuelven siempre `{ Success, ErrorCode, Data }`.
 | Bóveda global | `VaultAbrir` | Event | S → C |
 | Bóveda global | `VaultDepositar`, `VaultRetirar`, `VaultMover`, `VaultExpandir`, `VaultPersonalizar` | Function | C → S |
 | Fase 4: Casa de Subastas | `SubastaAbrir` | Event | S → C |
-| Fase 4: Casa de Subastas | `SubastaBuscar`, `SubastaPublicar`, `SubastaComprar`, `SubastaCancelar`, `SubastaMias` | Function | C → S |
+| Fase 4: Casa de Subastas | `SubastaBuscar`, `SubastaPublicar`, `SubastaComprar`, `SubastaPujar`, `SubastaCancelar`, `SubastaMias` | Function | C → S |
+| Forja | `ForjaCampoCotizar`, `ForjaCampoReparar` | Function | C → S |
+| NPC Cosméticos | `CosmeticosAbrir` | Event | S → C |
+| NPC Cosméticos | `CosmeticosCerrar` | Event | C → S |
+| NPC Cosméticos | `CosmeticosEstado`, `CosmeticosAplicar`, `CosmeticosDeshacer` | Function | C → S |
 | Fase 4: comercio 1v1 | `ComercioSolicitar`, `ComercioResponder`, `ComercioOfertar`, `ComercioBloquear`, `ComercioConfirmar`, `ComercioCancelar` | Event | C → S |
 | Fase 4: comercio 1v1 | `ComercioInvitacion`, `ComercioEstado` | Event | S → C |
 | Fase 3: combate y botín | `UsarHabilidad`, `Parry`, `RecogerBotin` | Event | C → S |

@@ -153,6 +153,8 @@ Al arrancar, la consola del servidor también imprime el rango de posiciones y e
 
 ## Pendiente de decidir
 
-**Subastas separadas por bando.** El diseño pide que el Subastador Rojo y el Azul tengan mercados distintos. Hoy
-la Casa de Subastas es una sola; separarla parte la economía actual y deja fuera a los jugadores Violeta, así que
-quedó apagado (`Subastador.Parametros.SeparacionActiva = false`) hasta confirmarlo.
+**Subastas separadas por bando: decidido que no.** El diseño pedía que el Subastador Rojo y el Azul tuvieran
+mercados distintos. Se descartó: separarla parte la economía y deja a los jugadores Violeta, que son pocos, sin
+mercado real. La casa queda una sola (`GameConfig.Subastas.PorBando = false`, y el flag del arquetipo
+`Subastador.Parametros.SeparacionActiva = false` sigue ahí para no perder la intención del diseño). Lo que sí se
+sumó es lo otro que el NPC debía al diseño: las **pujas** (ver [economía](economia.md)).

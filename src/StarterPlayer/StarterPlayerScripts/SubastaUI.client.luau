@@ -1,12 +1,17 @@
 --!strict
--- SubastaUI: Casa de Subastas (buscar y comprar, vender, mis publicaciones).
--- Se abre desde el tablón de la Casa de Subastas. Todas las operaciones las
--- decide el servidor (precios, depósito, impuesto, disponibilidad).
+-- SubastaUI: Casa de Subastas (buscar, comprar o pujar, vender, mis
+-- publicaciones). Se abre desde el tablón de la Casa de Subastas. Todas las
+-- operaciones las decide el servidor (precios, depósito, impuesto, mínimo de
+-- una puja, disponibilidad): lo que se muestra acá es una comodidad calculada
+-- con las mismas reglas puras de SubastaConfig, y si alguien pujó mientras
+-- tanto el servidor rechaza el monto y la lista se recarga.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local ItemRarityConfig = require(ReplicatedStorage.Configs.ItemRarityConfig)
+local SubastaConfig = require(ReplicatedStorage.Configs.SubastaConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local EstadoCliente = require(ReplicatedStorage.Modules.EstadoCliente)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
@@ -14,6 +19,16 @@ local ItemInfo = require(ReplicatedStorage.Modules.ItemInfo)
 local Avisos = require(ReplicatedStorage.Modules.Avisos)
 
 local CFG = GameConfig.Subastas
+local jugador = Players.LocalPlayer
+
+-- "en 12 min" / "en 3 h": cuánto falta para que cierre.
+local function minutos(cuando: number): string
+	local faltan = math.max(0, cuando - os.time())
+	if faltan >= 3600 then
+		return `en {math.floor(faltan / 3600)} h`
+	end
+	return `en {math.max(1, math.floor(faltan / 60))} min`
+end
 
 local gui = UIKit.Gui("SubastaUI", 64)
 local ventana, contenido = UIKit.Ventana(gui, "Casa de Subastas", UDim2.fromScale(0.6, 0.7))
@@ -122,19 +137,33 @@ local function buscar()
 		return
 	end
 	for i, p in r.Data do
+		local esPuja = SubastaConfig.EsPuja(p)
+		local mia = p.PujadorId ~= nil and p.PujadorId == jugador.UserId
+		-- En una puja el botón ofrece la mínima: el servidor la vuelve a
+		-- calcular, así que si alguien pujó mientras tanto, rebota y se avisa.
+		local minima = if esPuja then math.floor(p.Minima or SubastaConfig.MinimaPuja(p)) else 0
+		local etiqueta = if not esPuja then "Comprar" elseif mia then "Vas ganando" else `Pujar {minima}`
+		local detalle = if esPuja
+			then `{SubastaConfig.Texto(p)}{if p.Pujador then `  ·  {p.Pujador}` else ""}  ·  cierra {minutos(p.Expira)}`
+			else `{p.Precio} oro`
 		local b = fila(
 			listaBuscar,
 			i,
-			`{ItemInfo.Corto(p.Item)}  ·  {p.Precio} oro  ·  {p.Vendedor}`,
+			`{ItemInfo.Corto(p.Item)}  ·  {detalle}  ·  {p.Vendedor}`,
 			ItemInfo.Color(p.Item),
-			"Comprar",
-			UIKit.Colores.BotonPrimario
+			etiqueta,
+			if mia then UIKit.Colores.Boton else UIKit.Colores.BotonPrimario
 		)
 		if b then
 			b.Activated:Connect(function()
-				local compra = NetworkBridge.Client.Invoke("SubastaComprar", p.Id)
-				if compra.Success then
-					buscar()
+				if mia then
+					return
+				end
+				local r2 = if esPuja
+					then NetworkBridge.Client.Invoke("SubastaPujar", p.Id, minima)
+					else NetworkBridge.Client.Invoke("SubastaComprar", p.Id)
+				if r2.Success then
+					buscar() -- se relee: la puja pudo haber corrido el cierre
 				end
 			end)
 		end
@@ -165,6 +194,21 @@ ayuda.TextColor3 = UIKit.Colores.TextoSuave
 -- publica, una tras otra, todas las filas que tengan un precio válido.
 local precios: { [string]: string? } = {} -- uid -> texto escrito (sobrevive a los redibujos)
 local publicando = false
+-- Tipo elegido para publicar: vale para toda la pestaña, no por fila.
+local tipoPublicar: SubastaConfig.Tipo = "Precio"
+
+-- Precio fijo o puja, para toda la pestaña. En una puja el precio escrito es
+-- el inicial, y el depósito se calcula igual sobre ese número.
+local botonTipo = UIKit.Boton(vVender, "", UDim2.new(0.44, 0, 0, 34), UDim2.new(0, 0, 0, 36))
+local function textoTipo()
+	botonTipo.Text = if tipoPublicar == "Precio"
+		then "Modo: precio fijo (toca para subastar)"
+		else "Modo: subasta por pujas (toca para precio fijo)"
+end
+botonTipo.Activated:Connect(function()
+	tipoPublicar = if tipoPublicar == "Precio" then "Puja" else "Precio"
+	textoTipo()
+end)
 
 local botonTodo = UIKit.Boton(
 	vVender,
@@ -212,10 +256,11 @@ local function actualizarResumenTodo()
 		then `{cantidad} con precio · Depósitos: {depositos} oro (máximo {CFG.MaxPublicaciones} publicaciones activas)`
 		else "Escribí el precio de cada objeto (es el precio total de la pila)."
 	botonTodo.Text = if cantidad > 0 then `Publicar todo ({cantidad})` else "Publicar todo"
+	textoTipo()
 end
 
 local function publicar(uid: string, p: number): boolean
-	local r = NetworkBridge.Client.Invoke("SubastaPublicar", uid, p)
+	local r = NetworkBridge.Client.Invoke("SubastaPublicar", uid, p, tipoPublicar)
 	if r.Success then
 		precios[uid] = nil
 	end
@@ -355,16 +400,20 @@ local function redibujarMias()
 	end
 	for i, p in r.Data do
 		local activa = p.Estado == "Activa"
-		local horas = math.max(0, math.floor((p.Expira - os.time()) / 3600))
-		local texto = `{ItemInfo.Corto(p.Item)}  ·  {p.Precio} oro  ·  {ESTADOS[p.Estado] or p.Estado}{if activa
-			then ` (vence en {horas} h)`
+		-- Con pujas no se puede retirar, así que no se ofrece el botón.
+		local cancelable = activa and SubastaConfig.PuedeCancelar(p)
+		local detalle = if SubastaConfig.EsPuja(p)
+			then `{SubastaConfig.Texto(p)}{if p.Pujas and p.Pujas > 0 then ` ({p.Pujas} puja/s)` else ""}`
+			else `{p.Precio} oro`
+		local texto = `{ItemInfo.Corto(p.Item)}  ·  {detalle}  ·  {ESTADOS[p.Estado] or p.Estado}{if activa
+			then ` (cierra {minutos(p.Expira)})`
 			else ""}`
 		local b = fila(
 			listaMias,
 			i,
 			texto,
 			ItemInfo.Color(p.Item),
-			if activa then "Cancelar" else nil,
+			if cancelable then "Cancelar" else nil,
 			UIKit.Colores.BotonPeligro
 		)
 		if b then

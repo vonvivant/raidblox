@@ -1,0 +1,72 @@
+# Deuda técnica
+
+Lo que está a medias, lo que anda pero conviene cambiar, y lo que falta de afuera. No hay `TODO` sueltos en el
+código a propósito: lo que queda pendiente se anota acá, donde se puede leer completo y con el motivo.
+
+Para lo que falta **de diseño** (features que todavía no existen), el lugar es el [roadmap](roadmap.md). Esto es
+lo otro: lo que ya existe y tiene filo.
+
+## Lo que más duele
+
+| Deuda | Por qué pasa | Qué haría falta |
+| --- | --- | --- |
+| **Nada se probó en Studio** | No hay acceso a Roblox Studio desde donde se escribe el código | Correr la guía de [instalación](instalacion.md) y marcar en la [matriz](npcs-matriz.md) lo que se verifique |
+| **Falta arte** | Varios sistemas quedaron listos esperando imágenes y modelos | Texturas de decals (imágenes planas), pares ColorMap+NormalMap de las marcas, accesorios de peinado del barbero y modelos `.glb` de armas y armaduras |
+| **Faltan ids del Creator Hub** | Los productos hay que crearlos en la cuenta del juego | Developer Products de las tres skins premium, pases y productos de la tienda; con `Id = 0` figuran como "próximamente" |
+| **El equipo se dibuja con piezas de código** | Nunca hubo modelos | Modelos con partes con nombre y UV; hasta entonces las marcas de normal map casi no se ven, porque necesitan MeshParts |
+
+## Cosas que andan pero tienen filo
+
+- **El índice de subastas lee las 200 publicaciones más baratas** de cada página del MemoryStore (hasta 1.000).
+  Con mucho volumen, buscar un ítem caro y raro puede no encontrarlo. Lo prolijo sería un índice por tipo de ítem.
+- **Los vencimientos se procesan cuando alguien los toca**, no con un proceso global: el vendedor al entrar, el
+  ganador de una puja al entrar, o cualquiera que intente comprar o pujar después de la hora. Es a propósito (un
+  recorredor global sería caro), pero significa que una publicación puede quedar "Activa" en el DataStore un rato
+  después de su hora. Ningún jugador puede comprarla ni pujarla en ese estado: la condición se revisa adentro del
+  `UpdateAsync`.
+- **El buzón reintenta al volver a entrar.** Si el inventario estaba lleno cuando llegó algo, no se reintenta
+  hasta la próxima sesión.
+- **Las pujas y la reparación de campo gastan escrituras de DataStore.** Si alguna vez el presupuesto queda
+  corto, lo primero a subir son los enfriamientos por jugador de `AuctionManager.ESPERAS`.
+- **El enfriamiento de la reparación de campo vive en memoria** (`os.clock` por jugador), así que cambiar de
+  servidor lo reinicia. Para que sea global habría que guardarlo en el perfil; se dejó así porque el costo (el
+  triple) ya es el freno real.
+- **`Meta.Pers` va por la versión 3** y las tres versiones se siguen leyendo. Cada campo nuevo suma una rama;
+  cuando haya arte definitiva conviene una migración que reescriba todo a la última y borre las ramas viejas.
+- **La ficha "Bando" de la tienda** quedó sin sentido cuando cambiar de bando pasó a ser gratis en el panel
+  Personaje. Está pendiente decidir si se saca.
+- **El Maestro Personalizador no tiene número.** Lleva la etiqueta "A MEDIDA" porque no es uno de los 39; si
+  conviene, puede pasar a ser el 40.
+- **El Chatarrero todavía no está conectado** a la durabilidad del equipo ni a la bóveda, aunque ambas existen.
+- **Webhook de Discord**: necesita un proxy y la URL en `ConfigServidor.WebhookAdmin` (ver [interfaz](interfaz.md)).
+- **PlaceId de prueba** en `ZoneConfig`: hay que poner los reales cuando existan los places.
+
+## Trampas conocidas del entorno
+
+Cosas que ya rompieron algo una vez y conviene no repetir.
+
+- **`Enum.Material.Water` y `Air` son materiales de terreno.** Asignarlos a una `Part` tira error. Pasó: estaba
+  en las orillas de prueba de la pesca, el error ocurría dentro de `RecoleccionManager.Init()` y dejaba **todos**
+  los nodos del juego sin recolectar, en Studio y en el servidor publicado. Desde entonces el arranque de
+  `Main.server` es tolerante a fallas (cada sistema en su `pcall`) e imprime un informe con lo que falló.
+- **`SurfaceAppearance` reemplaza el aspecto del material** y solo funciona en MeshParts. Por eso las marcas de
+  normal map no tienen escala ni opacidad, y una pieza con `SurfaceAppearance` de base casi no muestra el cambio
+  de material que elige el jugador.
+- **Las texturas PBR de Roblox topan en 1024×1024**, y el importador acepta `.fbx`, `.gltf` y `.obj`, pero el
+  recomendado es `.glb`: trae jerarquía, nombres y texturas embebidas, que es lo que hace falta para que cada
+  pieza sea un MeshPart editable. Detalle completo en [personalizador](personalizador.md).
+- **JSON corta los arrays con huecos**, por eso las ranuras del inventario tienen clave de texto y las gemas se
+  corren al sacar una.
+- **No se puede ceder el hilo dentro de `DataManager.Mutar` ni de un `UpdateAsync`.** El valor nuevo se calcula
+  sincrónicamente y se devuelve.
+
+## Cómo se verifica hoy
+
+```bash
+/home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
+python3 tests/run.py       # 107 pruebas de reglas puras, fuera de Roblox
+python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
+```
+
+Las tres pasan limpias. Lo que **no** cubren: nada que necesite Roblox de verdad (DataStore, MemoryStore,
+ProximityPrompt, render, física, replicación). Eso es exactamente la primera deuda de la tabla de arriba.

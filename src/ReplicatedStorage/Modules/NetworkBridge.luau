@@ -186,7 +186,8 @@ local DEFINICIONES: { [string]: Definicion } = {
 	-- Fase 4: Casa de Subastas
 	SubastaAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true },
 	SubastaBuscar = { Tipo = "Function", Critico = false, Timeout = 10 }, -- (texto, rareza, categoria?, precioMaximo?)
-	SubastaPublicar = { Tipo = "Function", Critico = false, Timeout = 40 }, -- (uid, precio)
+	SubastaPublicar = { Tipo = "Function", Critico = false, Timeout = 40 }, -- (uid, precio, tipo?)
+	SubastaPujar = { Tipo = "Function", Critico = true, Timeout = 50 }, -- (id, monto)
 	SubastaComprar = { Tipo = "Function", Critico = false, Timeout = 50 }, -- (id)
 	SubastaCancelar = { Tipo = "Function", Critico = false, Timeout = 20 }, -- (id)
 	SubastaMias = { Tipo = "Function", Critico = false, Timeout = 30 },

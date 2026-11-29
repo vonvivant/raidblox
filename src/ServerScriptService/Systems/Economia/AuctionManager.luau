@@ -11,6 +11,12 @@
 --
 -- Reglas:
 --   * Publicar cobra un depósito del 5% que se quema. Al vender se retiene un 10%.
+--   * Una publicación puede ser de precio fijo o **por puja**. En una puja, el
+--     oro se cobra al pujar y vuelve por el buzón al quedar superada: si no se
+--     cobrara, la misma moneda podría pujar en diez subastas a la vez. Los
+--     reembolsos quedan anotados en la publicación (lista `Reembolsos`), así
+--     que los reintenta cualquier servidor que la toque, igual que las
+--     entregas pendientes.
 --   * Toda transición de estado (vender, cancelar, vencer) es un UpdateAsync que
 --     solo escribe si el estado actual lo permite y lleva un token único: así se
 --     sabe con certeza si ESTA llamada ganó, aun si el UpdateAsync se reintentó.
@@ -37,6 +43,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ItemRarityConfig = require(ReplicatedStorage.Configs.ItemRarityConfig)
+local SubastaConfig = require(ReplicatedStorage.Configs.SubastaConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local DataManager = require(script.Parent.Parent.DataManager)
 local Buzon = require(script.Parent.Parent.Buzon)
@@ -45,12 +52,25 @@ local PasesManager = require(script.Parent.Parent.Monetizacion.PasesManager)
 type ItemInstancia = Types.ItemInstancia
 type Respuesta = Types.Respuesta
 
+type Reembolso = {
+	N: number, -- número de puja: da el id fijo del buzón
+	Para: number, -- userId del que pujó
+	Monto: number,
+}
+
 type Publicacion = {
 	Id: string,
 	VendedorId: number,
 	VendedorNombre: string,
 	Item: ItemInstancia,
-	Precio: number,
+	Precio: number, -- en una puja, el precio inicial
+	Tipo: SubastaConfig.Tipo?, -- nil = "Precio" (las publicadas antes de las pujas)
+	Puja: number?, -- puja más alta
+	PujadorId: number?,
+	PujadorNombre: string?,
+	Pujas: number?, -- cuántas pujas hubo (da el número del reembolso)
+	Extensiones: number?, -- cuántas veces se corrió el cierre
+	Reembolsos: { Reembolso }?, -- pujas superadas que hay que devolver
 	Creada: number, -- os.time()
 	Expira: number, -- os.time()
 	Estado: "Activa" | "Vendida" | "Cancelada" | "Expirada",
@@ -127,6 +147,13 @@ local function resumen(p: Publicacion): { [string]: any }
 		Item = p.Item,
 		Nombre = nombreItem(p.Item),
 		Precio = p.Precio,
+		Tipo = p.Tipo or "Precio",
+		Puja = p.Puja,
+		Pujador = p.PujadorNombre,
+		PujadorId = p.PujadorId,
+		Pujas = p.Pujas,
+		Extensiones = p.Extensiones,
+		Minima = SubastaConfig.MinimaPuja(p :: any),
 		Vendedor = p.VendedorNombre,
 		Expira = p.Expira,
 		Estado = p.Estado,
@@ -256,6 +283,30 @@ local function quitarFlag(id: string, flag: "PendienteItem" | "PendienteOro")
 	end)
 end
 
+-- Saca un reembolso ya entregado de la lista de la publicación.
+local function quitarReembolso(id: string, n: number)
+	conReintentos(3, function()
+		obtenerStore():UpdateAsync(`L_{id}`, function(actual: Publicacion?): Publicacion?
+			local lista = if actual then actual.Reembolsos else nil
+			if not actual or not lista then
+				return nil
+			end
+			local quedan: { Reembolso } = {}
+			for _, r in lista do
+				if r.N ~= n then
+					table.insert(quedan, r)
+				end
+			end
+			if #quedan == #lista then
+				return nil -- no estaba: nada que escribir
+			end
+			actual.Reembolsos = if #quedan == 0 then nil else quedan
+			return actual
+		end)
+		return true
+	end)
+end
+
 -- Entrega lo pendiente de una publicación. Devuelve true si no quedó nada pendiente.
 local function entregarPendientes(p: Publicacion): boolean
 	local completo = true
@@ -272,6 +323,18 @@ local function entregarPendientes(p: Publicacion): boolean
 			completo = false
 		end
 	end
+	-- Pujas superadas: el oro vuelve con un id fijo por puja, así un reintento
+	-- nunca devuelve dos veces.
+	local reembolsos: { Reembolso } = p.Reembolsos or {}
+	for _, r in reembolsos do
+		if
+			Buzon.EnviarOroAsync(r.Para, r.Monto, `Puja superada: {nombreItem(p.Item)}`, `subasta:{p.Id}:puja:{r.N}`)
+		then
+			quitarReembolso(p.Id, r.N)
+		else
+			completo = false
+		end
+	end
 	if p.PendienteOro then
 		local neto = p.Neto or (p.Precio - math.floor(p.Precio * CFG.Impuesto))
 		if Buzon.EnviarOroAsync(p.VendedorId, neto, `Venta de {nombreItem(p.Item)}`, `subasta:{p.Id}:oro`) then
@@ -280,6 +343,9 @@ local function entregarPendientes(p: Publicacion): boolean
 		else
 			completo = false
 		end
+	end
+	if completo then
+		p.Reembolsos = nil
 	end
 	return completo
 end
@@ -447,6 +513,50 @@ end
 -- Procesamiento por jugador (vencimientos y entregas pendientes)
 ------------------------------------------------------------------------
 
+-- Cierra una publicación que ya venció. Una de precio fijo vuelve al vendedor;
+-- una por puja con ofertas se vende al que ofreció más — su oro ya está
+-- cobrado desde que pujó, así que no hace falta que esté conectado.
+-- Devuelve la publicación como quedó (la releída, si otro la cerró primero).
+local function cerrarVencida(id: string, p: Publicacion): Publicacion
+	if p.Estado ~= "Activa" or p.Expira > os.time() then
+		return p
+	end
+	local res, cerrada = transicion(id, function(x)
+		-- Se relee adentro del UpdateAsync: si una puja de último momento corrió
+		-- el cierre, esta condición ya no se cumple y la subasta sigue viva.
+		return x.Estado == "Activa" and x.Expira <= os.time()
+	end, function(x)
+		local monto = SubastaConfig.PujaActual(x :: any)
+		local pujador = x.PujadorId
+		if SubastaConfig.EsPuja(x :: any) and monto > 0 and pujador then
+			x.Estado = "Vendida"
+			x.CompradorId = pujador
+			x.Destinatario = pujador
+			x.Neto = SubastaConfig.Neto(monto)
+			x.PendienteItem = true
+			x.PendienteOro = true
+		else
+			x.Estado = "Expirada"
+			x.Destinatario = x.VendedorId
+			x.PendienteItem = true
+		end
+	end)
+	if res == "Gano" and cerrada then
+		quitarDelIndice(id)
+		if cerrada.Estado == "Vendida" and cerrada.CompradorId then
+			-- El ganador puede estar desconectado: su lista asegura la entrega.
+			agregarALista(`C_{cerrada.CompradorId}`, id)
+		end
+		return cerrada
+	elseif res == "Perdio" then
+		local okR, releida = leer(id) -- otro servidor la cerró o la vendió
+		if okR and releida then
+			return releida
+		end
+	end
+	return p
+end
+
 local function procesarJugador(player: Player): { { [string]: any } }
 	local userId = player.UserId
 	local resultado: { { [string]: any } } = {}
@@ -467,25 +577,7 @@ local function procesarJugador(player: Player): { { [string]: any } }
 				end
 				continue
 			end
-			local actual: Publicacion = p
-			if actual.Estado == "Activa" and actual.Expira <= os.time() then
-				local res, vencida = transicion(id, function(x)
-					return x.Estado == "Activa" and x.Expira <= os.time()
-				end, function(x)
-					x.Estado = "Expirada"
-					x.Destinatario = x.VendedorId
-					x.PendienteItem = true
-				end)
-				if res == "Gano" and vencida then
-					actual = vencida
-					quitarDelIndice(id)
-				elseif res == "Perdio" then
-					local okR, releida = leer(id) -- otro la vendió o la venció primero
-					if okR and releida then
-						actual = releida
-					end
-				end
-			end
+			local actual: Publicacion = cerrarVencida(id, p)
 			local completo = entregarPendientes(actual)
 			if actual.Estado ~= "Activa" and completo then
 				quitarDeLista(`V_{userId}`, id)
@@ -494,12 +586,18 @@ local function procesarJugador(player: Player): { { [string]: any } }
 		end
 	end
 
-	-- Compras con el ítem todavía sin entregar.
+	-- Compras y pujas con algo sin entregar. Si la subasta venció y nadie la
+	-- cerró todavía (el vendedor no volvió a entrar), la cierra el ganador al
+	-- entrar: su puja ya está pagada.
 	local okC, compras = leerLista(`C_{userId}`)
 	if okC then
 		for _, id in compras do
 			local okP, p = leer(id)
-			if okP and (not p or entregarPendientes(p)) then
+			if okP and p then
+				if entregarPendientes(cerrarVencida(id, p)) then
+					quitarDeLista(`C_{userId}`, id)
+				end
+			elseif okP then
 				quitarDeLista(`C_{userId}`, id)
 			end
 		end
@@ -511,7 +609,7 @@ end
 -- Operaciones
 ------------------------------------------------------------------------
 
-local function publicar(player: Player, uid: string, precio: number): Respuesta
+local function publicar(player: Player, uid: string, precio: number, tipo: SubastaConfig.Tipo): Respuesta
 	local id = HttpService:GenerateGUID(false)
 	local vendedorId = player.UserId
 
@@ -610,6 +708,7 @@ local function publicar(player: Player, uid: string, precio: number): Respuesta
 			VendedorNombre = player.DisplayName,
 			Item = retenido,
 			Precio = precio,
+			Tipo = tipo,
 			Creada = ahora,
 			Expira = ahora + duracionSegundos(),
 			Estado = "Activa",
@@ -654,7 +753,15 @@ local function publicar(player: Player, uid: string, precio: number): Respuesta
 			warn(`[Subastas] {id} publicada pero no indexada; se puede cancelar desde "Mis publicaciones"`)
 		end
 		cache.hora = 0
-		avisar(player, `Publicaste {nombreItem(retenido)} por {precio} de oro (depósito: {deposito}).`, "Oro")
+		if tipo == "Puja" then
+			avisar(
+				player,
+				`Subastaste {nombreItem(retenido)} desde {precio} de oro (depósito: {deposito}). Con pujas no se puede cancelar.`,
+				"Oro"
+			)
+		else
+			avisar(player, `Publicaste {nombreItem(retenido)} por {precio} de oro (depósito: {deposito}).`, "Oro")
+		end
 		return NetworkBridge.Ok(resumen(publicacion))
 	end)()
 	operacionesPorId[id] = nil
@@ -673,6 +780,10 @@ local function comprar(player: Player, id: string): Respuesta
 	end
 	if p.VendedorId == player.UserId then
 		avisar(player, "No podés comprar tu propia publicación.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	if SubastaConfig.EsPuja(p :: any) then
+		avisar(player, "Esa es una subasta por pujas: hay que ofrecer, no se compra directo.")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
 	local precio = p.Precio
@@ -742,8 +853,15 @@ end
 
 local function cancelar(player: Player, id: string): Respuesta
 	local vendedorId = player.UserId
+	local okLeer, actual = leer(id)
+	if okLeer and actual and not SubastaConfig.PuedeCancelar(actual :: any) then
+		avisar(player, "Ya hay pujas: una subasta con ofertas no se puede retirar.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
 	local res, cancelada = transicion(id, function(x)
-		return x.Estado == "Activa" and x.VendedorId == vendedorId
+		-- La condición se vuelve a mirar adentro del UpdateAsync: si alguien pujó
+		-- en el medio, la cancelación no entra.
+		return x.Estado == "Activa" and x.VendedorId == vendedorId and SubastaConfig.PuedeCancelar(x :: any)
 	end, function(x)
 		x.Estado = "Cancelada"
 		x.Destinatario = vendedorId
@@ -761,6 +879,131 @@ local function cancelar(player: Player, id: string): Respuesta
 	end
 	avisar(player, "Publicación cancelada: el ítem vuelve por el buzón (el depósito no se devuelve).", "Info")
 	return NetworkBridge.Ok(nil)
+end
+
+-- Pujar: el oro sale del perfil ahora y, si otro ofrece más, vuelve por el
+-- buzón. Es el mismo camino que comprar (cobrar, anotar en el diario, guardar
+-- el perfil y recién después tocar la subasta), con una vuelta más: la puja
+-- que queda superada se anota en la publicación para devolverla.
+local function pujar(player: Player, id: string, monto: number): Respuesta
+	local okLeer, leida = leer(id)
+	if not okLeer then
+		return NetworkBridge.Fail("INTERNAL_ERROR")
+	end
+	if not leida then
+		quitarDelIndice(id)
+		return NetworkBridge.Fail("NOT_FOUND")
+	end
+	-- Si ya venció, primero se cierra: no se puja sobre una subasta terminada.
+	local p = cerrarVencida(id, leida)
+	if p.Estado ~= "Activa" then
+		avisar(player, "Esa subasta ya terminó.")
+		quitarDelIndice(id)
+		return NetworkBridge.Fail("NOT_FOUND")
+	end
+	if not SubastaConfig.EsPuja(p :: any) then
+		avisar(player, "Esa publicación es de precio fijo: se compra directo.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	if p.VendedorId == player.UserId then
+		avisar(player, "No podés pujar en tu propia subasta.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	if p.PujadorId == player.UserId then
+		avisar(player, "Ya tenés la puja más alta.", "Info")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	if not SubastaConfig.MontoValido(p :: any, monto) then
+		avisar(player, `Tenés que ofrecer al menos {SubastaConfig.MinimaPuja(p :: any)} de oro.`)
+		return NetworkBridge.Fail("INVALID_ARGS")
+	end
+	local pujadorId = player.UserId
+	local nombre = player.DisplayName
+	if operacionesPorId[id] then
+		return NetworkBridge.Fail("RATE_LIMITED")
+	end
+	operacionesPorId[id] = true
+	local resultado = (function(): Respuesta
+		if not DataManager.SpendGold(player, monto) then
+			avisar(player, "No tenés oro suficiente.")
+			return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
+		end
+		DataManager.RegistrarPendienteCompra(player, id, monto)
+		if not DataManager.SaveNowAsync(player, 8) then
+			DataManager.QuitarPendiente(player, "Compras", id)
+			DataManager.AddGold(player, monto)
+			avisar(player, "No se pudo guardar tu progreso; intentá de nuevo.")
+			return NetworkBridge.Fail("INTERNAL_ERROR")
+		end
+		if not DataManager.PerfilActivo(player) then
+			return NetworkBridge.Fail("DATA_NOT_LOADED") -- se fue: el diario lo resuelve al volver
+		end
+
+		local ahora = os.time()
+		local superado: number? = nil
+		local res, ganada = transicion(id, function(x)
+			return x.Estado == "Activa"
+				and x.Expira > os.time()
+				and SubastaConfig.EsPuja(x :: any)
+				and x.PujadorId ~= pujadorId
+				and SubastaConfig.MontoValido(x :: any, monto)
+		end, function(x)
+			local anterior = SubastaConfig.PujaActual(x :: any)
+			local quien = x.PujadorId
+			local numero = if typeof(x.Pujas) == "number" then x.Pujas else 0
+			if quien and anterior > 0 then
+				-- La puja que queda superada se devuelve: queda anotada acá para
+				-- que la reintente cualquier servidor que toque la publicación.
+				local lista: { Reembolso } = x.Reembolsos or {}
+				table.insert(lista, { N = numero, Para = quien, Monto = anterior })
+				x.Reembolsos = lista
+				superado = quien
+			end
+			x.Puja = monto
+			x.PujadorId = pujadorId
+			x.PujadorNombre = nombre
+			x.Pujas = numero + 1
+			local cierre = SubastaConfig.NuevoCierre(x :: any, ahora)
+			if cierre > x.Expira then
+				x.Expira = cierre
+				x.Extensiones = (if typeof(x.Extensiones) == "number" then x.Extensiones else 0) + 1
+			end
+		end)
+		if res == "Desconocido" then
+			reconciliarDespues(player)
+			avisar(player, "La Casa de Subastas no responde. Si la puja no entró, te devolvemos el oro solo.")
+			return NetworkBridge.Fail("INTERNAL_ERROR")
+		elseif res == "Perdio" or not ganada then
+			DataManager.QuitarPendiente(player, "Compras", id)
+			devolverOro(player, monto, `subasta:{id}:puja-rechazada:{pujadorId}:{monto}`, "Puja no aceptada")
+			task.spawn(DataManager.SaveNowAsync, player, 8)
+			avisar(player, "Alguien ofreció más primero. Te devolvimos el oro.")
+			return NetworkBridge.Fail("NOT_FOUND")
+		end
+
+		DataManager.QuitarPendiente(player, "Compras", id)
+		-- La lista del comprador sirve de recordatorio: si gana, el ítem le llega
+		-- aunque el vendedor no vuelva a entrar; si lo superan, el reembolso.
+		agregarALista(`C_{pujadorId}`, id)
+		conReintentos(2, function()
+			obtenerIndice():SetAsync(id, resumen(ganada), math.max(1, ganada.Expira - os.time()), monto)
+			return true
+		end)
+		cache.hora = 0
+		-- El reembolso del anterior se intenta ya mismo; si falla, queda anotado.
+		entregarPendientes(ganada)
+		if superado then
+			local otro = Players:GetPlayerByUserId(superado)
+			if otro then
+				avisar(otro, `Te superaron la puja por {nombreItem(ganada.Item)}: el oro vuelve por el buzón.`, "Info")
+			end
+		end
+		local extra = if ganada.Expira > p.Expira then " El cierre se corrió unos minutos." else ""
+		avisar(player, `Pujaste {monto} de oro por {nombreItem(ganada.Item)}.{extra}`, "Oro")
+		return NetworkBridge.Ok(resumen(ganada))
+	end)()
+	operacionesPorId[id] = nil
+	return resultado
 end
 
 local function buscar(texto: string?, rareza: string?, categoria: string?, precioMaximo: number?): Respuesta
@@ -825,7 +1068,17 @@ end
 -- Enfriamiento por jugador y por operación: cada pedido cuesta lecturas y
 -- escrituras de DataStore (presupuesto compartido con los perfiles).
 local ultimoPedido: { [Player]: { [string]: number } } = {}
-local ESPERAS: { [string]: number } = { Buscar = 1, Publicar = 2, Comprar = 2, Cancelar = 2, Mias = 10 }
+local ESPERAS: { [string]: number } = {
+	Buscar = 1,
+	Publicar = 2,
+	Comprar = 2,
+	Cancelar = 2,
+	-- Pujar escribe en la subasta igual que comprar, y en los últimos minutos
+	-- de una puja la gente insiste: 2 s por jugador alcanza para una guerra de
+	-- ofertas sin gastar el presupuesto de escrituras.
+	Pujar = 2,
+	Mias = 10,
+}
 
 local function enfriado(player: Player, operacion: string): boolean
 	local porJugador = ultimoPedido[player]
@@ -965,17 +1218,37 @@ function AuctionManager.Init()
 		end
 	)
 
-	NetworkBridge.Server.OnInvoke("SubastaPublicar", function(player: Player, uid: unknown, precio: unknown): Respuesta
-		local u = NetworkBridge.Guard.String(uid, 64)
-		local p = NetworkBridge.Guard.Integer(precio, CFG.PrecioMinimo, CFG.PrecioMaximo)
-		if not u or not p then
+	NetworkBridge.Server.OnInvoke(
+		"SubastaPublicar",
+		function(player: Player, uid: unknown, precio: unknown, tipo: unknown): Respuesta
+			local u = NetworkBridge.Guard.String(uid, 64)
+			local p = NetworkBridge.Guard.Integer(precio, CFG.PrecioMinimo, CFG.PrecioMaximo)
+			-- Sin tipo es de precio fijo: así siguen funcionando los clientes
+			-- viejos, que todavía no saben de pujas.
+			local t = if tipo == nil then "Precio" else NetworkBridge.Guard.OneOf(tipo, SubastaConfig.Tipos)
+			if not u or not p or not t then
+				return NetworkBridge.Fail("INVALID_ARGS")
+			end
+			if not enfriado(player, "Publicar") then
+				return NetworkBridge.Fail("RATE_LIMITED")
+			end
+			return conCandado(player, function()
+				return publicar(player, u, p, t :: SubastaConfig.Tipo)
+			end)
+		end
+	)
+
+	NetworkBridge.Server.OnInvoke("SubastaPujar", function(player: Player, id: unknown, monto: unknown): Respuesta
+		local s2 = NetworkBridge.Guard.String(id, 64)
+		local oferta = NetworkBridge.Guard.Integer(monto, CFG.PrecioMinimo, CFG.PrecioMaximo)
+		if not s2 or not esGuid(s2) or not oferta then
 			return NetworkBridge.Fail("INVALID_ARGS")
 		end
-		if not enfriado(player, "Publicar") then
+		if not enfriado(player, "Pujar") then
 			return NetworkBridge.Fail("RATE_LIMITED")
 		end
 		return conCandado(player, function()
-			return publicar(player, u, p)
+			return pujar(player, s2, oferta)
 		end)
 	end)
 

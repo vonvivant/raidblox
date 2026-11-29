@@ -17,9 +17,16 @@ el cliente solo pide y muestra; el servidor valida y decide.
 | 7 | HUD, números de combate, minimapa, mapa y panel de admin | ✅ Lista |
 | + | Clase Chatarrero (30 habilidades), esquiva y fallo | ✅ Lista |
 
-Las 7 fases del diseño están programadas y pasan el chequeo de tipos y el linter. Falta probarlas a fondo en Studio,
-armar los mapas reales y cargar los Ids de pases y productos. Hay pedidos nuevos en cola (NPCs, Vault, parcelas,
-stencils, personalización): ver el final de [docs/roadmap.md](docs/roadmap.md).
+Las 7 fases del diseño están programadas y pasan el chequeo de tipos, el linter y 107 pruebas de reglas fuera de
+Roblox. **Nada se probó todavía en Studio**, y por eso ningún NPC figura como "Probado" en la
+[matriz](docs/npcs-matriz.md): hoy van 33 implementados sin verificar, 3 en desarrollo y 3 pendientes.
+
+Después del catálogo se sumaron los 39 NPC, la [bóveda global](docs/vault.md), el
+[personalizador 3D](docs/personalizador.md) con stencils y marcas, las [razas](docs/razas.md), las
+[parcelas](docs/parcelas.md), el NPC de [cosméticos](docs/cosmeticos.md) y las pujas en la Casa de Subastas.
+Falta armar los mapas reales, cargar los Ids de pases, productos y skins, subir el arte que todavía no existe
+(texturas de decals y marcas, modelos `.glb`) y probar todo en Studio: ver el final de
+[docs/roadmap.md](docs/roadmap.md).
 
 Detalle por fase y pendientes en [docs/roadmap.md](docs/roadmap.md).
 
@@ -74,20 +81,20 @@ flowchart LR
 - [Guerra de Arquitectos](docs/guerra-arquitectos.md): ciclo de partida, recursos, construcción y recompensas.
 - [Combate](docs/combate.md): máquina de estados, clases, mira, esquiva, enemigos, RaidBlox, rarezas y botín.
 - [Chatarrero](docs/chatarrero.md): novena clase, 30 habilidades en 4 barras, Spoil y construcciones.
-- [Economía](docs/economia.md): inventario, profesiones, crafteo, recolección, Casa de Subastas y comercio 1v1.
+- [Economía](docs/economia.md): inventario, profesiones, crafteo, recolección, Casa de Subastas (precio fijo y pujas) y comercio 1v1.
 - [Bóveda global](docs/vault.md): banco personal con 8 pestañas, buscador y filtros.
 - [Bandos](docs/bandos.md): Violeta, Rojo y Azul, PvP y cambio de bando.
 - [NPCs](docs/npcs.md): 39 arquetipos, facciones Rojo / Azul / Neutral, vendedores, artesanos y Guardián de Portales.
 - [Matriz de los 39 NPC](docs/npcs-matriz.md): qué funciona hoy, qué falta y el estado de cada uno.
-- [Cosméticos](docs/cosmeticos.md): barbero, transfigurador y mascotas por oro.
+- [Cosméticos](docs/cosmeticos.md): el NPC #30 (visual, colores, decals y marcas), barbero, mascotas y skins.
 - [Descanso, diarias y reputación](docs/progresion-social.md): Tabernero, contratos del Tablón y Emisario.
 - [Viajes y exploración](docs/exploracion.md): piedras de viaje rápido, puntos de interés y establo.
 - [Arenas clasificatorias](docs/arenas.md): 1v1, 2v2 y 3v3 con rating, del Reclutador de Arenas.
 - [Juegos del Crupier](docs/juegos.md): memoria de runas y pares, sin apuestas.
 - [Parcelas](docs/parcelas.md): terrenos con alquiler, permisos y fusión, del Arquitecto de Viviendas.
 - [Razas](docs/razas.md): Humano y Artesano, con firma de autoría en lo que fabrica.
-- [Vendedor y personalizador 3D](docs/personalizador.md): probador sobre el avatar, material y color por pieza.
-- [Forja](docs/forja.md): durabilidad y reparación, desencantar, reforjar y gemas.
+- [Vendedor y personalizador 3D](docs/personalizador.md): probador sobre el avatar, material, color, decals y marcas por pieza.
+- [Forja](docs/forja.md): durabilidad, reparación (incluida la de campo), desencantar, reforjar y gemas.
 - [Consumibles y mejoras temporales](docs/consumibles.md): elixires, tónicos, infusiones y reglas de acumulación.
 - [Misiones](docs/misiones.md): NPCs, objetivos y marcadores.
 - [Grupos](docs/grupos.md): party de hasta 5.
@@ -97,6 +104,7 @@ flowchart LR
 - [Monetización](docs/monetizacion.md): pases, tienda, cajas, pase de batalla, transmog y mascotas.
 - [Interfaz y administración](docs/interfaz.md): HUD, ajustes y zurdos, minimapa, mapa del mundo, panel de admin y webhook.
 - [Roadmap](docs/roadmap.md): fases, decisiones y pendientes.
+- [Deuda técnica](docs/deuda-tecnica.md): lo que está a medias, lo que tiene filo y las trampas del entorno.
 
 ## Inicio rápido
 

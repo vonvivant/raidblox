@@ -111,6 +111,16 @@ local GameConfig = {
 		PrecioMinimo = 1,
 		PrecioMaximo = 100_000_000,
 		CacheBusquedaSegundos = 3,
+		-- Las subastas son de todos los bandos. Separarlas por bando dejaría a
+		-- los Violeta (que son pocos) sin mercado, así que la casa es una sola.
+		PorBando = false,
+		-- Publicaciones por puja (reglas puras en SubastaConfig).
+		Puja = {
+			IncrementoMinimo = 0.05, -- hay que superar la puja actual por un 5%...
+			IncrementoPiso = 5, -- ...y nunca por menos que esto
+			ExtensionSegundos = 300, -- pujar en los últimos 5 min corre el cierre
+			MaxExtensiones = 12, -- hasta una hora de alargue
+		},
 	},
 
 	Comercio = {

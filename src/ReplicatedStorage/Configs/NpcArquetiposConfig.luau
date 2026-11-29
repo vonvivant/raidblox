@@ -464,7 +464,7 @@ local Arquetipos: { [string]: Arquetipo } = {
 		Numero = 16,
 		Nombre = "Subastador",
 		Categoria = "Economia",
-		Descripcion = "Corredor de bolsa: Casa de Subastas.",
+		Descripcion = "Corredor de bolsa: Casa de Subastas, a precio fijo o por pujas.",
 		Interfaces = { "IServiceProvider" },
 		Facciones = BANDOS, -- economías separadas: no hay subastador neutral
 		Estado = "Listo",
@@ -473,17 +473,19 @@ local Arquetipos: { [string]: Arquetipo } = {
 			{
 				Id = "Subasta",
 				Nombre = "Casa de Subastas",
-				Descripcion = "Comprar y publicar.",
+				Descripcion = "Comprar, pujar y publicar.",
 				Costo = 0,
 				Accion = "Subasta",
 			},
 		},
 		Parametros = {
 			MercadoPorBando = true,
-			-- Hoy la Casa de Subastas es una sola para todos. Separarla por bando
-			-- cambia la economía actual: queda apagado hasta decidirlo.
+			-- La casa es una sola para todos los bandos y así queda: separarla
+			-- dejaría a los Violeta, que son pocos, sin mercado real
+			-- (GameConfig.Subastas.PorBando).
 			SeparacionActiva = false,
-			Futuro = { "Pujas con reserva de fondos y devolución al superado", "Filtro por nivel" },
+			Reglas = "SubastaConfig: pujas con paso mínimo, extensión al cierre y reembolso del superado",
+			Futuro = { "Filtro por nivel" },
 		},
 	},
 	ComercianteExcedentes = {

@@ -148,13 +148,16 @@ Compartida por todos los servidores de la experiencia.
 
 La búsqueda filtra por **nombre, rareza, categoría** (Materiales, Consumibles, Equipo, Herramientas,
 Cosméticos) y **precio máximo**; los filtros se aplican en el servidor. Se abre desde el tablón o hablando con el
-Subastador ([NPCs](npcs.md)). Es de compra directa: no hay pujas.
+Subastador ([NPCs](npcs.md)).
+
+La casa es **una sola para todos los bandos** (`GameConfig.Subastas.PorBando = false`). Separarla por bando se
+pensó y se descartó: los Violeta son pocos y se habrían quedado sin mercado real.
 
 | Almacenamiento | Clave | Uso |
 | --- | --- | --- |
-| DataStore (fuente de verdad) | `L_<id>` | Publicación: ítem, precio, vendedor, estado, vencimiento |
+| DataStore (fuente de verdad) | `L_<id>` | Publicación: ítem, precio, tipo, puja, vendedor, estado, vencimiento, reembolsos |
 | DataStore | `V_<userId>` | Ids del vendedor: activas (límite de 5) o con entregas pendientes |
-| DataStore | `C_<userId>` | Compras cuyo ítem todavía no se confirmó en el buzón del comprador |
+| DataStore | `C_<userId>` | Compras y pujas con algo sin confirmar en el buzón (ítem ganado o puja superada) |
 | MemoryStore SortedMap | `<id>` | Índice de búsqueda ordenado por precio; vence junto con la publicación |
 
 | Regla | Valor |
@@ -163,19 +166,55 @@ Subastador ([NPCs](npcs.md)). Es de compra directa: no hay pujas.
 | Impuesto al vender (se quema) | 10% del precio |
 | Publicaciones simultáneas | 5 (15 con el pase de la Fase 6) |
 | Duración | 48 h (30 min en Studio) |
+| Paso mínimo de una puja | 5% de la puja actual, nunca menos de 5 de oro |
+| Extensión al pujar sobre el final | 5 min, hasta 12 veces (una hora de alargue) |
 
 En la pestaña **Vender**, cada objeto de la mochila tiene su propia casilla de precio (precio total de la pila), con
 el depósito y lo que recibirías si se vende. "Publicar" publica esa fila; **"Publicar todo"** publica una tras otra
 todas las filas con precio válido, y se frena si se llega al límite de publicaciones o falta oro para un depósito.
+Arriba, un botón alterna entre **precio fijo** y **subasta por pujas** para toda la pestaña.
+
+En la pestaña **Buscar**, una publicación por pujas muestra la oferta más alta, quién va ganando y cuánto falta
+para que cierre; el botón ofrece directamente el mínimo. Si alguien pujó mientras tanto, el servidor rechaza ese
+monto y la lista se recarga: el número del botón es una comodidad, no una promesa.
+
+### Publicaciones por puja
+
+Al publicar se elige **precio fijo** (el de siempre: el primero que paga se lo lleva) o **subasta por pujas**,
+donde el precio escrito es el inicial. Las reglas puras están en `Configs/SubastaConfig.luau`, así que la ventana
+muestra exactamente lo que el servidor va a validar.
+
+- **El oro se cobra al pujar.** Si solo se reservara, la misma moneda podría pujar en diez subastas a la vez. Al
+  quedar superada, la puja vuelve por el buzón.
+- **El reembolso del superado vive en la publicación** (lista `Reembolsos`, con el número de puja). Cada entrada
+  se borra recién cuando el buzón confirmó la entrega, con el id fijo `subasta:<id>:puja:<n>`, así que un
+  reintento nunca paga dos veces y lo reintenta cualquier servidor que toque la publicación — igual que las
+  entregas pendientes.
+- **Paso mínimo:** hay que superar la puja actual por el 5%, y nunca por menos de 5 de oro. Sin piso, una subasta
+  de un millón se ganaría por una moneda de diferencia.
+- **Pujar sobre el final corre el cierre** 5 minutos, hasta 12 veces: no se gana apareciendo un segundo antes,
+  y tampoco se puede estirar una subasta para siempre.
+- **No se puja en la propia subasta**, ni se vuelve a pujar si ya tenés la oferta más alta.
+- **Una subasta con pujas no se puede retirar.** Si se pudiera, el vendedor miraría la oferta y la cancelaría
+  cuando no le gusta. La condición se revisa dentro del `UpdateAsync`: si alguien puja mientras se cancela, la
+  cancelación no entra.
+- **Al vencer** gana el que ofreció más: el ítem va para él y el neto para el vendedor. No hace falta que esté
+  conectado, porque su oro ya está cobrado; el cierre lo dispara el primero que toca la publicación (el vendedor
+  al entrar, el ganador al entrar, o cualquiera que intente pujar o comprar después de la hora).
+- Sin pujas, vence como siempre: el ítem vuelve al vendedor y el depósito no se devuelve.
+
+El depósito se cobra sobre el **precio inicial**, que es lo único que se conoce al publicar. El impuesto del 10%
+se calcula sobre la **puja ganadora**.
 
 ### Estados de una publicación
 
 ```mermaid
 stateDiagram-v2
     [*] --> Activa: publicar por Uid<br/>(ítem retenido + depósito)
-    Activa --> Vendida: comprar (UpdateAsync)<br/>ítem al comprador, 90% al vendedor
-    Activa --> Cancelada: el vendedor cancela<br/>el ítem vuelve, el depósito no
-    Activa --> Expirada: vence (se procesa al entrar<br/>o al abrir "Mis publicaciones")
+    Activa --> Activa: pujar<br/>cobra el oro, devuelve al superado,<br/>puede correr el cierre
+    Activa --> Vendida: comprar (precio fijo) o<br/>vencer con pujas (gana la más alta)
+    Activa --> Cancelada: el vendedor cancela<br/>(solo si no hay pujas)
+    Activa --> Expirada: vence sin ofertas (se procesa al entrar<br/>o al abrir "Mis publicaciones")
     Vendida --> [*]
     Cancelada --> [*]
     Expirada --> [*]: el ítem vuelve por el buzón
@@ -194,7 +233,7 @@ Publicar sigue este orden, pensado para que ninguna caída pierda ni duplique na
    devolver nada.
 5. Se indexa en el MemoryStore.
 
-Comprar también retiene el oro y guarda el perfil **antes** de la transición.
+Comprar y pujar también retienen el oro y guardan el perfil **antes** de la transición.
 
 ### Entregas pendientes
 

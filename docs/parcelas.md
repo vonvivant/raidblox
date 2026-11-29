@@ -128,8 +128,11 @@ Se muestran hasta cinco, que es todo lo que hay hoy en `MascotasConfig`.
 
 ## Lo que falta
 
-- **Subasta con pujas**: hoy la parcela libre se compra al precio del barrio, el primero que llega. Las pujas
-  esperan la misma decisión que las de la [casa de subastas](economia.md), que el usuario todavía no tomó.
+- **Subasta con pujas**: hoy la parcela libre se compra al precio del barrio, el primero que llega. La decisión
+  que las frenaba ya está tomada (la [casa de subastas](economia.md) es una sola para todos los bandos y las
+  pujas ya funcionan ahí), así que lo que falta es trabajo: aplicar las mismas reglas de `SubastaConfig` —paso
+  mínimo, extensión al cierre, reembolso del superado— sobre el registro de la parcela, que vive en su propio
+  DataStore global.
 - **Alquilar tu parcela a otro jugador** (hoy el alquiler es el que se le paga al barrio, no entre jugadores).
 
 Por eso el NPC-033 sigue figurando como **Parcial** en la [matriz](npcs-matriz.md). Nada de esto se probó en
