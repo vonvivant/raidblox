@@ -19,6 +19,7 @@ local Workspace = game:GetService("Workspace")
 local EnemigosConfig = require(ReplicatedStorage.Configs.EnemigosConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Signal = require(ReplicatedStorage.Modules.Signal)
+local Buzon = require(script.Parent.Parent.Buzon)
 local DataManager = require(script.Parent.Parent.DataManager)
 local CombatManager = require(script.Parent.CombatManager)
 local Estadisticas = require(script.Parent.Estadisticas)
@@ -376,7 +377,11 @@ function EnemyManager.Recompensar(
 			end
 		end
 		if oro > 0 then
-			DataManager.AddGold(player, Bonos.Oro(player, oro))
+			-- Por `Buzon.DarOro`: `AddGold` es todo o nada contra el tope de oro
+			-- (no recorta), así que al llegar al tope el oro de cada muerte se
+			-- perdía en silencio. El buzón es justamente donde va lo que no
+			-- entra ahora.
+			Buzon.DarOro(player, Bonos.Oro(player, oro), "Oro de combate")
 		end
 		local items = LootManager.TirarTabla(botin)
 		if #items > 0 then

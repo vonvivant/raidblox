@@ -80,7 +80,8 @@ src/
 │   ├── Packages/ProfileStore.luau    Librería de persistencia (Apache 2.0)
 │   └── Systems/
 │       ├── DataManager.luau          Perfiles: oro, ítems, XP, ajustes, diarios, buzón
-│       ├── Buzon.luau                Envíos durables al buzón (ids fijos, reintentos)
+│       ├── Buzon.luau                Envíos durables al buzón (ids fijos, reintentos) y `DarOro`/`DarItem`,
+│       │                              que intentan entregar en mano y caen al buzón si no entra
 │       ├── ConfigServidor.luau       Permisos y secretos que el cliente no ve (admins, webhook)
 │       ├── AntiCheat.luau            Speedhack y vuelo
 │       ├── ZoneManager.luau          Portales y TeleportService

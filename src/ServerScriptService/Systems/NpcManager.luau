@@ -31,6 +31,7 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
 local Types = require(ReplicatedStorage.Shared.Types)
 local BandoManager = require(script.Parent.BandoManager)
+local Buzon = require(script.Parent.Buzon)
 local DataManager = require(script.Parent.DataManager)
 local HermandadManager = require(script.Parent.HermandadManager)
 local NpcFactory = require(script.Parent.NpcFactory)
@@ -222,7 +223,9 @@ local function viajar(player: Player, npc: Npc, zonaId: string): Types.Respuesta
 	if not ZoneManager.Teleportar(player, zonaId) then
 		if viajesPagados[player] == costo then
 			viajesPagados[player] = nil
-			DataManager.AddGold(player, costo)
+			-- Por `Buzon.DarOro`: `Teleportar` cede el hilo y el jugador puede
+			-- haberse ido, con lo que `AddGold` falla y el pasaje se perdía.
+			Buzon.DarOro(player, costo, "Viaje del Guardián no realizado")
 		end
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end

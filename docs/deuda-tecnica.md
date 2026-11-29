@@ -134,9 +134,13 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
   un token, porque ninguna otra transición toca la publicación después; en las parcelas el token no sirve (otro
   servidor escribe encima), así que la prueba es el estado mismo: quién es el pujador, hasta cuándo está pagada,
   quién es el inquilino.
-- **`DataManager.AddGold` puede devolver `false`** (perfil ya inactivo, o monto sobre el tope). Ignorarlo destruye
-  el oro en silencio: sin buzón y sin un aviso en el log. Toda devolución va por un helper que intenta directo y,
-  si no entra, usa el buzón con id fijo.
+- **`DataManager.AddGold` puede devolver `false`** (perfil ya inactivo, o monto sobre el tope, donde es todo o nada
+  y no recorta). Ignorarlo destruye el oro en silencio: sin buzón y sin un aviso en el log. La regla práctica:
+  **una devolución sin ninguna pausa desde el cobro no puede fallar** (mismo oro, mismo perfil, mismo tick) y puede
+  usar `AddGold` directo; **después de una pausa** — un teleport, una escritura de DataStore — tiene que ir por
+  `Buzon.DarOro` o por un helper con id fijo, porque el jugador puede haberse ido en el medio. Lo mismo vale para
+  cualquier oro que se **gana** y no se devuelve (recompensa de mazmorra, oro de combate): ahí el que falla es el
+  tope, y lo que no entra va al buzón.
 - **Un id fijo de buzón tiene que ser único para siempre, no por ronda.** `parcela:{id}:puja:1` era el mismo id en
   todos los remates de esa parcela, así que el primer superado del segundo remate perdía la puja entera: el buzón lo
   descartaba como repetido. Los ids llevan ahora la generación del remate.

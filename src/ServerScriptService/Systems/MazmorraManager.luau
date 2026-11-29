@@ -32,6 +32,7 @@ local MazmorrasConfig = require(ReplicatedStorage.Configs.MazmorrasConfig)
 local EnemigosConfig = require(ReplicatedStorage.Configs.EnemigosConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
+local Buzon = require(script.Parent.Buzon)
 local DataManager = require(script.Parent.DataManager)
 local AntiCheat = require(script.Parent.AntiCheat)
 local GrupoManager = require(script.Parent.GrupoManager)
@@ -612,7 +613,10 @@ victoria = function(inst: Instancia)
 	quitarEnemigos(inst) -- invocaciones que hayan quedado
 	local r = inst.Def.Recompensa
 	for player in inst.Jugadores do
-		DataManager.AddGold(player, Bonos.Oro(player, r.Oro))
+		-- Por `Buzon.DarOro`: la recompensa puede no entrar si el jugador está
+		-- en el tope de oro, y perder el premio de una mazmorra completa es lo
+		-- último que tiene que pasar en silencio.
+		Buzon.DarOro(player, Bonos.Oro(player, r.Oro), `Recompensa de {inst.Def.Nombre}`)
 		DataManager.AddExperience(player, Bonos.Xp(player, r.Xp))
 		PaseBatallaManager.SumarXp(player, PaseBatallaConfig.Xp.Mazmorra)
 		avisar(player, `¡Completaste {inst.Def.Nombre}! +{r.Oro} de oro y +{r.Xp} de experiencia.`, "Oro")

@@ -22,6 +22,7 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
 local Types = require(ReplicatedStorage.Shared.Types)
 local AntiCheat = require(script.Parent.AntiCheat)
+local Buzon = require(script.Parent.Buzon)
 local DataManager = require(script.Parent.DataManager)
 local NpcManager = require(script.Parent.NpcManager)
 local ZoneManager = require(script.Parent.ZoneManager)
@@ -181,7 +182,10 @@ local function viajar(player: Player, destinoId: string): Types.Respuesta
 	if destino.Zona ~= desde.Zona then
 		-- Otra zona: lo lleva ZoneManager (valida nivel y place). Si falla, devuelve el oro.
 		if not ZoneManager.Teleportar(player, destino.Zona) then
-			DataManager.AddGold(player, costo)
+			-- Por `Buzon.DarOro`: `Teleportar` cede el hilo, así que el jugador
+			-- puede haberse ido ya y `AddGold` devolvería false sin que nadie
+			-- mire. El pasaje se perdía en silencio.
+			Buzon.DarOro(player, costo, "Viaje de piedra no realizado")
 			return NetworkBridge.Fail("NOT_ALLOWED")
 		end
 		return NetworkBridge.Ok({ Costo = costo })
@@ -189,7 +193,7 @@ local function viajar(player: Player, destinoId: string): Types.Respuesta
 	local parte = partesPiedra[destinoId]
 	local raiz = raizDe(player)
 	if not parte or not raiz then
-		DataManager.AddGold(player, costo)
+		Buzon.DarOro(player, costo, "Viaje de piedra no realizado")
 		return NetworkBridge.Fail("INTERNAL_ERROR")
 	end
 	-- Un paso al costado de la piedra, mirando hacia ella.
@@ -200,7 +204,7 @@ local function viajar(player: Player, destinoId: string): Types.Respuesta
 	-- imposible: **devolvía al jugador a la piedra de la que había salido** y le
 	-- anotaba una infracción por cada viaje.
 	if not AntiCheat.Mover(player, destinoCFrame) then
-		DataManager.AddGold(player, costo)
+		Buzon.DarOro(player, costo, "Viaje de piedra no realizado")
 		return NetworkBridge.Fail("INTERNAL_ERROR")
 	end
 	avisar(player, `Viajaste a {destino.Nombre} por {costo} de oro.`, "Oro")

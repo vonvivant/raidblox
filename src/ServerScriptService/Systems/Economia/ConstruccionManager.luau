@@ -30,6 +30,7 @@ local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local ParcelasConfig = require(ReplicatedStorage.Configs.ParcelasConfig)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Buzon = require(script.Parent.Parent.Buzon)
 local DataManager = require(script.Parent.Parent.DataManager)
 local NpcManager = require(script.Parent.Parent.NpcManager)
 local ParcelaManager = require(script.Parent.ParcelaManager)
@@ -335,7 +336,9 @@ local function construir(
 		return actual
 	end)
 	if not gano then
-		DataManager.AddGold(player, pieza.Precio)
+		-- Por `Buzon.DarOro`: `escribir` cede el hilo (DataStore), así que el
+		-- jugador puede haberse ido y la devolución fallaría en silencio.
+		Buzon.DarOro(player, pieza.Precio, "Construcción no guardada")
 		avisar(player, "No se pudo guardar la construcción. No se te cobró nada.")
 		return NetworkBridge.Fail("INTERNAL_ERROR")
 	end
@@ -374,7 +377,7 @@ local function quitar(player: Player, parcelaId: string, indice: number): Types.
 		return NetworkBridge.Fail("NOT_FOUND")
 	end
 	if devolver > 0 then
-		DataManager.AddGold(player, devolver)
+		Buzon.DarOro(player, devolver, "Pieza devuelta")
 	end
 	ConstruccionManager.Dibujar(parcelaId)
 	avisar(player, `Sacaste la pieza. Te devolvieron {devolver} de oro.`, "Info")
