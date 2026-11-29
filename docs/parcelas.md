@@ -19,8 +19,22 @@ El perfil guarda igual la lista de parcelas del jugador (`DatosJugador.Parcelas`
 **Orden de las operaciones que cobran:** se cobra primero y después se escribe; si la escritura no entra (otro
 servidor ganó la parcela, o el DataStore falla), se devuelve el oro. Al revés sería peor: una parcela marcada
 como vendida y sin cobrar quedaría trabada para todos, mientras que un cobro con devolución es un problema de
-un jugador y de un segundo. Si la devolución también falla (el jugador se fue en el medio), queda en el log del
-servidor.
+un jugador y de un segundo.
+
+**Una escritura que falla no siempre es una escritura que no entró.** Un `UpdateAsync` puede escribir y devolver
+error igual (un timeout después del commit). Devolver el oro sin más regalaba la cosa: la puja quedaba registrada y
+el jugador recuperaba lo pagado, o entraba de inquilino gratis con nivel Socio. Así que antes de devolver se relee
+la parcela y se busca la **prueba** de que la operación entró: en una puja, que sea la puja más alta o que el
+reembolso ya esté anotado; en el alquiler al barrio, que la fecha pagada haya avanzado; al tomar un alquiler, que el
+inquilino sea quien pagó. Solo si no hay prueba se devuelve.
+
+**La devolución no se da por hecha.** `DataManager.AddGold` devuelve `false` si el perfil ya no está activo (el
+jugador se fue mientras el `UpdateAsync` gastaba sus reintentos con backoff) o si el monto pasa el tope de oro.
+Ignorar ese `false` destruía el oro en silencio, sin buzón y sin un aviso en el log. Toda devolución pasa por
+`devolverOro`: intento directo y, si no entra, buzón con id fijo.
+
+**En Studio el store es otro** (`Parcelas_v1_Studio`), igual que los perfiles, las subastas y los castillos. Sin
+eso, probar con "Enable Studio Access to API Services" prendido escribía sobre las parcelas **reales**.
 
 ## Los barrios
 
@@ -90,6 +104,14 @@ que se le paga al barrio: acá el oro va de un jugador a otro.
   cambiar la oferta, **abandonar** ni **fusionar**: le cobró por unos días y eso vale hasta que se le termine.
 - **Comisión del 10% que se quema.** Es oro entre jugadores, así que el circuito pierde algo, igual que con el
   impuesto de las subastas. Los bonos de VIP o booster no la tocan: nunca multiplican oro entre jugadores.
+- **El reembolso de una puja superada lleva la generación del remate en su id**
+  (`parcela:{id}:{abierto}:puja:{n}`). Sin ella, `parcela:{id}:puja:1` era el mismo id en todos los remates de esa
+  parcela: el primer superado de un segundo remate veía su reembolso descartado como repetido y **perdía la puja
+  entera en silencio**. Los reembolsos pendientes son campo del registro de la parcela, no del remate: se siguen
+  debiendo cuando el remate termina, y el dueño que abandona la parcela no se los lleva.
+- **Una parcela que cambia de manos no hereda nada del dueño anterior**: se limpian lo construido, las fusiones, la
+  oferta de alquiler, el inquilino, la foto de las mascotas y el bando. Y al soltarla (abandonada o rematada), las
+  vecinas que la tenían de compañera dejan de apuntarle: si no, quedaban fusionadas con la parcela de otro.
 - **El permiso del inquilino pisa** cualquier permiso suelto que tuviera de antes, y se cae solo al vencer: no
   hay nada que revocar. Si el dueño deja vencer el alquiler al barrio, el inquilino también pierde el acceso —
   por eso el tope de días.

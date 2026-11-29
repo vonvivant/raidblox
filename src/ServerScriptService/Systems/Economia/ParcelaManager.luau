@@ -501,6 +501,24 @@ local function devolverOro(player: Player, monto: number, idFijo: string, motivo
 	end
 end
 
+-- ¿La puja de este jugador quedó registrada en la parcela? Dos formas, y las
+-- dos quieren decir que el oro llegó a destino: es la puja más alta, o ya la
+-- superaron y el reembolso quedó anotado para que lo pague `drenarReembolsos`.
+-- Se usa cuando la escritura falló pero pudo haberse escrito igual.
+local function pujaEntro(registro: Registro, userId: number, monto: number): boolean
+	local remate = registro.Remate
+	if remate and remate.PujadorId == userId and remate.Puja >= monto then
+		return true
+	end
+	local anotados: { Reembolso } = registro.Reembolsos or {}
+	for _, r in anotados do
+		if r.Para == userId and r.Monto >= monto then
+			return true
+		end
+	end
+	return false
+end
+
 local function drenarReembolsos(id: string, registro: Registro?)
 	local lista: { Reembolso } = if registro then registro.Reembolsos or {} else {}
 	for _, r in lista do
@@ -725,6 +743,21 @@ local function pujar(player: Player, id: string, monto: number): Types.Respuesta
 		return base
 	end)
 	if not ok then
+		-- `escribir` devuelve false tanto si la escritura no entró como si entró
+		-- y la llamada falló igual (un timeout después del commit). Devolver el
+		-- oro sin más regalaba la parcela: la puja quedaba registrada y el
+		-- jugador recuperaba lo que había pagado. Así que primero se relee y se
+		-- busca la prueba de que la puja entró: o es la puja más alta, o ya la
+		-- superaron y el reembolso quedó anotado.
+		local releido = leer(id, 0)
+		if releido and pujaEntro(releido, player.UserId, monto) then
+			drenarReembolsos(id, releido)
+			avisar(player, `Tu puja de {monto} de oro entró.`, "Exito")
+			return NetworkBridge.Ok({ Parcela = resumen(id, releido, player) })
+		end
+		if not releido then
+			warn(`[Parcelas] no se pudo releer {id} tras una puja fallida de {player.UserId}: se devuelve el oro`)
+		end
 		devolverOro(
 			player,
 			monto,
@@ -774,6 +807,7 @@ local function pagarAlquiler(player: Player, id: string, dias: number): Types.Re
 	if not DataManager.SpendGold(player, costo) then
 		return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
 	end
+	local esperado = 0
 	local gano, escrito = escribir(id, function(actual: Registro?): Registro?
 		if not actual or actual.Dueno ~= player.UserId then
 			return nil
@@ -781,9 +815,18 @@ local function pagarAlquiler(player: Player, id: string, dias: number): Types.Re
 		-- Si estaba vencida pero en gracia, el alquiler corre desde hoy.
 		local base = math.max(actual.Hasta, ahora)
 		actual.Hasta = base + dias * 86400
+		esperado = actual.Hasta
 		return actual
 	end)
 	if not gano then
+		-- La escritura pudo entrar y fallar igual (timeout después del commit).
+		-- La prueba de que entró es que la fecha pagada llegó hasta donde la
+		-- dejó el cambio: sin esto se devolvía el oro de un alquiler ya pagado.
+		local releido = leer(id, 0)
+		if releido and esperado > 0 and releido.Hasta >= esperado then
+			avisar(player, `Alquiler pagado: {dias} día(s) por {costo} de oro.`, "Exito")
+			return NetworkBridge.Ok({ Parcela = resumen(id, releido, player) })
+		end
 		devolverOro(
 			player,
 			costo,
@@ -1037,9 +1080,19 @@ local function tomar(player: Player, id: string, dias: number): Types.Respuesta
 		return actual
 	end)
 	if not gano then
-		devolverOro(player, costo, `parcela:{id}:toma-rechazada:{player.UserId}:{os.time()}`, "Alquiler no tomado")
-		avisar(player, "La oferta cambió o alguien la tomó primero. No se te cobró nada.")
-		return NetworkBridge.Fail("NOT_ALLOWED")
+		-- Pudo escribirse y fallar igual. La prueba de que entró es que el
+		-- inquilino de la parcela soy yo: sin esto se devolvía el oro de un
+		-- alquiler que había quedado registrado, y se entraba gratis (con nivel
+		-- Socio, que además construye y abre el cofre de bóveda).
+		local releido = leer(id, 0)
+		local vigente = releido and releido.Alquilado
+		if vigente and vigente.Inquilino == player.UserId and CFG.SubalquilerActivo(vigente.Hasta, os.time()) then
+			escrito = releido
+		else
+			devolverOro(player, costo, `parcela:{id}:toma-rechazada:{player.UserId}:{os.time()}`, "Alquiler no tomado")
+			avisar(player, "La oferta cambió o alguien la tomó primero. No se te cobró nada.")
+			return NetworkBridge.Fail("NOT_ALLOWED")
+		end
 	end
 	-- Al dueño le llega el neto: directo si está acá, por buzón si no (con id
 	-- fijo, así un reintento no paga dos veces).

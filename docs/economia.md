@@ -212,10 +212,17 @@ muestra exactamente lo que el servidor va a validar.
 
 - **El oro se cobra al pujar.** Si solo se reservara, la misma moneda podría pujar en diez subastas a la vez. Al
   quedar superada, la puja vuelve por el buzón.
-- **El reembolso del superado vive en la publicación** (lista `Reembolsos`, con el número de puja). Cada entrada
-  se borra recién cuando el buzón confirmó la entrega, con el id fijo `subasta:<id>:puja:<n>`, así que un
-  reintento nunca paga dos veces y lo reintenta cualquier servidor que toque la publicación — igual que las
-  entregas pendientes.
+- **El reembolso del superado vive en la publicación** (lista `Reembolsos`, con el número de puja). Se paga con el
+  id fijo `subasta:<id>:puja:<n>`, así que un reintento nunca paga dos veces y lo reintenta cualquier servidor que
+  toque la publicación — igual que las entregas pendientes. Pagado, la entrada **se marca, no se borra**: la marca
+  es la prueba de que esa puja llegó a la publicación, y la reconciliación la necesita (ver abajo). Se va sola
+  cuando se borra la publicación.
+- **El diario distingue una puja de una compra.** Una compra a precio fijo deja la publicación "Vendida"; una puja
+  que entra la deja **"Activa"**. Sin esa distinción, un diario de puja que sobrevivía a una desconexión se leía
+  como una compra que no se concretó: se devolvía el oro de una puja que seguía siendo la más alta, el jugador
+  ganaba el ítem gratis y el vendedor cobraba un neto que nadie había pagado. Ahora la reconciliación acepta dos
+  pruebas de que el oro llegó a destino — la puja sigue siendo la más alta, o ya la superaron y el reembolso está
+  anotado — y solo devuelve si no encuentra ninguna.
 - **Paso mínimo:** hay que superar la puja actual por el 5%, y nunca por menos de 5 de oro. Sin piso, una subasta
   de un millón se ganaría por una moneda de diferencia.
 - **Pujar sobre el final corre el cierre** 5 minutos, hasta 12 veces: no se gana apareciendo un segundo antes,

@@ -76,6 +76,24 @@ Las esperas que impiden que un castillo sea una puerta giratoria:
 le faltan miembros, o cuántas horas faltan, en lugar de un "no se puede" seco. La misma función se vuelve a
 llamar **dentro del `UpdateAsync`**, porque entre la lectura y la escritura otro servidor pudo declarar.
 
+### El tope de un asedio por hermandad tiene su propia clave
+
+"Una hermandad, un asedio a la vez" **no se puede validar dentro de la clave de un castillo**: ahí no se ven los
+otros dos. Se contaba afuera del `UpdateAsync` (y con la caché de 60 s), así que dos oficiales de la misma
+hermandad declarando a la vez, o el mismo oficial en dos servidores, sacaban dos o tres asedios simultáneos y
+barrían los castillos. Pagaban cada uno, así que no era un agujero de oro, pero rompía lo que hace que un asedio
+sea un evento.
+
+Ahora la hermandad tiene su clave propia (`Declarando_<gid>`) y se **reserva primero**: una sola escritura atómica
+decide quién declara. Si después el castillo no se puede escribir, la reserva se suelta. La reserva vence sola
+cuando termina la ventana del asedio, así que una hermandad que toma un castillo no puede declarar otro hasta que
+su asedio se cierre; una prueba verifica que la reserva cubra el aviso previo más la ventana entera.
+
+**Declarar también releé antes de devolver.** Un `UpdateAsync` puede escribir y fallar igual; si se devolviera el
+oro sin mirar, el asedio quedaba declarado y gratis. La prueba de que entró es que el asedio del castillo sea el de
+esta hermandad con la misma hora de inicio. Y la devolución pasa por el buzón con id fijo si `AddGold` no entra,
+porque devolvía `false` en silencio (jugador desconectado o tope de oro) y 25.000 de oro desaparecían.
+
 ## La pelea: el núcleo
 
 Cada castillo tiene un **núcleo** en el mundo (hoy, un bloque de neón sobre una base; cuando existan los mapas

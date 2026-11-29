@@ -476,6 +476,51 @@ local function listar(player: Player): Types.Respuesta
 end
 
 -- Cuántos asedios tiene declarados una hermandad ahora mismo.
+-- "Un asedio por hermandad a la vez" no se puede validar dentro de la clave de
+-- un castillo: ahí no se ven los otros dos. Antes se contaba afuera del
+-- UpdateAsync, con la caché de 60 s, y adentro se revalidaba con un 0 fijo, así
+-- que dos oficiales de la misma hermandad declarando a la vez (o el mismo en
+-- dos servidores) sacaban dos o tres asedios simultáneos y barrían los
+-- castillos. Ahora la hermandad tiene su propia clave y la reserva primero: una
+-- sola escritura atómica decide quién declara.
+type Reserva = { Castillo: string, Hasta: number }
+
+local function claveHermandad(gid: string): string
+	return `Declarando_{gid}`
+end
+
+-- Devuelve true si la hermandad quedó reservada para este castillo.
+local function reservar(gid: string, castilloId: string, hasta: number): boolean
+	local reservado = false
+	local ok = conReintentos(3, function()
+		reservado = false
+		obtenerStore():UpdateAsync(claveHermandad(gid), function(actual: Reserva?): Reserva?
+			-- Una reserva vencida no frena a nadie; la del mismo castillo se
+			-- renueva (un reintento nuestro que sí se escribió).
+			if actual and actual.Hasta > os.time() and actual.Castillo ~= castilloId then
+				return nil
+			end
+			reservado = true
+			return { Castillo = castilloId, Hasta = hasta }
+		end)
+		return true
+	end)
+	return ok and reservado
+end
+
+-- Suelta la reserva cuando el asedio no llegó a declararse.
+local function liberar(gid: string, castilloId: string)
+	conReintentos(3, function()
+		obtenerStore():UpdateAsync(claveHermandad(gid), function(actual: Reserva?): Reserva?
+			if not actual or actual.Castillo ~= castilloId then
+				return nil
+			end
+			return { Castillo = castilloId, Hasta = 0 }
+		end)
+		return true
+	end)
+end
+
 local function asediosDe(hermandad: string): number
 	local cuenta = 0
 	local ahora = os.time()
@@ -524,6 +569,20 @@ local function declarar(player: Player, id: string): Types.Respuesta
 	end
 	local empieza = ahora + CFG.Aviso(RunService:IsStudio())
 	local termina = empieza + CFG.Duracion(RunService:IsStudio())
+	-- Primero la hermandad, después el castillo: así el tope de un asedio a la
+	-- vez lo decide una sola escritura atómica y no la carrera entre servidores.
+	if not reservar(hermandad, id, termina) then
+		if not DataManager.AddGold(player, CFG.CostoDeclarar) then
+			Buzon.EnviarOro(
+				player.UserId,
+				CFG.CostoDeclarar,
+				"Asedio no declarado",
+				`asedio:{id}:reserva:{player.UserId}:{ahora}`
+			)
+		end
+		avisar(player, "Tu hermandad ya tiene un asedio en curso. No se te cobró nada.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
 	local ok, escrito = escribir(id, function(actual: Registro?): Registro?
 		-- Se vuelve a validar adentro del UpdateAsync: otro servidor pudo
 		-- declararlo o tomarlo mientras tanto.
@@ -542,6 +601,21 @@ local function declarar(player: Player, id: string): Types.Respuesta
 		return base
 	end)
 	if not ok then
+		-- La escritura pudo entrar y fallar igual (un timeout después del
+		-- commit). La prueba de que entró es que el asedio declarado sea el
+		-- mío, con la misma hora de inicio: sin esto se devolvían los 25.000 de
+		-- un asedio que quedó declarado, o sea gratis.
+		local releido = leer(id, 0)
+		local declarado = releido and releido.Asedio
+		if declarado and declarado.Hermandad == hermandad and declarado.Empieza == empieza then
+			escrito = releido
+			ok = true
+		end
+	end
+	if not ok then
+		-- El asedio no quedó declarado: la reserva de la hermandad se suelta,
+		-- si no quedaría bloqueada hasta que venciera la ventana.
+		liberar(hermandad, id)
 		-- `AddGold` devuelve false si el jugador se fue mientras el UpdateAsync
 		-- gastaba sus reintentos, o si el monto pasa el tope de oro: ignorarlo
 		-- hacía desaparecer 25.000 de oro en silencio. El id fijo evita que un

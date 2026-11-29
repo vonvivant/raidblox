@@ -130,7 +130,9 @@ Notas de diseño:
 - **Campos nuevos = opcionales.** Si un campo puede faltar sin romper nada, se agrega como opcional y no se sube la
   versión (así no hay que republicar para migrar). La versión sube solo cuando hay que transformar datos viejos.
 - **Diarios:** lo que sale del perfil hacia otro DataStore (subasta, banco de hermandad) se anota en `Pendientes` en
-  el mismo paso; al entrar se reconcilia.
+  el mismo paso; al entrar se reconcilia. Una entrada de `Compras` marcada con `Puja = true` se reconcilia distinto:
+  una puja que entra deja la publicación **Activa**, no "Vendida", así que sin la marca se la confundía con una
+  compra que no se concretó y se devolvía el oro de una puja que seguía en pie.
 - `RecibosProcesados` y `MensajesProcesados` son listas acotadas (50 y 100) para la idempotencia de compras y del buzón.
 
 ## Ciclo de vida de una sesión

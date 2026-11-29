@@ -88,6 +88,29 @@ lo otro: lo que ya existe y tiene filo.
 
 Cosas que ya rompieron algo una vez y conviene no repetir.
 
+- **Una escritura que falla no siempre es una escritura que no entró.** Un `UpdateAsync` puede escribir y devolver
+  error igual (timeout después del commit). Un camino de devolución que confía en ese error regala lo que acaba de
+  vender: pasó con la puja de parcela, el alquiler, la toma de un alquiler y los 25.000 de declarar un asedio. Antes
+  de devolver hay que releer y buscar la **prueba** de que la operación entró. La Casa de Subastas lo resuelve con
+  un token, porque ninguna otra transición toca la publicación después; en las parcelas el token no sirve (otro
+  servidor escribe encima), así que la prueba es el estado mismo: quién es el pujador, hasta cuándo está pagada,
+  quién es el inquilino.
+- **`DataManager.AddGold` puede devolver `false`** (perfil ya inactivo, o monto sobre el tope). Ignorarlo destruye
+  el oro en silencio: sin buzón y sin un aviso en el log. Toda devolución va por un helper que intenta directo y,
+  si no entra, usa el buzón con id fijo.
+- **Un id fijo de buzón tiene que ser único para siempre, no por ronda.** `parcela:{id}:puja:1` era el mismo id en
+  todos los remates de esa parcela, así que el primer superado del segundo remate perdía la puja entera: el buzón lo
+  descartaba como repetido. Los ids llevan ahora la generación del remate.
+- **Un `:: any` sobre una tabla incompleta esconde un campo faltante hasta que explota en producción.** Guardar un
+  `Remate` recortado "solo con los reembolsos" dejaba un `Remate = {}` que al releerse es una tabla verdadera sin
+  `Cierra` ni `Base`: rompía el panel de parcelas para todos, impedía volver a rematar esa parcela y hacía fallar el
+  `Init()` entero del sistema. Si una tabla necesita un `:: any` para compilar, el tipo está mintiendo.
+- **Un tope que cruza varias claves no se puede validar dentro de una sola.** El "un asedio por hermandad" se
+  contaba afuera del `UpdateAsync` del castillo y adentro se revalidaba con un 0 fijo. La hermandad tiene ahora su
+  propia clave y se reserva antes de escribir el castillo.
+- **Todo DataStore global necesita su variante `_Studio`.** Faltaba en las parcelas, así que probar en Studio con
+  acceso a la API escribía sobre las parcelas reales de los jugadores.
+
 - **La franja de los avisos no se comparte.** Las pastillas de `Avisos` ocupan desde y = 0,6 hacia abajo, 520 px de
   ancho, y se dibujan sobre todo (`DisplayOrder` 900). La barra del minijuego de recolección estaba en y = 0,68: el
   aviso "+Mineral de Hierro x3" del golpe anterior la tapaba durante sus 4 segundos, y con la barra escondida no se
@@ -123,7 +146,7 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 145 pruebas de reglas puras, fuera de Roblox
+python3 tests/run.py       # 146 pruebas de reglas puras, fuera de Roblox
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 

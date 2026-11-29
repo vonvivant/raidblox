@@ -17,7 +17,7 @@ el cliente solo pide y muestra; el servidor valida y decide.
 | 7 | HUD, números de combate, minimapa, mapa y panel de admin | ✅ Lista |
 | + | Clase Chatarrero (30 habilidades), esquiva y fallo | ✅ Lista |
 
-Las 7 fases del diseño están programadas y pasan el chequeo de tipos, el linter y 145 pruebas de reglas fuera de
+Las 7 fases del diseño están programadas y pasan el chequeo de tipos, el linter y 146 pruebas de reglas fuera de
 Roblox. **Nada se probó todavía en Studio**, y por eso ningún NPC figura como "Probado" en la
 [matriz](docs/npcs-matriz.md): **los 39 están implementados** (sin verificar en Studio).
 

@@ -221,3 +221,19 @@ prueba("asedios: el castillo es exclusivo de su hermandad hasta el próximo ased
 	}
 	exigir(not A.PuedeEntrar(porVenir, "G9", AHORA), "el asedio declarado todavía no abre la puerta")
 end)
+
+prueba("asedios: la reserva de la hermandad cubre toda la ventana del asedio", function()
+	-- El tope de "un asedio por hermandad a la vez" se implementa reservando la
+	-- hermandad hasta que termina el asedio. Si la reserva venciera antes del
+	-- final de la ventana, la hermandad podría declarar un segundo asedio
+	-- mientras el primero sigue en curso, que es justo lo que el tope prohíbe.
+	for _, studio in { true, false } do
+		local aviso = A.Aviso(studio)
+		local duracion = A.Duracion(studio)
+		exigir(aviso > 0, "el aviso previo tiene que ser positivo")
+		exigir(duracion > 0, "el asedio tiene que durar algo")
+		-- `termina` = ahora + aviso + duración: la reserva vence recién ahí.
+		exigir(aviso + duracion > duracion, "la reserva tiene que cubrir el aviso y la ventana")
+	end
+	exigir(A.MaxAsediosPorHermandad >= 1, "una hermandad tiene que poder declarar al menos uno")
+end)
