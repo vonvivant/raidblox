@@ -140,7 +140,9 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
   usar `AddGold` directo; **después de una pausa** — un teleport, una escritura de DataStore — tiene que ir por
   `Buzon.DarOro` o por un helper con id fijo, porque el jugador puede haberse ido en el medio. Lo mismo vale para
   cualquier oro que se **gana** y no se devuelve (recompensa de mazmorra, oro de combate): ahí el que falla es el
-  tope, y lo que no entra va al buzón.
+  tope, y lo que no entra va al buzón. Lo mismo con los **ítems**: `AddItem` falla con la mochila llena, así que un
+  ítem que se devuelve después de una pausa va por `Buzon.EnviarItem` con id fijo (pasó con la semilla al plantar).
+  Los `AddItem` y `AddGold` directos que quedan en el repo son todos del caso sin pausas, donde no pueden fallar.
 - **Un id fijo de buzón tiene que ser único para siempre, no por ronda.** `parcela:{id}:puja:1` era el mismo id en
   todos los remates de esa parcela, así que el primer superado del segundo remate perdía la puja entera: el buzón lo
   descartaba como repetido. Los ids llevan ahora la generación del remate.

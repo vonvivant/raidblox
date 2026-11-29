@@ -426,7 +426,17 @@ local function plantar(player: Player, parcelaId: string, indice: number, semill
 		return actual
 	end)
 	if not gano then
-		DataManager.AddItem(player, semilla, 1, "Comun", nil)
+		-- La semilla ya salió de la mochila y `escribir` cedió el hilo, así que
+		-- el jugador puede haberse ido o haber llenado la ranura: si `AddItem`
+		-- falla, la semilla va al buzón en vez de desaparecer.
+		if not DataManager.AddItem(player, semilla, 1, "Comun", nil) then
+			Buzon.EnviarItem(
+				player.UserId,
+				{ ItemId = semilla, Cantidad = 1, Rareza = "Comun" },
+				"Semilla devuelta",
+				`parcela:{parcelaId}:semilla:{semilla}:{os.time()}`
+			)
+		end
 		avisar(player, "No se pudo plantar. La semilla sigue siendo tuya.")
 		return NetworkBridge.Fail("INTERNAL_ERROR")
 	end
