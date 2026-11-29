@@ -39,6 +39,7 @@
 local CollectionService = game:GetService("CollectionService")
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local TextService = game:GetService("TextService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -881,6 +882,21 @@ end
 local function renombrar(player: Player, id: string, nombre: string): Types.Respuesta
 	if not CFG.NombreValido(nombre) then
 		return NetworkBridge.Fail("INVALID_ARGS")
+	end
+	-- El nombre va a un cartel que cualquiera lee a 220 studs, así que pasa por
+	-- el filtro de Roblox igual que el de una hermandad o una pestaña de bóveda.
+	-- `NombreValido` solo limita el juego de caracteres y el largo. El filtro
+	-- cede el hilo, por eso va antes del UpdateAsync.
+	local ok, filtrado = pcall(function(): string
+		local r = TextService:FilterStringAsync(nombre, player.UserId, Enum.TextFilterContext.PublicChat)
+		return r:GetNonChatStringForBroadcastAsync()
+	end)
+	if not ok then
+		return NetworkBridge.Fail("INTERNAL_ERROR")
+	end
+	if filtrado ~= nombre then
+		avisar(player, "Ese nombre no está permitido.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
 	local gano, escrito = escribir(id, function(actual: Registro?): Registro?
 		if not actual or actual.Dueno ~= player.UserId then

@@ -34,7 +34,6 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local DataManager = require(script.Parent.Parent.DataManager)
 local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local Buzon = require(script.Parent.Parent.Buzon)
-local GrupoManager = require(script.Parent.Parent.GrupoManager)
 local BandoManager = require(script.Parent.Parent.BandoManager)
 local EquipoVisible = require(script.Parent.Parent.EquipoVisible)
 local CraftingManager = require(script.Parent.Parent.Economia.CraftingManager)
@@ -200,6 +199,14 @@ local function extraer(player: Player, r: Restos, extra: string?)
 		table.insert(partes, `{if def then def.Nombre else itemId} x{n}`)
 	end
 	table.sort(partes)
+	-- Si todas las tiradas fallaron, el aviso salía como "Spoil: " vacío y el
+	-- resto se consumía igual: el mismo "apretás y no te dan nada" que ya nos
+	-- rompió dos veces. El resto no se gasta y se dice qué pasó.
+	if #partes == 0 then
+		r.Duenos[player] = true
+		avisar(player, "No salió nada de ese resto. Probá de nuevo.", "Aviso")
+		return
+	end
 	avisar(player, `Spoil{if doble then " (¡duplicado!)" else ""}: {table.concat(partes, ", ")}`, "Oro")
 	if next(r.Duenos) == nil then
 		quitarRestos(r)
@@ -581,12 +588,25 @@ local function registrar()
 			AntiCheat.SetVelocidadPermitida(player, rapida)
 			CombatManager.Anunciar(c, "¡Adrenalina!")
 			task.delay(CFG.Adrenalina.Duracion, function()
-				-- Si en el medio se montó (u otra cosa cambió la velocidad), no se toca.
-				if player.Parent == Players and typeof(player:GetAttribute("Montura")) ~= "string" then
-					if h.Parent and math.abs(h.WalkSpeed - rapida) < 0.01 then
-						h.WalkSpeed = rapida / CFG.Adrenalina.Factor
-					end
+				if player.Parent ~= Players then
+					return
+				end
+				-- El permiso del anti-cheat se devuelve si el que está puesto
+				-- sigue siendo el nuestro. Antes esto estaba adentro del `if` de
+				-- la montura: bastaba montarse antes de que se terminara la
+				-- adrenalina para quedarse con el umbral de velocidad alto el
+				-- resto de la sesión. Y devolverlo sin mirar sería igual de
+				-- malo: le sacaría el permiso a la montura.
+				if AntiCheat.VelocidadPermitida(player) == rapida then
 					AntiCheat.SetVelocidadPermitida(player, nil)
+				end
+				-- La velocidad del personaje sí se toca solo si nadie la cambió.
+				if
+					typeof(player:GetAttribute("Montura")) ~= "string"
+					and h.Parent
+					and math.abs(h.WalkSpeed - rapida) < 0.01
+				then
+					h.WalkSpeed = rapida / CFG.Adrenalina.Factor
 				end
 			end)
 		end,
@@ -722,7 +742,7 @@ local function registrar()
 		end,
 	})
 
-	-- Aliado caído cerca: del grupo, o cualquiera que siga muerto.
+	-- Aliado caído cerca: cualquiera que siga caído y no sea rival.
 	local function caidoCerca(c: Combatiente): Player?
 		local player = c.Player
 		if not player then
@@ -736,8 +756,16 @@ local function registrar()
 				continue
 			end
 			local co = CombatManager.DeJugador(otro)
-			local sigueMuerto = co == nil or not CombatManager.EstaVivo(co)
-			if BandoManager.SonRivales(player, otro) or not (sigueMuerto or GrupoManager.MismoGrupo(player, otro)) then
+			-- Reviven solo los que siguen caídos. Antes alcanzaba con ser del
+			-- mismo grupo, así que se podía "revivir" a un compañero **vivo**:
+			-- lo arrancaba de donde estuviera y lo dejaba en el lugar donde
+			-- había muerto hasta dos minutos antes. Un griefer en tu grupo te
+			-- devolvía a la sala del jefe desde la ciudad.
+			if co ~= nil and CombatManager.EstaVivo(co) then
+				caidas[otro] = nil -- ya reapareció: la caída no sirve más
+				continue
+			end
+			if BandoManager.SonRivales(player, otro) then
 				continue
 			end
 			local d = (caida.Posicion - c.Raiz.Position).Magnitude

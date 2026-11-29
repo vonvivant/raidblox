@@ -123,6 +123,7 @@ flowchart TD
 | Cobrar una compra dos veces o no entregarla | `ProcessReceipt` idempotente: `PurchaseGranted` solo tras guardar |
 | Duplicar con subastas o el banco de hermandad | Diario en el perfil + reconciliación al entrar |
 | Usar el panel de admin sin serlo | Permiso decidido solo en el servidor y revalidado en cada acción |
+| Poner un texto ofensivo donde lo lean otros | Todo texto de un jugador que ven otros pasa por `TextService:FilterStringAsync`: nombre de hermandad, de parcela, de pestaña de bóveda y título personalizado |
 | Saltear una recarga larga muriendo o reconectando | Recargas de 60 s o más guardadas en el perfil |
 | Usar una ulti y cambiarla por otra lista | No se puede mover de barra una habilidad en recarga |
 | Farmear materiales con muñecos de práctica | El Spoil no funciona en muñecos |

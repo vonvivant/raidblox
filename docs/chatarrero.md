@@ -50,6 +50,9 @@ flowchart LR
 ```
 
 - Solo el Chatarrero que marcó al monstruo puede extraer, una vez por resto.
+- **Una extracción que no saca nada no gasta el resto.** Si todas las tiradas fallan, el aviso lo dice y el resto
+  queda para volver a intentar: antes salía un "Spoil:" vacío y el resto se consumía igual, que es el mismo
+  "apretás y no te dan nada" que ya rompió la recolección dos veces.
 - Desmantelar un equipo **roto** (durabilidad 0) rinde **la mitad**. Es un umbral y no una rampa a propósito: con
   una rampa convendría calcular si repararlo antes de desmantelarlo deja ganancia, y eso es un arbitraje y no una
   decisión.
@@ -117,7 +120,7 @@ defensa; el desfibrilador revive en el lugar donde cayó a un compañero de grup
 | 11 | Bomba de Humo Artesanal | Rara | 120 s | 25 | Nube de humo de 12 studs: ciega 2 s a los monstruos comunes y te deja en sigilo por 6 s. |
 | 12 | Yunque Portátil | Épica | 120 s | 30 | Planta un yunque por 60 s. Sirve para fabricar como cualquier yunque y, a vos, para desmantelar equipo común o raro en materiales (menú del ítem en la mochila). |
 | 13 | Trampa de Oso Mecánica | Inusual | 120 s | 20 | Deja una trampa por 60 s: el primer enemigo que la pisa queda inmóvil 3 s y sangra. |
-| 14 | Estimulante de Adrenalina | Rara | 120 s | 15 | Te libera si estás inmovilizado y corrés 20% más rápido por 10 s. |
+| 14 | Estimulante de Adrenalina | Rara | 120 s | 15 | Te libera si estás inmovilizado y corrés 20% más rápido por 10 s. Al terminar devuelve el permiso de velocidad del anti-cheat solo si sigue siendo el suyo: si te montaste en el medio, el de la montura no se toca. |
 | 15 | Escudo de Chatarra Soldada | Épica | 120 s | 25 | Escudo que absorbe daño por 20 s. Crece con los metales que lleves en la mochila (hasta 60 piezas). |
 | 16 | Negociación Turbia | Rara | 120 s | 15 | Confunde a un monstruo común: te deja de perseguir por 6 s. No funciona con jefes. |
 
@@ -141,6 +144,6 @@ defensa; el desfibrilador revive en el lugar donde cayó a un compañero de grup
 | 25 | El Gran Botín | Legendaria | 1200 s | 40 | Por 30 s, cada monstruo que muere a 30 studs tuyos deja un cofre de materiales raros para quienes pelearon. |
 | 26 | Apagón General | Legendaria | 1200 s | 50 | Desmantelamiento: a 20 studs, los enemigos quedan 6 s en silencio y con el equipo apagado (-30% ataque, poder y defensa). |
 | 27 | Avatar del Titán de Hierro | Legendaria | 1200 s | 50 | Por 25 s crecés, recibís la mitad del daño, no te pueden aturdir y tenés +300% de ataque. |
-| 28 | Resurrección por Desfibrilador | Legendaria | 1200 s | 50 | Revive con toda la vida a un aliado que cayó hace menos de 2 minutos a 30 studs tuyos, en el lugar donde cayó. |
+| 28 | Resurrección por Desfibrilador | Legendaria | 1200 s | 50 | Revive con toda la vida a un aliado que cayó hace menos de 2 minutos a 30 studs tuyos, en el lugar donde cayó. Solo a quien **siga caído**: antes alcanzaba con ser del mismo grupo, así que se podía "revivir" a un compañero vivo y arrancarlo de donde estuviera para dejarlo donde había muerto. |
 | 29 | Reingeniería de Emergencia | Legendaria | 1200 s | 40 | Reinicia las recargas de tu barra II y da +25% de defensa por 20 s a los aliados a 30 studs. (Cuando exista la durabilidad, además va a reparar todo el equipo del grupo.) |
 | 30 | El Legado del Rey de la Chatarra | Legendaria | 1200 s | 60 | Invoca una torreta-taller por 40 s que dispara cada 2 s a hasta 5 enemigos a 25 studs. |

@@ -8,7 +8,7 @@ su castillo en 5 etapas. Gana el primero que coloca el Estandarte.
 ```mermaid
 stateDiagram-v2
     [*] --> Esperando
-    Esperando --> Cuenta: hay jugadores suficientes<br/>(2, o 1 en Studio)
+    Esperando --> Cuenta: hay jugadores suficientes<br/>(2, o 1 en Studio)<br/>y alcanzan para los dos equipos
     Cuenta --> Esperando: se fueron jugadores
     Cuenta --> EnCurso: termina la cuenta (5 s)<br/>reparto de equipos y respawn
     EnCurso --> Terminada: un equipo coloca el Estandarte
@@ -17,6 +17,14 @@ stateDiagram-v2
     EnCurso --> Esperando: no queda nadie
     Terminada --> Esperando: pausa de 15 s y reinicio del mapa
 ```
+
+**Solo cuentan los que van a jugar.** Quien apagó la Guerra en sus ajustes no entra en la cuenta para arrancar, y
+no se le respawnea el personaje cada vez que empieza una partida. Fuera de Studio además hacen falta jugadores para
+los **dos** equipos: si no, la partida arrancaba y `algunEquipoVacio` la cancelaba en el acto, en un ciclo de
+respawn forzado y "Partida cancelada" del que no se salía. Con todos los conectados del mismo bando pasaba siempre.
+
+**El estado se difunde solo cuando cambia.** Antes salía un `FireAll` por segundo incluso en "Esperando", sin
+novedades. Quien entra fuerza una difusión, porque necesita el estado aunque no haya cambiado.
 
 ## Etapas del castillo
 

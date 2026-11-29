@@ -44,8 +44,13 @@ que tenía antes del último cambio:
 | … | el doble del anterior, hasta 320.000 |
 
 El contador es del jugador y no se reinicia. Por eso la cámara importa: la idea es decidir mirando el preview, no
-probando a ciegas. Deshacer es un **solo paso atrás** por slot: antes de cada cambio el servidor guarda una foto
-de ese slot (su personalización y su visual) y deshacer la restaura y la consume.
+probando a ciegas. Deshacer es un **solo paso atrás** por slot: el servidor saca una foto del slot (su
+personalización y su visual) y la guarda **recién cuando el cambio entró**, y deshacer la restaura y la consume.
+
+Ese orden importa: antes la foto se guardaba al recibir el pedido, así que uno que fallaba o que no cambiaba nada
+igual encendía el deshacer, y el próximo cobraba (y duplicaba el precio) por restaurar lo mismo que ya estaba.
+Pedir la visual que ya tenés puesta ahora responde "sin cambios" y no cuenta. Y **sin nada equipado en el slot no
+se cobra**: no hay qué restaurar, así que el pedido se rechaza y la foto se guarda para cuando vuelvas a equiparlo.
 
 ### Skins premium (Robux)
 

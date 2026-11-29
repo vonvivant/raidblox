@@ -1239,7 +1239,16 @@ function DataManager.SetClase(player: Player, clase: Types.Clase): boolean
 	if not perfil then
 		return false
 	end
+	local antes = perfil.Data.Clase
 	perfil.Data.Clase = clase
+	-- Los talentos son de una clase: los ids de un árbol no existen en otro. Si
+	-- la clase cambia (en pruebas se puede), los rangos viejos quedarían
+	-- guardados y volverían intactos al volver a esa clase. El contador de
+	-- reseteos no se toca: es del jugador, no del árbol.
+	if antes ~= clase and perfil.Data.Talentos ~= nil then
+		perfil.Data.Talentos = nil
+		notificarCambio(player, perfil.Data, "Talentos")
+	end
 	notificarCambio(player, perfil.Data, "Clase")
 	return true
 end

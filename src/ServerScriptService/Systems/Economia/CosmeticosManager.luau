@@ -99,23 +99,43 @@ local function anteriorDe(player: Player, slot: string): { Pers: string?, Transm
 end
 
 -- Guarda lo que el slot tiene AHORA, antes de pisarlo.
-local function recordarEstado(player: Player, slot: string)
-	local item = itemEquipado(player, slot)
+type Foto = { Pers: string?, Transmog: string? }
+
+-- Cómo está el slot ahora. Se lee aparte de guardarse porque hay que sacar la
+-- foto **antes** de cambiar y guardarla **después** de que el cambio entró: si
+-- se guarda de entrada, un pedido que falla o que no cambia nada igual enciende
+-- el "deshacer", y el próximo deshacer cobra (y duplica el precio) por
+-- restaurar lo mismo que ya estaba.
+local function fotoDe(player: Player, slot: string): Foto?
 	local datos = datosDe(player)
 	if not datos then
-		return
+		return nil
 	end
+	local item = itemEquipado(player, slot)
 	local transmog: { [string]: string } = (datos.Transmog or {}) :: any
-	local foto = {
-		Pers = if item and item.Meta then item.Meta.Pers else nil,
+	-- `ItemMeta` es un mapa genérico, así que `Pers` llega como string | number
+	-- | boolean: la foto solo guarda el caso real (el código del personalizador).
+	local pers = if item and item.Meta then item.Meta.Pers else nil
+	return {
+		Pers = if typeof(pers) == "string" then pers else nil,
 		Transmog = transmog[slot],
 	}
+end
+
+local function guardarFoto(player: Player, slot: string, foto: Foto?)
+	if not foto then
+		return
+	end
 	DataManager.Mutar(player, "Cosmeticos", function(d)
 		local campos: { [string]: any } = d :: any
 		local todos: { [string]: any } = campos.CosmeticosAnterior or {}
 		todos[slot] = foto
 		campos.CosmeticosAnterior = todos
 	end)
+end
+
+local function recordarEstado(player: Player, slot: string)
+	guardarFoto(player, slot, fotoDe(player, slot))
 end
 
 ------------------------------------------------------------------------
@@ -235,11 +255,20 @@ end
 
 -- Pestaña Visual: el transmog del slot (no toca el ítem ni sus estadísticas).
 local function aplicarVisual(player: Player, slot: string, apariencia: string): Types.Respuesta
-	recordarEstado(player, slot)
+	local datos = datosDe(player)
+	local transmog: { [string]: string } = ((datos and datos.Transmog) or {}) :: any
+	-- Pedir la visual que ya está puesta no es un cambio: no guarda foto ni
+	-- enciende el "deshacer".
+	if (transmog[slot] or "") == apariencia then
+		return NetworkBridge.Ok({ Estado = "SinCambios" })
+	end
+	-- La foto se saca antes del cambio y se guarda recién si el cambio entró.
+	local foto = fotoDe(player, slot)
 	local respuesta = EquipoVisible.ElegirTransmog(player, slot, apariencia)
 	if not respuesta.Success then
 		return respuesta
 	end
+	guardarFoto(player, slot, foto)
 	avisar(player, "Visual cambiada. Las estadísticas del objeto no se tocan.", "Exito")
 	return respuesta
 end
@@ -254,6 +283,14 @@ local function deshacer(player: Player, slot: string): Types.Respuesta
 		avisar(player, "No hay nada que deshacer en ese slot.", "Aviso")
 		return NetworkBridge.Fail("NOT_FOUND")
 	end
+	-- Sin nada equipado en el slot no hay qué restaurar: antes se cobraba
+	-- igual, se consumía la foto y el objeto quedaba como estaba. La foto se
+	-- guarda para cuando vuelva a equiparlo.
+	local item = itemEquipado(player, slot)
+	if not item then
+		avisar(player, "No tenés nada equipado en ese slot: equipalo y deshacé después.", "Aviso")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
 	local costo = CFG.CostoDeshacer(deshechos(player))
 	if costo > 0 and not DataManager.SpendGold(player, costo) then
 		avisar(player, `Deshacer cuesta {costo} de oro.`)
@@ -261,7 +298,6 @@ local function deshacer(player: Player, slot: string): Types.Respuesta
 	end
 
 	-- Se restaura la foto completa del slot: personalización y transmog.
-	local item = itemEquipado(player, slot)
 	if item then
 		local meta: Types.ItemMeta = if item.Meta then table.clone(item.Meta) else {}
 		local anterior = foto.Pers

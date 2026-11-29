@@ -667,144 +667,159 @@ local function publicar(player: Player, uid: string, precio: number, tipo: Subas
 	end
 	operacionesPorId[id] = true
 	local maxPublicaciones = PasesManager.LimitePublicaciones(player) -- 15 con el pase
-	local resultado = (function(): Respuesta
-		-- 1. Reservar un lugar en la lista del vendedor (el límite se verifica de forma atómica).
-		local function reservar(): string
-			local estado = "error"
-			local ok = conReintentos(3, function()
-				estado = "error"
-				obtenerStore():UpdateAsync(`V_{vendedorId}`, function(lista: { string }?): { string }?
-					local actual = lista or {}
-					if table.find(actual, id) then
-						estado = "ok"
-						return nil
+	-- El cuerpo va en su propio pcall para que la marca de operación en curso
+	-- se limpie aunque algo tire error adentro: si quedaba en true, la
+	-- reconciliación salteaba esa entrada del diario y reagendaba cada 95 s el
+	-- resto de la sesión.
+	local okCuerpo, resultado = pcall(
+		(
+				function(): Respuesta
+					-- 1. Reservar un lugar en la lista del vendedor (el límite se verifica de forma atómica).
+					local function reservar(): string
+						local estado = "error"
+						local ok = conReintentos(3, function()
+							estado = "error"
+							obtenerStore():UpdateAsync(`V_{vendedorId}`, function(lista: { string }?): { string }?
+								local actual = lista or {}
+								if table.find(actual, id) then
+									estado = "ok"
+									return nil
+								end
+								if #actual >= maxPublicaciones then
+									estado = "lleno"
+									return nil
+								end
+								table.insert(actual, id)
+								estado = "ok"
+								return actual
+							end)
+							return true
+						end)
+						return if ok then estado else "error"
 					end
-					if #actual >= maxPublicaciones then
-						estado = "lleno"
-						return nil
+					local reserva = reservar()
+					if reserva == "lleno" then
+						procesarJugador(player) -- limpia publicaciones terminadas y reintenta
+						reserva = reservar()
 					end
-					table.insert(actual, id)
-					estado = "ok"
-					return actual
-				end)
-				return true
-			end)
-			return if ok then estado else "error"
-		end
-		local reserva = reservar()
-		if reserva == "lleno" then
-			procesarJugador(player) -- limpia publicaciones terminadas y reintenta
-			reserva = reservar()
-		end
-		if reserva == "lleno" then
-			avisar(player, `Ya tenés {maxPublicaciones} publicaciones activas.`)
-			return NetworkBridge.Fail("NOT_ALLOWED")
-		elseif reserva ~= "ok" then
-			return NetworkBridge.Fail("INTERNAL_ERROR")
-		end
+					if reserva == "lleno" then
+						avisar(player, `Ya tenés {maxPublicaciones} publicaciones activas.`)
+						return NetworkBridge.Fail("NOT_ALLOWED")
+					elseif reserva ~= "ok" then
+						return NetworkBridge.Fail("INTERNAL_ERROR")
+					end
 
-		-- 2. Buscar el ítem por Uid y retenerlo junto con el depósito, anotándolo en
-		--    el diario del perfil, todo sin pausas.
-		local clave, item = DataManager.BuscarPorUid(player, uid)
-		local datos = DataManager.GetData(player)
-		local deposito = math.max(1, math.floor(precio * CFG.Deposito))
-		if not clave or not item or not datos then
-			quitarDeLista(`V_{vendedorId}`, id)
-			return NetworkBridge.Fail("NOT_FOUND")
-		end
-		if datos.Oro < deposito then
-			quitarDeLista(`V_{vendedorId}`, id)
-			avisar(player, `Necesitás {deposito} de oro para el depósito.`)
-			return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
-		end
-		if not DataManager.SpendGold(player, deposito) then
-			quitarDeLista(`V_{vendedorId}`, id)
-			return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
-		end
-		local retenido = DataManager.QuitarDeRanura(player, clave, item.Cantidad)
-		if not retenido then
-			DataManager.AddGold(player, deposito)
-			quitarDeLista(`V_{vendedorId}`, id)
-			return NetworkBridge.Fail("INTERNAL_ERROR")
-		end
-		DataManager.RegistrarPendienteSubasta(player, id, retenido, deposito)
+					-- 2. Buscar el ítem por Uid y retenerlo junto con el depósito, anotándolo en
+					--    el diario del perfil, todo sin pausas.
+					local clave, item = DataManager.BuscarPorUid(player, uid)
+					local datos = DataManager.GetData(player)
+					local deposito = math.max(1, math.floor(precio * CFG.Deposito))
+					if not clave or not item or not datos then
+						quitarDeLista(`V_{vendedorId}`, id)
+						return NetworkBridge.Fail("NOT_FOUND")
+					end
+					if datos.Oro < deposito then
+						quitarDeLista(`V_{vendedorId}`, id)
+						avisar(player, `Necesitás {deposito} de oro para el depósito.`)
+						return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
+					end
+					if not DataManager.SpendGold(player, deposito) then
+						quitarDeLista(`V_{vendedorId}`, id)
+						return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
+					end
+					local retenido = DataManager.QuitarDeRanura(player, clave, item.Cantidad)
+					if not retenido then
+						DataManager.AddGold(player, deposito)
+						quitarDeLista(`V_{vendedorId}`, id)
+						return NetworkBridge.Fail("INTERNAL_ERROR")
+					end
+					DataManager.RegistrarPendienteSubasta(player, id, retenido, deposito)
 
-		-- 3. Guardar el perfil (con el diario) ANTES de crear la publicación.
-		if not DataManager.SaveNowAsync(player, 8) then
-			devolverPublicacion(player, id, retenido, deposito)
-			avisar(player, "No se pudo guardar tu progreso; intentá de nuevo.")
-			return NetworkBridge.Fail("INTERNAL_ERROR")
-		end
-		if not DataManager.PerfilActivo(player) then
-			return NetworkBridge.Fail("DATA_NOT_LOADED") -- se fue: el diario lo resuelve al volver
-		end
+					-- 3. Guardar el perfil (con el diario) ANTES de crear la publicación.
+					if not DataManager.SaveNowAsync(player, 8) then
+						devolverPublicacion(player, id, retenido, deposito)
+						avisar(player, "No se pudo guardar tu progreso; intentá de nuevo.")
+						return NetworkBridge.Fail("INTERNAL_ERROR")
+					end
+					if not DataManager.PerfilActivo(player) then
+						return NetworkBridge.Fail("DATA_NOT_LOADED") -- se fue: el diario lo resuelve al volver
+					end
 
-		-- 4. Crear la publicación (UpdateAsync con token: se sabe si se escribió).
-		local ahora = os.time()
-		local token = HttpService:GenerateGUID(false)
-		local publicacion: Publicacion = {
-			Id = id,
-			VendedorId = vendedorId,
-			VendedorNombre = player.DisplayName,
-			Item = retenido,
-			Precio = precio,
-			Tipo = tipo,
-			Creada = ahora,
-			Expira = ahora + duracionSegundos(),
-			Estado = "Activa",
-			Token = token,
-		}
-		local okCrear, creada = conReintentos(3, function()
-			return obtenerStore():UpdateAsync(`L_{id}`, function(actual: Publicacion?): Publicacion?
-				if actual then
-					return nil -- ya existe (un intento anterior se escribió)
+					-- 4. Crear la publicación (UpdateAsync con token: se sabe si se escribió).
+					local ahora = os.time()
+					local token = HttpService:GenerateGUID(false)
+					local publicacion: Publicacion = {
+						Id = id,
+						VendedorId = vendedorId,
+						VendedorNombre = player.DisplayName,
+						Item = retenido,
+						Precio = precio,
+						Tipo = tipo,
+						Creada = ahora,
+						Expira = ahora + duracionSegundos(),
+						Estado = "Activa",
+						Token = token,
+					}
+					local okCrear, creada = conReintentos(3, function()
+						return obtenerStore():UpdateAsync(`L_{id}`, function(actual: Publicacion?): Publicacion?
+							if actual then
+								return nil -- ya existe (un intento anterior se escribió)
+							end
+							return publicacion
+						end)
+					end)
+					local confirmada = okCrear and creada ~= nil
+					if not confirmada then
+						local okLeer, existente = leer(id)
+						if okLeer and existente and existente.Token == token then
+							confirmada = true
+						elseif okLeer and not existente then
+							-- Definitivamente no se creó: se devuelve todo.
+							devolverPublicacion(player, id, retenido, deposito)
+							return NetworkBridge.Fail("INTERNAL_ERROR")
+						else
+							-- No se sabe: el diario queda anotado y se revisa más tarde.
+							reconciliarDespues(player)
+							avisar(
+								player,
+								"La Casa de Subastas tiene problemas; si la publicación no aparece, tu ítem y el depósito vuelven solos."
+							)
+							return NetworkBridge.Fail("INTERNAL_ERROR")
+						end
+					end
+					DataManager.QuitarPendiente(player, "Subastas", id)
+					agregarALista(`V_{vendedorId}`, id) -- por si otro servidor borró la reserva mientras tanto
+
+					-- 5. Indexar para la búsqueda.
+					local okIndice = conReintentos(3, function()
+						obtenerIndice():SetAsync(id, resumen(publicacion), duracionSegundos(), precio)
+						return true
+					end)
+					if not okIndice then
+						warn(`[Subastas] {id} publicada pero no indexada; se puede cancelar desde "Mis publicaciones"`)
+					end
+					cache.hora = 0
+					if tipo == "Puja" then
+						avisar(
+							player,
+							`Subastaste {nombreItem(retenido)} desde {precio} de oro (depósito: {deposito}). Con pujas no se puede cancelar.`,
+							"Oro"
+						)
+					else
+						avisar(
+							player,
+							`Publicaste {nombreItem(retenido)} por {precio} de oro (depósito: {deposito}).`,
+							"Oro"
+						)
+					end
+					return NetworkBridge.Ok(resumen(publicacion))
 				end
-				return publicacion
-			end)
-		end)
-		local confirmada = okCrear and creada ~= nil
-		if not confirmada then
-			local okLeer, existente = leer(id)
-			if okLeer and existente and existente.Token == token then
-				confirmada = true
-			elseif okLeer and not existente then
-				-- Definitivamente no se creó: se devuelve todo.
-				devolverPublicacion(player, id, retenido, deposito)
-				return NetworkBridge.Fail("INTERNAL_ERROR")
-			else
-				-- No se sabe: el diario queda anotado y se revisa más tarde.
-				reconciliarDespues(player)
-				avisar(
-					player,
-					"La Casa de Subastas tiene problemas; si la publicación no aparece, tu ítem y el depósito vuelven solos."
-				)
-				return NetworkBridge.Fail("INTERNAL_ERROR")
-			end
-		end
-		DataManager.QuitarPendiente(player, "Subastas", id)
-		agregarALista(`V_{vendedorId}`, id) -- por si otro servidor borró la reserva mientras tanto
-
-		-- 5. Indexar para la búsqueda.
-		local okIndice = conReintentos(3, function()
-			obtenerIndice():SetAsync(id, resumen(publicacion), duracionSegundos(), precio)
-			return true
-		end)
-		if not okIndice then
-			warn(`[Subastas] {id} publicada pero no indexada; se puede cancelar desde "Mis publicaciones"`)
-		end
-		cache.hora = 0
-		if tipo == "Puja" then
-			avisar(
-				player,
-				`Subastaste {nombreItem(retenido)} desde {precio} de oro (depósito: {deposito}). Con pujas no se puede cancelar.`,
-				"Oro"
-			)
-		else
-			avisar(player, `Publicaste {nombreItem(retenido)} por {precio} de oro (depósito: {deposito}).`, "Oro")
-		end
-		return NetworkBridge.Ok(resumen(publicacion))
-	end)()
+			) :: any
+	)
 	operacionesPorId[id] = nil
+	if not okCuerpo then
+		error(resultado, 0) -- conCandado lo convierte en INTERNAL_ERROR y lo loguea
+	end
 	return resultado
 end
 
@@ -832,62 +847,76 @@ local function comprar(player: Player, id: string): Respuesta
 		return NetworkBridge.Fail("RATE_LIMITED")
 	end
 	operacionesPorId[id] = true
-	local resultado = (function(): Respuesta
-		-- El oro sale del perfil y queda anotado en el diario, sin pausas; después
-		-- se guarda el perfil antes de la transacción.
-		if not DataManager.SpendGold(player, precio) then
-			avisar(player, "No tenés oro suficiente.")
-			return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
-		end
-		DataManager.RegistrarPendienteCompra(player, id, precio)
-		if not DataManager.SaveNowAsync(player, 8) then
-			DataManager.QuitarPendiente(player, "Compras", id)
-			DataManager.AddGold(player, precio)
-			avisar(player, "No se pudo guardar tu progreso; intentá de nuevo.")
-			return NetworkBridge.Fail("INTERNAL_ERROR")
-		end
-		if not DataManager.PerfilActivo(player) then
-			return NetworkBridge.Fail("DATA_NOT_LOADED") -- se fue: el diario lo resuelve al volver
-		end
+	-- El cuerpo va en su propio pcall para que la marca de operación en curso
+	-- se limpie aunque algo tire error adentro: si quedaba en true, la
+	-- reconciliación salteaba esa entrada del diario y reagendaba cada 95 s el
+	-- resto de la sesión.
+	local okCuerpo, resultado = pcall(
+		(
+				function(): Respuesta
+					-- El oro sale del perfil y queda anotado en el diario, sin pausas; después
+					-- se guarda el perfil antes de la transacción.
+					if not DataManager.SpendGold(player, precio) then
+						avisar(player, "No tenés oro suficiente.")
+						return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
+					end
+					DataManager.RegistrarPendienteCompra(player, id, precio)
+					if not DataManager.SaveNowAsync(player, 8) then
+						DataManager.QuitarPendiente(player, "Compras", id)
+						DataManager.AddGold(player, precio)
+						avisar(player, "No se pudo guardar tu progreso; intentá de nuevo.")
+						return NetworkBridge.Fail("INTERNAL_ERROR")
+					end
+					if not DataManager.PerfilActivo(player) then
+						return NetworkBridge.Fail("DATA_NOT_LOADED") -- se fue: el diario lo resuelve al volver
+					end
 
-		local res, ganada = transicion(id, function(x)
-			return x.Estado == "Activa" and x.Expira > os.time() and x.Precio == precio
-		end, function(x)
-			x.Estado = "Vendida"
-			x.CompradorId = compradorId
-			x.Destinatario = compradorId
-			x.Neto = precio - math.floor(precio * CFG.Impuesto)
-			x.PendienteItem = true
-			x.PendienteOro = true
-		end)
-		if res == "Desconocido" then
-			-- No se sabe si se compró: NO se devuelve nada todavía. El diario lo
-			-- resuelve en cuanto el DataStore responda.
-			reconciliarDespues(player)
-			avisar(player, "La Casa de Subastas no responde. Si la compra no se concretó, te devolvemos el oro solo.")
-			return NetworkBridge.Fail("INTERNAL_ERROR")
-		elseif res == "Perdio" or not ganada then
-			DataManager.QuitarPendiente(player, "Compras", id)
-			devolverOro(player, precio, `subasta:{id}:reembolso:{compradorId}`, "Compra no realizada")
-			task.spawn(DataManager.SaveNowAsync, player, 8)
-			avisar(player, "Otro jugador la compró primero. Te devolvimos el oro.")
-			quitarDelIndice(id)
-			return NetworkBridge.Fail("NOT_FOUND")
-		end
+					local res, ganada = transicion(id, function(x)
+						return x.Estado == "Activa" and x.Expira > os.time() and x.Precio == precio
+					end, function(x)
+						x.Estado = "Vendida"
+						x.CompradorId = compradorId
+						x.Destinatario = compradorId
+						x.Neto = precio - math.floor(precio * CFG.Impuesto)
+						x.PendienteItem = true
+						x.PendienteOro = true
+					end)
+					if res == "Desconocido" then
+						-- No se sabe si se compró: NO se devuelve nada todavía. El diario lo
+						-- resuelve en cuanto el DataStore responda.
+						reconciliarDespues(player)
+						avisar(
+							player,
+							"La Casa de Subastas no responde. Si la compra no se concretó, te devolvemos el oro solo."
+						)
+						return NetworkBridge.Fail("INTERNAL_ERROR")
+					elseif res == "Perdio" or not ganada then
+						DataManager.QuitarPendiente(player, "Compras", id)
+						devolverOro(player, precio, `subasta:{id}:reembolso:{compradorId}`, "Compra no realizada")
+						task.spawn(DataManager.SaveNowAsync, player, 8)
+						avisar(player, "Otro jugador la compró primero. Te devolvimos el oro.")
+						quitarDelIndice(id)
+						return NetworkBridge.Fail("NOT_FOUND")
+					end
 
-		-- Compra hecha: el diario se cierra y la lista C_ asegura la entrega.
-		DataManager.QuitarPendiente(player, "Compras", id)
-		agregarALista(`C_{compradorId}`, id)
-		quitarDelIndice(id)
-		local completo = entregarPendientes(ganada)
-		if completo then
-			quitarDeLista(`C_{compradorId}`, id)
-			quitarDeLista(`V_{ganada.VendedorId}`, id)
-		end
-		avisar(player, `Compraste {nombreItem(ganada.Item)}: llega a tu inventario por el buzón.`, "Oro")
-		return NetworkBridge.Ok(nil)
-	end)()
+					-- Compra hecha: el diario se cierra y la lista C_ asegura la entrega.
+					DataManager.QuitarPendiente(player, "Compras", id)
+					agregarALista(`C_{compradorId}`, id)
+					quitarDelIndice(id)
+					local completo = entregarPendientes(ganada)
+					if completo then
+						quitarDeLista(`C_{compradorId}`, id)
+						quitarDeLista(`V_{ganada.VendedorId}`, id)
+					end
+					avisar(player, `Compraste {nombreItem(ganada.Item)}: llega a tu inventario por el buzón.`, "Oro")
+					return NetworkBridge.Ok(nil)
+				end
+			) :: any
+	)
 	operacionesPorId[id] = nil
+	if not okCuerpo then
+		error(resultado, 0) -- conCandado lo convierte en INTERNAL_ERROR y lo loguea
+	end
 	return resultado
 end
 
@@ -963,86 +992,112 @@ local function pujar(player: Player, id: string, monto: number): Respuesta
 		return NetworkBridge.Fail("RATE_LIMITED")
 	end
 	operacionesPorId[id] = true
-	local resultado = (function(): Respuesta
-		if not DataManager.SpendGold(player, monto) then
-			avisar(player, "No tenés oro suficiente.")
-			return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
-		end
-		DataManager.RegistrarPendienteCompra(player, id, monto, true)
-		if not DataManager.SaveNowAsync(player, 8) then
-			DataManager.QuitarPendiente(player, "Compras", id)
-			DataManager.AddGold(player, monto)
-			avisar(player, "No se pudo guardar tu progreso; intentá de nuevo.")
-			return NetworkBridge.Fail("INTERNAL_ERROR")
-		end
-		if not DataManager.PerfilActivo(player) then
-			return NetworkBridge.Fail("DATA_NOT_LOADED") -- se fue: el diario lo resuelve al volver
-		end
+	-- El cuerpo va en su propio pcall para que la marca de operación en curso
+	-- se limpie aunque algo tire error adentro: si quedaba en true, la
+	-- reconciliación salteaba esa entrada del diario y reagendaba cada 95 s el
+	-- resto de la sesión.
+	local okCuerpo, resultado = pcall(
+		(
+				function(): Respuesta
+					if not DataManager.SpendGold(player, monto) then
+						avisar(player, "No tenés oro suficiente.")
+						return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
+					end
+					DataManager.RegistrarPendienteCompra(player, id, monto, true)
+					if not DataManager.SaveNowAsync(player, 8) then
+						DataManager.QuitarPendiente(player, "Compras", id)
+						DataManager.AddGold(player, monto)
+						avisar(player, "No se pudo guardar tu progreso; intentá de nuevo.")
+						return NetworkBridge.Fail("INTERNAL_ERROR")
+					end
+					if not DataManager.PerfilActivo(player) then
+						return NetworkBridge.Fail("DATA_NOT_LOADED") -- se fue: el diario lo resuelve al volver
+					end
 
-		local ahora = os.time()
-		local superado: number? = nil
-		local res, ganada = transicion(id, function(x)
-			return x.Estado == "Activa"
-				and x.Expira > os.time()
-				and SubastaConfig.EsPuja(x :: any)
-				and x.PujadorId ~= pujadorId
-				and SubastaConfig.MontoValido(x :: any, monto)
-		end, function(x)
-			local anterior = SubastaConfig.PujaActual(x :: any)
-			local quien = x.PujadorId
-			local numero = if typeof(x.Pujas) == "number" then x.Pujas else 0
-			if quien and anterior > 0 then
-				-- La puja que queda superada se devuelve: queda anotada acá para
-				-- que la reintente cualquier servidor que toque la publicación.
-				local lista: { Reembolso } = x.Reembolsos or {}
-				table.insert(lista, { N = numero, Para = quien, Monto = anterior })
-				x.Reembolsos = lista
-				superado = quien
-			end
-			x.Puja = monto
-			x.PujadorId = pujadorId
-			x.PujadorNombre = nombre
-			x.Pujas = numero + 1
-			local cierre = SubastaConfig.NuevoCierre(x :: any, ahora)
-			if cierre > x.Expira then
-				x.Expira = cierre
-				x.Extensiones = (if typeof(x.Extensiones) == "number" then x.Extensiones else 0) + 1
-			end
-		end)
-		if res == "Desconocido" then
-			reconciliarDespues(player)
-			avisar(player, "La Casa de Subastas no responde. Si la puja no entró, te devolvemos el oro solo.")
-			return NetworkBridge.Fail("INTERNAL_ERROR")
-		elseif res == "Perdio" or not ganada then
-			DataManager.QuitarPendiente(player, "Compras", id)
-			devolverOro(player, monto, `subasta:{id}:puja-rechazada:{pujadorId}:{monto}`, "Puja no aceptada")
-			task.spawn(DataManager.SaveNowAsync, player, 8)
-			avisar(player, "Alguien ofreció más primero. Te devolvimos el oro.")
-			return NetworkBridge.Fail("NOT_FOUND")
-		end
+					local ahora = os.time()
+					local superado: number? = nil
+					local res, ganada = transicion(id, function(x)
+						return x.Estado == "Activa"
+							and x.Expira > os.time()
+							and SubastaConfig.EsPuja(x :: any)
+							and x.PujadorId ~= pujadorId
+							and SubastaConfig.MontoValido(x :: any, monto)
+					end, function(x)
+						local anterior = SubastaConfig.PujaActual(x :: any)
+						local quien = x.PujadorId
+						local numero = if typeof(x.Pujas) == "number" then x.Pujas else 0
+						if quien and anterior > 0 then
+							-- La puja que queda superada se devuelve: queda anotada acá para
+							-- que la reintente cualquier servidor que toque la publicación.
+							local lista: { Reembolso } = x.Reembolsos or {}
+							table.insert(lista, { N = numero, Para = quien, Monto = anterior })
+							x.Reembolsos = lista
+							superado = quien
+						end
+						x.Puja = monto
+						x.PujadorId = pujadorId
+						x.PujadorNombre = nombre
+						x.Pujas = numero + 1
+						local cierre = SubastaConfig.NuevoCierre(x :: any, ahora)
+						if cierre > x.Expira then
+							x.Expira = cierre
+							x.Extensiones = (if typeof(x.Extensiones) == "number" then x.Extensiones else 0) + 1
+						end
+					end)
+					if res == "Desconocido" then
+						reconciliarDespues(player)
+						avisar(
+							player,
+							"La Casa de Subastas no responde. Si la puja no entró, te devolvemos el oro solo."
+						)
+						return NetworkBridge.Fail("INTERNAL_ERROR")
+					elseif res == "Perdio" or not ganada then
+						DataManager.QuitarPendiente(player, "Compras", id)
+						devolverOro(
+							player,
+							monto,
+							-- La hora entra en el id: perder la carrera dos veces con
+							-- el mismo monto en la misma publicación es normal, y sin
+							-- ella el segundo reembolso se descartaba como repetido.
+							`subasta:{id}:puja-rechazada:{pujadorId}:{monto}:{os.time()}`,
+							"Puja no aceptada"
+						)
+						task.spawn(DataManager.SaveNowAsync, player, 8)
+						avisar(player, "Alguien ofreció más primero. Te devolvimos el oro.")
+						return NetworkBridge.Fail("NOT_FOUND")
+					end
 
-		DataManager.QuitarPendiente(player, "Compras", id)
-		-- La lista del comprador sirve de recordatorio: si gana, el ítem le llega
-		-- aunque el vendedor no vuelva a entrar; si lo superan, el reembolso.
-		agregarALista(`C_{pujadorId}`, id)
-		conReintentos(2, function()
-			obtenerIndice():SetAsync(id, resumen(ganada), math.max(1, ganada.Expira - os.time()), monto)
-			return true
-		end)
-		cache.hora = 0
-		-- El reembolso del anterior se intenta ya mismo; si falla, queda anotado.
-		entregarPendientes(ganada)
-		if superado then
-			local otro = Players:GetPlayerByUserId(superado)
-			if otro then
-				avisar(otro, `Te superaron la puja por {nombreItem(ganada.Item)}: el oro vuelve por el buzón.`, "Info")
-			end
-		end
-		local extra = if ganada.Expira > p.Expira then " El cierre se corrió unos minutos." else ""
-		avisar(player, `Pujaste {monto} de oro por {nombreItem(ganada.Item)}.{extra}`, "Oro")
-		return NetworkBridge.Ok(resumen(ganada))
-	end)()
+					DataManager.QuitarPendiente(player, "Compras", id)
+					-- La lista del comprador sirve de recordatorio: si gana, el ítem le llega
+					-- aunque el vendedor no vuelva a entrar; si lo superan, el reembolso.
+					agregarALista(`C_{pujadorId}`, id)
+					conReintentos(2, function()
+						obtenerIndice():SetAsync(id, resumen(ganada), math.max(1, ganada.Expira - os.time()), monto)
+						return true
+					end)
+					cache.hora = 0
+					-- El reembolso del anterior se intenta ya mismo; si falla, queda anotado.
+					entregarPendientes(ganada)
+					if superado then
+						local otro = Players:GetPlayerByUserId(superado)
+						if otro then
+							avisar(
+								otro,
+								`Te superaron la puja por {nombreItem(ganada.Item)}: el oro vuelve por el buzón.`,
+								"Info"
+							)
+						end
+					end
+					local extra = if ganada.Expira > p.Expira then " El cierre se corrió unos minutos." else ""
+					avisar(player, `Pujaste {monto} de oro por {nombreItem(ganada.Item)}.{extra}`, "Oro")
+					return NetworkBridge.Ok(resumen(ganada))
+				end
+			) :: any
+	)
 	operacionesPorId[id] = nil
+	if not okCuerpo then
+		error(resultado, 0) -- conCandado lo convierte en INTERNAL_ERROR y lo loguea
+	end
 	return resultado
 end
 

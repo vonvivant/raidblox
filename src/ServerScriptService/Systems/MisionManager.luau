@@ -65,6 +65,13 @@ local function cercaDeNpc(player: Player, npcId: string): boolean
 		return false
 	end
 	local raizNpc = raicesNpc[npcId]
+	-- Una Part destruida conserva su última posición, así que sin este chequeo
+	-- se podía entregar una misión parado en un lugar donde el NPC ya no está
+	-- (y la referencia quedaba colgada para siempre).
+	if raizNpc and not raizNpc.Parent then
+		raicesNpc[npcId] = nil
+		raizNpc = nil
+	end
 	if raizNpc and (raiz.Position - raizNpc.Position).Magnitude <= MisionesConfig.DistanciaNpc then
 		return true
 	end
@@ -393,6 +400,12 @@ local function registrarNpc(modelo: Instance)
 		return
 	end
 	raicesNpc[npcId] = raiz
+	-- Si el NPC se va del mundo, su entrada también.
+	raiz.Destroying:Connect(function()
+		if raicesNpc[npcId] == raiz then
+			raicesNpc[npcId] = nil
+		end
+	end)
 	local prompt = raiz:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
 	if not prompt.Parent then
 		prompt.ActionText = "Hablar"

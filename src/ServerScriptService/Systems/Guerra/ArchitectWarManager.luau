@@ -17,6 +17,7 @@
 -- Todo se valida en el servidor: equipo, distancia, tiempo de recolección,
 -- capacidad y fase de la partida.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -229,8 +230,19 @@ local function snapshot(): { [string]: any }
 	}
 end
 
-local function difundir()
-	NetworkBridge.Server.FireAll("GuerraEstado", snapshot())
+-- Último estado difundido, serializado. En "Esperando" el estado no cambia de
+-- un segundo al otro, así que mandarlo igual era un remote por segundo a todos
+-- los jugadores del servidor para no decir nada.
+local ultimoEstado = ""
+
+local function difundir(forzar: boolean?)
+	local estado = snapshot()
+	local firma = HttpService:JSONEncode(estado)
+	if not forzar and firma == ultimoEstado then
+		return
+	end
+	ultimoEstado = firma
+	NetworkBridge.Server.FireAll("GuerraEstado", estado)
 end
 
 ------------------------------------------------------------------------
@@ -614,7 +626,11 @@ local function iniciarPartida()
 	setFase("EnCurso")
 	finPartida = os.clock() + GuerraConfig.DuracionMaxima
 	for _, player in Players:GetPlayers() do
-		task.spawn(player.LoadCharacterAsync, player) -- aparecen en la base de su equipo
+		-- Solo a quien tiene equipo: a quien apagó la Guerra en sus ajustes no
+		-- se le respawnea el personaje cada vez que empieza una partida.
+		if equipoDe(player) then
+			task.spawn(player.LoadCharacterAsync, player) -- aparecen en la base de su equipo
+		end
 	end
 	avisarTodos("¡Empieza la Guerra de Arquitectos! Recolectá recursos y construí tu castillo.")
 end
@@ -647,16 +663,40 @@ local function resolverPorTiempo()
 	terminarPartida(if mejor > segundo then mejorId else nil, false)
 end
 
+-- Cuántos jugadores van a jugar de verdad: los que no apagaron la Guerra en
+-- sus ajustes. Contar a todos hacía que la partida arrancara con gente que no
+-- quería jugar y se cancelara en el acto por equipo vacío, una y otra vez.
+local function interesados(): number
+	local cuenta = 0
+	for _, player in Players:GetPlayers() do
+		if not ignora(player) then
+			cuenta += 1
+		end
+	end
+	return cuenta
+end
+
+-- Fuera de Studio hace falta al menos uno por equipo, porque si no la partida
+-- arranca y `algunEquipoVacio` la cancela de inmediato: respawn forzado de
+-- todos y "Partida cancelada", en un ciclo del que no se sale. Con todos los
+-- conectados del mismo bando pasaba siempre.
+local function hayParaDosEquipos(): boolean
+	if modoPrueba() then
+		return true
+	end
+	return interesados() >= #ordenEquipos
+end
+
 local function tick(): nil
 	local ahora = os.clock()
-	local cantidad = #Players:GetPlayers()
+	local cantidad = interesados()
 	if fase == "Esperando" then
-		if cantidad >= minimoJugadores() then
+		if cantidad >= minimoJugadores() and hayParaDosEquipos() then
 			setFase("Cuenta")
 			finCuenta = ahora + GuerraConfig.CuentaRegresiva
 		end
 	elseif fase == "Cuenta" then
-		if cantidad < minimoJugadores() then
+		if cantidad < minimoJugadores() or not hayParaDosEquipos() then
 			setFase("Esperando")
 		elseif ahora >= finCuenta then
 			iniciarPartida()
@@ -784,7 +824,11 @@ function ArchitectWarManager.Init()
 	local function alEntrar(player: Player)
 		asignarEquipo(player)
 		enviarCarga(player)
-		if player.Character then
+		-- El que entra necesita el estado aunque no haya cambiado nada: la
+		-- difusión se saltea los estados repetidos, así que se fuerza una.
+		difundir(true)
+		-- Igual que arriba: al que no juega no se lo mueve de donde está.
+		if player.Character and equipoDe(player) then
 			task.spawn(player.LoadCharacterAsync, player)
 		end
 	end

@@ -137,6 +137,13 @@ El cofre de la parcela usa el tag `CofreVault` de la [bóveda](vault.md) más un
 `VaultManager` consulta a `ParcelaManager` (gancho `SetPermisoParcela`) antes de abrirlo: si no sos el dueño ni
 socio, el cofre no te responde aunque estés al lado.
 
+## El nombre
+
+El dueño puede ponerle nombre a su parcela y sale en el cartel, que se lee a 220 studs. Es texto de un jugador
+mostrado a otros, así que pasa por **`TextService:FilterStringAsync`** igual que el nombre de una hermandad o de una
+pestaña de bóveda; `ParcelasConfig.NombreValido` solo limita el juego de caracteres y el largo, que no alcanza. El
+filtro cede el hilo, por eso corre antes del `UpdateAsync`.
+
 ## Fusionar
 
 Dos parcelas **vecinas por un lado** (no en diagonal), del **mismo barrio** y las dos tuyas y al día se pueden

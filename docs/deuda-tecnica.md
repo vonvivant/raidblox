@@ -60,6 +60,19 @@ lo otro: lo que ya existe y tiene filo.
 - **Webhook de Discord**: necesita un proxy y la URL en `ConfigServidor.WebhookAdmin` (ver [interfaz](interfaz.md)).
 - **PlaceId de prueba** en `ZoneConfig`: hay que poner los reales cuando existan los places.
 
+## Decisiones de la auditoría del 29/11 que quedaron como están
+
+- **Subir un talento no exige estar al lado del NPC-028, resetear sí.** No es un olvido: gastar un punto es una
+  decisión del jugador sobre su propio árbol, como repartir estadísticas, y se hace desde el panel. Borrar lo hecho
+  es el oficio del **Borrador de Recuerdos**, y por eso se paga y hay que ir hasta él.
+- **El minijuego de recolección se juzga con la hora que informa el cliente** (acotada por el ping medido). Un bot
+  que informe siempre el centro de la zona verde no falla nunca. No duplica nada y el nodo se agota igual, así que
+  lo único que se gana es saltear la prueba de habilidad; cerrarlo del todo pediría exigir que la hora de recepción
+  del servidor también caiga en la zona, y eso castiga a cualquiera con latencia real.
+- **Si `capturar` no logra escribir, el núcleo se cura y el castillo no cambia de dueño.** El repaso lo reabre con
+  vida completa en menos de 60 s, así que hay que volver a tirarlo con lo que quede de ventana. Es recuperable; lo
+  que falta es avisarle a la hermandad atacante que pasó.
+
 ## Resuelto el 29/11 (quedan anotadas por qué se decidieron así)
 
 - **La espera de la reparación de campo pasó al perfil.** Estaba en memoria con `os.clock`, así que cambiar de
@@ -87,6 +100,24 @@ lo otro: lo que ya existe y tiene filo.
 ## Trampas conocidas del entorno
 
 Cosas que ya rompieron algo una vez y conviene no repetir.
+
+- **`AntiCheat.SetVelocidadPermitida` tiene un solo cupo.** Montura, adrenalina y buffs escriben en el mismo lugar,
+  así que quien quiera **devolver** el permiso tiene que mirar primero si el que está puesto sigue siendo el suyo
+  (`AntiCheat.VelocidadPermitida`). Apagar la adrenalina sin mirar le saca el permiso a la montura y el anti-cheat
+  empieza a rubberbandear a un jugador montado que no hizo nada; y al revés, devolverlo solo cuando no hay montura
+  dejaba el umbral alto el resto de la sesión si el jugador se montaba antes de que se terminara.
+- **Un bucle que corrige cada medio segundo no puede avisar cada medio segundo.** El recinto del castillo empujaba
+  y avisaba juntos: parado en el borde eran dos remotes por segundo, para siempre. El empujón sigue a 0,5 s; el
+  aviso tiene enfriamiento por jugador.
+- **Una foto para "deshacer" se guarda después de que el cambio entró, no antes.** En Cosméticos se guardaba al
+  entrar, así que un pedido que fallaba o que no cambiaba nada igual encendía el deshacer, y el próximo cobraba (y
+  duplicaba el precio) por restaurar lo mismo que ya estaba.
+- **Un `FireAll` periódico tiene que comparar antes de mandar.** El estado de la Guerra se difundía cada segundo
+  incluso en "Esperando", sin cambios: un remote por segundo a todo el servidor para no decir nada. Ahora se compara
+  con el último y el que entra fuerza una difusión, porque necesita el estado aunque no haya cambiado.
+- **Preparar dos veces el mismo objeto deja dos conexiones.** Un nodo de recolección al que se le vuelve a poner la
+  etiqueta abría dos minijuegos por apretada, y el segundo rebotaba contra el primero. Las tablas indexadas por
+  `Instance` también se sueltan en `Destroying`, o crecen para siempre.
 
 - **Una escritura que falla no siempre es una escritura que no entró.** Un `UpdateAsync` puede escribir y devolver
   error igual (timeout después del commit). Un camino de devolución que confía en ese error regala lo que acaba de

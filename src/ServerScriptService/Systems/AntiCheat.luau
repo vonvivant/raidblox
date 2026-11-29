@@ -116,6 +116,16 @@ function AntiCheat.SetVelocidadPermitida(player: Player, velocidad: number?)
 	end
 end
 
+-- Qué permiso está puesto ahora. Hay un solo cupo, así que escribe el último
+-- que llega (montura, adrenalina, buff): quien quiera **devolverlo** tiene que
+-- mirar primero si el que está puesto sigue siendo el suyo. Si no, apagar la
+-- adrenalina le saca el permiso a la montura y el anti-cheat empieza a
+-- rubberbandear a un jugador montado que no hizo nada.
+function AntiCheat.VelocidadPermitida(player: Player): number?
+	local estado = estadoDe(player)
+	return if estado then estado.velocidadExtra else nil
+end
+
 ------------------------------------------------------------------------
 -- Correcciones
 ------------------------------------------------------------------------

@@ -72,6 +72,9 @@ local sinCache: DataStoreGetOptions? = nil
 local iniciado = false
 local enCurso: { [Player]: boolean } = {}
 local cache: { [string]: { hora: number, registro: Registro? } } = {}
+-- Cuándo se le avisó por última vez a cada jugador que el recinto no es suyo.
+local ultimoAvisoRecinto: { [Player]: number } = {}
+local AVISO_RECINTO = 8 -- segundos entre avisos del recinto, por jugador
 
 local function avisar(player: Player, texto: string, tipo: string?)
 	if player.Parent == Players then
@@ -749,6 +752,7 @@ function AsedioManager.Init()
 
 	Players.PlayerRemoving:Connect(function(player: Player)
 		enCurso[player] = nil
+		ultimoAvisoRecinto[player] = nil
 	end)
 
 	-- El recinto: a quien no puede entrar, lo saca para afuera. Se mira dos
@@ -785,7 +789,12 @@ function AsedioManager.Init()
 						+ direccion * (CFG.RadioRecinto + CFG.EmpujeAfuera)
 						+ Vector3.new(0, 4, 0)
 					raiz.CFrame = CFrame.new(afuera, afuera + direccion)
-					avisar(player, `{castillo.Nombre} es de otra hermandad. No podés entrar.`, "Aviso")
+					-- El empujón es cada medio segundo, el aviso no: parado en
+					-- el borde eran dos remotes por segundo para siempre.
+					if ahora - (ultimoAvisoRecinto[player] or 0) >= AVISO_RECINTO then
+						ultimoAvisoRecinto[player] = ahora
+						avisar(player, `{castillo.Nombre} es de otra hermandad. No podés entrar.`, "Aviso")
+					end
 				end
 			end
 		end

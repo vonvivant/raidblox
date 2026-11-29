@@ -100,6 +100,8 @@ end
 -- devolverles la suya y no un 0 fijo.
 local TRANSPARENCIA_AGUA = 0.3
 local transparenciaOriginal: { [BasePart]: number } = {}
+-- Nodos que ya tienen su cartel y su conexión, para no conectarlos dos veces.
+local preparados: { [BasePart]: boolean } = {}
 
 local function agotar(nodo: BasePart, segundos: number)
 	agotados[nodo] = true
@@ -111,6 +113,13 @@ local function agotar(nodo: BasePart, segundos: number)
 	end
 	task.delay(segundos, function()
 		agotados[nodo] = nil
+		-- Un nodo que se fue del mundo (mapa nuevo, limpieza) no se reconstruye,
+		-- y su entrada en las tablas se suelta: eran dos mapas indexados por
+		-- Part que nunca se podaban.
+		if not nodo.Parent then
+			transparenciaOriginal[nodo] = nil
+			return
+		end
 		nodo.Transparency = transparenciaOriginal[nodo] or 0
 		local prompt = nodo:FindFirstChildOfClass("ProximityPrompt")
 		if prompt then
@@ -328,6 +337,18 @@ local function prepararNodo(objeto: Instance): boolean
 		return false
 	end
 	local nodo = objeto
+	-- Preparar dos veces el mismo nodo (volver a ponerle la etiqueta) dejaba
+	-- dos conexiones al Triggered: una apretada abría dos minijuegos, el
+	-- segundo rebotaba contra el primero y la recolección se trababa.
+	if preparados[nodo] then
+		return true
+	end
+	preparados[nodo] = true
+	nodo.Destroying:Connect(function()
+		preparados[nodo] = nil
+		agotados[nodo] = nil
+		transparenciaOriginal[nodo] = nil
+	end)
 	local prompt = nodo:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
 	prompt.Parent = nodo
 	prompt.ActionText = "Recolectar"
