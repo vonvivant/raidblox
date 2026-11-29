@@ -46,6 +46,7 @@ src/
 │   │   ├── SubastaConfig.luau        Subastas: tipo, paso de puja, extensión y permisos (reglas puras)
 │   │   ├── TalentosConfig.luau       Talentos: árbol por clase, puntos, costos y modificadores (reglas puras)
 │   │   ├── AsedioConfig.luau         Castillos: renta, horarios, esperas y permisos del asedio (reglas puras)
+│   │   ├── NavegacionConfig.luau     Rutas del Navegante: horarios sobre el reloj y precios (reglas puras)
 │   │   ├── ProgresionSocialConfig.luau Descanso, contratos diarios y reputación de facción
 │   │   ├── VaultConfig.luau          Bóveda global: pestañas, precios y puntos de acceso
 │   │   ├── VisualConfig.luau         Animación y efectos de cada habilidad
@@ -101,6 +102,7 @@ src/
 │       ├── DebugStudio.luau          Comandos de prueba (solo Studio)
 │       ├── JuegosManager.luau        Juegos del Crupier (el tablero vive en el servidor)
 │       ├── RazaManager.luau          Razas: elección, espera y bonos (por gancho, sin tocar otros sistemas)
+│       ├── NavegacionManager.luau    Rutas con horario: muelles, pasajes y salidas
 │       ├── TalentoManager.luau       Talentos: subir, resetear y los modificadores que aplica el combate
 │       ├── Guerra/
 │       │   ├── ArenaGuerra.luau          Mapa, planos holográficos y construcción
@@ -164,6 +166,7 @@ src/
         ├── BarberoUI.client.luau         Color de piel, peinado y marcas
         ├── TalentosUI.client.luau        Árbol de talentos, agrupado por habilidad
         ├── AsediosUI.client.luau         Castillos: dueños, renta y declarar asedio
+        ├── RutasUI.client.luau           Rutas del Navegante: horarios y pasajes
         ├── CosmeticosUI.client.luau      NPC Cosméticos: 4 pestañas, decals por grupo y cámara de preview
         ├── ParcelasUI.client.luau        Parcelas: comprar, alquilar, permisos y fusión
         ├── ConstruccionUI.client.luau    Piezas, huerta y patio dentro de la parcela
@@ -330,6 +333,8 @@ devuelven siempre `{ Success, ErrorCode, Data }`.
 | Talentos | `TalentosEstado`, `TalentosSubir`, `TalentosResetear` | Function | C → S |
 | Asedios | `AsedioPanel` | Event | S → C |
 | Asedios | `AsedioListar`, `AsedioDeclarar` | Function | C → S |
+| Rutas | `RutasPanel` | Event | S → C |
+| Rutas | `RutasEstado`, `RutasSubir`, `RutasBajar` | Function | C → S |
 | NPC Cosméticos | `CosmeticosAbrir` | Event | S → C |
 | NPC Cosméticos | `CosmeticosCerrar` | Event | C → S |
 | NPC Cosméticos | `CosmeticosEstado`, `CosmeticosAplicar`, `CosmeticosDeshacer` | Function | C → S |

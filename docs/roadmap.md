@@ -85,6 +85,9 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | Dueños de castillo en un DataStore global | Un castillo es de una hermandad en todos los servidores a la vez |
 | El núcleo solo lo golpea la hermandad atacante | Un asedio es entre dos hermandades; el resto del servidor mira |
 | Fuera de la ventana el núcleo no es un combatiente | Más simple y más seguro que hacerlo invulnerable: no se lo puede ni seleccionar |
+| El pasaje del Navegante es más barato que el portal | Si costara lo mismo, nadie esperaría la salida y el NPC no tendría sentido |
+| Las salidas caen en múltiplos del reloj, no del arranque | "Sale cada 5 minutos" significa lo mismo en todos los servidores |
+| El pasaje no se guarda en el perfil | Se paga y se usa en el mismo minuto: no hay nada que reconciliar, y hay devolución |
 | Contratos de PvP: espera por víctima y tope diario | Los otros dos frenos para que no se los arreglen entre dos cuentas |
 | Un contrato de PvP pide bando | Un Violeta no tiene rivales: no podría completarlo nunca, mejor no dejarlo tomarlo |
 | El Tablón de misiones y el NPC-026 valen igual | Es el mismo oficio en dos lugares; dos tablones con reglas distintas serían un error |
@@ -102,7 +105,7 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 
 - El buzón de ítems reintenta recién al volver a entrar si el inventario estaba lleno.
 - **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`) y las reglas puras
-  (`python3 tests/run.py`, 130 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+  (`python3 tests/run.py`, 138 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
 - Falta arte y faltan ids: texturas de decals, pares ColorMap+NormalMap de las marcas, accesorios de peinado del
   barbero, modelos `.glb` de armas y armaduras, y los Developer Products de las tres skins premium.
 - La reparación de campo y las pujas gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto
@@ -123,7 +126,7 @@ Chatarrero, minimapa con marco y mapa del mundo, una pasada de buenas prácticas
 de misión que se expanden y se minimizan ([misiones](misiones.md)).
 
 **En curso: los 39 NPC.** Avance y orden de trabajo en la [matriz](npcs-matriz.md), que se regenera desde la
-config con `python3 tests/matriz.py`. Hoy: **38 implementados sin verificar y 1 pendiente**.
+config con `python3 tests/matriz.py`. Hoy: **los 39 implementados, sin verificar en Studio**.
 Están hechos los grupos A ([consumibles](consumibles.md)), B ([forja](forja.md), con durabilidad del equipo),
 C (economía), D ([exploración](exploracion.md)), E ([progresión social](progresion-social.md)),
 F ([cosméticos](cosmeticos.md)), G ([parcelas](parcelas.md), cocina, pesca y [minijuegos](juegos.md)) y la parte
@@ -154,6 +157,8 @@ de H que no necesita castillos ([arenas](arenas.md)).
   Entrenador de Clase** y el **NPC-004 Borrador de Recuerdos**.
 - [Castillos de hermandad](asedios.md): propiedad en DataStore global, asedios agendados con aviso, el núcleo
   que solo puede golpear la hermandad atacante, la captura y la renta diaria al banco (NPC-039).
+- [Rutas del Navegante](rutas.md): carros y barcos con horario sobre el reloj, más baratos que el portal, con lo
+  que el **NPC-022 quedó Listo y la matriz llegó a 39/39**.
 - Arreglo de la recolección: un material de terreno asignado a una Part tiraba error dentro de `Init()` y dejaba
   todos los nodos sin recolectar. Desde entonces el arranque es tolerante a fallas e imprime un informe.
 

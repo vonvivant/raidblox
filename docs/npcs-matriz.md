@@ -21,14 +21,14 @@ Lo que comparten todos los NPC (ya implementado, sin verificar en Studio):
 | UI | Una sola ventana (`NpcUI`) que arma secciones según lo que ofrece el NPC; bóveda, crafteo y subastas abren sus propias ventanas |
 | Seguridad | Remotes con `Guard` y límite de frecuencia; precios, ofertas y destinos solo del servidor; operaciones de todo o nada |
 | Persistencia | Perfil del jugador con ProfileStore (sesión única, guardado periódico y al salir) |
-| Pruebas | `python3 tests/run.py`: coherencia de datos y reglas puras de la forja, el personalizador, la exploración, la progresión social, las arenas, la pesca y la cocina, los minijuegos, las parcelas, la construcción, los pergaminos, las razas, los stencils, los cosméticos y las subastas (130 pruebas, pasan). Pruebas en Studio: **pendientes** |
+| Pruebas | `python3 tests/run.py`: coherencia de datos y reglas puras de la forja, el personalizador, la exploración, la progresión social, las arenas, la pesca y la cocina, los minijuegos, las parcelas, la construcción, los pergaminos, las razas, los stencils, los cosméticos y las subastas (138 pruebas, pasan). Pruebas en Studio: **pendientes** |
 
 ## Por NPC
 
 Esta tabla se genera con `python3 tests/matriz.py` a partir de `NpcArquetiposConfig`.
 
 <!-- MATRIZ:INICIO -->
-Hoy: **38** implementados sin verificar, **0** en desarrollo y **1** pendientes (total 39).
+Hoy: **39** implementados sin verificar, **0** en desarrollo y **0** pendientes (total 39).
 
 ### Grupo A — Alquimia, magia y consumibles
 
@@ -70,7 +70,7 @@ Hoy: **38** implementados sin verificar, **0** en desarrollo y **1** pendientes 
 |---|---|---|---|---|---|
 | NPC-020 | Guardián de Portales (`GuardianPortales`) | Rojo, Azul, Neutral | viajes por territorio | — | Implementado sin verificar |
 | NPC-021 | Maestro de Establo (`MaestroEstablo`) | Rojo, Azul, Neutral | Comprar el Corcel de Guerra, Comprar el Lobo de las Nieves, Alquilar un corcel por una hora, Entrenar velocidad | Alimentar monturas; Restricciones de montura por zona | Implementado sin verificar |
-| NPC-022 | Navegante (`Navegante`) | Rojo, Azul, Neutral | — | Rutas con vehículo (hoy se puede usar el Guardián de Portales) | Pendiente |
+| NPC-022 | Navegante (`Navegante`) | Rojo, Azul, Neutral | Ver las rutas | Rutas a las capitales de bando y al Reino de Hielo | Implementado sin verificar |
 | NPC-023 | Cartógrafo (`Cartografo`) | Rojo, Azul, Neutral | Comprar el mapa de la zona | Mapas de otras zonas; Coleccionables de exploración | Implementado sin verificar |
 | NPC-024 | Guardián de Piedra Teleport (`GuardianPiedraTeleport`) | Rojo, Azul, Neutral | Activar la piedra cercana | Costo en cristales en lugar de oro | Implementado sin verificar |
 
@@ -123,11 +123,14 @@ Hoy: **38** implementados sin verificar, **0** en desarrollo y **1** pendientes 
 ## Orden de trabajo
 
 1. ~~Infraestructura: registro, facciones, vendedor, artesano, servicios, viajes~~ (hecho).
-2. ~~Efectos de consumibles y Grupo A: NPC 001, 002, 003 y 006~~ (hecho). Faltan 004 (necesita talentos) y 005 (pergaminos).
+2. ~~Efectos de consumibles y Grupo A: NPC 001, 002, 003, 006, 005 (pergaminos) y 004 (con el sistema de [talentos](talentos.md))~~ (hecho).
 3. ~~Grupo B: durabilidad y reparación (009), gemas (010), desencantar (011), reforja (012), transmutación (013)~~ (hecho). Quedan mejoras menores anotadas en cada fila.
 4. ~~Grupo C: banco de clan desde el NPC (015), filtros de subastas (016), cambista (018), stock rotativo del mercado negro (019), pujas (016)~~ (hecho). La separación de subastas por bando **se descartó**: dejaría a los Violeta sin mercado.
-5. Grupo D: waypoints (024), cartógrafo (023), establo (021), rutas con vehículo (022), pergaminos de viaje (005).
-6. ~~Grupo E: descanso y rumores (025), diarias (026), reputación (027)~~ (hecho, ver [progresión social](progresion-social.md)). Queda 028 (entrenador): **falta decidir** si vende habilidades por oro o si se hace un sistema de talentos.
+5. ~~Grupo D: waypoints (024), cartógrafo (023), establo (021), rutas con vehículo (022, ver [rutas](rutas.md)), pergaminos de viaje (005)~~ (hecho).
+6. ~~Grupo E: descanso y rumores (025), contratos diarios, semanales y de guerra (026), reputación (027) y el entrenador (028)~~ (hecho, ver [progresión social](progresion-social.md) y [talentos](talentos.md)). Se decidió armar el sistema de talentos con puntos.
 7. ~~Grupo F completo: barbero (029), transfigurador (030), tintorero (031, retoca lo que ya tenés) y mascotas por oro (032)~~ (hecho, ver [cosméticos](cosmeticos.md)).
-8. Grupo G: ~~cocina (034), pesca (035) y minijuegos sin apuestas (036, ver [juegos](juegos.md))~~ (hecho). La vivienda (033) está a medias: la propiedad de las [parcelas](parcelas.md) funciona, falta construir.
-9. Grupo H: ~~equipo PvP (037) y arenas clasificatorias (038, ver [arenas](arenas.md))~~ (hecho). Queda 039 (asedio), que depende de los castillos de hermandad.
+8. ~~Grupo G: cocina (034), pesca (035), minijuegos sin apuestas (036, ver [juegos](juegos.md)) y vivienda (033, con remate y alquiler entre jugadores, ver [parcelas](parcelas.md))~~ (hecho).
+9. ~~Grupo H: equipo PvP (037), arenas clasificatorias (038, ver [arenas](arenas.md)) y asedios de castillos (039, ver [asedios](asedios.md))~~ (hecho).
+
+**Los 39 están implementados.** Lo que queda no es código: probarlos en Studio y reemplazar los escenarios de
+prueba (la plaza de NPC, los castillos, los muelles) por los mapas reales.

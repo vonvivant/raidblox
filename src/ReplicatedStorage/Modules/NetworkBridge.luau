@@ -112,6 +112,11 @@ local DEFINICIONES: { [string]: Definicion } = {
 	CosmeticosAplicar = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (pestaña, slot, datos)
 	CosmeticosDeshacer = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (slot)
 	CosmeticosCerrar = { Tipo = "Event", Critico = false }, -- ()
+	-- Rutas del Navegante (NPC-022)
+	RutasPanel = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (abrir)
+	RutasEstado = { Tipo = "Function", Critico = false }, -- () -> rutas de esta zona
+	RutasSubir = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (rutaId)
+	RutasBajar = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (rutaId)
 	-- Castillos de hermandad y asedios (NPC-039 Estratega de Asedio)
 	AsedioPanel = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (abrir)
 	AsedioListar = { Tipo = "Function", Critico = false, Timeout = 20 }, -- () -> castillos

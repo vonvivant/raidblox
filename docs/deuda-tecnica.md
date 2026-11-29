@@ -34,6 +34,9 @@ lo otro: lo que ya existe y tiene filo.
 - **Los remates de parcela se cierran cuando alguien los toca** (el panel, el refresco de carteles cada 45 s, u
   otra puja), igual que los vencimientos de subasta. Un remate puede quedar vencido y abierto en el DataStore un
   rato; nadie puede ganarlo en ese estado, porque la condición se revisa dentro del `UpdateAsync`.
+- **El viaje del Navegante no se ve**: el vehículo no se mueve. Se sube, se espera la salida y se llega, con la
+  pantalla de carga del teleport en el medio. Con los mapas reales conviene que el carro o el barco hagan el
+  recorrido, aunque sea corto, porque hoy la parte "vehículo" es decorado.
 - **Los castillos son un bloque sobre una base**: el núcleo funciona, pero no hay murallas, ni puertas, ni nada
   que defender además del núcleo. Cuando existan los mapas reales se reemplaza el modelo; lo único que el código
   necesita es que el núcleo conserve su tag y su atributo.
@@ -88,7 +91,7 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 130 pruebas de reglas puras, fuera de Roblox
+python3 tests/run.py       # 138 pruebas de reglas puras, fuera de Roblox
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 

@@ -59,3 +59,9 @@ alquiler mientras el jugador va montado, se baja.
   el Guardián de Portales ya cubre el viaje entre zonas.
 - **NPC-005 Inscriptor** (pergaminos de teletransporte y de buff de grupo): pendiente.
 - Costo de viaje en cristales en lugar de oro, mapas de otras zonas y coleccionables de exploración: pendientes.
+
+## Y además: las rutas del Navegante
+
+El Guardián de Portales lleva **al instante** y cobra por el nivel de la zona de llegada. El **Navegante**
+(NPC-022) es la alternativa barata: carros y barcos con **horario**, que salen cada 5 o 10 minutos y cuestan
+bastante menos, a cambio de esperar la salida en el muelle. Detalle en [rutas](rutas.md).

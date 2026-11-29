@@ -644,14 +644,24 @@ local Arquetipos: { [string]: Arquetipo } = {
 		Numero = 22,
 		Nombre = "Navegante",
 		Categoria = "Viajes",
-		Descripcion = "Transportista: barcos, dirigibles o carros entre puertos.",
+		Descripcion = "Transportista: carros y barcos con horario, más baratos que el portal.",
 		Interfaces = { "IServiceProvider" },
 		Facciones = TODAS,
-		Estado = "Pendiente",
+		Estado = "Listo",
 		Color = CELESTE,
+		Servicios = {
+			{
+				Id = "RutasAbrir",
+				Nombre = "Ver las rutas",
+				Descripcion = "Horarios y pasajes. Más barato que el portal, pero hay que esperar la salida.",
+				Costo = 0,
+				Accion = "RutasAbrir",
+			},
+		} :: { Servicio },
 		Parametros = {
-			Rutas = { { De = "CiudadPrincipal", A = "ReinoFuego", Costo = 80, Cada = 300 } },
-			Requiere = "Rutas con vehículo (hoy se puede usar el Guardián de Portales)",
+			Reglas = "NavegacionConfig: 4 rutas, salida cada 5 o 10 min, se sube en el último minuto",
+			Comparacion = "el pasaje sale bastante menos que el viaje del Guardián de Portales a la misma zona",
+			Futuro = { "Rutas a las capitales de bando y al Reino de Hielo" },
 		},
 	},
 	Cartografo = {
