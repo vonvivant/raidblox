@@ -26,8 +26,14 @@ lo otro: lo que ya existe y tiene filo.
   `UpdateAsync`.
 - **El buzón reintenta al volver a entrar.** Si el inventario estaba lleno cuando llegó algo, no se reintenta
   hasta la próxima sesión.
-- **Las pujas y la reparación de campo gastan escrituras de DataStore.** Si alguna vez el presupuesto queda
+- **Las pujas (de subasta y de parcela) y la reparación de campo gastan escrituras de DataStore.** Si alguna vez el presupuesto queda
   corto, lo primero a subir son los enfriamientos por jugador de `AuctionManager.ESPERAS`.
+- **El remate de una parcela dura 6 horas** (10 minutos en Studio). Con pocos jugadores puede sentirse lento,
+  porque ya no hay compra directa: la perilla es `ParcelasConfig.Remate.Horas`. Si alguna vez molesta de verdad,
+  la salida prolija es cerrar antes un remate con una sola puja, no volver a la compra directa.
+- **Los remates de parcela se cierran cuando alguien los toca** (el panel, el refresco de carteles cada 45 s, u
+  otra puja), igual que los vencimientos de subasta. Un remate puede quedar vencido y abierto en el DataStore un
+  rato; nadie puede ganarlo en ese estado, porque la condición se revisa dentro del `UpdateAsync`.
 - **El enfriamiento de la reparación de campo vive en memoria** (`os.clock` por jugador), así que cambiar de
   servidor lo reinicia. Para que sea global habría que guardarlo en el perfil; se dejó así porque el costo (el
   triple) ya es el freno real.
@@ -64,7 +70,7 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 107 pruebas de reglas puras, fuera de Roblox
+python3 tests/run.py       # 109 pruebas de reglas puras, fuera de Roblox
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 

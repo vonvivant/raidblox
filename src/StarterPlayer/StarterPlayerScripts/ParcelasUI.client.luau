@@ -1,10 +1,12 @@
 --!strict
 -- ParcelasUI: la ventana del Arquitecto de Viviendas (NPC-033).
 --
--- Muestra los barrios y sus parcelas con su estado, y desde ahí se compra, se
--- paga el alquiler, se ponen permisos, se renombra, se fusiona y se abandona.
--- Nada se decide acá: cada botón manda un pedido y el servidor contesta con el
--- estado nuevo.
+-- Muestra los barrios y sus parcelas con su estado, y desde ahí se puja en un
+-- remate, se paga el alquiler, se ponen permisos, se renombra, se fusiona y se
+-- abandona. Nada se decide acá: cada botón manda un pedido y el servidor
+-- contesta con el estado nuevo. El monto que muestra el botón de pujar es una
+-- comodidad; el servidor recalcula el mínimo y rechaza el pedido si alguien
+-- pujó mientras tanto.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -107,13 +109,28 @@ local function dibujarPanel(parcela: { [string]: any }?)
 	local barrio = CFG.Barrio(tostring(parcela.Barrio))
 	titulo.Text = `{if barrio then barrio.Nombre else parcela.Barrio} #{tostring(parcela.Numero)}`
 
-	if parcela.Estado == "Libre" then
-		detalle.Text =
-			`Libre.\nPrecio: {tostring(parcela.Precio)} de oro.\nIncluye {CFG.DiasAlCompar} días de alquiler.\n{if barrio
-				then barrio.Descripcion
-				else ""}`
-		boton(`Comprar por ${tostring(parcela.Precio)}`, UIKit.Colores.BotonPrimario, function()
-			pedir("Comprar", id)
+	if parcela.Estado == "Libre" or parcela.Estado == "Remate" then
+		-- Una parcela libre no se compra: se remata. La primera puja, al precio
+		-- del barrio, abre el remate; el que ofrezca más se la lleva al cerrar.
+		local minima = math.floor(tonumber(parcela.Minima) or tonumber(parcela.Precio) or 0)
+		if parcela.Estado == "Remate" then
+			local cierra = tonumber(parcela.Cierra) or 0
+			local falta = math.max(1, math.floor((cierra - os.time()) / 60))
+			detalle.Text = `En remate.\nPuja más alta: {tostring(parcela.Puja)} de oro, de {tostring(parcela.Pujador)}.`
+				.. `\nCierra en {falta} min ({tostring(parcela.Pujas)} puja/s).`
+				.. `\nIncluye {CFG.DiasAlCompar} días de alquiler.`
+			if parcela.VoyGanando == true then
+				boton("Vas ganando", UIKit.Colores.Boton, function() end)
+				return
+			end
+		else
+			detalle.Text = `Libre, sale a remate con la primera puja.\nDesde {minima} de oro.`
+				.. `\nIncluye {CFG.DiasAlCompar} días de alquiler.\n{if barrio then barrio.Descripcion else ""}`
+		end
+		boton(`Pujar {minima} de oro`, UIKit.Colores.BotonPrimario, function()
+			-- El servidor recalcula el mínimo: si alguien pujó mientras tanto,
+			-- rechaza este monto y el panel se refresca.
+			pedir("Pujar", id, minima)
 		end)
 		return
 	end
@@ -198,11 +215,13 @@ local function dibujarLista()
 		end
 		local etiqueta = if datos.EsMia == true
 			then "TUYA"
-			elseif datos.Estado == "Libre" then `${tostring(datos.Precio)}`
+			elseif datos.Estado == "Remate" then `remate {tostring(datos.Puja)}`
+			elseif datos.Estado == "Libre" then `desde {tostring(datos.Precio)}`
 			elseif datos.Estado == "Vencida" then "vencida"
 			else tostring(datos.Dueno)
 		local color = if datos.EsMia == true
 			then UIKit.Colores.BotonPrimario
+			elseif datos.Estado == "Remate" then UIKit.Colores.Oro
 			elseif datos.Estado == "Libre" then UIKit.Colores.Boton
 			else UIKit.Colores.Panel
 		local fila = UIKit.Boton(lista, `#{tostring(datos.Numero)} · {etiqueta}`, UDim2.new(1, -8, 0, 28), nil, color)

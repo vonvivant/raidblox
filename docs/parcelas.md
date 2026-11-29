@@ -1,6 +1,6 @@
 # Parcelas
 
-Terrenos que el jugador compra, mantiene, comparte y fusiona. Los atiende el **Arquitecto de Viviendas**
+Terrenos que el jugador gana en un remate, mantiene, comparte y fusiona. Los atiende el **Arquitecto de Viviendas**
 (NPC-033). Reglas en `Configs/ParcelasConfig.luau`, servidor en `Systems/Economia/ParcelaManager.luau`, ventana
 en `ParcelasUI`.
 
@@ -9,7 +9,9 @@ en `ParcelasUI`.
 Una parcela es de un jugador **en todos los servidores a la vez**. Si el dueño viviera en el perfil, dos
 jugadores en dos servidores distintos podrían comprar la misma parcela y los dos tendrían razón. Así que la
 verdad está en un **DataStore global** (`Parcelas_v1`), una clave por parcela, y toda operación pasa por
-`UpdateAsync`, que es lo único que garantiza "o la gano yo, o la ganó otro".
+`UpdateAsync`, que es lo único que garantiza "o la gano yo, o la ganó otro". La única clave que no es una parcela
+es `Ganados_<userId>`: parcelas ganadas en un remate por alguien que estaba desconectado, que se le anotan en el
+perfil cuando entra y se borran ahí mismo.
 
 El perfil guarda igual la lista de parcelas del jugador (`DatosJugador.Parcelas`, sección sincronizada
 `Parcelas`), pero solo como copia para el límite y la interfaz. Ante una diferencia, manda el DataStore.
@@ -32,16 +34,45 @@ una parcela es `Barrio:Numero` (por ejemplo `CiudadNorte:7`).
 | Claro del Bosque | Bosque | 2 × 3 | 64 studs | 4.500 |
 
 Cada servidor arma solo los barrios de su zona (en el servidor de pruebas arma todos, para poder verlos). De
-cada parcela se generan el piso, cuatro postes que marcan el límite, un **cartel** que dice si está en venta,
-de quién es y si el alquiler está vencido, y un **cofre de bóveda**.
+cada parcela se generan el piso, cuatro postes que marcan el límite, un **cartel** que dice si está en remate
+(con la puja más alta, quién va ganando y cuánto falta), de quién es y si el alquiler está vencido, y un **cofre
+de bóveda**.
 
-## Comprar y mantener
+## Conseguir una parcela: el remate
 
-- **Comprar:** el precio del barrio, y viene con **7 días de alquiler pagos**. Hasta **2 parcelas** por jugador.
+Una parcela libre **no se compra directo: se remata**. Con 30 parcelas para todo el juego, la que dos jugadores
+quieren tiene que ir al que más la valora, no al que hizo clic primero.
+
+- **La primera puja abre el remate** y es el precio del barrio. Desde ahí el remate dura **6 horas** (10 minutos
+  en Studio, para poder verlo cerrar): `ParcelasConfig.Remate`, que es la perilla si en la práctica se siente
+  lento.
+- **Las reglas de puja son las mismas de la [Casa de Subastas](economia.md)**, literalmente: `ParcelaManager`
+  mira el remate a través de `SubastaConfig`, así que el paso mínimo (5% con piso de 5 de oro), los montos
+  válidos y la extensión del cierre no están escritos dos veces.
+- **El oro se cobra al pujar.** Reservarlo dejaría pujar por cinco parcelas con el oro de una. Al quedar
+  superada, la puja vuelve por el buzón.
+- **El reembolso del superado se anota en el registro de la parcela** (`Remate.Reembolsos`, con el número de
+  puja) y se borra recién cuando el buzón confirmó, con el id fijo `parcela:<id>:puja:<n>`: un reintento nunca
+  devuelve dos veces, y lo reintenta cualquier servidor que toque la parcela.
+- **Pujar sobre el final corre el cierre**, hasta el tope de extensiones: no se gana apareciendo un segundo antes.
+- **Al cerrar gana el que ofreció más**, sin necesidad de estar conectado: su oro ya está cobrado. Si estaba
+  desconectado, la parcela queda anotada en `Ganados_<userId>` y se le suma al perfil cuando entra (el dueño de
+  verdad es el DataStore; el perfil es la copia).
+- **Si el ganador llenó su cupo** entre que pujó y que cerró, la parcela vuelve al mercado y su oro se le
+  devuelve: el cupo de 2 es la regla que impide acaparar y el remate no la saltea.
+- No se puja teniendo ya la oferta más alta.
+
+El cierre lo dispara el primero que toca la parcela: alguien que abre el panel, el refresco de los carteles cada
+45 s, u otra puja. No hay un proceso global que recorra todas las parcelas, igual que con los vencimientos de las
+subastas.
+
+## Mantener la parcela
+
+- **La parcela ganada** viene con **7 días de alquiler pagos**. Hasta **2 parcelas** por jugador.
 - **Alquiler:** 150 de oro por día. Se puede pagar hasta 30 días adelantados.
 - **Vencimiento:** pasado el plazo hay **3 días de gracia** en los que la parcela sigue siendo tuya (podés
   ponerte al día y el alquiler cuenta desde ese momento, no desde el vencimiento), pero los permisos que les
-  diste a otros no valen. Pasada la gracia, la parcela **vuelve al mercado** y cualquiera puede comprarla.
+  diste a otros no valen. Pasada la gracia, la parcela **vuelve al mercado** y cualquiera puede abrir un remate.
 - **Abandonar:** la suelta en el momento, sin devolución.
 
 ## Permisos
@@ -128,14 +159,10 @@ Se muestran hasta cinco, que es todo lo que hay hoy en `MascotasConfig`.
 
 ## Lo que falta
 
-- **Subasta con pujas**: hoy la parcela libre se compra al precio del barrio, el primero que llega. La decisión
-  que las frenaba ya está tomada (la [casa de subastas](economia.md) es una sola para todos los bandos y las
-  pujas ya funcionan ahí), así que lo que falta es trabajo: aplicar las mismas reglas de `SubastaConfig` —paso
-  mínimo, extensión al cierre, reembolso del superado— sobre el registro de la parcela, que vive en su propio
-  DataStore global.
 - **Alquilar tu parcela a otro jugador** (hoy el alquiler es el que se le paga al barrio, no entre jugadores).
+  Es lo único que le falta al NPC-033 para dejar de figurar como **Parcial**.
 
-Por eso el NPC-033 sigue figurando como **Parcial** en la [matriz](npcs-matriz.md). Nada de esto se probó en
-Studio: las pruebas de `python3 tests/run.py` cubren la grilla, la vecindad, la fusión, los plazos del alquiler,
-los permisos, el encaje y la superposición de piezas, los tiempos de la huerta y que las mascotas no se escapen
-del patio, no el DataStore andando.
+Nada de esto se probó en Studio: las pruebas de `python3 tests/run.py` cubren la grilla, la vecindad, la fusión,
+los plazos del alquiler, los permisos, el encaje y la superposición de piezas, los tiempos de la huerta, que las
+mascotas no se escapen del patio y que el remate use las mismas reglas que las subastas (incluido que el paso de
+puja nunca supere el precio del barrio) — no el DataStore andando.

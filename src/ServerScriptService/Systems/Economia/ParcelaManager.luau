@@ -1,5 +1,12 @@
 --!strict
--- ParcelaManager: dueños, alquiler, permisos y fusión de las parcelas.
+-- ParcelaManager: remates, dueños, alquiler, permisos y fusión de las parcelas.
+--
+-- Una parcela libre **no se compra directo: se remata**. Con 30 parcelas para
+-- todo el juego, la que dos jugadores quieren tiene que ir al que más la
+-- valora, no al que hizo clic primero. La primera puja (el precio del barrio)
+-- abre el remate; las reglas de puja son las mismas de la Casa de Subastas,
+-- literalmente: el remate se mira a través de `SubastaConfig`, así que el paso
+-- mínimo, los montos válidos y la extensión del cierre no están dos veces.
 --
 -- Por qué un DataStore y no el perfil: una parcela es de un jugador **en todos
 -- los servidores a la vez**. Si viviera en el perfil, dos jugadores en dos
@@ -17,6 +24,11 @@
 -- sin cobrar quedaría trabada para todos, mientras que un cobro con devolución
 -- es un problema de un solo jugador y de un segundo. Si la devolución también
 -- falla (el jugador se fue en el medio), queda en el log del servidor.
+--
+-- Pujar también cobra primero: reservar el oro dejaría pujar por cinco
+-- parcelas con el oro de una. La puja superada se anota en el registro de la
+-- parcela (no en memoria) y se devuelve por el buzón con un id fijo por puja,
+-- así la reintenta cualquier servidor que la toque y nunca paga dos veces.
 
 local CollectionService = game:GetService("CollectionService")
 local DataStoreService = game:GetService("DataStoreService")
@@ -26,6 +38,8 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CFG = require(ReplicatedStorage.Configs.ParcelasConfig)
+local SubastaConfig = require(ReplicatedStorage.Configs.SubastaConfig)
+local Buzon = require(script.Parent.Parent.Buzon)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Types = require(ReplicatedStorage.Shared.Types)
 local DataManager = require(script.Parent.Parent.DataManager)
@@ -47,6 +61,27 @@ export type Puesta = {
 	Desde: number?, -- cuándo se plantó
 }
 
+-- Una puja superada que hay que devolver. Vive en el registro de la parcela
+-- (no en memoria) para que la reintente cualquier servidor que la toque, igual
+-- que en la Casa de Subastas.
+export type Reembolso = {
+	N: number, -- número de puja: da el id fijo del buzón
+	Para: number,
+	Monto: number,
+}
+
+-- Remate abierto sobre una parcela libre.
+export type Remate = {
+	Base: number, -- precio del barrio: lo que paga la primera puja
+	Cierra: number, -- os.time()
+	Puja: number,
+	PujadorId: number,
+	PujadorNombre: string,
+	Pujas: number,
+	Extensiones: number,
+	Reembolsos: { Reembolso }?,
+}
+
 export type Registro = {
 	Id: string,
 	Dueno: number,
@@ -61,14 +96,20 @@ export type Registro = {
 	-- no esté en este servidor.
 	Mascotas: { string }?,
 	Bando: string?, -- bando del dueño, para el estandarte
+	Remate: Remate?, -- si está libre y alguien pujó
 }
 
 local ParcelaManager = {}
 
 local NOMBRE_STORE = "Parcelas_v1"
+-- Parcelas ganadas en un remate cuyo dueño todavía no las tiene anotadas en su
+-- perfil (ganó estando desconectado). Se resuelve cuando entra.
+local function claveGanadas(userId: number): string
+	return `Ganados_{userId}`
+end
 -- Lo que acepta el remote (Guard.OneOf pide un mapa, no una lista).
 local ACCIONES = {
-	Comprar = true,
+	Pujar = true,
 	Alquiler = true,
 	Permiso = true,
 	Renombrar = true,
@@ -138,6 +179,22 @@ local function leer(id: string, frescura: number?): Registro?
 end
 
 -- Estado de una parcela tal como lo ve un jugador.
+-- Un remate visto como una publicación de subasta, para no duplicar las
+-- reglas: el paso mínimo, los montos válidos y la extensión del cierre son los
+-- mismos que en la Casa de Subastas (SubastaConfig).
+local function comoSubasta(remate: Remate): SubastaConfig.Publicacion
+	return {
+		Tipo = "Puja",
+		Precio = remate.Base,
+		Puja = remate.Puja,
+		PujadorId = remate.PujadorId,
+		Pujas = remate.Pujas,
+		Extensiones = remate.Extensiones,
+		Expira = remate.Cierra,
+		Estado = "Activa",
+	}
+end
+
 local function resumen(id: string, registro: Registro?, player: Player?): { [string]: any }
 	local barrio, numero = CFG.Partir(id)
 	local ahora = os.time()
@@ -149,6 +206,22 @@ local function resumen(id: string, registro: Registro?, player: Player?): { [str
 	}
 	if not registro or CFG.Libre(registro.Hasta, ahora) then
 		datos.Estado = "Libre"
+		local remate = if registro then registro.Remate else nil
+		if remate then
+			datos.Estado = "Remate"
+			datos.Puja = remate.Puja
+			datos.Pujador = remate.PujadorNombre
+			datos.Cierra = remate.Cierra
+			datos.Pujas = remate.Pujas
+			datos.Minima = SubastaConfig.MinimaPuja(comoSubasta(remate))
+			if player then
+				datos.VoyGanando = remate.PujadorId == player.UserId
+			end
+		else
+			-- Sin remate, lo mínimo es el precio del barrio: esa primera puja
+			-- es la que abre el remate.
+			datos.Minima = datos.Precio
+		end
 		return datos
 	end
 	datos.Estado = if CFG.Vencida(registro.Hasta, ahora) then "Vencida" else "Ocupada"
@@ -269,51 +342,228 @@ local function unaPorVez(player: Player): boolean
 	return true
 end
 
-local function comprar(player: Player, id: string): Types.Respuesta
+-- Devuelve las pujas superadas que estén anotadas en la parcela. Cada una se
+-- borra recién cuando el buzón confirmó la entrega, con un id fijo por puja:
+-- un reintento nunca devuelve dos veces.
+local function drenarReembolsos(id: string, registro: Registro?)
+	local remate = if registro then registro.Remate else nil
+	local lista: { Reembolso } = if remate then remate.Reembolsos or {} else {}
+	for _, r in lista do
+		if not Buzon.EnviarOroAsync(r.Para, r.Monto, "Puja superada por una parcela", `parcela:{id}:puja:{r.N}`) then
+			continue
+		end
+		escribir(id, function(actual: Registro?): Registro?
+			local abierto = if actual then actual.Remate else nil
+			if not actual or not abierto or not abierto.Reembolsos then
+				return nil
+			end
+			local quedan: { Reembolso } = {}
+			for _, otro in abierto.Reembolsos do
+				if otro.N ~= r.N then
+					table.insert(quedan, otro)
+				end
+			end
+			if #quedan == #(abierto.Reembolsos :: { Reembolso }) then
+				return nil
+			end
+			abierto.Reembolsos = if #quedan == 0 then nil else quedan
+			return actual
+		end)
+	end
+end
+
+-- Anota la parcela en el perfil del ganador. Si está desconectado, queda en
+-- `Ganados_<userId>` y se resuelve cuando entra: el dueño de verdad es el
+-- DataStore, el perfil es solo la copia para el límite y la interfaz.
+local function anotarGanador(id: string, userId: number)
+	local ganador = Players:GetPlayerByUserId(userId)
+	if ganador and DataManager.GetData(ganador) then
+		anotarEnPerfil(ganador, id, true)
+		avisar(ganador, `¡Ganaste el remate de la parcela {id}! Ya es tuya.`, "Exito")
+		return
+	end
+	conReintentos(3, function()
+		obtenerStore():UpdateAsync(claveGanadas(userId), function(lista: { string }?): { string }?
+			local actual = lista or {}
+			if table.find(actual, id) then
+				return nil
+			end
+			table.insert(actual, id)
+			return actual
+		end)
+		return true
+	end)
+end
+
+-- Cierra un remate que ya venció: el que ofreció más se queda con la parcela.
+-- Su oro está cobrado desde que pujó, así que no hace falta que esté
+-- conectado. Lo llama cualquiera que toque la parcela (el panel, los carteles,
+-- otra puja), igual que los vencimientos de la Casa de Subastas.
+local function cerrarRemate(id: string, registro: Registro?): Registro?
+	local remate = if registro then registro.Remate else nil
+	if not registro or not remate or remate.Cierra > os.time() then
+		return registro
+	end
+	local ganadorId = remate.PujadorId
+	local monto = remate.Puja
+	local nombre = remate.PujadorNombre
+	local limite = false
+	local ok, cerrado = escribir(id, function(actual: Registro?): Registro?
+		local abierto = if actual then actual.Remate else nil
+		-- Se vuelve a mirar adentro del UpdateAsync: una puja de último momento
+		-- pudo correr el cierre, y entonces el remate sigue abierto.
+		if not actual or not abierto or abierto.Cierra > os.time() then
+			return nil
+		end
+		local ahora = os.time()
+		-- El ganador pudo llenar su cupo entre que pujó y que cerró: entonces la
+		-- parcela vuelve al mercado y su oro se le devuelve.
+		local ganador = Players:GetPlayerByUserId(abierto.PujadorId)
+		local datos = if ganador then DataManager.GetData(ganador) else nil
+		if datos and ganador and #misParcelas(ganador) >= CFG.MaxPorJugador then
+			limite = true
+			local lista: { Reembolso } = abierto.Reembolsos or {}
+			table.insert(lista, { N = abierto.Pujas, Para = abierto.PujadorId, Monto = abierto.Puja })
+			actual.Remate = { Reembolsos = lista } :: any
+			return actual
+		end
+		actual.Dueno = abierto.PujadorId
+		actual.DuenoNombre = abierto.PujadorNombre
+		actual.Desde = ahora
+		actual.Hasta = ahora + CFG.DiasAlCompar * 86400
+		actual.Permisos = {}
+		actual.Nombre = nil
+		-- Los reembolsos pendientes sobreviven al cierre: se siguen debiendo.
+		actual.Remate = if abierto.Reembolsos then { Reembolsos = abierto.Reembolsos } :: any else nil
+		return actual
+	end)
+	if not ok then
+		-- Otro servidor lo cerró (o la puja lo extendió): se relee.
+		local releido = leer(id, 0)
+		drenarReembolsos(id, releido)
+		return releido
+	end
+	if limite then
+		local ganador = Players:GetPlayerByUserId(ganadorId)
+		if ganador then
+			avisar(
+				ganador,
+				`Ya tenías {CFG.MaxPorJugador} parcelas: el remate se cayó y te devolvemos los {monto} de oro.`
+			)
+		end
+	else
+		anotarGanador(id, ganadorId)
+		print(`[Parcelas] {id} rematada a {nombre} ({ganadorId}) por {monto} de oro`)
+	end
+	drenarReembolsos(id, cerrado)
+	ParcelaManager.RefrescarCarteles()
+	return cerrado
+end
+
+-- Pujar por una parcela libre. La primera puja (al precio del barrio) abre el
+-- remate. El oro sale ahora y vuelve por el buzón si te superan: reservarlo
+-- dejaría pujar por cinco parcelas con el oro de una.
+local function pujar(player: Player, id: string, monto: number): Types.Respuesta
 	local barrio = CFG.Partir(id)
 	if not barrio then
 		return NetworkBridge.Fail("INVALID_ARGS")
 	end
 	if #misParcelas(player) >= CFG.MaxPorJugador then
-		avisar(player, `Ya tenés {CFG.MaxPorJugador} parcelas. Soltá una para comprar otra.`)
+		avisar(player, `Ya tenés {CFG.MaxPorJugador} parcelas. Soltá una para pujar por otra.`)
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
-	local registro = leer(id, 0)
+	local registro = cerrarRemate(id, leer(id, 0))
 	local ahora = os.time()
 	if registro and not CFG.Libre(registro.Hasta, ahora) then
+		avisar(player, "Esa parcela tiene dueño.")
 		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	local abierto = if registro then registro.Remate else nil
+	if abierto and abierto.PujadorId == player.UserId then
+		avisar(player, "Ya tenés la puja más alta.", "Info")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	local minima = if abierto then SubastaConfig.MinimaPuja(comoSubasta(abierto)) else barrio.Precio
+	if monto ~= math.floor(monto) or monto < minima then
+		avisar(player, `Tenés que ofrecer al menos {minima} de oro.`)
+		return NetworkBridge.Fail("INVALID_ARGS")
 	end
 
-	-- Se cobra y después se escribe; si no se gana la parcela, se devuelve.
-	if not DataManager.SpendGold(player, barrio.Precio) then
+	-- Se cobra y después se escribe; si la puja no entra, se devuelve.
+	if not DataManager.SpendGold(player, monto) then
+		avisar(player, `Pujar cuesta {monto} de oro.`)
 		return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
 	end
-	local nuevo: Registro = {
-		Id = id,
-		Dueno = player.UserId,
-		DuenoNombre = player.DisplayName,
-		Desde = ahora,
-		Hasta = ahora + CFG.DiasAlCompar * 86400,
-		Permisos = {},
-	}
-	local gano = escribir(id, function(actual: Registro?): Registro?
-		if actual and not CFG.Libre(actual.Hasta, ahora) then
-			return nil -- otro servidor la tiene
+	local superado: number? = nil
+	local extendido = false
+	local ok, escrito = escribir(id, function(actual: Registro?): Registro?
+		if actual and not CFG.Libre(actual.Hasta, os.time()) then
+			return nil -- se la quedó alguien mientras tanto
 		end
-		return nuevo
+		local previo = if actual then actual.Remate else nil
+		if previo and previo.Cierra <= os.time() then
+			return nil -- venció justo: primero hay que cerrarlo
+		end
+		if
+			previo and (previo.PujadorId == player.UserId or not SubastaConfig.MontoValido(comoSubasta(previo), monto))
+		then
+			return nil -- otro ofreció más primero
+		end
+		local reembolsos: { Reembolso } = if previo then previo.Reembolsos or {} else {}
+		local numero = if previo then previo.Pujas else 0
+		if previo then
+			table.insert(reembolsos, { N = numero, Para = previo.PujadorId, Monto = previo.Puja })
+			superado = previo.PujadorId
+		end
+		local cierra = if previo
+			then SubastaConfig.NuevoCierre(comoSubasta(previo), os.time())
+			else os.time() + CFG.DuracionRemate(RunService:IsStudio())
+		extendido = previo ~= nil and cierra > previo.Cierra
+		local remate: Remate = {
+			Base = barrio.Precio,
+			Cierra = cierra,
+			Puja = monto,
+			PujadorId = player.UserId,
+			PujadorNombre = player.DisplayName,
+			Pujas = numero + 1,
+			Extensiones = (if previo then previo.Extensiones else 0) + (if extendido then 1 else 0),
+			Reembolsos = if #reembolsos == 0 then nil else reembolsos,
+		}
+		local base: Registro = actual
+			or {
+				Id = id,
+				Dueno = 0,
+				DuenoNombre = "",
+				Desde = 0,
+				Hasta = 0,
+				Permisos = {},
+			}
+		base.Remate = remate
+		return base
 	end)
-	if not gano then
-		DataManager.AddGold(player, barrio.Precio)
-		avisar(player, "Esa parcela ya no está libre. No se te cobró nada.")
+	if not ok then
+		DataManager.AddGold(player, monto)
+		avisar(player, "Alguien ofreció más primero. No se te cobró nada.")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
-	anotarEnPerfil(player, id, true)
+	drenarReembolsos(id, escrito)
+	if superado then
+		local otro = Players:GetPlayerByUserId(superado)
+		if otro then
+			avisar(otro, "Te superaron la puja por una parcela: el oro vuelve por el buzón.", "Info")
+		end
+	end
+	local remate = (escrito :: Registro).Remate :: Remate
+	local falta = math.max(1, math.floor((remate.Cierra - os.time()) / 60))
 	avisar(
 		player,
-		`Compraste {barrio.Nombre} #{select(2, CFG.Partir(id))}. Está paga por {CFG.DiasAlCompar} días.`,
-		"Exito"
+		`Pujaste {monto} de oro por {barrio.Nombre} #{select(2, CFG.Partir(id))}. Cierra en {falta} min.{if extendido
+			then " El cierre se corrió unos minutos."
+			else ""}`,
+		"Oro"
 	)
-	return NetworkBridge.Ok({ Parcela = resumen(id, nuevo, player) })
+	ParcelaManager.RefrescarCarteles()
+	return NetworkBridge.Ok({ Parcela = resumen(id, escrito, player) })
 end
 
 local function pagarAlquiler(player: Player, id: string, dias: number): Types.Respuesta
@@ -520,8 +770,13 @@ local function textoCartel(id: string): string
 	local barrio, numero = CFG.Partir(id)
 	local titulo = if barrio then `{barrio.Nombre} #{numero}` else id
 	if not registro or CFG.Libre(registro.Hasta, os.time()) then
+		local remate = if registro then registro.Remate else nil
+		if remate and remate.Cierra > os.time() then
+			local falta = math.max(1, math.floor((remate.Cierra - os.time()) / 60))
+			return `{titulo}\nEN REMATE · {remate.Puja} de oro\n{remate.PujadorNombre} · cierra en {falta} min`
+		end
 		local precio = if barrio then barrio.Precio else 0
-		return `{titulo}\nEN VENTA · {precio} de oro`
+		return `{titulo}\nEN REMATE · desde {precio} de oro`
 	end
 	local nombre = registro.Nombre or `Casa de {registro.DuenoNombre}`
 	if CFG.Vencida(registro.Hasta, os.time()) then
@@ -644,7 +899,13 @@ local function listar(player: Player, barrioId: string?): Types.Respuesta
 		end
 		for numero = 1, CFG.CantidadDe(barrio) do
 			local id = CFG.Id(barrio.Id, numero)
-			table.insert(lista, resumen(id, leer(id), player))
+			local registro = leer(id)
+			-- Si hay un remate vencido, se cierra acá: el panel es el lugar que
+			-- más se mira, así que es donde conviene disparar el cierre.
+			if registro and registro.Remate and registro.Remate.Cierra <= os.time() then
+				registro = cerrarRemate(id, registro)
+			end
+			table.insert(lista, resumen(id, registro, player))
 		end
 	end
 	return NetworkBridge.Ok({ Parcelas = lista, Mias = misParcelas(player), Alquiler = CFG.AlquilerDiario })
@@ -697,8 +958,12 @@ function ParcelaManager.Init()
 			end
 
 			local ok, resultado = pcall(function(): Types.Respuesta
-				if nombreAccion == "Comprar" then
-					return comprar(player, parcelaId)
+				if nombreAccion == "Pujar" then
+					local monto = NetworkBridge.Guard.Integer(extra, 1, 100_000_000)
+					if not monto then
+						return NetworkBridge.Fail("INVALID_ARGS")
+					end
+					return pujar(player, parcelaId, monto)
 				elseif nombreAccion == "Alquiler" then
 					local dias = NetworkBridge.Guard.Integer(extra, 1, CFG.DiasMaximos)
 					if not dias then
@@ -744,6 +1009,35 @@ function ParcelaManager.Init()
 		end
 	)
 
+	-- Al entrar: parcelas que ganó en un remate mientras estaba desconectado.
+	DataManager.PerfilCargado:Connect(function(player: Player)
+		task.spawn(function()
+			local ok, lista = conReintentos(2, function()
+				return obtenerStore():GetAsync(claveGanadas(player.UserId), sinCache)
+			end)
+			if not ok or typeof(lista) ~= "table" then
+				return
+			end
+			local ids: { string } = lista :: any
+			if #ids == 0 then
+				return
+			end
+			for _, id in ids do
+				-- Se confirma contra el DataStore: la fuente de verdad es quién
+				-- figura como dueño, no esta lista.
+				local registro = leer(id, 0)
+				if registro and registro.Dueno == player.UserId then
+					anotarEnPerfil(player, id, true)
+					avisar(player, `Ganaste el remate de {id} mientras no estabas: ya es tuya.`, "Exito")
+				end
+			end
+			conReintentos(2, function()
+				obtenerStore():RemoveAsync(claveGanadas(player.UserId))
+				return true
+			end)
+		end)
+	end)
+
 	Players.PlayerRemoving:Connect(function(player: Player)
 		enCurso[player] = nil
 	end)
@@ -752,6 +1046,19 @@ function ParcelaManager.Init()
 	task.spawn(function()
 		while true do
 			task.wait(REFRESCO)
+			-- De paso se cierran los remates vencidos de este barrio, por si
+			-- nadie abrió el panel: el ganador ya pagó y merece su parcela.
+			pcall(function()
+				for _, barrio in barriosDeEsteServidor() do
+					for numero = 1, CFG.CantidadDe(barrio) do
+						local id = CFG.Id(barrio.Id, numero)
+						local registro = cache[id] and cache[id].registro
+						if registro and registro.Remate and registro.Remate.Cierra <= os.time() then
+							cerrarRemate(id, leer(id, 0))
+						end
+					end
+				end
+			end)
 			pcall(ParcelaManager.RefrescarCarteles)
 		end
 	end)

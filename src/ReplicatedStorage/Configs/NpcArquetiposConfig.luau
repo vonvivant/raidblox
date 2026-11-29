@@ -913,11 +913,11 @@ local Arquetipos: { [string]: Arquetipo } = {
 		Numero = 33,
 		Nombre = "Arquitecto de Viviendas",
 		Categoria = "Social",
-		Descripcion = "Vende, alquila y registra las parcelas del barrio.",
+		Descripcion = "Remata, alquila y registra las parcelas del barrio.",
 		Interfaces = { "IVendor", "IServiceProvider" },
 		Facciones = TODAS,
 		Estado = "Parcial",
-		Sistema = "ParcelaManager y ConstruccionManager; falta la subasta con pujas",
+		Sistema = "ParcelaManager y ConstruccionManager; falta alquilar entre jugadores",
 		Vende = {
 			{ ItemId = "SemillaHierba", Precio = 8 },
 			{ ItemId = "SemillaCocina", Precio = 12 },
@@ -929,7 +929,7 @@ local Arquetipos: { [string]: Arquetipo } = {
 			{
 				Id = "ParcelasAbrir",
 				Nombre = "Ver las parcelas",
-				Descripcion = "Comprar, pagar el alquiler, dar permisos y fusionar.",
+				Descripcion = "Pujar en un remate, pagar el alquiler, dar permisos y fusionar.",
 				Costo = 0,
 				Accion = "ParcelasAbrir",
 			},
@@ -943,9 +943,10 @@ local Arquetipos: { [string]: Arquetipo } = {
 		} :: { Servicio },
 		Parametros = {
 			Barrios = { "Barrio Norte", "La Ribera", "Claro del Bosque" },
-			Alquiler = "150 de oro por día; 7 días vienen con la compra",
+			Alquiler = "150 de oro por día; 7 días vienen con la parcela ganada",
 			Construccion = "10 piezas, hasta 40 por parcela; huerta con 4 cultivos",
-			Falta = { "Subasta con pujas", "Alquilar entre jugadores" },
+			Remate = "la parcela libre se remata: la primera puja es el precio del barrio (SubastaConfig)",
+			Falta = { "Alquilar entre jugadores" },
 		},
 	},
 	Chef = {

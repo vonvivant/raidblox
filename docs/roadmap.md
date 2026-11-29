@@ -67,6 +67,9 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | El reembolso del superado se anota en la publicación | Lo reintenta cualquier servidor que la toque, con id fijo: nunca paga dos veces |
 | Una subasta con pujas no se puede retirar | Si no, el vendedor mira la oferta y cancela cuando no le gusta |
 | Pujar sobre el final corre el cierre (con tope) | No se gana apareciendo un segundo antes, ni se estira para siempre |
+| Una parcela libre se remata, no se compra directo | Con 30 parcelas en todo el juego, la contestada va al que más la valora, no al que hace clic primero |
+| El remate de parcelas mira sus reglas con SubastaConfig | El paso de puja, los montos válidos y la extensión existen una sola vez en el código |
+| Parcelas ganadas estando desconectado en `Ganados_<userId>` | El dueño de verdad es el DataStore; el perfil es la copia que se pone al día al entrar |
 | Dueños de parcela en un DataStore global | Una parcela es de un jugador en todos los servidores a la vez |
 | Cobrar y después escribir, con devolución | El orden inverso dejaría la parcela trabada para todos si falla |
 | Arranque del servidor tolerante a fallas | Un sistema que explota en Init() no se lleva puestos los que vienen después |
@@ -81,7 +84,7 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 
 - El buzón de ítems reintenta recién al volver a entrar si el inventario estaba lleno.
 - **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`) y las reglas puras
-  (`python3 tests/run.py`, 107 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+  (`python3 tests/run.py`, 109 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
 - Falta arte y faltan ids: texturas de decals, pares ColorMap+NormalMap de las marcas, accesorios de peinado del
   barbero, modelos `.glb` de armas y armaduras, y los Developer Products de las tres skins premium.
 - La reparación de campo y las pujas gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto
@@ -126,17 +129,15 @@ de H que no necesita castillos ([arenas](arenas.md)).
 - [Cosméticos](cosmeticos.md) (#30): un solo NPC para la estética del equipo puesto, con cuatro pestañas, cámara
   de vista previa, deshacer que se encarece y skins premium por Robux.
 - [Forja](forja.md): sacar gemas, reparación de campo con tarifa de emergencia y vista previa de la reforja.
-- Pujas en la Casa de Subastas ([economía](economia.md)).
+- Pujas en la Casa de Subastas ([economía](economia.md)) y **remates de parcelas** con las mismas reglas.
 - Arreglo de la recolección: un material de terreno asignado a una Part tiraba error dentro de `Init()` y dejaba
   todos los nodos sin recolectar. Desde entonces el arranque es tolerante a fallas e imprime un informe.
 
 **En cola:**
 
-1. **Parcelas en remate con pujas**: aplicar las reglas de `SubastaConfig` sobre el registro de la parcela. Ya no
-   está trabado por ninguna decisión.
-2. **Alquilar tu parcela a otro jugador.**
-3. **Mapas de prueba** de la Ciudad y el Bosque (los arma el usuario).
-4. **Rebuild de las profesiones**: falta que el usuario diga qué quiere cambiar.
+1. **Alquilar tu parcela a otro jugador**: lo único que le falta al NPC-033 para dejar de ser Parcial.
+2. **Mapas de prueba** de la Ciudad y el Bosque (los arma el usuario).
+3. **Rebuild de las profesiones**: falta que el usuario diga qué quiere cambiar.
 
 Falta decidir: si la ficha "Bando" de la tienda sigue teniendo sentido ahora que cambiar de bando es gratis, y si
 el Maestro Personalizador debería llevar el número 40 (hoy lleva la etiqueta "A MEDIDA" porque no es uno de los

@@ -17,13 +17,14 @@ el cliente solo pide y muestra; el servidor valida y decide.
 | 7 | HUD, números de combate, minimapa, mapa y panel de admin | ✅ Lista |
 | + | Clase Chatarrero (30 habilidades), esquiva y fallo | ✅ Lista |
 
-Las 7 fases del diseño están programadas y pasan el chequeo de tipos, el linter y 107 pruebas de reglas fuera de
+Las 7 fases del diseño están programadas y pasan el chequeo de tipos, el linter y 109 pruebas de reglas fuera de
 Roblox. **Nada se probó todavía en Studio**, y por eso ningún NPC figura como "Probado" en la
 [matriz](docs/npcs-matriz.md): hoy van 33 implementados sin verificar, 3 en desarrollo y 3 pendientes.
 
 Después del catálogo se sumaron los 39 NPC, la [bóveda global](docs/vault.md), el
 [personalizador 3D](docs/personalizador.md) con stencils y marcas, las [razas](docs/razas.md), las
-[parcelas](docs/parcelas.md), el NPC de [cosméticos](docs/cosmeticos.md) y las pujas en la Casa de Subastas.
+[parcelas](docs/parcelas.md) con sus remates, el NPC de [cosméticos](docs/cosmeticos.md) y las pujas en la Casa
+de Subastas.
 Falta armar los mapas reales, cargar los Ids de pases, productos y skins, subir el arte que todavía no existe
 (texturas de decals y marcas, modelos `.glb`) y probar todo en Studio: ver el final de
 [docs/roadmap.md](docs/roadmap.md).
@@ -91,7 +92,7 @@ flowchart LR
 - [Viajes y exploración](docs/exploracion.md): piedras de viaje rápido, puntos de interés y establo.
 - [Arenas clasificatorias](docs/arenas.md): 1v1, 2v2 y 3v3 con rating, del Reclutador de Arenas.
 - [Juegos del Crupier](docs/juegos.md): memoria de runas y pares, sin apuestas.
-- [Parcelas](docs/parcelas.md): terrenos con alquiler, permisos y fusión, del Arquitecto de Viviendas.
+- [Parcelas](docs/parcelas.md): terrenos que se ganan en remate, con alquiler, permisos y fusión, del Arquitecto de Viviendas.
 - [Razas](docs/razas.md): Humano y Artesano, con firma de autoría en lo que fabrica.
 - [Vendedor y personalizador 3D](docs/personalizador.md): probador sobre el avatar, material, color, decals y marcas por pieza.
 - [Forja](docs/forja.md): durabilidad, reparación (incluida la de campo), desencantar, reforjar y gemas.

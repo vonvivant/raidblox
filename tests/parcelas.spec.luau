@@ -161,3 +161,50 @@ prueba("parcelas: el Arquitecto abre el panel y no cobra por mirar", function()
 	-- El límite por jugador tiene que dejar fusionar al menos un par.
 	exigir(P.MaxPorJugador >= 2, "con una sola parcela la fusión no existiría")
 end)
+
+prueba("parcelas: el remate usa las mismas reglas que la Casa de Subastas", function()
+	local Subasta = cargar("ReplicatedStorage/Configs/SubastaConfig")
+	exigir(P.Remate.Horas > 0, "un remate tiene que durar algo")
+	exigir(P.Remate.MinutosEnStudio > 0, "en Studio también")
+	-- En Studio dura minutos para poder verlo cerrar; publicado, horas.
+	exigir(P.DuracionRemate(true) < P.DuracionRemate(false), "en Studio tiene que durar menos")
+	exigir(P.DuracionRemate(false) == P.Remate.Horas * 3600, "duración publicada")
+
+	-- El remate se mira con las funciones de SubastaConfig: la primera puja es
+	-- el precio del barrio y cada siguiente tiene que superar el paso mínimo.
+	local barrio = P.Barrios[1]
+	local abierto: any = {
+		Tipo = "Puja",
+		Precio = barrio.Precio,
+		Puja = barrio.Precio,
+		PujadorId = 7,
+		Pujas = 1,
+		Extensiones = 0,
+		Expira = os.time() + 3600,
+	}
+	local minima = Subasta.MinimaPuja(abierto)
+	exigir(minima > barrio.Precio, "la segunda puja supera a la primera")
+	exigir(not Subasta.MontoValido(abierto, barrio.Precio), "igualar la puja no alcanza")
+	exigir(Subasta.MontoValido(abierto, minima), "el mínimo sí")
+
+	-- Pujar sobre el final corre el cierre, igual que en las subastas.
+	local ahora = os.time()
+	local porCerrar: any = { Tipo = "Puja", Precio = barrio.Precio, Puja = barrio.Precio, Expira = ahora + 20 }
+	exigir(Subasta.SeExtiende(porCerrar, ahora), "una puja al final extiende el remate")
+
+	-- Una parcela cuesta mucho más que el paso mínimo de puja: si el paso fuera
+	-- más grande que el precio, la segunda puja sería un salto absurdo.
+	for _, b in P.Barrios do
+		local paso = Subasta.MinimaPuja({ Tipo = "Puja", Precio = b.Precio, Puja = b.Precio, Expira = 0 } :: any)
+			- b.Precio
+		exigir(paso < b.Precio, "el paso de puja de " .. b.Id .. " no puede superar el precio del barrio")
+	end
+end)
+
+prueba("parcelas: ganar un remate no puede saltear el cupo de parcelas", function()
+	-- El cupo es la regla que impide acaparar; el remate no lo cambia.
+	exigir(P.MaxPorJugador >= 1, "hay que poder tener al menos una")
+	exigir(P.MaxPorJugador <= 4, "con 30 parcelas en total, un cupo alto las acapara")
+	-- Y una parcela recién ganada viene paga, como la compra directa de antes.
+	exigir(P.DiasAlCompar >= 1, "la parcela ganada tiene que venir con días pagos")
+end)

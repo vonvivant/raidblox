@@ -206,6 +206,10 @@ muestra exactamente lo que el servidor va a validar.
 El depósito se cobra sobre el **precio inicial**, que es lo único que se conoce al publicar. El impuesto del 10%
 se calcula sobre la **puja ganadora**.
 
+Las mismas reglas las usan los **remates de parcelas** ([parcelas](parcelas.md)): `ParcelaManager` mira su remate
+a través de `SubastaConfig`, así que el paso mínimo, los montos válidos y la extensión del cierre existen una
+sola vez en el código.
+
 ### Estados de una publicación
 
 ```mermaid

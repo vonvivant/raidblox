@@ -1,9 +1,12 @@
 --!strict
--- Parcelas: terrenos que el jugador compra, alquila, comparte y fusiona.
+-- Parcelas: terrenos que el jugador gana en un remate, alquila, comparte y
+-- fusiona.
 -- Es el pedido de "parcelas" del usuario y el NPC-033 (Arquitecto de Viviendas).
 --
 -- Acá viven solo las reglas puras: dónde está cada parcela, cuánto cuesta, cómo
--- se cobra el alquiler, quién puede hacer qué y cuáles se pueden fusionar. El
+-- se cobra el alquiler, cuánto dura un remate, quién puede hacer qué y cuáles
+-- se pueden fusionar. Las reglas de puja no están acá: son las de
+-- `SubastaConfig`, las mismas que la Casa de Subastas. El
 -- dueño de verdad lo guarda `ParcelaManager` en un DataStore global, porque una
 -- parcela es de un jugador en todos los servidores a la vez.
 --
@@ -76,6 +79,25 @@ Config.MaxPorJugador = 2
 Config.MaxInvitados = 12
 Config.LargoNombre = 28
 Config.Distancia = 20 -- para hablar con el Arquitecto o usar el cofre
+
+-- Remate: una parcela libre no se compra, se remata. La primera puja (al
+-- precio del barrio) abre el remate; quien ofrezca más se la lleva al cerrar.
+-- Es a propósito que no haya compra directa: con 30 parcelas para todo el
+-- juego, la que dos jugadores quieren tiene que ir al que más la valora, no al
+-- que hizo clic primero. El precio del tiempo de espera es `Horas`: si en la
+-- práctica se siente lento, es la perilla que hay que bajar.
+Config.Remate = {
+	Horas = 6, -- lo que dura un remate en un servidor publicado
+	MinutosEnStudio = 10, -- en Studio, para poder verlo cerrar
+}
+
+-- Cuánto dura un remate que se abre ahora.
+function Config.DuracionRemate(enStudio: boolean): number
+	if enStudio then
+		return Config.Remate.MinutosEnStudio * 60
+	end
+	return Config.Remate.Horas * 3600
+end
 
 Config.Permisos = {
 	{ Id = "Visita", Nombre = "Visita", Descripcion = "Puede entrar y nada más." },
