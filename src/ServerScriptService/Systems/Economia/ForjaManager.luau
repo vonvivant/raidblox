@@ -10,8 +10,8 @@
 -- la mochila) y después cobra y aplica sin ceder el hilo, así que no se puede
 -- quedar a medias ni duplicar.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local ForjaConfig = require(ReplicatedStorage.Configs.ForjaConfig)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
@@ -207,14 +207,22 @@ end
 
 -- Cotización de la reparación de campo: cuánto sale, cuántas piezas entran y
 -- cuántos segundos faltan para poder usarla.
-local ultimaEmergencia: { [Player]: number } = {}
+--
+-- La espera vive en el perfil, no en memoria: antes se guardaba con `os.clock`
+-- por jugador y cambiar de servidor (o un reinicio) la reiniciaba, así que
+-- bastaba con saltar de servidor para repararse de nuevo. Se usa el mismo mapa
+-- de recargas largas que el combate (`CooldownsLargos`), que ya sobrevive a
+-- morir y a reconectar; la clave lleva prefijo para no pisar ninguna habilidad.
+local CLAVE_ESPERA = "forja:campo"
 
 local function esperaEmergencia(player: Player): number
-	local ultima = ultimaEmergencia[player]
-	if not ultima then
+	local datos = DataManager.GetData(player)
+	local mapa = datos and datos.CooldownsLargos
+	local hasta = mapa and mapa[CLAVE_ESPERA]
+	if typeof(hasta) ~= "number" then
 		return 0
 	end
-	return math.max(0, ForjaConfig.Emergencia.EsperaSegundos - (os.clock() - ultima))
+	return math.max(0, hasta - Workspace:GetServerTimeNow())
 end
 
 local function cotizarCampo(player: Player): (number, number, number)
@@ -255,7 +263,11 @@ local function repararCampo(player: Player): Types.Respuesta
 		return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
 	end
 	-- Recién acá se marca el uso: si no se pudo cobrar, no se gastó la espera.
-	ultimaEmergencia[player] = os.clock()
+	DataManager.SetCooldownLargo(
+		player,
+		CLAVE_ESPERA,
+		Workspace:GetServerTimeNow() + ForjaConfig.Emergencia.EsperaSegundos
+	)
 	DataManager.Mutar(player, "Equipamiento", function()
 		for _, item in piezas do
 			fijarDurabilidad(item, DUR.Maxima)
@@ -513,10 +525,6 @@ function ForjaManager.Init()
 	NpcManager.RegistrarAccionItem("Reforjar", reforjar)
 	NpcManager.RegistrarAccionItem("Engarzar", engarzar)
 	NpcManager.RegistrarAccionItem("Extraer", extraer)
-
-	Players.PlayerRemoving:Connect(function(player: Player)
-		ultimaEmergencia[player] = nil
-	end)
 
 	NetworkBridge.Server.OnInvoke("ForjaCampoCotizar", function(player: Player): Types.Respuesta
 		local costo, piezas, espera = cotizarCampo(player)

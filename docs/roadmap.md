@@ -118,7 +118,7 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
   (`python3 tests/run.py`, 145 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
 - Falta arte y faltan ids: texturas de decals, pares ColorMap+NormalMap de las marcas, accesorios de peinado del
   barbero, modelos `.glb` de armas y armaduras, y los Developer Products de las tres skins premium.
-- La reparación de campo y las pujas gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto
+- Las pujas y la reparación de campo gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto
   queda corto, lo primero a tocar son los enfriamientos por jugador de `AuctionManager.ESPERAS`.
 - La búsqueda de subastas lee las 200 publicaciones más baratas del índice; con mucho volumen conviene un índice por
   tipo de ítem.

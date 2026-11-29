@@ -55,9 +55,6 @@ lo otro: lo que ya existe y tiene filo.
   45 s que refresca los carteles del barrio. Quien no esté conectado no se entera. Mandarlo por buzón sería ruido en
   la bandeja para algo que es una cortesía, no un derecho; si alguna vez se quiere garantizado, el lugar es el buzón
   con un id fijo por umbral.
-- **El enfriamiento de la reparación de campo vive en memoria** (`os.clock` por jugador), así que cambiar de
-  servidor lo reinicia. Para que sea global habría que guardarlo en el perfil; se dejó así porque el costo (el
-  triple) ya es el freno real.
 - **`Meta.Pers` va por la versión 3** y las tres versiones se siguen leyendo. Cada campo nuevo suma una rama;
   cuando haya arte definitiva conviene una migración que reescriba todo a la última y borre las ramas viejas.
 - **Webhook de Discord**: necesita un proxy y la URL en `ConfigServidor.WebhookAdmin` (ver [interfaz](interfaz.md)).
@@ -65,6 +62,11 @@ lo otro: lo que ya existe y tiene filo.
 
 ## Resuelto el 29/11 (quedan anotadas por qué se decidieron así)
 
+- **La espera de la reparación de campo pasó al perfil.** Estaba en memoria con `os.clock`, así que cambiar de
+  servidor la reiniciaba y el recargo del triple era el único freno real. Ahora usa el mismo mapa de recargas largas
+  que el combate (`CooldownsLargos`, clave `forja:campo`), que ya sobrevive a morir y a reconectar.
+- **El alquiler entre jugadores avisa antes de caerse** (a un día, a una hora y al vencer). Lo que queda anotado
+  arriba es que el aviso solo llega a quien esté en ese servidor.
 - **Premio del asedio:** la hermandad que gana se queda con el **acceso exclusivo** al castillo hasta el próximo
   asedio, además de la renta. No se sumó honor ni botín: el exclusivo y la renta no tocan el combate, y eso es lo
   que hace que un castillo no sea una ventaja de poder.

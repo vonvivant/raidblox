@@ -119,7 +119,7 @@ perfil que pueden faltar en perfiles viejos, y el código los trata como vacíos
 | 3 | Profesiones y kit inicial |
 | 4 | Bando (`Faccion`) y `Ajustes` |
 | 5 | `Pendientes` (diario de subastas y compras), `MensajesSubasta`, `SecuenciaGuardado` |
-| — | Opcionales, sin subir la versión: banco de hermandad en el diario, voz y chat en ajustes, monetización (título, booster, fichas, pack), pase de batalla, mascotas, apariencias y transmog, códigos, ajustes de interfaz, barras y recargas largas del Chatarrero |
+| — | Opcionales, sin subir la versión: banco de hermandad en el diario, voz y chat en ajustes, monetización (título, booster, fichas, pack), pase de batalla, mascotas, apariencias y transmog, códigos, ajustes de interfaz, barras y recargas largas (habilidades del Chatarrero y la espera de la reparación de campo) |
 
 Notas de diseño:
 
@@ -243,7 +243,7 @@ sequenceDiagram
 | `RegistrarPendiente*`, `QuitarPendiente*`, `PendientesBanco` | — | Diarios de subasta y banco de hermandad |
 | `SetTituloPersonalizado`, `ExtenderBoosterXp`, `Fichas`, `AgregarFicha`, `UsarFicha`, `MarcarPackInicio` | — | Monetización |
 | `SetMetaRanura` | `boolean` | Cambia los metadatos de un ítem (re-roll) |
-| `Barras(datos)`, `SetCooldownLargo` | — | Chatarrero: barras equipadas y recargas largas |
+| `Barras(datos)`, `SetCooldownLargo` | — | Recargas largas que sobreviven a morir y a reconectar: habilidades del Chatarrero y la espera de la reparación de campo (`forja:campo`) |
 | `Mutar(player, seccion, fn)` | `boolean` | Cambio genérico sin pausas; avisa la sección al cliente |
 
 Señales: `PerfilCargado(player, datos)` y `DatosCambiados(player, seccion)`.

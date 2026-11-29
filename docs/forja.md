@@ -38,6 +38,11 @@ El descuento de la raza Artesano se aplica **antes** del recargo, así que tambi
 recién después de cobrar: si no alcanzaba el oro, no se gasta el uso. El botón muestra el precio calculado en el
 cliente, pero el servidor lo vuelve a calcular y es el que cobra.
 
+**La espera vive en el perfil**, en el mismo mapa de recargas largas que usa el combate (`CooldownsLargos`, con la
+clave `forja:campo`), así que sobrevive a morir, a reconectar y a cambiar de servidor. Antes estaba en memoria con
+`os.clock`: bastaba con saltar de servidor para repararse de nuevo, lo que hacía que el recargo del triple fuese el
+único freno real.
+
 ## NPC-011 Desencantador
 
 Destruye un equipo **Raro o mejor** de la mochila (lo equipado no se toca) por 25 de oro y devuelve esencias.
