@@ -197,8 +197,9 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
 python3 tests/run.py       # 146 pruebas de reglas puras, fuera de Roblox
+python3 tests/estaticas.py # reglas que no son de números: quién le avisa a quién
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 
-Las tres pasan limpias. Lo que **no** cubren: nada que necesite Roblox de verdad (DataStore, MemoryStore,
+Las cuatro pasan limpias. Lo que **no** cubren: nada que necesite Roblox de verdad (DataStore, MemoryStore,
 ProximityPrompt, render, física, replicación). Eso es exactamente la primera deuda de la tabla de arriba.
