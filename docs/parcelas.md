@@ -96,6 +96,10 @@ que se le paga al barrio: acá el oro va de un jugador a otro.
 - **Al dueño le llega el neto** en el momento si está conectado, y por el **buzón** si no, con un id fijo para
   que un reintento no pague dos veces.
 - El cartel de la parcela dice "SE ALQUILA" con el precio, o quién la está alquilando y cuántos días le quedan.
+- **Avisa antes de caerse.** Al inquilino le llega un aviso cuando le queda menos de **un día** y menos de **una
+  hora**, y al vencer se les avisa a los dos. Perder el acceso (y el cofre de bóveda, si era Socio) de un momento a
+  otro sin enterarse se sentía como un bug. Los avisos salen del mismo ciclo de 45 s que refresca los carteles del
+  barrio y llegan solo a quien esté en ese servidor: renovar el alquiler habilita los avisos otra vez.
 
 ## Permisos
 

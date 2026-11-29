@@ -1004,6 +1004,79 @@ local function textoCartel(id: string): string
 	return `{titulo}\n{nombre}\nde {registro.DuenoNombre}`
 end
 
+-- Un alquiler entre jugadores vencía sin aviso: el inquilino perdía el acceso
+-- (y el cofre de bóveda, si era Socio) de un momento a otro sin enterarse. Se
+-- avisa cuando queda un día y cuando queda una hora, y en el momento del
+-- vencimiento a los dos. Solo a quien esté en este servidor: el aviso es una
+-- cortesía, no un derecho, y mandarlo por buzón sería ruido en la bandeja.
+local AVISOS_ALQUILER = { 86400, 3600 }
+-- Qué avisos ya salieron, por alquiler concreto. La clave incluye `Hasta`, así
+-- que renovar el alquiler habilita los avisos de nuevo, y el ciclo de 45 s no
+-- repite el mismo tres veces.
+local avisadosAlquiler: { [string]: boolean } = {}
+
+local function jugadorPorId(userId: number): Player?
+	for _, player in Players:GetPlayers() do
+		if player.UserId == userId then
+			return player
+		end
+	end
+	return nil
+end
+
+local function avisarVencimientos()
+	local ahora = os.time()
+	local vistos: { [string]: boolean } = {}
+	for _, barrio in barriosDeEsteServidor() do
+		for numero = 1, CFG.CantidadDe(barrio) do
+			local id = CFG.Id(barrio.Id, numero)
+			local entrada = cache[id]
+			local registro = entrada and entrada.registro
+			local alquiler = registro and registro.Alquilado
+			if not registro or not alquiler then
+				continue
+			end
+			local restante = alquiler.Hasta - ahora
+			local inquilino = jugadorPorId(alquiler.Inquilino)
+			local dueno = jugadorPorId(registro.Dueno)
+			local nombre = registro.Nombre or id
+			if restante <= 0 then
+				local marca = `{id}:{alquiler.Hasta}:fin`
+				vistos[marca] = true
+				if not avisadosAlquiler[marca] then
+					avisadosAlquiler[marca] = true
+					if inquilino then
+						avisar(inquilino, `Se terminó tu alquiler de {nombre}.`, "Info")
+					end
+					if dueno then
+						avisar(dueno, `{nombre} quedó libre: se terminó el alquiler.`, "Info")
+					end
+				end
+				continue
+			end
+			for _, umbral in AVISOS_ALQUILER do
+				if restante > umbral then
+					continue
+				end
+				local marca = `{id}:{alquiler.Hasta}:{umbral}`
+				vistos[marca] = true
+				if not avisadosAlquiler[marca] and inquilino then
+					avisadosAlquiler[marca] = true
+					local cuanto = if umbral >= 86400 then "un día" else "una hora"
+					avisar(inquilino, `A tu alquiler de {nombre} le queda menos de {cuanto}.`, "Info")
+				end
+			end
+		end
+	end
+	-- Se olvidan las marcas de alquileres que ya no existen: si no, la tabla
+	-- crecería con cada alquiler que pasó por este servidor.
+	for marca in avisadosAlquiler do
+		if not vistos[marca] then
+			avisadosAlquiler[marca] = nil
+		end
+	end
+end
+
 function ParcelaManager.RefrescarCarteles()
 	for id, etiqueta in carteles do
 		if etiqueta.Parent then
@@ -1302,6 +1375,9 @@ function ParcelaManager.Init()
 				end
 			end)
 			pcall(ParcelaManager.RefrescarCarteles)
+			-- Después de refrescar: así los avisos leen la caché recién puesta
+			-- al día y no el estado de hace 45 segundos.
+			pcall(avisarVencimientos)
 		end
 	end)
 end

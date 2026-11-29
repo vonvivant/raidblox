@@ -50,8 +50,11 @@ lo otro: lo que ya existe y tiene filo.
   ver el combate andando, y como son datos del config, cambiarlos no toca código.
 - **El Chatarrero tiene talentos genéricos** (`Habilidad = "*"`) porque sus 30 habilidades no caben en un árbol
   de 9. Funciona, pero se siente menos específico que el de las otras clases; lo prolijo sería un árbol por barra.
-- **El alquiler entre jugadores se cae solo al vencer**, no hay aviso previo ni renovación automática: el
-  inquilino se entera cuando pierde el acceso. Un aviso un día antes sería mejor, y el lugar natural es el buzón.
+- **El alquiler entre jugadores no se renueva solo.** Ya avisa (a un día, a una hora y al vencer, al inquilino; al
+  vencer también al dueño), pero solo a quien esté **en este servidor** en ese momento: el aviso sale del ciclo de
+  45 s que refresca los carteles del barrio. Quien no esté conectado no se entera. Mandarlo por buzón sería ruido en
+  la bandeja para algo que es una cortesía, no un derecho; si alguna vez se quiere garantizado, el lugar es el buzón
+  con un id fijo por umbral.
 - **El enfriamiento de la reparación de campo vive en memoria** (`os.clock` por jugador), así que cambiar de
   servidor lo reinicia. Para que sea global habría que guardarlo en el perfil; se dejó así porque el costo (el
   triple) ya es el freno real.
