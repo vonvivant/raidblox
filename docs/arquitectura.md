@@ -106,7 +106,7 @@ src/
 │       │   ├── ArenaGuerra.luau          Mapa, planos holográficos y construcción
 │       │   ├── ArchitectWarManager.luau  Lógica de la partida
 │       │   ├── ArenaManager.luau          Arenas clasificatorias 1v1/2v2/3v3: cola, Elo y rondas
-│       │   └── AsedioManager.luau         Castillos de hermandad: propiedad, asedios agendados y renta
+│       │   └── AsedioManager.luau         Castillos: propiedad, asedios agendados, el núcleo y la renta
 │       ├── Combate/
 │       │   ├── Estadisticas.luau      Stats por clase, nivel y equipo
 │       │   ├── CombatManager.luau     Máquina de estados, habilidades, efectos, parry

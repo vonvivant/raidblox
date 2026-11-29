@@ -34,12 +34,17 @@ lo otro: lo que ya existe y tiene filo.
 - **Los remates de parcela se cierran cuando alguien los toca** (el panel, el refresco de carteles cada 45 s, u
   otra puja), igual que los vencimientos de subasta. Un remate puede quedar vencido y abierto en el DataStore un
   rato; nadie puede ganarlo en ese estado, porque la condición se revisa dentro del `UpdateAsync`.
-- **La pelea del asedio no está hecha**: hoy se puede declarar, se agenda, se anuncia y la ventana se cierra
-  sola, pero el castillo no cambia de dueño porque falta el núcleo con vida. `AsedioManager.AsedioEnCurso` y
-  `DuenoDe` están puestos justamente para que esa parte se enganche sin tocar lo demás.
-- **Los castillos no tienen nada construido en el mundo todavía**: las posiciones de `AsedioConfig` apuntan a
-  lugares de los mapas que no existen. Hasta que estén los mapas reales, el panel funciona pero no hay castillo
-  que mirar.
+- **Los castillos son un bloque sobre una base**: el núcleo funciona, pero no hay murallas, ni puertas, ni nada
+  que defender además del núcleo. Cuando existan los mapas reales se reemplaza el modelo; lo único que el código
+  necesita es que el núcleo conserve su tag y su atributo.
+- **Un asedio no tiene premio más allá del castillo**: no da honor, ni puntos de arena, ni botín. Sumarlo es
+  fácil (el gancho de la captura está en un solo lugar), pero conviene decidir primero cuánto, para no inflar la
+  economía.
+- **Las máquinas de asedio siguen siendo datos**: catapulta, ariete y barril figuran en los parámetros del NPC-039
+  pero no se construyen ni hacen nada. El asedio hoy se gana pegándole al núcleo.
+- **El `SoloLoAtaca` del núcleo se apoya en la hermandad del atacante en este servidor.** Si alguien se cambia de
+  hermandad en medio del asedio, deja de poder pegarle en el momento, que es lo correcto, pero no hay aviso: el
+  jugador solo ve que no puede seleccionar el núcleo.
 - **Los talentos no están balanceados contra nada**: los números por punto (−4% de recarga, +3% de potencia…)
   son razonables sobre el papel, pero nadie jugó 60 niveles con ellos. El primer ajuste de verdad va a salir de
   ver el combate andando, y como son datos del config, cambiarlos no toca código.
@@ -83,7 +88,7 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 129 pruebas de reglas puras, fuera de Roblox
+python3 tests/run.py       # 130 pruebas de reglas puras, fuera de Roblox
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 

@@ -1126,8 +1126,7 @@ local Arquetipos: { [string]: Arquetipo } = {
 		Descripcion = "Castillos de hermandad: quién tiene cada uno y cómo declararles asedio.",
 		Interfaces = { "IServiceProvider", "ICrafter" },
 		Facciones = BANDOS,
-		Estado = "Parcial",
-		Sistema = "AsedioManager: propiedad, declaración con horario y renta; falta la pelea del asedio",
+		Estado = "Listo",
 		Color = BORDO,
 		Estacion = "Yunque",
 		Servicios = {
@@ -1147,7 +1146,8 @@ local Arquetipos: { [string]: Arquetipo } = {
 				{ Nombre = "Ariete", Materiales = { Madera = 150, Hierro = 30 } },
 				{ Nombre = "Barril de pólvora", Materiales = { Madera = 20, NucleoObsidiana = 2 } },
 			} :: { any },
-			Falta = { "La pelea del asedio: el núcleo con vida y la captura" },
+			Nucleo = "en la ventana del asedio, solo la hermandad atacante puede golpearlo",
+			Futuro = { "Las máquinas de asedio como objetos que se construyen" },
 		},
 	},
 }

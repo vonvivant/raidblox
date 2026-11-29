@@ -4,8 +4,7 @@ Tres castillos en el mundo, cada uno de **una hermandad a la vez**. Los atiende 
 (NPC-039). Reglas puras en `Configs/AsedioConfig.luau`, servidor en `Systems/Guerra/AsedioManager.luau`, ventana
 en `AsediosUI`.
 
-Estado: **la propiedad, la declaración con horario y la renta están hechas; la pelea del asedio (el núcleo con
-vida y la captura) todavía no.** Por eso el NPC-039 figura como *Parcial* en la [matriz](npcs-matriz.md).
+Están la propiedad, la declaración con horario, el **núcleo** y la captura. Nada de esto se probó en Studio.
 
 ## Por qué un DataStore global
 
@@ -66,16 +65,38 @@ Las esperas que impiden que un castillo sea una puerta giratoria:
 le faltan miembros, o cuántas horas faltan, en lugar de un "no se puede" seco. La misma función se vuelve a
 llamar **dentro del `UpdateAsync`**, porque entre la lectura y la escritura otro servidor pudo declarar.
 
-## Cuando termina la ventana
+## La pelea: el núcleo
 
-Hoy, si la ventana pasa, el asedio se cierra y empieza a correr la espera de 24 h. El cierre lo dispara el
-primero que toca el castillo: alguien que abre el panel, o el repaso que corre cada 60 segundos en cada
-servidor. No hay un proceso global que recorra los castillos, igual que con los vencimientos de las
-[subastas](economia.md).
+Cada castillo tiene un **núcleo** en el mundo (hoy, un bloque de neón sobre una base; cuando existan los mapas
+reales se reemplaza por el modelo del castillo y lo único que importa es que el núcleo conserve su tag
+`NucleoCastillo` y su atributo `Castillo`).
 
-**Lo que falta** es el medio: el núcleo con vida, que solo los atacantes puedan romperlo durante la ventana, y
-que al caer cambie el dueño. `AsedioManager` ya expone `AsedioEnCurso(id)` y `DuenoDe(id)` justamente para que
-esa parte se enganche sin tocar nada de lo que ya está.
+- **Fuera de la ventana el núcleo no se puede tocar.** No es que resista: directamente no es un combatiente, así
+  que no se lo puede ni seleccionar.
+- **Al abrirse la ventana** se registra como combatiente con la vida del castillo y **solo la hermandad atacante
+  puede golpearlo**. Eso lo hace cumplir `CombatManager` con el campo `SoloLoAtaca` del combatiente: un objetivo
+  puede poner su propia condición, y las reglas de bando siguen valiendo para todo lo demás. Fue el único cambio
+  que hizo falta en el combate.
+- **El núcleo no se defiende**: no pega ni esquiva, solo aguanta. Es un objetivo, no un jefe.
+- **Si cae, el castillo cambia de dueño** en el momento, se anuncia a todo el servidor y empieza a correr la
+  espera de 48 h. La captura se vuelve a validar dentro del `UpdateAsync`: si el núcleo cayó un segundo después
+  de que cerró la ventana, no vale.
+- **Si la ventana termina con el núcleo en pie**, lo conserva quien lo tenía, el núcleo se cura y vuelve a ser
+  intocable. Empieza a correr la espera de 24 h.
+- La renta del día se **libera** al cambiar de dueño (`RentaDia = nil`): la cobra el dueño nuevo, no el que
+  acaba de perderlo.
+
+Dos pruebas cuidan que el núcleo tenga sentido: tiene que aguantar **al menos 100 golpes** del golpe base más
+fuerte del juego (si cayera en dos golpes, el aviso de 12 h y las esperas no servirían de nada), y tiene que
+poder caer dentro de la ventana con **diez atacantes** pegando una vez por segundo (si no, sería invulnerable en
+la práctica).
+
+## Quién abre y cierra las ventanas
+
+El repaso corre **cada 60 segundos en cada servidor**, y solo sobre los castillos de su zona (en pruebas, sobre
+todos). Abre la ventana a su hora, la cierra cuando pasa, paga la renta y refresca los carteles. No hay un
+proceso global que recorra los castillos, igual que con los vencimientos de las [subastas](economia.md): un
+castillo rinde y se asedia aunque nadie abra el panel.
 
 ## Seguridad
 
@@ -92,5 +113,5 @@ se repitan; que la renta de un día no pague el asedio; que el aviso exista y en
 (antes no, durante sí, después no); que declarar pida hermandad grande, oro y castillo libre; las dos esperas; y
 que el permiso con el que se declara sea uno de los permisos de hermandad de verdad.
 
-Lo que falta probar en Studio: el DataStore andando, la renta cayendo en el banco de la hermandad y el anuncio
-global.
+Lo que falta probar en Studio: el DataStore andando, la renta cayendo en el banco de la hermandad, el anuncio
+global, y que el núcleo solo acepte golpes de la hermandad atacante.

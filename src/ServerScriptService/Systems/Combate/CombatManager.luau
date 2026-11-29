@@ -70,6 +70,10 @@ export type Combatiente = {
 	Nivel: number,
 	Stats: Stats,
 	Mana: number,
+	-- Opcional: quién puede atacarlo. Lo usa el núcleo de un castillo, que solo
+	-- recibe golpes de la hermandad atacante mientras dura el asedio. Si no
+	-- está, valen las reglas normales de bando.
+	SoloLoAtaca: ((Combatiente) -> boolean)?,
 	Estado: Estado,
 	BloqueoHasta: number,
 	AturdidoHasta: number,
@@ -811,6 +815,11 @@ end
 -- Bandos de jugadores (Rojo/Azul/Violeta): un jugador puede ser enemigo de
 -- otro jugador solo con las reglas de PvP de BandoManager.
 local function puedeAtacar(c: Combatiente, o: Combatiente): boolean
+	-- Un objetivo puede poner su propia condición (el núcleo de un castillo).
+	local soloLoAtaca = o.SoloLoAtaca
+	if soloLoAtaca and not soloLoAtaca(c) then
+		return false
+	end
 	if c.Bando ~= o.Bando then
 		return true -- jugador contra NPC
 	end
@@ -1368,6 +1377,7 @@ local function nuevoCombatiente(
 		Nivel = nivel,
 		Stats = stats,
 		Mana = stats.ManaMax,
+		SoloLoAtaca = nil,
 		Estado = "Idle",
 		BloqueoHasta = 0,
 		AturdidoHasta = 0,

@@ -16,20 +16,30 @@
 -- defensores puedan juntarse. Un asedio sorpresa sería solo una forma de robar
 -- castillos de madrugada.
 --
--- Esta parte cubre la propiedad, la declaración, el horario y la renta. La pelea
--- del asedio (el núcleo con vida, la ventana de PvP y la captura) va aparte.
+-- En la ventana del asedio aparece el **núcleo** del castillo: un objetivo con
+-- mucha vida que **solo puede golpear la hermandad atacante** (CombatManager lo
+-- respeta con el campo `SoloLoAtaca` del combatiente). Si cae, el castillo
+-- cambia de dueño; si la ventana termina, lo conserva quien lo tenía. Fuera de
+-- la ventana el núcleo existe pero no se puede tocar.
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
+
 local CFG = require(ReplicatedStorage.Configs.AsedioConfig)
+local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Types = require(ReplicatedStorage.Shared.Types)
 local DataManager = require(script.Parent.Parent.DataManager)
 local NpcManager = require(script.Parent.Parent.NpcManager)
 local HermandadManager = require(script.Parent.Parent.HermandadManager)
+local CombatManager = require(script.Parent.Parent.Combate.CombatManager)
+local Estadisticas = require(script.Parent.Parent.Combate.Estadisticas)
+local ZoneManager = require(script.Parent.Parent.ZoneManager)
 
 type Castillo = CFG.Castillo
 
@@ -205,6 +215,215 @@ local function pagarRenta(castillo: Castillo, registro: Registro?)
 	end
 end
 
+------------------------------------------------------------------------
+-- El castillo en el mundo: el núcleo y su cartel
+------------------------------------------------------------------------
+
+local TAG_NUCLEO = "NucleoCastillo"
+
+type Vivo = {
+	Castillo: Castillo,
+	Modelo: Model,
+	Nucleo: BasePart,
+	Cartel: TextLabel,
+	Combatiente: CombatManager.Combatiente?,
+	Atacante: string?, -- hermandad que lo está asediando ahora
+}
+
+local vivos: { [string]: Vivo } = {}
+
+local function carpeta(): Folder
+	local existente = Workspace:FindFirstChild("Castillos")
+	if existente and existente:IsA("Folder") then
+		return existente
+	end
+	local nueva = Instance.new("Folder")
+	nueva.Name = "Castillos"
+	nueva.Parent = Workspace
+	return nueva
+end
+
+-- Dibuja el castillo: una base, el núcleo y un cartel. Es a propósito simple:
+-- cuando existan los mapas reales, esto se reemplaza por el modelo del castillo
+-- y lo único que importa es que el núcleo tenga el tag y el atributo.
+local function construir(castillo: Castillo)
+	if vivos[castillo.Id] then
+		return
+	end
+	local modelo = Instance.new("Model")
+	modelo.Name = `Castillo_{castillo.Id}`
+
+	local base = Instance.new("Part")
+	base.Name = "Base"
+	base.Size = Vector3.new(60, 2, 60)
+	base.Position = castillo.Centro
+	base.Anchored = true
+	base.Material = Enum.Material.Slate
+	base.Color = Color3.fromRGB(80, 80, 90)
+	base.Parent = modelo
+
+	-- El núcleo tiene un Humanoid porque así es un combatiente como cualquier
+	-- otro: el daño, los números flotantes y la muerte salen gratis.
+	local nucleoModelo = Instance.new("Model")
+	nucleoModelo.Name = `Nucleo_{castillo.Id}`
+	local nucleo = Instance.new("Part")
+	nucleo.Name = "HumanoidRootPart"
+	nucleo.Size = Vector3.new(8, 12, 8)
+	nucleo.Position = castillo.Centro + Vector3.new(0, 7, 0)
+	nucleo.Anchored = true
+	nucleo.Material = Enum.Material.Neon
+	nucleo.Color = Color3.fromRGB(120, 120, 140)
+	nucleo.Parent = nucleoModelo
+	local humanoid = Instance.new("Humanoid")
+	humanoid.MaxHealth = castillo.VidaNucleo
+	humanoid.Health = castillo.VidaNucleo
+	humanoid.DisplayName = `Núcleo de {castillo.Nombre}`
+	humanoid.BreakJointsOnDeath = false
+	humanoid.Parent = nucleoModelo
+	nucleoModelo.PrimaryPart = nucleo
+	nucleoModelo:SetAttribute("Castillo", castillo.Id)
+	CollectionService:AddTag(nucleoModelo, TAG_NUCLEO)
+	nucleoModelo.Parent = modelo
+
+	local letrero = Instance.new("BillboardGui")
+	letrero.Size = UDim2.fromScale(14, 3)
+	letrero.StudsOffsetWorldSpace = Vector3.new(0, 10, 0)
+	letrero.AlwaysOnTop = true
+	letrero.Parent = nucleo
+	local cartel = Instance.new("TextLabel")
+	cartel.Size = UDim2.fromScale(1, 1)
+	cartel.BackgroundTransparency = 1
+	cartel.Font = Enum.Font.GothamBold
+	cartel.TextScaled = true
+	cartel.TextColor3 = Color3.fromRGB(255, 240, 200)
+	cartel.TextStrokeTransparency = 0.4
+	cartel.Text = castillo.Nombre
+	cartel.Parent = letrero
+
+	modelo.Parent = carpeta()
+	vivos[castillo.Id] = { Castillo = castillo, Modelo = modelo, Nucleo = nucleo, Cartel = cartel }
+end
+
+local function refrescarCartel(castillo: Castillo, registro: Registro?)
+	local vivo = vivos[castillo.Id]
+	if not vivo then
+		return
+	end
+	local dueno = if registro then registro.DuenoNombre else nil
+	local estado = CFG.Texto(comoEstado(registro), dueno, os.time())
+	vivo.Cartel.Text = `{castillo.Nombre}\n{estado}`
+	local enAsedio = vivo.Combatiente ~= nil
+	vivo.Nucleo.Color = if enAsedio then Color3.fromRGB(230, 80, 60) else Color3.fromRGB(120, 120, 140)
+end
+
+-- El castillo cambia de dueño: lo tomó la hermandad que estaba asediando.
+local function capturar(castillo: Castillo, atacante: string)
+	local info = HermandadManager.InfoAsync(atacante)
+	local ahora = os.time()
+	local ok, escrito = escribir(castillo.Id, function(actual: Registro?): Registro?
+		local asedio = if actual then actual.Asedio else nil
+		-- Solo cuenta si el asedio sigue siendo de ese atacante y en su ventana:
+		-- si la ventana ya cerró, el núcleo cayó tarde y no vale.
+		if not actual or not asedio or asedio.Hermandad ~= atacante then
+			return nil
+		end
+		if not CFG.EnCurso(asedio.Empieza, asedio.Termina, os.time()) then
+			return nil
+		end
+		actual.Dueno = atacante
+		actual.DuenoNombre = if info then info.Nombre else atacante
+		actual.Desde = ahora
+		actual.UltimoAsedio = ahora
+		actual.Asedio = nil
+		-- La renta del día la cobra el dueño nuevo, no el que acaba de perderlo.
+		actual.RentaDia = nil
+		return actual
+	end)
+	if not ok then
+		return
+	end
+	local nombre = if info then info.Nombre else atacante
+	print(`[Asedios] {nombre} tomó {castillo.Nombre}`)
+	NetworkBridge.Server.FireAll("AnuncioGlobal", `¡{nombre} tomó {castillo.Nombre}!`, Color3.fromRGB(255, 200, 80))
+	refrescarCartel(castillo, escrito)
+end
+
+-- Abre la ventana: el núcleo pasa a ser un combatiente al que solo puede
+-- pegarle la hermandad atacante.
+local function abrirAsedio(castillo: Castillo, registro: Registro, atacante: string)
+	local vivo = vivos[castillo.Id]
+	if not vivo or vivo.Combatiente then
+		return
+	end
+	local nucleoModelo = vivo.Nucleo.Parent
+	if not nucleoModelo or not nucleoModelo:IsA("Model") then
+		return
+	end
+	local humanoid = nucleoModelo:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.MaxHealth = castillo.VidaNucleo
+		humanoid.Health = castillo.VidaNucleo
+	end
+	-- Un núcleo no se defiende: no pega ni esquiva, solo aguanta.
+	local stats = Estadisticas.DeEnemigo(castillo.VidaNucleo, 0, 0)
+	local c = CombatManager.RegistrarNpc(nucleoModelo, `Núcleo de {castillo.Nombre}`, 1, stats)
+	if not c then
+		return
+	end
+	c.SoloLoAtaca = function(otro: CombatManager.Combatiente): boolean
+		local player = otro.Player
+		return player ~= nil and HermandadManager.HermandadDe(player) == atacante
+	end
+	vivo.Combatiente = c
+	vivo.Atacante = atacante
+	refrescarCartel(castillo, registro)
+	NetworkBridge.Server.FireAll(
+		"AnuncioGlobal",
+		`¡Empezó el asedio a {castillo.Nombre}!`,
+		Color3.fromRGB(230, 80, 60)
+	)
+end
+
+-- Cierra la ventana: el núcleo vuelve a ser intocable y se cura.
+local function cerrarAsedio(castillo: Castillo, registro: Registro?)
+	local vivo = vivos[castillo.Id]
+	if not vivo or not vivo.Combatiente then
+		return
+	end
+	local nucleoModelo = vivo.Nucleo.Parent
+	if nucleoModelo and nucleoModelo:IsA("Model") then
+		CombatManager.Quitar(nucleoModelo)
+		local humanoid = nucleoModelo:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.Health = humanoid.MaxHealth
+		end
+	end
+	vivo.Combatiente = nil
+	vivo.Atacante = nil
+	refrescarCartel(castillo, registro)
+end
+
+-- Repasa un castillo: abre o cierra su ventana y refresca el cartel. Lo corre
+-- el bucle de este servidor, y solo para los castillos de su zona.
+local function repasar(castillo: Castillo)
+	local registro = cerrarVencido(castillo.Id, leer(castillo.Id, 0))
+	pagarRenta(castillo, registro)
+	local asedio = if registro then registro.Asedio else nil
+	local abierto = asedio ~= nil and CFG.EnCurso(asedio.Empieza, asedio.Termina, os.time())
+	local vivo = vivos[castillo.Id]
+	if not vivo then
+		refrescarCartel(castillo, registro)
+		return
+	end
+	if abierto and not vivo.Combatiente and registro and asedio then
+		abrirAsedio(castillo, registro, asedio.Hermandad)
+	elseif not abierto and vivo.Combatiente then
+		cerrarAsedio(castillo, registro)
+	else
+		refrescarCartel(castillo, registro)
+	end
+end
+
 -- Lo que la ventana necesita de cada castillo.
 local function resumen(castillo: Castillo, registro: Registro?, player: Player?): { [string]: any }
 	local ahora = os.time()
@@ -368,6 +587,36 @@ function AsedioManager.Init()
 	opciones.UseCache = false
 	sinCache = opciones
 
+	-- Este servidor solo construye los castillos de su zona (en pruebas, todos,
+	-- para poder verlos).
+	local zona = ZoneManager.ZonaActual()
+	local mios: { Castillo } = if Pruebas.Activas() or not zona then CFG.Castillos else CFG.DeEstaZona(zona)
+	for _, castillo in mios do
+		local ok2, err = pcall(construir :: any, castillo)
+		if not ok2 then
+			warn(`[Asedios] No se pudo construir {castillo.Id}: {err}`)
+		end
+	end
+
+	-- Si cae el núcleo, el castillo cambia de dueño. Se escucha una sola vez y
+	-- se filtra por tag: así no hace falta una conexión por castillo.
+	CombatManager.Murio:Connect(function(c: CombatManager.Combatiente)
+		local modelo = c.Modelo
+		if not modelo or not CollectionService:HasTag(modelo, TAG_NUCLEO) then
+			return
+		end
+		local id = modelo:GetAttribute("Castillo")
+		local vivo = if typeof(id) == "string" then vivos[id] else nil
+		local atacante = if vivo then vivo.Atacante else nil
+		if not vivo or not atacante then
+			return
+		end
+		task.spawn(function()
+			capturar(vivo.Castillo, atacante)
+			cerrarAsedio(vivo.Castillo, leer(vivo.Castillo.Id, 0))
+		end)
+	end)
+
 	-- NPC-039 Estratega de Asedio.
 	NpcManager.RegistrarAccion("AsedioAbrir", function(player: Player): boolean
 		NetworkBridge.Server.FireClient("AsedioPanel", player, true)
@@ -407,17 +656,15 @@ function AsedioManager.Init()
 		enCurso[player] = nil
 	end)
 
-	-- Los asedios vencidos se cierran y la renta se paga sin que nadie tenga
-	-- que abrir el panel: un castillo rinde aunque su hermandad no esté jugando.
+	-- El repaso abre y cierra las ventanas de asedio, paga la renta y refresca
+	-- los carteles, sin que nadie tenga que abrir el panel: un castillo rinde
+	-- aunque su hermandad no esté jugando, y un asedio empieza a su hora.
 	task.spawn(function()
 		while true do
-			task.wait(REFRESCO)
-			for _, castillo in CFG.Castillos do
-				pcall(function()
-					local registro = cerrarVencido(castillo.Id, leer(castillo.Id, 0))
-					pagarRenta(castillo, registro)
-				end)
+			for _, castillo in mios do
+				pcall(repasar, castillo)
 			end
+			task.wait(REFRESCO)
 		end
 	end)
 end

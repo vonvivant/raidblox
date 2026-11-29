@@ -97,6 +97,10 @@ talentos — `TalentoManager` le registra un gancho (`SetTalentos`) y el combate
 de los consumibles (`SetPrisa`). Los NPC no tienen talentos, así que el gancho solo se consulta cuando el
 combatiente es un jugador.
 
+Un combatiente puede además poner **su propia condición de quién lo puede atacar** (`SoloLoAtaca`). Hoy lo usa
+una sola cosa: el núcleo de un castillo, que durante un asedio solo acepta golpes de la hermandad atacante (ver
+[asedios](asedios.md)). Si no está, valen las reglas normales de bando.
+
 ## Fórmulas
 
 | Concepto | Fórmula |

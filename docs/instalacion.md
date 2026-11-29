@@ -233,7 +233,7 @@ Necesita el intérprete [`luau`](https://github.com/luau-lang/luau/releases) en 
 los NPC exista y no se pueda revender con ganancia, que las recetas usen ítems reales, que los consumibles tengan
 efecto, que haya 39 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `tests/*.spec.luau` cubren las reglas
 puras de cada sistema nuevo: arenas, pesca y cocina, minijuegos, parcelas, construcción, pergaminos, razas,
-stencils, cosméticos, subastas, talentos y asedios. **129 pruebas** en total.
+stencils, cosméticos, subastas, talentos y asedios. **130 pruebas** en total.
 
 No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz solo se pueden probar ahí.
 
@@ -279,7 +279,10 @@ No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz so
     `AsedioConfig.MiembrosMinimos`), hablale al Estratega y mirá los tres castillos. Declarale asedio a uno: te
     tiene que cobrar 25.000, anunciarlo a todo el servidor y agendarlo (3 min en Studio). Probá declarar otro:
     tiene que rechazarlo porque ya tenés uno. Con un castillo tomado a mano en el DataStore, la renta tiene que
-    caer en el banco de la hermandad una vez por día.
+    caer en el banco de la hermandad una vez por día. Esperá a que empiece la ventana (3 min en Studio): el
+    núcleo se tiene que poner rojo y solo lo tienen que poder golpear los de la hermandad atacante. Rompelo y el
+    castillo tiene que cambiar de dueño con anuncio global; dejalo en pie y, al cerrar la ventana, tiene que
+    curarse y volver a ser intocable.
 12. **NPC Cosméticos (#30):** con un arma equipada, entrá y mirá que la cámara enfoque al personaje. Cambiá un
    color y mirá la vista previa **antes** de aplicar; cerrá sin aplicar y tiene que volver a como estaba. Aplicá,
    deshacé una vez (gratis) y deshacé de nuevo: lo segundo tiene que cobrar oro.

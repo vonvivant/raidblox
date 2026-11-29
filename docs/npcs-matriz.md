@@ -21,14 +21,14 @@ Lo que comparten todos los NPC (ya implementado, sin verificar en Studio):
 | UI | Una sola ventana (`NpcUI`) que arma secciones según lo que ofrece el NPC; bóveda, crafteo y subastas abren sus propias ventanas |
 | Seguridad | Remotes con `Guard` y límite de frecuencia; precios, ofertas y destinos solo del servidor; operaciones de todo o nada |
 | Persistencia | Perfil del jugador con ProfileStore (sesión única, guardado periódico y al salir) |
-| Pruebas | `python3 tests/run.py`: coherencia de datos y reglas puras de la forja, el personalizador, la exploración, la progresión social, las arenas, la pesca y la cocina, los minijuegos, las parcelas, la construcción, los pergaminos, las razas, los stencils, los cosméticos y las subastas (129 pruebas, pasan). Pruebas en Studio: **pendientes** |
+| Pruebas | `python3 tests/run.py`: coherencia de datos y reglas puras de la forja, el personalizador, la exploración, la progresión social, las arenas, la pesca y la cocina, los minijuegos, las parcelas, la construcción, los pergaminos, las razas, los stencils, los cosméticos y las subastas (130 pruebas, pasan). Pruebas en Studio: **pendientes** |
 
 ## Por NPC
 
 Esta tabla se genera con `python3 tests/matriz.py` a partir de `NpcArquetiposConfig`.
 
 <!-- MATRIZ:INICIO -->
-Hoy: **37** implementados sin verificar, **1** en desarrollo y **1** pendientes (total 39).
+Hoy: **38** implementados sin verificar, **0** en desarrollo y **1** pendientes (total 39).
 
 ### Grupo A — Alquimia, magia y consumibles
 
@@ -107,7 +107,7 @@ Hoy: **37** implementados sin verificar, **1** en desarrollo y **1** pendientes 
 |---|---|---|---|---|---|
 | NPC-037 | Intendente de Guerra (`IntendenteGuerra`) | Rojo, Azul | vende 3 ítems | Set de armadura PvP por bando | Implementado sin verificar |
 | NPC-038 | Reclutador de Arenas (`ReclutadorArenas`) | Rojo, Azul, Neutral | Anotarme en 1v1, Anotarme en 2v2, Anotarme en 3v3, Sacarme de la cola | — | Implementado sin verificar |
-| NPC-039 | Estratega de Asedio (`EstrategaAsedio`) | Rojo, Azul | fabrica en Yunque, Ver los castillos; el sistema existe en: AsedioManager: propiedad, declaración con horario y renta; falta la pelea del asedio | — | En desarrollo |
+| NPC-039 | Estratega de Asedio (`EstrategaAsedio`) | Rojo, Azul | fabrica en Yunque, Ver los castillos | Las máquinas de asedio como objetos que se construyen | Implementado sin verificar |
 <!-- MATRIZ:FIN -->
 
 ## Pruebas del pedido (sección 13) y su estado

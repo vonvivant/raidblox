@@ -142,9 +142,7 @@ end)
 prueba("asedios: el NPC-039 atiende y el permiso que pide existe", function()
 	local estratega = NPC.Arquetipos.EstrategaAsedio
 	exigir(estratega.Numero == 39, "el Estratega de Asedio es el 039")
-	-- Sigue Parcial a propósito: la pelea del asedio todavía no está.
-	exigir(estratega.Estado == "Parcial", "si ya estuviera completo, habría que sacar el Falta")
-	exigir(estratega.Sistema ~= nil, "un arquetipo Parcial tiene que decir qué sistema lo atiende")
+	exigir(estratega.Estado == "Listo", "el Estratega ya tiene propiedad, asedio con horario, núcleo y renta")
 	local abre = false
 	for _, servicio in estratega.Servicios or {} do
 		abre = abre or servicio.Accion == "AsedioAbrir"
@@ -159,4 +157,35 @@ prueba("asedios: el NPC-039 atiende y el permiso que pide existe", function()
 	end
 	exigir(existe, "PermisoDeclarar no es un permiso de hermandad: " .. A.PermisoDeclarar)
 	exigir(A.MiembrosMinimos >= 2, "un asedio no lo puede declarar una hermandad de uno")
+end)
+
+prueba("asedios: el núcleo aguanta lo suficiente para que el asedio sea una pelea", function()
+	-- Si el núcleo cayera en dos golpes, el aviso de 12 h y las esperas no
+	-- servirían de nada: lo tomaría el primero que pase.
+	local Clases = cargar("ReplicatedStorage/Configs/ClassConfig")
+	local mayor = 0
+	for _, clase in Clases.Clases do
+		for _, hab in clase.Habilidades do
+			for _, efecto in hab.Efectos do
+				if efecto.Tipo == "Danio" then
+					mayor = math.max(mayor, efecto.Base)
+				end
+			end
+		end
+	end
+	exigir(mayor > 0, "no se encontró ninguna habilidad de daño")
+	for _, castillo in A.Castillos do
+		-- Al menos 100 golpes del golpe base más fuerte del juego.
+		exigir(
+			castillo.VidaNucleo >= mayor * 100,
+			castillo.Id .. ": el núcleo cae demasiado rápido (" .. castillo.VidaNucleo .. ")"
+		)
+		-- Y no tanto que no se pueda romper en la ventana: con 10 atacantes
+		-- pegando una vez por segundo, tiene que poder caer.
+		local porSegundo = mayor * 10
+		exigir(
+			castillo.VidaNucleo <= porSegundo * A.Duracion(false),
+			castillo.Id .. ": el núcleo no se puede romper en la ventana"
+		)
+	end
 end)
