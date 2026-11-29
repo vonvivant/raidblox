@@ -314,7 +314,19 @@ No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz so
    cuenta de nodos, estaciones, NPC, piedras y bóvedas, y la lista de sistemas que fallaron (idealmente vacía).
    Si algún sistema figura ahí, ese es el primer lugar a mirar: su error no frena a los demás, pero sus funciones
    no van a andar. El síntoma del lado del jugador es "apreté y no pasó nada" con un aviso rojo genérico, y en el
-   log aparece `[NetworkBridge] <remote> no contestó una Respuesta: ¿su sistema arrancó bien?`. Junto al resumen salen dos líneas que valen para cualquier reporte de "los nodos no dan nada":
+   log aparece `[NetworkBridge] <remote> no contestó una Respuesta: ¿su sistema arrancó bien?`.
+
+   Abajo del resumen sale el **autodiagnóstico**, que es la línea más importante del arranque:
+
+   ```
+   [Autodiagnostico] Todo enganchado: remotes, NPC y mundo.
+   ```
+
+   Que un `Init` no tire error no quiere decir que haya enganchado todo lo que tenía que enganchar. El
+   autodiagnóstico revisa lo que solo se puede ver con un servidor andando: que **cada remote que el cliente puede
+   disparar tenga quién lo atienda**, que cada servicio que promete un NPC tenga su acción registrada, que cada
+   nodo etiquetado tenga su cartel y un atributo válido, y que no haya una etiqueta esperada vacía. Si lista algo,
+   ese es el problema: no hace falta reproducir nada. Junto al resumen salen dos líneas que valen para cualquier reporte de "los nodos no dan nada":
    `[Recoleccion] N de M nodos listos para recolectar` (si N < M, los nodos de la diferencia tienen la etiqueta
    pero su atributo `Nodo` no está en `ProfesionesConfig.Nodos`, y cada uno sale con su propio warn) y
    `[Guerra] arena lista: N nodos de recursos`.

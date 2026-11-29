@@ -391,6 +391,12 @@ local baldes: { [Player]: { [string]: Balde } } = {}
 -- hilo y dos pedidos del mismo jugador pueden solaparse.
 local avisosEnviados: { [Player]: number } = {}
 
+-- Qué remotes tienen handler. Un remote que el cliente puede disparar y que
+-- nadie atiende es un sistema que no arrancó: el jugador aprieta y no pasa
+-- nada, que es el síntoma que ya nos rompió dos veces. `Server.SinAtender()` lo
+-- convierte en una lista para el autodiagnóstico del arranque.
+local atendidos: { [string]: boolean } = {}
+
 -- Último aviso automático por jugador. Un cliente que martilla un remote
 -- recibiría un aviso por rechazo, o sea el doble de tráfico del que provocó:
 -- con el freno, el aviso se ve pero no se multiplica.
@@ -494,6 +500,7 @@ end
 function Server.OnEvent(nombre: string, handler: (Player, ...unknown) -> ())
 	local def = definicionDe(nombre)
 	local remote = remoteEventServidor(nombre)
+	atendidos[nombre] = true
 	remote.OnServerEvent:Connect(function(player: Player, ...: unknown)
 		if not permitir(player, nombre, def.Critico) then
 			return
@@ -566,6 +573,7 @@ function Server.OnInvoke(nombre: string, handler: (Player, ...unknown) -> Respue
 	local remote = remotesServidor[nombre]
 	assert(remote and remote:IsA("RemoteFunction"), "NetworkBridge.Server.Init() no se llamó")
 
+	atendidos[nombre] = true
 	remote.OnServerInvoke = function(player: Player, ...: unknown): Respuesta
 		if not permitir(player, nombre, def.Critico) then
 			return NetworkBridge.Fail("RATE_LIMITED")
@@ -582,6 +590,22 @@ function Server.OnInvoke(nombre: string, handler: (Player, ...unknown) -> Respue
 		end
 		return respuesta
 	end
+end
+
+-- Remotes que el cliente puede disparar y que nadie atiende. Se llama al final
+-- del arranque: si devuelve algo, hay un sistema que no llegó a registrar sus
+-- handlers (casi siempre porque su `Init` tiró error y el `pcall` de
+-- `Main.server` lo contuvo). Del lado del jugador eso se ve como "apreté y no
+-- pasó nada", así que conviene enterarse por el log y no por un reporte.
+function Server.SinAtender(): { string }
+	local faltan: { string } = {}
+	for nombre, def in DEFINICIONES do
+		if not def.SoloServidorACliente and not atendidos[nombre] then
+			table.insert(faltan, nombre)
+		end
+	end
+	table.sort(faltan)
+	return faltan
 end
 
 function Server.FireClient(nombre: string, player: Player, ...: any)

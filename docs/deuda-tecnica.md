@@ -201,5 +201,10 @@ python3 tests/estaticas.py # reglas que no son de números: quién le avisa a qu
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 
-Las cuatro pasan limpias. Lo que **no** cubren: nada que necesite Roblox de verdad (DataStore, MemoryStore,
+Las cuatro pasan limpias. Y hay una quinta verificación que corre **dentro del juego**, al final del arranque: el
+**autodiagnóstico** (`Systems/Autodiagnostico.luau`), que revisa lo que ninguna de las cuatro puede ver — si cada
+sistema llegó a engancharse. Remotes sin handler, servicios de NPC sin acción registrada, nodos sin cartel,
+etiquetas esperadas vacías. Es la red contra la falla que ya rompió el juego dos veces: un `Init` que tira error, el
+`pcall` de `Main.server` que lo contiene para que no se lleve a los demás, y nada que lo diga salvo el jugador
+apretando un botón que no responde. Lo que **no** cubren: nada que necesite Roblox de verdad (DataStore, MemoryStore,
 ProximityPrompt, render, física, replicación). Eso es exactamente la primera deuda de la tabla de arriba.

@@ -80,6 +80,7 @@ src/
 │   ├── Main.server.luau              Arranque del servidor
 │   ├── Packages/ProfileStore.luau    Librería de persistencia (Apache 2.0)
 │   └── Systems/
+│       ├── Autodiagnostico.luau     Al final del arranque: ¿quedó algo sin enganchar?
 │       ├── DataManager.luau          Perfiles: oro, ítems, XP, ajustes, diarios, buzón
 │       ├── Buzon.luau                Envíos durables al buzón (ids fijos, reintentos) y `DarOro`/`DarItem`,
 │       │                              que intentan entregar en mano y caen al buzón si no entra

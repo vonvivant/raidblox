@@ -407,6 +407,37 @@ function NpcManager.RegistrarCotizacion(nombre: string, cotizar: (Player) -> num
 	cotizaciones[nombre] = cotizar
 end
 
+-- Lo que los arquetipos prometen y nadie registró. Un servicio sin su acción es
+-- un NPC que te dice que no puede hacer su propio oficio, y la causa casi
+-- siempre es un sistema cuyo `Init` falló: el `pcall` de `Main.server` lo
+-- contiene para que no se lleve puestos a los demás, así que el único síntoma
+-- queda del lado del jugador. Lo usa el autodiagnóstico del arranque.
+function NpcManager.SinRegistrar(): { string }
+	local faltan: { string } = {}
+	for id, arquetipo in NpcArquetiposConfig.Arquetipos do
+		if arquetipo.Absorbido then
+			continue -- su oficio se atiende en otro lado
+		end
+		local servicios: { NpcArquetiposConfig.Servicio } = arquetipo.Servicios or {}
+		for _, servicio in servicios do
+			local accion = servicio.Accion
+			if accion and not acciones[accion] then
+				table.insert(faltan, `{id}: el servicio "{servicio.Nombre}" necesita la acción {accion}`)
+			elseif accion and servicio.Cotiza and not cotizaciones[accion] then
+				table.insert(faltan, `{id}: el servicio "{servicio.Nombre}" cotiza y no registró su cotización`)
+			end
+		end
+		local operaciones: { NpcArquetiposConfig.OperacionItem } = arquetipo.SobreItem or {}
+		for _, operacion in operaciones do
+			if not accionesItem[operacion.Id] then
+				table.insert(faltan, `{id}: la operación sobre ítem {operacion.Id} no está registrada`)
+			end
+		end
+	end
+	table.sort(faltan)
+	return faltan
+end
+
 local function sobreItem(player: Player, npc: Npc, operacionId: string, ranura: string, extra: string?): Types.Respuesta
 	local declarada = false
 	local operaciones: { NpcArquetiposConfig.OperacionItem } = npc.Arquetipo.SobreItem or {}

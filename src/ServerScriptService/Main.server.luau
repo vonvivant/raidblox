@@ -190,3 +190,16 @@ if #fallados > 0 then
 else
 	print("[RaidBlox] Todos los sistemas arrancaron sin errores.")
 end
+
+-- Que un `Init` no tire error no quiere decir que haya enganchado todo lo que
+-- tenía que enganchar. El autodiagnóstico revisa justamente eso: remotes sin
+-- handler, servicios de NPC sin acción registrada y nodos sin cartel. Es lo
+-- último del arranque, y va en su propio `pcall` porque un diagnóstico que se
+-- cae es peor que ninguno.
+local Autodiagnostico = require(script.Parent.Systems.Autodiagnostico)
+-- `:: any` por lo mismo que arriba: `Correr` no declara retorno y el checker
+-- no deja leer el segundo valor de pcall.
+local okDiag, errDiag = pcall(Autodiagnostico.Correr :: any, Pruebas.Activas())
+if not okDiag then
+	warn(`[RaidBlox] el autodiagnóstico falló: {errDiag}`)
+end
