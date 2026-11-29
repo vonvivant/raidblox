@@ -65,6 +65,37 @@ local nodosAgotados: { [BasePart]: boolean } = {}
 local inicioPresion: { [Player]: { [ProximityPrompt]: number } } = {}
 local ultimaRecoleccion: { [Player]: number } = {}
 local iniciado = false
+local arena: ArenaGuerra.Mapa? = nil
+
+-- Un ProximityPrompt encendido es una promesa: si aparece la E, apretarla tiene
+-- que hacer algo. Los nodos de la arena solo sirven con la partida en curso, así
+-- que fuera de ella se apagan. Antes quedaban prendidos siempre y recolectar un
+-- árbol, una piedra o una veta no daba nada ni decía por qué.
+local function actualizarPrompts()
+	local m = arena
+	if not m then
+		return
+	end
+	local jugable = fase == "EnCurso"
+	for _, nodo in m.Nodos do
+		local pp = nodo:FindFirstChildOfClass("ProximityPrompt")
+		if pp then
+			pp.Enabled = jugable and not nodosAgotados[nodo]
+		end
+	end
+	for _, estado in equipos do
+		local pp = estado.Base.Deposito:FindFirstChildOfClass("ProximityPrompt")
+		if pp then
+			pp.Enabled = jugable
+		end
+	end
+end
+
+-- Toda la fase pasa por acá: así los carteles nunca quedan desfasados.
+local function setFase(nueva: Fase)
+	fase = nueva
+	actualizarPrompts()
+end
 
 local TOTAL_ETAPAS = #GuerraConfig.Etapas
 
@@ -290,7 +321,8 @@ local function restaurarNodo(nodo: BasePart)
 	nodo.Transparency = 0
 	local pp = nodo:FindFirstChildOfClass("ProximityPrompt")
 	if pp then
-		pp.Enabled = true
+		-- Solo vuelve a ofrecerse si la partida sigue en curso.
+		pp.Enabled = fase == "EnCurso"
 	end
 end
 
@@ -318,15 +350,25 @@ local function alRecolectar(player: Player, nodo: BasePart, pp: ProximityPrompt)
 	if presiones then
 		presiones[pp] = nil
 	end
+	-- Cada rechazo dice su motivo. Un golpe que no paga y no explica nada se lee
+	-- como un nodo roto, y así se reportó este sistema la primera vez.
 	if not puedeInteractuar(player, nodo) then
 		if fase ~= "EnCurso" then
 			avisar(player, "La partida todavía no empezó: esperá la cuenta regresiva.")
+		elseif equipoDe(player) == nil then
+			avisar(player, "Estás mirando la partida: vas a entrar a un equipo en la próxima.")
+		elseif nodosAgotados[nodo] then
+			avisar(player, "Ese nodo está agotado: esperá a que se recupere.")
+		else
+			avisar(player, "Estás demasiado lejos del nodo.")
 		end
 		return
 	end
 	local recurso = nodo:GetAttribute("Recurso")
 	local def = if typeof(recurso) == "string" then GuerraConfig.Recursos[recurso :: any] else nil
 	if not def or typeof(recurso) ~= "string" then
+		warn(`[Guerra] el nodo {nodo:GetFullName()} tiene Recurso = {tostring(recurso)}, que no está en GuerraConfig`)
+		avisar(player, "Ese nodo está mal configurado: avisale a un administrador.")
 		return
 	end
 
@@ -414,7 +456,7 @@ local function terminarPartida(idGanador: string?, cancelada: boolean)
 	if fase == "Terminada" then
 		return
 	end
-	fase = "Terminada"
+	setFase("Terminada")
 	if cancelada then
 		ganador = "Cancelada"
 		avisarTodos("Partida cancelada: un equipo se quedó sin jugadores. No hay recompensas.")
@@ -569,7 +611,7 @@ end
 local function iniciarPartida()
 	reiniciar()
 	rebalancear()
-	fase = "EnCurso"
+	setFase("EnCurso")
 	finPartida = os.clock() + GuerraConfig.DuracionMaxima
 	for _, player in Players:GetPlayers() do
 		task.spawn(player.LoadCharacterAsync, player) -- aparecen en la base de su equipo
@@ -610,19 +652,19 @@ local function tick(): nil
 	local cantidad = #Players:GetPlayers()
 	if fase == "Esperando" then
 		if cantidad >= minimoJugadores() then
-			fase = "Cuenta"
+			setFase("Cuenta")
 			finCuenta = ahora + GuerraConfig.CuentaRegresiva
 		end
 	elseif fase == "Cuenta" then
 		if cantidad < minimoJugadores() then
-			fase = "Esperando"
+			setFase("Esperando")
 		elseif ahora >= finCuenta then
 			iniciarPartida()
 		end
 	elseif fase == "EnCurso" then
 		if cantidad == 0 then
 			reiniciar()
-			fase = "Esperando"
+			setFase("Esperando")
 		elseif not modoPrueba() and algunEquipoVacio() then
 			-- Evita ganar solo (por ejemplo, con una cuenta alternativa que se va).
 			terminarPartida(nil, true)
@@ -712,6 +754,7 @@ function ArchitectWarManager.Init()
 		warn("[Guerra] No se encontró un mapa válido; la Guerra de Arquitectos queda desactivada.")
 		return
 	end
+	arena = m
 
 	for _, def in GuerraConfig.Equipos do
 		local team = Instance.new("Team")
@@ -734,6 +777,9 @@ function ArchitectWarManager.Init()
 
 	conectarPrompts(m)
 	reiniciar()
+	-- Arranca en "Esperando": los nodos nacen apagados hasta que haya partida.
+	actualizarPrompts()
+	print(`[Guerra] arena lista: {#m.Nodos} nodos de recursos (se encienden al empezar la partida)`)
 
 	local function alEntrar(player: Player)
 		asignarEquipo(player)
@@ -796,7 +842,7 @@ function ArchitectWarManager.Init()
 				task.wait(GuerraConfig.PausaEntrePartidas)
 				reiniciar()
 				table.clear(equipoPorUsuario)
-				fase = "Esperando"
+				setFase("Esperando")
 			else
 				task.wait(1)
 			end

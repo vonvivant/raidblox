@@ -52,6 +52,8 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | Vencimientos procesados al entrar el vendedor | No hace falta un proceso global que recorra todas las publicaciones |
 | Comercio sin custodia intermedia | Los ítems no salen del inventario hasta el intercambio síncrono final: nada queda "en el aire" |
 | Herramientas en un slot de equipo propio | "Requiere herramienta equipada" sin afectar las stats de combate |
+| El servidor equipa sola la herramienta del nodo | Un slot y tres profesiones: cambiar de pico a hoz a mano en cada nodo se leía como un bug |
+| Un prompt encendido solo cuando el sistema puede atender | Si aparece la E, apretarla tiene que hacer algo o decir por qué no |
 | `EstadoCliente` como único receptor de datos | Ninguna interfaz pierde el snapshot inicial por cargar tarde |
 | Diario en el perfil para lo que cruza DataStores | Un corte a mitad de una subasta o del banco de hermandad no duplica ni pierde nada |
 | Campos nuevos del perfil como opcionales | No hace falta subir la versión ni republicar para sumar un sistema |
@@ -110,8 +112,10 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.md). Lo principal:
 
 - El buzón de ítems reintenta recién al volver a entrar si el inventario estaba lleno.
+- Vender una herramienta del kit y volver a entrar regala otra: las piezas que faltan se reponen a propósito, para
+  que nadie quede sin poder recolectar. Son 8 de oro contra un callejón sin salida.
 - **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`) y las reglas puras
-  (`python3 tests/run.py`, 139 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+  (`python3 tests/run.py`, 145 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
 - Falta arte y faltan ids: texturas de decals, pares ColorMap+NormalMap de las marcas, accesorios de peinado del
   barbero, modelos `.glb` de armas y armaduras, y los Developer Products de las tres skins premium.
 - La reparación de campo y las pujas gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto

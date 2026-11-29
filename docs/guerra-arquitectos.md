@@ -46,7 +46,7 @@ Cada jugador lleva hasta **30 unidades** en total.
 flowchart TD
     subgraph Recoleccion[Recolección en un nodo]
         H[PromptButtonHoldBegan] --> HV{¿partida en curso, nodo disponible<br/>y jugador cerca?}
-        HV -- no --> HX[ignorar]
+        HV -- no --> HX[avisar el motivo]
         HV -- sí --> HT[guardar hora de inicio]
         HT --> TR[Triggered]
         TR --> TV{¿pasó entre 80% de la duración<br/>y duración + 1.5 s?}
@@ -119,6 +119,22 @@ Workspace.GuerraArquitectos
 
 Si una base no trae `Plano`, el castillo se genera en código. A los prompts de los nodos siempre se les fija la
 duración y la distancia que valida el servidor, aunque se hayan puesto a mano.
+
+### Los carteles siguen la fase
+
+Un ProximityPrompt encendido es una promesa: si aparece la E, apretarla tiene que hacer algo. Los nodos de la arena y
+los depósitos **solo sirven con la partida en curso**, así que fuera de ella se apagan. Toda la fase pasa por
+`setFase()`, que vuelve a calcular los carteles; así no pueden quedar desfasados al agregar una transición nueva. Un
+nodo que se agota se reenciende únicamente si la partida sigue.
+
+Antes quedaban prendidos siempre, y como la arena de prueba se genera al lado de la plaza, cualquiera se cruzaba un
+árbol, una roca o una veta con su E, la mantenía presionada y no recibía nada ni un motivo. Era el síntoma que se
+reportó como "los árboles tienen la E, los recolectás y no te dan el reward; lo mismo con las piedras y el hierro".
+Hoy cada rechazo dice su causa: partida no empezada, estás de espectador, nodo agotado o estás lejos. El arranque
+imprime `[Guerra] arena lista: N nodos de recursos (se encienden al empezar la partida)`.
+
+Ojo al probar en Studio: con un jugador alcanza para que arranque (`JugadoresMinimosEnStudio = 1`), pero recién
+después de la cuenta regresiva los nodos se encienden. En el servidor publicado hacen falta dos.
 
 ## Dónde corre el modo
 

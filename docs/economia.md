@@ -53,8 +53,9 @@ combate).
 | Sastrería | Producción | Telar | Tela de lino, túnica, capa de seda |
 | Cocina | Producción | Fogón | Comidas con mejoras de 20 minutos |
 
-Niveles 1–50, XP para subir `50 × nivel^1.4`. Cada jugador nuevo recibe un pico y una hoz (kit inicial, una sola
-vez); la caña la vende el Maestro de Pesca por 30 de oro.
+Niveles 1–50, XP para subir `50 × nivel^1.4`. Cada jugador nuevo recibe pico, hoz y caña (kit inicial); al apretar la
+E en un nodo el servidor equipa sola la que haga falta. El Maestro de Pesca igual vende cañas por 30 de oro, para
+reemplazar la que se pierda o romperse.
 
 Las hierbas de cocina y la flor lunar también se pueden plantar en la [huerta de tu parcela](parcelas.md).
 
@@ -126,7 +127,8 @@ sequenceDiagram
     participant S as RecoleccionManager
 
     J->>S: activa el nodo
-    S->>S: ¿cerca? ¿no agotado? ¿herramienta correcta equipada? ¿nivel?
+    S->>S: ¿cerca? ¿no agotado? ¿nivel?
+    S->>S: si la herramienta correcta está en la mochila, la equipa sola
     S->>S: sortea la zona verde con su reloj
     S-->>C: MinijuegoRecoleccion(token, inicio, zona, fin)
     Note over C: la barra se llena (2.2 s)
@@ -141,6 +143,24 @@ sequenceDiagram
         S-->>C: aviso, el nodo sigue disponible
     end
 ```
+
+**Un solo slot de herramienta, tres profesiones.** Pedirle al jugador que entre al inventario a cambiar de pico a hoz
+en cada nodo era fricción pura y, peor, se leía como un bug: apretabas la E y no pasaba nada entendible. Ahora el
+servidor **equipa sola** la herramienta que el nodo pide, si está en la mochila, y avisa cuál equipó. Si no la tiene,
+el aviso dice qué le falta y dónde consiguirla. De eso se desprenden dos reglas que las pruebas vigilan:
+
+- El **kit inicial** (`ProfesionesConfig.KitInicial`: pico, hoz y caña) trae una herramienta de cada tipo que pida
+  algún nodo de nivel 1, y solo una de cada tipo.
+- Las piezas del kit que falten **se reponen al entrar** aunque el kit ya se haya entregado. Así, si el kit crece (le
+  faltaba la caña y las orillas quedaban inrecolectables para todo jugador nuevo) o el jugador vendió su pico, nadie
+  queda sin forma de recolectar. Reponer una herramienta de 8 de oro vale menos que ese callejón sin salida.
+
+**Ningún rechazo es mudo.** Cada motivo por el que un golpe acertado puede no pagar (el nodo se agotó mientras corría
+la barra, el jugador se alejó, se quedó sin herramienta) manda su propio aviso. Un golpe que no paga y no explica nada
+se lee como un juego roto, y así se reportó este sistema. Además, un intento vencido no bloquea los siguientes: si uno
+quedaba colgado, el jugador no podía recolectar nunca más en esa sesión y el cartel seguía ofreciendo la E. El golpe
+que llega antes de que la barra arranque (la misma apretada de E que abrió el cartel, o tecleo nervioso) no gasta el
+intento. El arranque del servidor imprime `[Recoleccion] N de M nodos listos para recolectar`.
 
 ## Casa de Subastas
 
@@ -334,8 +354,9 @@ Al darle Play se crean, cerca del spawn:
 
 Pasos:
 
-1. Abrí la mochila (I). Tenés un pico y una hoz: equipá el pico (arrastralo al slot Herramienta).
-2. Andá a las vetas y recolectá: golpeá en la zona verde. Cambiá a la hoz para hierbas y lino.
+1. Abrí la mochila (I): tenés pico, hoz y caña. No hace falta equipar nada a mano.
+2. Andá a las vetas y recolectá: golpeá en la zona verde. Pasá a las hierbas y a la orilla sin tocar el inventario; el
+   aviso "Equipaste …" confirma el cambio de herramienta.
 3. En el Yunque fundí lingotes y fabricá; en la Mesa de Alquimia, pociones. Usá una poción desde la mochila.
 4. Publicá algo en la Casa de Subastas y cancelalo desde "Mis publicaciones": vuelve por el buzón.
 5. Con 2 jugadores (*Test > Clients and Servers*), comerciá: ofrecé, bloqueá, esperá 3 s y confirmá. Alejate durante

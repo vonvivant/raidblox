@@ -226,6 +226,12 @@ local function golpear()
 	if not mj then
 		return
 	end
+	-- La barra todavía no arrancó: esta es la misma apretada de E que abrió el
+	-- prompt. Si se mandara, el servidor contaría un fallo instantáneo y el
+	-- jugador vería la ventana aparecer y desaparecer sin recolectar nada.
+	if ahora() < mj.Inicio then
+		return
+	end
 	actual = nil
 	NetworkBridge.Client.Fire("RecoleccionGolpe", mj.Token, Workspace:GetServerTimeNow())
 	task.delay(0.3, function()
@@ -267,6 +273,14 @@ NetworkBridge.Client.OnEvent("MinijuegoRecoleccion", function(datos: any)
 		end
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.E, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonA)
+	-- Red de seguridad: si algo corta el bucle de abajo, los ProximityPrompt no
+	-- pueden quedarse apagados para siempre (sin ellos no hay más recolección,
+	-- ni NPCs, ni cofres, ni nada que se active con E).
+	task.delay(datos.Fin - ahora() + 3, function()
+		if not actual then
+			ProximityPromptService.Enabled = true
+		end
+	end)
 end)
 
 RunService.RenderStepped:Connect(function()

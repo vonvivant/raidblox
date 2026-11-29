@@ -108,16 +108,59 @@ local function usar(player: Player, clave: string)
 	proximaPocion[player] = t + GameConfig.Consumibles.CooldownPociones
 end
 
-local function entregarKit(player: Player)
-	if not DataManager.MarcarKitInicial(player) then
-		return
+-- Qué tipos de herramienta ya tiene el jugador, en la mochila o puestos.
+local function tiposQueTiene(player: Player): { [string]: boolean }
+	local tipos: { [string]: boolean } = {}
+	local datos = DataManager.GetData(player)
+	if not datos then
+		return tipos
 	end
-	for _, itemId in ProfesionesConfig.KitInicial do
-		if not DataManager.AddItem(player, itemId, 1, "Comun", nil) then
-			warn(`[Inventario] No entró el kit inicial ({itemId}) para {player.UserId}`)
+	local equipada = datos.Equipamiento.Herramienta
+	local defEquipada = equipada and ItemCatalog[equipada.ItemId]
+	if defEquipada and defEquipada.Herramienta then
+		tipos[defEquipada.Herramienta] = true
+	end
+	local inv = datos.Inventario
+	for i = 1, inv.MaxSlots do
+		local item = inv.Slots[tostring(i)]
+		local def = item and ItemCatalog[item.ItemId]
+		if def and def.Herramienta then
+			tipos[def.Herramienta] = true
 		end
 	end
-	avisar(player, "Recibiste un pico y una hoz: equipalos para recolectar.", "Oro")
+	return tipos
+end
+
+-- El kit se entrega una sola vez, pero las piezas que falten se reponen en cada
+-- sesión: si el kit crece (pasó con la caña de pescar) o el jugador vendió su
+-- pico, quedaría sin forma de recolectar y los nodos se leerían como rotos.
+-- Reponer una herramienta de 8 de oro vale menos que ese dead-end.
+local function entregarKit(player: Player)
+	local primeraVez = DataManager.MarcarKitInicial(player)
+	local tipos = tiposQueTiene(player)
+	local entregados = 0
+	for _, itemId in ProfesionesConfig.KitInicial do
+		local def = ItemCatalog[itemId]
+		local tipo = def and def.Herramienta
+		if primeraVez or (tipo and not tipos[tipo]) then
+			if DataManager.AddItem(player, itemId, 1, "Comun", nil) then
+				entregados += 1
+				if tipo then
+					tipos[tipo] = true
+				end
+			else
+				warn(`[Inventario] No entró el kit inicial ({itemId}) para {player.UserId}`)
+			end
+		end
+	end
+	if entregados == 0 then
+		return
+	end
+	if primeraVez then
+		avisar(player, "Recibiste tus herramientas: apretá E en un nodo y se equipa la que haga falta.", "Oro")
+	else
+		avisar(player, `Te faltaban herramientas de recolección: te repusimos {entregados}.`, "Oro")
+	end
 end
 
 function InventarioManager.Init()

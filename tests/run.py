@@ -55,6 +55,12 @@ local Color3 = {
 	new = function(r, g, b) return { R = r or 0, G = g or 0, B = b or 0 } end,
 	fromHex = function() return { R = 0, G = 0, B = 0 } end,
 }
+-- BrickColor: los configs de la Guerra de Arquitectos pintan los equipos con
+-- BrickColor.new("Bright blue"). Para las pruebas basta con guardar el nombre.
+local BrickColor = {
+	new = function(nombre) return { Name = nombre, Color = { R = 0, G = 0, B = 0 } } end,
+}
+
 local Random = {}
 Random.__index = Random
 function Random.new(semilla)

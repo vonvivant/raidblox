@@ -554,8 +554,12 @@ local ProfesionesConfig = {
 		},
 	} :: { [string]: DefinicionNodo },
 
-	-- Herramientas que recibe cada jugador nuevo (una sola vez).
-	KitInicial = { "PicoHierro", "HozHierro" },
+	-- Herramientas que recibe cada jugador nuevo (una sola vez). Hay una por
+	-- cada tipo de herramienta que piden los nodos de nivel 1: con un solo slot
+	-- de herramienta, el servidor equipa sola la que haga falta al recolectar,
+	-- pero solo puede hacerlo si la pieza está en la mochila. Faltaba la caña y
+	-- las orillas quedaban inrecolectables para cualquier jugador nuevo.
+	KitInicial = { "PicoHierro", "HozHierro", "CanaPescar" },
 }
 
 return ProfesionesConfig

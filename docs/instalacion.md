@@ -120,8 +120,10 @@ Notas:
 
 **Guerra de Arquitectos (2.2).** En Studio se genera sola una arena a unos 220 studs del spawn (hacia +Z):
 dos castillos holográficos, nodos de recursos en el medio y depósitos.
-1. Con 1 jugador la partida arranca a los 5 segundos y te lleva a la base de tu equipo.
-2. Mantené presionado el botón sobre árboles (Madera), rocas (Piedra) y vetas (Hierro). Abajo a la izquierda ves la carga.
+1. Con 1 jugador la partida arranca a los 5 segundos y te lleva a la base de tu equipo. **Hasta que arranque, los
+   nodos de la arena no muestran la E**: solo sirven con la partida en curso y no tiene sentido que la ofrezcan antes.
+2. Mantené presionado el botón sobre árboles (Madera), rocas (Piedra) y vetas (Hierro). Abajo a la izquierda ves la
+   carga. Si un nodo rechaza la recolección, el aviso dice el motivo (no empezó, sos espectador, agotado o lejos).
 3. Llevá los recursos al depósito de tu base. Todo va al **almacén del equipo**, que completa sola la etapa actual y las siguientes, así que ningún recurso se desperdicia. Arriba se ve el progreso y lo que hay en el almacén.
 4. Al completar una etapa, el holograma se vuelve sólido con partículas. En Studio los requisitos se dividen por 5 para que la partida dure pocos minutos.
 5. Al colocar el Estandarte ganás: +500 de oro, +100 de honor y el título "Gran Arquitecto".
@@ -233,7 +235,7 @@ Necesita el intérprete [`luau`](https://github.com/luau-lang/luau/releases) en 
 los NPC exista y no se pueda revender con ganancia, que las recetas usen ítems reales, que los consumibles tengan
 efecto, que haya 39 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `tests/*.spec.luau` cubren las reglas
 puras de cada sistema nuevo: arenas, pesca y cocina, minijuegos, parcelas, construcción, pergaminos, razas,
-stencils, cosméticos, subastas, talentos, asedios y rutas. **139 pruebas** en total.
+stencils, cosméticos, subastas, talentos, asedios, rutas y recolección. **145 pruebas** en total.
 
 No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz solo se pueden probar ahí.
 
@@ -296,7 +298,17 @@ No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz so
 15. **Informe de arranque:** en F9 → Server, al iniciar tiene que aparecer el resumen `[RaidBlox]` con el modo, la
    cuenta de nodos, estaciones, NPC, piedras y bóvedas, y la lista de sistemas que fallaron (idealmente vacía).
    Si algún sistema figura ahí, ese es el primer lugar a mirar: su error no frena a los demás, pero sus funciones
-   no van a andar.
+   no van a andar. Junto al resumen salen dos líneas que valen para cualquier reporte de "los nodos no dan nada":
+   `[Recoleccion] N de M nodos listos para recolectar` (si N < M, los nodos de la diferencia tienen la etiqueta
+   pero su atributo `Nodo` no está en `ProfesionesConfig.Nodos`, y cada uno sale con su propio warn) y
+   `[Guerra] arena lista: N nodos de recursos`.
+16. **Recolección de profesiones:** apretá E en una veta sin equipar nada. Tiene que equiparse el pico solo,
+   con el aviso "Equipaste Pico de Hierro", y pagar al acertar la zona verde. Pasá a una hierba y a la orilla sin
+   tocar el inventario. Soltá la E dos veces rápido sobre un nodo: el primer toque no tiene que gastar el intento.
+   Si algo rechaza el golpe, **siempre** tiene que decir por qué (lejos, agotado, sin herramienta, inventario lleno).
+17. **Nodos de la Guerra de Arquitectos:** sin partida en curso, los árboles, rocas y vetas de la arena (al norte,
+   hacia +Z) **no tienen que mostrar la E**. Entrá solo en Studio, esperá la cuenta regresiva y recién ahí tienen
+   que encenderse. Al terminar la partida se apagan de nuevo.
 
 ## Probar el vendedor personalizador
 

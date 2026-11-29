@@ -73,10 +73,27 @@ lo otro: lo que ya existe y tiene filo.
 - **El Chatarrero quedó conectado:** su Yunque Portátil también es su **bóveda** mientras dura (solo para él), y
   desmantelar un equipo **roto** rinde la mitad.
 
+- **Las herramientas del kit inicial se reponen al entrar.** El kit se entrega una sola vez, pero las piezas que
+  falten vuelven en la próxima sesión: así nadie queda sin forma de recolectar si el kit crece o si vendió su pico.
+  Eso significa que vender una herramienta y volver a entrar regala una nueva de 8 de oro. Se aceptó a propósito: el
+  callejón sin salida (nodos con la E que no dan nada) cuesta mucho más que esos 8 de oro. Si alguna vez molesta, el
+  arreglo prolijo es versionar el kit en el perfil en lugar de un booleano.
+
 ## Trampas conocidas del entorno
 
 Cosas que ya rompieron algo una vez y conviene no repetir.
 
+- **Un ProximityPrompt encendido es una promesa.** Si aparece la E, apretarla tiene que hacer algo o decir por qué
+  no. Rompió dos veces el mismo síntoma ("apretás, recolectás y no te dan nada"): los nodos de la Guerra de
+  Arquitectos ofrecían la E sin partida en curso y para espectadores, y la recolección de profesiones tenía tres
+  retornos mudos (nodo agotado, jugador lejos, herramienta cambiada) más un intento que podía quedar colgado y
+  bloquear todos los siguientes. Regla: el prompt se apaga cuando el sistema no puede atender, y **ningún rechazo
+  es silencioso**. La fase de la Guerra pasa toda por `setFase()` para que los carteles no queden desfasados.
+- **Un slot y tres herramientas no se resuelven con un cartel.** Con un solo slot de herramienta y tres profesiones
+  de recolección, pedirle al jugador que vaya al inventario a cambiar de pico a hoz en cada nodo se leía como un
+  bug. El servidor equipa sola la que el nodo pide. Para que eso funcione, el kit inicial tiene que traer una pieza
+  de cada tipo que pida un nodo de nivel 1: faltaba la caña, y las orillas quedaban inrecolectables para todo
+  jugador nuevo. Las pruebas lo vigilan en `tests/recoleccion.spec.luau`.
 - **`Enum.Material.Water` y `Air` son materiales de terreno.** Asignarlos a una `Part` tira error. Pasó: estaba
   en las orillas de prueba de la pesca, el error ocurría dentro de `RecoleccionManager.Init()` y dejaba **todos**
   los nodos del juego sin recolectar, en Studio y en el servidor publicado. Desde entonces el arranque de
@@ -96,7 +113,7 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 139 pruebas de reglas puras, fuera de Roblox
+python3 tests/run.py       # 145 pruebas de reglas puras, fuera de Roblox
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 

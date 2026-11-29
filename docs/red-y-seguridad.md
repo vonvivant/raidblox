@@ -116,6 +116,8 @@ flowchart TD
 | Hilos colgados por RemoteFunctions | Timeout de 5 s y nunca `InvokeClient` |
 | Tocar portales o prompts a distancia | Distancia validada en el servidor |
 | Saltear el tiempo de mantener presionado | Inicio y duración verificados en el servidor |
+| Golpear el minijuego de recolección antes de que empiece la barra | Se ignora sin gastar el intento; la zona verde la sortea el servidor con su reloj |
+| Recolectar en la arena de la Guerra fuera de partida o de espectador | La fase y el equipo se revalidan en el servidor; el prompt además se apaga |
 | Teletransportarse a una zona de mayor nivel | Nivel validado también al llegar |
 | Speedhack / vuelo | AntiCheat (rubberbanding y respawn) |
 | Cobrar una compra dos veces o no entregarla | `ProcessReceipt` idempotente: `PurchaseGranted` solo tras guardar |

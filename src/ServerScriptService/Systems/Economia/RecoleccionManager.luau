@@ -36,6 +36,7 @@ type Intento = {
 	Token: string,
 	Nodo: BasePart,
 	Def: DefinicionNodo,
+	Inicio: number, -- cuándo empieza a correr la barra (hora de servidor)
 	ZonaInicio: number,
 	ZonaFin: number,
 	Fin: number,
@@ -68,6 +69,31 @@ local function herramientaEquipada(player: Player): string?
 	local item = datos and datos.Equipamiento.Herramienta
 	local def = item and ItemCatalog[item.ItemId]
 	return if def then def.Herramienta else nil
+end
+
+-- Hay un solo slot de herramienta y tres profesiones de recolección, así que
+-- pedirle al jugador que entre al inventario a cambiar de pico a hoz en cada
+-- nodo es fricción pura. Si tiene la herramienta correcta en la mochila, se la
+-- equipa sola. Devuelve si quedó equipada y si hubo que cambiarla.
+local function asegurarHerramienta(player: Player, requerida: string): (boolean, boolean)
+	if herramientaEquipada(player) == requerida then
+		return true, false
+	end
+	local datos = DataManager.GetData(player)
+	if not datos then
+		return false, false
+	end
+	local inv = datos.Inventario
+	for i = 1, inv.MaxSlots do
+		local item = inv.Slots[tostring(i)]
+		local def = item and ItemCatalog[item.ItemId]
+		if item and def and def.Herramienta == requerida then
+			if DataManager.EquiparItem(player, item.Uid) then
+				return true, true
+			end
+		end
+	end
+	return false, false
 end
 
 -- Las orillas se dibujan semitransparentes; al agotarse y volver, hay que
@@ -124,20 +150,39 @@ local function sortearCaptura(def: DefinicionNodo, nivel: number): (string, numb
 end
 
 local function iniciarMinijuego(player: Player, nodo: BasePart, def: DefinicionNodo)
-	if intentos[player] then
-		return -- ya está en un minijuego
+	-- Un intento vencido no puede bloquear los siguientes. Antes bastaba con que
+	-- un intento quedara colgado (por ejemplo si el aviso al cliente fallaba) para
+	-- que el jugador no pudiera recolectar nunca más: el prompt seguía mostrando
+	-- la E y cada apretada salía por acá, sin recompensa y sin un solo mensaje.
+	local enCurso = intentos[player]
+	if enCurso then
+		if ahora() <= enCurso.Fin + 1.5 then
+			return -- de verdad está en medio de un minijuego
+		end
+		intentos[player] = nil
 	end
-	if agotados[nodo] or not cerca(player, nodo) then
+	if agotados[nodo] then
+		avisar(player, `{def.Nombre} está agotado: esperá a que vuelva a crecer.`)
 		return
 	end
-	local herramienta = herramientaEquipada(player)
-	if herramienta ~= def.Herramienta then
+	if not cerca(player, nodo) then
+		avisar(player, "Estás demasiado lejos del nodo.")
+		return
+	end
+	local tiene, cambiada = asegurarHerramienta(player, def.Herramienta)
+	if not tiene then
 		local falta = if def.Herramienta == "Pico"
-			then "herramienta de minería (pico)"
-			elseif def.Herramienta == "Cana" then "caña de pescar"
-			else "hoz"
-		avisar(player, `Necesitás tener equipada una {falta}.`)
+			then "un pico"
+			elseif def.Herramienta == "Cana" then "una caña de pescar"
+			else "una hoz"
+		avisar(player, `Necesitás {falta}: compralo en la tienda o fabricalo en el yunque.`)
 		return
+	end
+	if cambiada then
+		local datos = DataManager.GetData(player)
+		local equipada = datos and datos.Equipamiento.Herramienta
+		local defHerr = equipada and ItemCatalog[equipada.ItemId]
+		avisar(player, `Equipaste {if defHerr then defHerr.Nombre else "la herramienta"}.`, "Info")
 	end
 	if DataManager.NivelProfesion(player, def.Profesion) < def.NivelRequerido then
 		avisar(
@@ -154,20 +199,14 @@ local function iniciarMinijuego(player: Player, nodo: BasePart, def: DefinicionN
 		Token = HttpService:GenerateGUID(false),
 		Nodo = nodo,
 		Def = def,
+		Inicio = inicio,
 		ZonaInicio = zonaInicio,
 		ZonaFin = zonaInicio + MJ.AnchoZona,
 		Fin = inicio + MJ.DuracionBarra,
 	}
 	intentos[player] = intento
-	NetworkBridge.Server.FireClient("MinijuegoRecoleccion", player, {
-		Token = intento.Token,
-		Nombre = def.Nombre,
-		Inicio = inicio,
-		ZonaInicio = intento.ZonaInicio,
-		ZonaFin = intento.ZonaFin,
-		Fin = intento.Fin,
-	})
-	-- Si no golpea a tiempo, el intento vence.
+	-- El vencimiento se agenda ANTES de avisarle al cliente: si el aviso falla,
+	-- el intento igual se limpia solo y el jugador puede volver a intentar.
 	task.delay(MJ.DuracionBarra + 1.5, function()
 		if intentos[player] == intento then
 			intentos[player] = nil
@@ -176,6 +215,21 @@ local function iniciarMinijuego(player: Player, nodo: BasePart, def: DefinicionN
 			end
 		end
 	end)
+	local ok, err = pcall(function()
+		NetworkBridge.Server.FireClient("MinijuegoRecoleccion", player, {
+			Token = intento.Token,
+			Nombre = def.Nombre,
+			Inicio = inicio,
+			ZonaInicio = intento.ZonaInicio,
+			ZonaFin = intento.ZonaFin,
+			Fin = intento.Fin,
+		})
+	end)
+	if not ok then
+		intentos[player] = nil
+		warn(`[Recoleccion] no se pudo abrir el minijuego de {player.Name}: {err}`)
+		avisar(player, "No se pudo abrir la recolección. Probá de nuevo.")
+	end
 end
 
 -- El cliente manda la hora de servidor que veía al tocar. Se usa esa hora para
@@ -186,8 +240,13 @@ local function golpe(player: Player, token: string, tiempoCliente: number?)
 	if not intento or intento.Token ~= token then
 		return
 	end
-	intentos[player] = nil
 	local t = ahora()
+	-- Golpe antes de que la barra arranque: es la misma apretada de E que abrió
+	-- el prompt, o un jugador haciendo tecleo nervioso. No gasta el intento.
+	if t < intento.Inicio then
+		return
+	end
+	intentos[player] = nil
 	local tol = MJ.ToleranciaLatencia
 	local momento = t
 	if tiempoCliente then
@@ -206,8 +265,20 @@ local function golpe(player: Player, token: string, tiempoCliente: number?)
 		return
 	end
 	local nodo, def = intento.Nodo, intento.Def
-	-- Revalida: el nodo pudo agotarse, el jugador alejarse o cambiar de herramienta.
-	if agotados[nodo] or not cerca(player, nodo) or herramientaEquipada(player) ~= def.Herramienta then
+	-- Revalida: el nodo pudo agotarse, el jugador alejarse o cambiar de
+	-- herramienta mientras corría la barra. Cada motivo se avisa: un golpe
+	-- acertado que no paga y no dice nada se lee como un juego roto.
+	if agotados[nodo] then
+		avisar(player, `Alguien se te adelantó: {def.Nombre} quedó agotado.`)
+		return
+	end
+	if not cerca(player, nodo) then
+		avisar(player, "Te alejaste del nodo antes de terminar.")
+		return
+	end
+	local tieneHerramienta = asegurarHerramienta(player, def.Herramienta)
+	if not tieneHerramienta then
+		avisar(player, "Te quedaste sin la herramienta equipada.")
 		return
 	end
 	local nivel = DataManager.NivelProfesion(player, def.Profesion)
@@ -242,15 +313,19 @@ end
 -- Nodos
 ------------------------------------------------------------------------
 
-local function prepararNodo(objeto: Instance)
+-- Devuelve true si el nodo quedó con su ProximityPrompt listo.
+local function prepararNodo(objeto: Instance): boolean
 	if not objeto:IsA("BasePart") then
-		return
+		warn(`[Recoleccion] {objeto:GetFullName()} tiene la etiqueta de nodo pero no es una Part`)
+		return false
 	end
 	local id = objeto:GetAttribute("Nodo")
 	local def = if typeof(id) == "string" then ProfesionesConfig.Nodos[id] else nil
 	if not def then
-		warn(`[Recoleccion] Nodo {objeto:GetFullName()} sin atributo Nodo válido`)
-		return
+		warn(
+			`[Recoleccion] {objeto:GetFullName()} tiene la etiqueta de nodo pero su atributo Nodo ({tostring(id)}) no está en ProfesionesConfig.Nodos`
+		)
+		return false
 	end
 	local nodo = objeto
 	local prompt = nodo:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
@@ -260,9 +335,11 @@ local function prepararNodo(objeto: Instance)
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = ProfesionesConfig.DistanciaNodo
 	prompt.RequiresLineOfSight = false
+	prompt.Enabled = not agotados[nodo]
 	prompt.Triggered:Connect(function(player: Player)
 		iniciarMinijuego(player, nodo, def)
 	end)
+	return true
 end
 
 local function crearNodoPrueba(id: string, offset: Vector3)
@@ -319,9 +396,15 @@ function RecoleccionManager.Init()
 		crear("OrillaRio", Vector3.new(-22, 0, 14))
 		crear("LagoProfundo", Vector3.new(-36, 0, 7))
 	end
+	-- El conteo va al log de arranque: si alguna vez "los nodos no dan nada",
+	-- lo primero que hay que saber es cuántos quedaron con su cartel puesto.
+	local listos = 0
 	for _, nodo in CollectionService:GetTagged(TAG_NODO) do
-		prepararNodo(nodo)
+		if prepararNodo(nodo) then
+			listos += 1
+		end
 	end
+	print(`[Recoleccion] {listos} de {#CollectionService:GetTagged(TAG_NODO)} nodos listos para recolectar`)
 	CollectionService:GetInstanceAddedSignal(TAG_NODO):Connect(prepararNodo)
 
 	NetworkBridge.Server.OnEvent("RecoleccionGolpe", function(player: Player, token: unknown, tiempo: unknown)
