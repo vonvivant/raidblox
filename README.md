@@ -17,9 +17,9 @@ el cliente solo pide y muestra; el servidor valida y decide.
 | 7 | HUD, números de combate, minimapa, mapa y panel de admin | ✅ Lista |
 | + | Clase Chatarrero (30 habilidades), esquiva y fallo | ✅ Lista |
 
-Las 7 fases del diseño están programadas y pasan el chequeo de tipos, el linter y 122 pruebas de reglas fuera de
+Las 7 fases del diseño están programadas y pasan el chequeo de tipos, el linter y 129 pruebas de reglas fuera de
 Roblox. **Nada se probó todavía en Studio**, y por eso ningún NPC figura como "Probado" en la
-[matriz](docs/npcs-matriz.md): hoy van 37 implementados sin verificar y 2 pendientes.
+[matriz](docs/npcs-matriz.md): hoy van 37 implementados sin verificar, 1 en desarrollo y 1 pendiente.
 
 Después del catálogo se sumaron los 39 NPC, la [bóveda global](docs/vault.md), el
 [personalizador 3D](docs/personalizador.md) con stencils y marcas, las [razas](docs/razas.md), las
@@ -95,6 +95,7 @@ flowchart LR
 - [Parcelas](docs/parcelas.md): terrenos que se ganan en remate, se alquilan a otros jugadores, se comparten y se fusionan.
 - [Razas](docs/razas.md): Humano y Artesano, con firma de autoría en lo que fabrica.
 - [Talentos](docs/talentos.md): puntos que afinan tus habilidades, del Entrenador de Clase y el Borrador de Recuerdos.
+- [Castillos y asedios](docs/asedios.md): tres castillos de hermandad con renta, y asedios agendados, del Estratega de Asedio.
 - [Vendedor y personalizador 3D](docs/personalizador.md): probador sobre el avatar, material, color, decals y marcas por pieza.
 - [Forja](docs/forja.md): durabilidad, reparación (incluida la de campo), desencantar, reforjar y gemas.
 - [Consumibles y mejoras temporales](docs/consumibles.md): elixires, tónicos, infusiones y reglas de acumulación.

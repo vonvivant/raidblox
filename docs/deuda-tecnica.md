@@ -34,6 +34,12 @@ lo otro: lo que ya existe y tiene filo.
 - **Los remates de parcela se cierran cuando alguien los toca** (el panel, el refresco de carteles cada 45 s, u
   otra puja), igual que los vencimientos de subasta. Un remate puede quedar vencido y abierto en el DataStore un
   rato; nadie puede ganarlo en ese estado, porque la condición se revisa dentro del `UpdateAsync`.
+- **La pelea del asedio no está hecha**: hoy se puede declarar, se agenda, se anuncia y la ventana se cierra
+  sola, pero el castillo no cambia de dueño porque falta el núcleo con vida. `AsedioManager.AsedioEnCurso` y
+  `DuenoDe` están puestos justamente para que esa parte se enganche sin tocar lo demás.
+- **Los castillos no tienen nada construido en el mundo todavía**: las posiciones de `AsedioConfig` apuntan a
+  lugares de los mapas que no existen. Hasta que estén los mapas reales, el panel funciona pero no hay castillo
+  que mirar.
 - **Los talentos no están balanceados contra nada**: los números por punto (−4% de recarga, +3% de potencia…)
   son razonables sobre el papel, pero nadie jugó 60 niveles con ellos. El primer ajuste de verdad va a salir de
   ver el combate andando, y como son datos del config, cambiarlos no toca código.
@@ -77,7 +83,7 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 122 pruebas de reglas puras, fuera de Roblox
+python3 tests/run.py       # 129 pruebas de reglas puras, fuera de Roblox
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 

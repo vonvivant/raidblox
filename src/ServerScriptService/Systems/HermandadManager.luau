@@ -1475,6 +1475,63 @@ function HermandadManager.MismaHermandad(a: Player, b: Player): boolean
 	return g ~= nil and g == hermandadDe[b]
 end
 
+-- Lo que otros sistemas necesitan saber de una hermandad: nombre y cuántos
+-- miembros tiene. Lo usa AsedioManager (castillos). Bloquea: lee el DataStore.
+function HermandadManager.InfoAsync(gid: string): { Nombre: string, Miembros: number, Lider: number }?
+	local ok, g = leerHermandad(gid, false)
+	if not ok or not g or g.Disuelta then
+		return nil
+	end
+	return { Nombre = g.Nombre, Miembros = contar(g.Miembros), Lider = g.Lider }
+end
+
+-- ¿Ese jugador tiene ese permiso en su hermandad? (el líder siempre puede).
+-- Bloquea: lee el DataStore.
+function HermandadManager.PuedeAsync(player: Player, permiso: string): boolean
+	local gid = hermandadDe[player]
+	if not gid then
+		return false
+	end
+	local ok, g = leerHermandad(gid, false)
+	return ok and g ~= nil and not g.Disuelta and puede(g, player.UserId, permiso)
+end
+
+-- Suma oro al banco de una hermandad **sin que salga del perfil de nadie**: lo
+-- usa la renta de los castillos, que la crea el sistema. `opId` tiene que ser
+-- estable (por ejemplo "asedio:<castillo>:<día>"), así un reintento no paga dos
+-- veces. Bloquea: escribe en el DataStore.
+function HermandadManager.DepositarDelSistemaAsync(gid: string, cantidad: number, motivo: string, opId: string): boolean
+	local monto = math.floor(cantidad)
+	if monto <= 0 then
+		return false
+	end
+	local ok = actualizar(`B_{gid}`, function(actual: any): any
+		local b: Banco = if typeof(actual) == "table" then actual else bancoVacio()
+		if (b :: any).Cerrado then
+			return nil
+		end
+		if buscarOp(b, opId) then
+			return nil -- ya se pagó (reintento)
+		end
+		if b.Oro >= CFG.MaxOroBanco then
+			return nil
+		end
+		b.Oro = math.min(CFG.MaxOroBanco, b.Oro + monto)
+		-- Se anota como cualquier operación del banco, así el diario de ops la
+		-- vuelve idempotente y el registro muestra de dónde salió el oro.
+		table.insert(b.Ops, { Id = opId, T = os.time(), Oro = monto })
+		while #b.Ops > MAX_OPS do
+			table.remove(b.Ops, 1)
+		end
+		table.insert(b.Registro, { T = os.time(), U = 0, N = "Castillo", A = "Renta", D = motivo })
+		while #b.Registro > CFG.MaxRegistro do
+			table.remove(b.Registro, 1)
+		end
+		return b
+	end)
+	return ok
+end
+
 function HermandadManager.Init()
 	assert(not iniciado, "HermandadManager.Init() se llamó dos veces")
 	iniciado = true

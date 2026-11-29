@@ -79,6 +79,10 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | El árbol no entra completo al nivel máximo | Si entrara, no habría nada que elegir y el Borrador de Recuerdos no tendría oficio |
 | Subir un talento no se deshace de a uno | O seguís, o reseteás todo: así una decisión del árbol vale algo |
 | Resetear talentos: gratis una vez, después el doble | Mismo criterio que deshacer en Cosméticos |
+| Un castillo no da poder de combate, solo renta y prestigio | Si además pegara más fuerte, nadie se lo podría sacar al primero que lo tomó |
+| El asedio lo paga el oficial que lo declara, no el banco | El banco es de todos y la guerra la decide quien manda |
+| Un asedio se agenda con 12 h de aviso | Sin aviso, los castillos se tomarían de madrugada contra nadie |
+| Dueños de castillo en un DataStore global | Un castillo es de una hermandad en todos los servidores a la vez |
 | Contratos de PvP: espera por víctima y tope diario | Los otros dos frenos para que no se los arreglen entre dos cuentas |
 | Un contrato de PvP pide bando | Un Violeta no tiene rivales: no podría completarlo nunca, mejor no dejarlo tomarlo |
 | El Tablón de misiones y el NPC-026 valen igual | Es el mismo oficio en dos lugares; dos tablones con reglas distintas serían un error |
@@ -96,7 +100,7 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 
 - El buzón de ítems reintenta recién al volver a entrar si el inventario estaba lleno.
 - **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`) y las reglas puras
-  (`python3 tests/run.py`, 122 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+  (`python3 tests/run.py`, 129 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
 - Falta arte y faltan ids: texturas de decals, pares ColorMap+NormalMap de las marcas, accesorios de peinado del
   barbero, modelos `.glb` de armas y armaduras, y los Developer Products de las tres skins premium.
 - La reparación de campo y las pujas gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto
@@ -117,7 +121,7 @@ Chatarrero, minimapa con marco y mapa del mundo, una pasada de buenas prácticas
 de misión que se expanden y se minimizan ([misiones](misiones.md)).
 
 **En curso: los 39 NPC.** Avance y orden de trabajo en la [matriz](npcs-matriz.md), que se regenera desde la
-config con `python3 tests/matriz.py`. Hoy: **37 implementados sin verificar y 2 pendientes**.
+config con `python3 tests/matriz.py`. Hoy: **37 implementados sin verificar, 1 en desarrollo y 1 pendiente**.
 Están hechos los grupos A ([consumibles](consumibles.md)), B ([forja](forja.md), con durabilidad del equipo),
 C (economía), D ([exploración](exploracion.md)), E ([progresión social](progresion-social.md)),
 F ([cosméticos](cosmeticos.md)), G ([parcelas](parcelas.md), cocina, pesca y [minijuegos](juegos.md)) y la parte
@@ -146,17 +150,18 @@ de H que no necesita castillos ([arenas](arenas.md)).
 - Contratos **semanales** y **de guerra (PvP)** del Tablón, con lo que el **NPC-026 quedó Listo**.
 - [Talentos](talentos.md): 9 por clase, 1 punto por nivel desde el 10, con lo que quedaron Listo el **NPC-028
   Entrenador de Clase** y el **NPC-004 Borrador de Recuerdos**.
+- [Castillos de hermandad](asedios.md): propiedad en DataStore global, asedios agendados con aviso y renta
+  diaria al banco de la hermandad (NPC-039, primera parte).
 - Arreglo de la recolección: un material de terreno asignado a una Part tiraba error dentro de `Init()` y dejaba
   todos los nodos sin recolectar. Desde entonces el arranque es tolerante a fallas e imprime un informe.
 
 **En cola:**
 
-1. **Mapas de prueba** de la Ciudad y el Bosque (los arma el usuario).
-2. **Rebuild de las profesiones**: falta que el usuario diga qué quiere cambiar.
+1. **La pelea del asedio**: el núcleo con vida, la ventana de PvP y la captura del castillo.
+2. **Mapas de prueba** de la Ciudad y el Bosque (los arma el usuario).
+3. **Rebuild de las profesiones**: falta que el usuario diga qué quiere cambiar.
 
-No queda ninguna etapa de trabajo que no dependa de una decisión o de un sistema que todavía no existe.
-
-Falta decidir: **castillos de hermandad** (destraba el asedio, #039), si la ficha "Bando" de la tienda sigue teniendo sentido ahora que cambiar de bando es gratis, y si
+Falta decidir: si la ficha "Bando" de la tienda sigue teniendo sentido ahora que cambiar de bando es gratis, y si
 el Maestro Personalizador debería llevar el número 40 (hoy lleva la etiqueta "A MEDIDA" porque no es uno de los
 39).
 

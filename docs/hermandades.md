@@ -103,3 +103,13 @@ esté vacío: después de eso no entra ningún depósito.
 `HermandadManager.HermandadDe(player)` y `MismaHermandad(a, b)`; el jugador
 lleva los atributos `HermandadId` y `Hermandad` (nombre). Lo va a usar el canal
 de voz de hermandad.
+
+## Castillos
+
+Una hermandad puede tener **castillos**: los declara y los pelea con el Estratega de Asedio (NPC-039), y cada uno
+le deja una **renta diaria en el banco**, que aparece en su registro como un movimiento de "Castillo". El detalle
+está en [castillos y asedios](asedios.md).
+
+El depósito de la renta entra por `HermandadManager.DepositarDelSistemaAsync`, que usa el mismo diario de
+operaciones que el resto del banco: el id de la operación lleva el día, así que un reintento nunca paga dos veces.
+Es la única forma de sumar oro al banco **sin que salga del perfil de alguien**, y existe solo para eso.

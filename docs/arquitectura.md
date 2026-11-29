@@ -45,6 +45,7 @@ src/
 │   │   ├── CosmeticosConfig.luau     NPC Cosméticos: pestañas, cámara y precio de deshacer (reglas puras)
 │   │   ├── SubastaConfig.luau        Subastas: tipo, paso de puja, extensión y permisos (reglas puras)
 │   │   ├── TalentosConfig.luau       Talentos: árbol por clase, puntos, costos y modificadores (reglas puras)
+│   │   ├── AsedioConfig.luau         Castillos: renta, horarios, esperas y permisos del asedio (reglas puras)
 │   │   ├── ProgresionSocialConfig.luau Descanso, contratos diarios y reputación de facción
 │   │   ├── VaultConfig.luau          Bóveda global: pestañas, precios y puntos de acceso
 │   │   ├── VisualConfig.luau         Animación y efectos de cada habilidad
@@ -104,7 +105,8 @@ src/
 │       ├── Guerra/
 │       │   ├── ArenaGuerra.luau          Mapa, planos holográficos y construcción
 │       │   ├── ArchitectWarManager.luau  Lógica de la partida
-│       │   └── ArenaManager.luau          Arenas clasificatorias 1v1/2v2/3v3: cola, Elo y rondas
+│       │   ├── ArenaManager.luau          Arenas clasificatorias 1v1/2v2/3v3: cola, Elo y rondas
+│       │   └── AsedioManager.luau         Castillos de hermandad: propiedad, asedios agendados y renta
 │       ├── Combate/
 │       │   ├── Estadisticas.luau      Stats por clase, nivel y equipo
 │       │   ├── CombatManager.luau     Máquina de estados, habilidades, efectos, parry
@@ -161,6 +163,7 @@ src/
         ├── EmisarioUI.client.luau        Recompensas de facción por reputación
         ├── BarberoUI.client.luau         Color de piel, peinado y marcas
         ├── TalentosUI.client.luau        Árbol de talentos, agrupado por habilidad
+        ├── AsediosUI.client.luau         Castillos: dueños, renta y declarar asedio
         ├── CosmeticosUI.client.luau      NPC Cosméticos: 4 pestañas, decals por grupo y cámara de preview
         ├── ParcelasUI.client.luau        Parcelas: comprar, alquilar, permisos y fusión
         ├── ConstruccionUI.client.luau    Piezas, huerta y patio dentro de la parcela
@@ -325,6 +328,8 @@ devuelven siempre `{ Success, ErrorCode, Data }`.
 | Forja | `ForjaCampoCotizar`, `ForjaCampoReparar` | Function | C → S |
 | Talentos | `TalentosPanel` | Event | S → C |
 | Talentos | `TalentosEstado`, `TalentosSubir`, `TalentosResetear` | Function | C → S |
+| Asedios | `AsedioPanel` | Event | S → C |
+| Asedios | `AsedioListar`, `AsedioDeclarar` | Function | C → S |
 | NPC Cosméticos | `CosmeticosAbrir` | Event | S → C |
 | NPC Cosméticos | `CosmeticosCerrar` | Event | C → S |
 | NPC Cosméticos | `CosmeticosEstado`, `CosmeticosAplicar`, `CosmeticosDeshacer` | Function | C → S |

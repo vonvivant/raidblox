@@ -112,6 +112,10 @@ local DEFINICIONES: { [string]: Definicion } = {
 	CosmeticosAplicar = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (pestaña, slot, datos)
 	CosmeticosDeshacer = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (slot)
 	CosmeticosCerrar = { Tipo = "Event", Critico = false }, -- ()
+	-- Castillos de hermandad y asedios (NPC-039 Estratega de Asedio)
+	AsedioPanel = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (abrir)
+	AsedioListar = { Tipo = "Function", Critico = false, Timeout = 20 }, -- () -> castillos
+	AsedioDeclarar = { Tipo = "Function", Critico = true, Timeout = 30 }, -- (castilloId)
 	-- Talentos (NPC-028 Entrenador de Clase y NPC-004 Borrador de Recuerdos)
 	TalentosPanel = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (abrir)
 	TalentosEstado = { Tipo = "Function", Critico = false }, -- () -> estado del árbol
