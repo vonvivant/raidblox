@@ -74,7 +74,8 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | Comisión del 10% en el alquiler entre jugadores | Es oro entre jugadores: conviene que el circuito pierda algo, como el impuesto de subastas |
 | Con inquilino adentro no se abandona ni se fusiona | Le cobraste por unos días: lo pactado vale hasta que se le termine |
 | Cupos separados para contratos diarios y semanales | Tomar el semanal no tiene por qué gastar un contrato del día |
-| Contratos de PvP: espera por víctima y tope diario | Son los dos frenos para que no se los arreglen entre dos cuentas |
+| PvP: una derrota solo paga si la víctima peleó | Una cuenta que se deja matar quieta no da reputación ni contratos |
+| Contratos de PvP: espera por víctima y tope diario | Los otros dos frenos para que no se los arreglen entre dos cuentas |
 | Un contrato de PvP pide bando | Un Violeta no tiene rivales: no podría completarlo nunca, mejor no dejarlo tomarlo |
 | El Tablón de misiones y el NPC-026 valen igual | Es el mismo oficio en dos lugares; dos tablones con reglas distintas serían un error |
 | Dueños de parcela en un DataStore global | Una parcela es de un jugador en todos los servidores a la vez |

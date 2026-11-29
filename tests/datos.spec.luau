@@ -537,6 +537,9 @@ prueba("contratos de PvP: piden bando y no se pueden arreglar entre dos", functi
 		end
 	end
 	exigir(Social.Pvp.MaximoPorDia >= minimo, "con ese tope diario el contrato más corto no se puede terminar")
+	-- Tercer freno: la víctima tiene que haber peleado. La ventana tiene que ser
+	-- corta (que valga para la pelea que acaba de pasar) pero no absurda.
+	exigir(Social.Pvp.VentanaPelea >= 5 and Social.Pvp.VentanaPelea <= 120, "ventana de pelea: " .. Social.Pvp.VentanaPelea)
 end)
 
 prueba("reputación: niveles ordenados y ofertas alcanzables", function()

@@ -114,6 +114,11 @@ Config.Pvp = {
 	-- Y nunca más de este tanto por contrato y por día, por si aparecen diez
 	-- enemigos distintos de una cuenta amiga.
 	MaximoPorDia = 10,
+	-- Además, la víctima tiene que **haber peleado**: tiene que haberle hecho
+	-- daño a quien la derrotó dentro de esta ventana. Así una cuenta que se
+	-- deja matar quieta no paga nada. El costo asumido es que una víctima que
+	-- no llega a acertar ningún golpe tampoco paga.
+	VentanaPelea = 30,
 }
 
 ------------------------------------------------------------------------

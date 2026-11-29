@@ -13,6 +13,7 @@
 --
 -- Las misiones diarias las maneja MisionManager; acá están sus reglas.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ProgresionSocialConfig = require(ReplicatedStorage.Configs.ProgresionSocialConfig)
@@ -39,6 +40,17 @@ local rivalDerrotado: ((Player, number) -> ())? = nil
 
 function ProgresionSocialManager.RegistrarRivalDerrotado(fn: (Player, number) -> ())
 	rivalDerrotado = fn
+end
+
+-- Último golpe de un jugador a otro: golpesEntre[quienGolpeo][aQuien] = clock.
+local golpesEntre: { [Player]: { [Player]: number } } = {}
+
+-- ¿La víctima le hizo daño a quien la derrotó hace poco? Es lo que separa una
+-- pelea de una cuenta que se deja matar quieta.
+local function peleo(victima: Player, atacante: Player): boolean
+	local porVictima = golpesEntre[victima]
+	local cuando = if porVictima then porVictima[atacante] else nil
+	return cuando ~= nil and os.clock() - cuando <= CFG.Pvp.VentanaPelea
 end
 
 local function avisar(player: Player, texto: string, tipo: string?)
@@ -233,7 +245,33 @@ function ProgresionSocialManager.Init()
 		return true
 	end)
 
-	-- Reputación por PvP: derrotar a un jugador del bando rival.
+	-- La tabla de golpes se limpia al irse el jugador, por los dos lados, así no
+	-- queda ninguna referencia a Player viva de más.
+	Players.PlayerRemoving:Connect(function(player: Player)
+		golpesEntre[player] = nil
+		for _, porVictima in golpesEntre do
+			porVictima[player] = nil
+		end
+	end)
+
+	-- Quién le pegó a quién, para saber si la víctima peleó de verdad. Solo se
+	-- anota daño entre jugadores: es lo único que hace falta.
+	CombatManager.DanioAplicado:Connect(function(fuente: any, objetivo: any, cantidad: number)
+		local de = fuente and fuente.Player
+		local a = objetivo and objetivo.Player
+		if de and a and de ~= a and cantidad > 0 then
+			local porVictima = golpesEntre[de]
+			if not porVictima then
+				porVictima = {}
+				golpesEntre[de] = porVictima
+			end
+			porVictima[a] = os.clock()
+		end
+	end)
+
+	-- Reputación por PvP: derrotar a un jugador del bando rival. Solo cuenta si
+	-- la víctima peleó: si no, dos cuentas amigas se pasarían reputación y
+	-- contratos de guerra sin pelear nunca.
 	CombatManager.Murio:Connect(function(c: any, asesino: any)
 		local victima = c and c.Player
 		local atacante = asesino and asesino.Player
@@ -243,6 +281,7 @@ function ProgresionSocialManager.Init()
 			and atacante ~= victima
 			and atacante.Parent
 			and BandoManager.SonRivales(atacante, victima)
+			and peleo(victima, atacante)
 		then
 			ProgresionSocialManager.DarReputacion(atacante, CFG.Reputacion.PorJugadorRival, "enemigo derrotado")
 			-- Y, si tiene un contrato de guerra del Tablón, le cuenta ahí.

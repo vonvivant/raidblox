@@ -34,9 +34,6 @@ lo otro: lo que ya existe y tiene filo.
 - **Los remates de parcela se cierran cuando alguien los toca** (el panel, el refresco de carteles cada 45 s, u
   otra puja), igual que los vencimientos de subasta. Un remate puede quedar vencido y abierto en el DataStore un
   rato; nadie puede ganarlo en ese estado, porque la condición se revisa dentro del `UpdateAsync`.
-- **Los contratos de guerra no distinguen un duelo real de un arreglo** más allá de la espera por víctima y el
-  tope diario. Dos amigos de bandos distintos pueden farmearlo despacio. Lo prolijo sería exigir que la víctima
-  haya peleado (daño hecho o recibido) o contar solo en zonas PvP y en la Guerra.
 - **El alquiler entre jugadores se cae solo al vencer**, no hay aviso previo ni renovación automática: el
   inquilino se entera cuando pierde el acceso. Un aviso un día antes sería mejor, y el lugar natural es el buzón.
 - **El enfriamiento de la reparación de campo vive en memoria** (`os.clock` por jugador), así que cambiar de

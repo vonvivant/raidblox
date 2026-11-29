@@ -61,9 +61,12 @@ Llevan `Pvp = true` y su objetivo es del tipo **`Rival`**: se cumple derrotando 
 
 - **Piden bando.** Un Violeta no tiene rivales, así que no podría completarlo nunca: el servidor no lo deja
   tomarlo en lugar de dejarlo trabado.
-- **Dos frenos para que no se arreglen entre dos cuentas:** la misma víctima no vuelve a contar hasta que pasan
+- **Tres frenos para que no se arreglen entre dos cuentas:** la víctima tiene que **haber peleado** (haberle
+  hecho daño a quien la derrotó en los últimos 30 s), la misma víctima no vuelve a contar hasta que pasan
   **10 minutos**, y cada contrato cuenta como máximo **10 rivales por día** (`ProgresionSocialConfig.Pvp`). Los
-  dos se guardan en el perfil, así que reconectarse no los reinicia.
+  dos últimos se guardan en el perfil, así que reconectarse no los reinicia. Lo mismo vale para la **reputación**
+  por derrotar rivales: una cuenta que se deja matar quieta no paga nada. El costo asumido es que una víctima que
+  no llega a acertar ningún golpe tampoco paga.
 - El conteo no mira el combate por su cuenta: `ProgresionSocialManager` ya tiene el gancho de muertes y la
   comprobación de rivalidad, así que le avisa al Tablón por un registro (`RegistrarRivalDerrotado`). Un sistema
   no toca al otro, y no hay `require` cruzado.
