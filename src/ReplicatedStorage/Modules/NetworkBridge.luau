@@ -384,6 +384,18 @@ NetworkBridge.Server = Server
 
 type Balde = { tokens: number, ultimo: number }
 local baldes: { [Player]: { [string]: Balde } } = {}
+
+-- Cuántas notificaciones se le mandaron a cada jugador. Se compara antes y
+-- después del handler: si el número cambió, el handler ya dijo lo suyo y no hay
+-- que agregar nada. Un contador y no un booleano porque los handlers ceden el
+-- hilo y dos pedidos del mismo jugador pueden solaparse.
+local avisosEnviados: { [Player]: number } = {}
+
+-- Último aviso automático por jugador. Un cliente que martilla un remote
+-- recibiría un aviso por rechazo, o sea el doble de tráfico del que provocó:
+-- con el freno, el aviso se ve pero no se multiplica.
+local ultimoAvisoAuto: { [Player]: number } = {}
+local ESPERA_AVISO_AUTO = 3
 local infracciones: { [Player]: { cantidad: number, ultimoAviso: number } } = {}
 local remotesServidor: { [string]: RemoteEvent | RemoteFunction } = {}
 local inicializado = false
@@ -464,7 +476,9 @@ function Server.Init()
 
 	Players.PlayerRemoving:Connect(function(player: Player)
 		baldes[player] = nil
+		avisosEnviados[player] = nil
 		infracciones[player] = nil
+		ultimoAvisoAuto[player] = nil
 	end)
 end
 
@@ -495,6 +509,57 @@ function Server.OnEvent(nombre: string, handler: (Player, ...unknown) -> ())
 end
 
 -- Responde una RemoteFunction. El handler devuelve una Respuesta (usar Ok/Fail).
+-- Red de seguridad contra el rechazo mudo. Solo 6 de las 40 pantallas miran el
+-- `ErrorCode` de la respuesta, así que un handler que devuelve `Fail(...)` sin
+-- avisar deja al jugador sin ninguna señal: apretó un botón y no pasó nada. Es
+-- el mismo síntoma que se reportó dos veces (los nodos de recolección, el
+-- minijuego tapado), y no se arregla call site por call site: se arregla acá.
+--
+-- Solo se avisa por los códigos que significan "tu acción fue rechazada". Los
+-- que son respuesta normal de una consulta (`NOT_FOUND`), ruido de carga
+-- (`DATA_NOT_LOADED`) o un pedido mal armado por el cliente (`INVALID_ARGS`, que
+-- es un bug nuestro o un exploit) no generan nada: el objetivo es que no haya
+-- silencio, no llenar la pantalla de carteles.
+local TEXTO_RECHAZO: { [string]: string } = {
+	NOT_ALLOWED = "No podés hacer eso ahora.",
+	INSUFFICIENT_FUNDS = "No te alcanza el oro.",
+	INVENTORY_FULL = "No tenés lugar en la mochila.",
+	RATE_LIMITED = "Vas demasiado rápido: probá de nuevo en un momento.",
+	TIMEOUT = "El servidor tardó demasiado. Probá de nuevo.",
+	INTERNAL_ERROR = "Algo falló de nuestro lado. Probá de nuevo.",
+}
+
+-- Los que no avisan, y por qué. Está escrito para que se vea que es una
+-- decisión: `python3 tests/estaticas.py` falla si se agrega un código a
+-- `Types.CodigoError` y no queda en una de las dos listas, para que un código
+-- nuevo no vuelva a ser un rechazo mudo por olvido.
+local CODIGOS_SILENCIOSOS: { [string]: boolean } = {
+	NOT_FOUND = true, -- respuesta normal de una consulta: "no hay nada"
+	DATA_NOT_LOADED = true, -- todavía cargando; la pantalla ya muestra su estado
+	INVALID_ARGS = true, -- pedido mal armado: bug nuestro o exploit, no del jugador
+}
+
+local function avisarRechazo(player: Player, codigo: CodigoError?)
+	local texto = if codigo then TEXTO_RECHAZO[codigo] else nil
+	if not texto then
+		if codigo and not CODIGOS_SILENCIOSOS[codigo] then
+			-- Código nuevo sin clasificar: el rechazo queda mudo, que es
+			-- justamente lo que hay que evitar. Sale en el log del servidor.
+			warn(`[NetworkBridge] el código de error {codigo} no está clasificado en TEXTO_RECHAZO`)
+		end
+		return
+	end
+	if player.Parent == nil then
+		return
+	end
+	local ahora = os.clock()
+	if ahora - (ultimoAvisoAuto[player] or -math.huge) < ESPERA_AVISO_AUTO then
+		return
+	end
+	ultimoAvisoAuto[player] = ahora
+	Server.FireClient("Notificacion", player, texto, "Rojo")
+end
+
 function Server.OnInvoke(nombre: string, handler: (Player, ...unknown) -> Respuesta)
 	local def = definicionDe(nombre)
 	assert(def.Tipo == "Function", `[NetworkBridge] {nombre} no es una RemoteFunction`)
@@ -506,17 +571,23 @@ function Server.OnInvoke(nombre: string, handler: (Player, ...unknown) -> Respue
 			return NetworkBridge.Fail("RATE_LIMITED")
 		end
 		local args = table.pack(...)
+		local avisosAntes = avisosEnviados[player] or 0
 		local ok, resultado = ejecutarConTimeout(def.Timeout or GameConfig.Red.TimeoutInvoke, function(): Respuesta
 			return handler(player, table.unpack(args, 1, args.n))
 		end)
-		if ok then
-			return resultado :: Respuesta
+		local respuesta: Respuesta = if ok then resultado :: Respuesta else NetworkBridge.Fail(resultado :: CodigoError)
+		-- Si el handler rechazó sin decir nada, lo dice el puente.
+		if not respuesta.Success and (avisosEnviados[player] or 0) == avisosAntes then
+			avisarRechazo(player, respuesta.ErrorCode)
 		end
-		return NetworkBridge.Fail(resultado :: CodigoError)
+		return respuesta
 	end
 end
 
 function Server.FireClient(nombre: string, player: Player, ...: any)
+	if nombre == "Notificacion" then
+		avisosEnviados[player] = (avisosEnviados[player] or 0) + 1
+	end
 	remoteEventServidor(nombre):FireClient(player, ...)
 end
 
@@ -526,7 +597,11 @@ end
 
 function Server.FireList(nombre: string, jugadores: { Player }, ...: any)
 	local remote = remoteEventServidor(nombre)
+	local esAviso = nombre == "Notificacion"
 	for _, player in jugadores do
+		if esAviso then
+			avisosEnviados[player] = (avisosEnviados[player] or 0) + 1
+		end
 		remote:FireClient(player, ...)
 	end
 end

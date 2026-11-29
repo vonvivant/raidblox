@@ -61,7 +61,8 @@ src/
 │   │   ├── AparienciaConfig.luau     Género del personaje
 │   │   └── AparienciaEquipoConfig.luau  Modelos del equipo visible y apariencias (transmog)
 │   └── Modules/
-│       ├── NetworkBridge.luau        Remotes, rate limiting, timeout y validadores (Guard)
+│       ├── NetworkBridge.luau        Remotes, rate limiting, timeout, validadores (Guard) y el aviso
+│       │                              automático cuando un handler rechaza sin decir nada
 │       ├── Signal.luau               Eventos tipados entre módulos del mismo lado
 │       ├── Pruebas.luau              ¿Hay que crear el contenido de prueba?
 │       ├── AspectoPiedra.luau        Material y color de la piedra del castillo

@@ -13,6 +13,20 @@ Es la única puerta de red del juego.
 - **RemoteFunctions con timeout de 5 s**: siempre responden `{ Success, ErrorCode, Data }`.
 - Los remotes que solo van de servidor a cliente tienen un listener vacío en el servidor, para que los `FireServer`
   de un exploit no se acumulen en cola.
+- **Ningún rechazo es mudo.** Solo 6 de las 40 pantallas miran el `ErrorCode`, así que un handler que devolvía
+  `Fail(...)` sin avisar dejaba al jugador sin ninguna señal: apretó un botón y no pasó nada. Es el síntoma que se
+  reportó dos veces, y no se arregla handler por handler: si el handler no mandó ninguna notificación durante el
+  pedido, el puente manda una él, con el texto del código. Compara un contador de avisos antes y después, no un
+  booleano, porque los handlers ceden el hilo y dos pedidos del mismo jugador pueden solaparse.
+  - Avisan los códigos que significan "tu acción fue rechazada": `NOT_ALLOWED`, `INSUFFICIENT_FUNDS`,
+    `INVENTORY_FULL`, `RATE_LIMITED`, `TIMEOUT` e `INTERNAL_ERROR`.
+  - No avisan `NOT_FOUND` (respuesta normal de una consulta), `DATA_NOT_LOADED` (la pantalla ya muestra que está
+    cargando) ni `INVALID_ARGS` (pedido mal armado: bug nuestro o exploit, no algo que el jugador pueda resolver).
+    Están declarados en `CODIGOS_SILENCIOSOS` para que se vea que es una decisión, y
+    `python3 tests/estaticas.py` falla si alguien agrega un código y no lo clasifica.
+  - El aviso automático tiene un freno de 3 s por jugador: un cliente que martilla un remote recibiría un aviso por
+    rechazo, o sea el doble del tráfico que provocó.
+  - El rate limit, que antes solo dejaba un `warn` en el log del servidor, ahora también le dice al jugador.
 
 ### Recorrido de una petición
 

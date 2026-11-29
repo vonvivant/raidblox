@@ -106,7 +106,7 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
   un respawn). Se reportó como "usás una piedra, te hace viajar pero volvés a la piedra donde warpeaste", y al
   buscarlo aparecieron cuatro sistemas con el mismo olvido: las piedras, **dos de los tres pergaminos**, el empujón
   del recinto de un castillo (que devolvía al intruso **adentro**) y el "Ir" de depuración. La forma correcta es
-  `AntiCheat.Mover(player, cframe)`, que pide la gracia en el mismo paso; `python3 tests/movimientos.py` falla si
+  `AntiCheat.Mover(player, cframe)`, que pide la gracia en el mismo paso; `python3 tests/estaticas.py` falla si
   algún archivo mueve un personaje sin nombrar al anti-cheat.
 
 - **`AntiCheat.SetVelocidadPermitida` tiene un solo cupo.** Montura, adrenalina y buffs escriben en el mismo lugar,
@@ -161,6 +161,11 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
   aviso "+Mineral de Hierro x3" del golpe anterior la tapaba durante sus 4 segundos, y con la barra escondida no se
   puede acertar la zona verde. Fue la otra mitad del mismo reporte de "recolectás y no te dan nada". Al poner una
   ventana con la que haya que interactuar, mirar esa franja primero.
+- **Un `Fail(...)` no se ve.** Solo 6 de las 40 pantallas miran el `ErrorCode` de la respuesta, y las que lo miran
+  casi siempre revisan un código puntual. Así que un handler que rechaza sin llamar a `avisar` deja al jugador sin
+  ninguna señal. Está resuelto en el puente (manda el aviso él si el handler no mandó ninguno), pero la lección
+  sirve igual: **el valor de retorno de un remote no es un canal para el jugador**, es un canal para la pantalla, y
+  la pantalla tiene que querer leerlo.
 - **Un ProximityPrompt encendido es una promesa.** Si aparece la E, apretarla tiene que hacer algo o decir por qué
   no. Rompió dos veces el mismo síntoma ("apretás, recolectás y no te dan nada"): los nodos de la Guerra de
   Arquitectos ofrecían la E sin partida en curso y para espectadores, y la recolección de profesiones tenía tres

@@ -237,15 +237,20 @@ efecto, que haya 39 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `test
 puras de cada sistema nuevo: arenas, pesca y cocina, minijuegos, parcelas, construcción, pergaminos, razas,
 stencils, cosméticos, subastas, talentos, asedios, rutas y recolección. **146 pruebas** en total.
 
-Hay además una revisión estática que no necesita `luau`:
+Hay además revisiones estáticas que no necesitan `luau` ni Studio:
 
 ```bash
-python3 tests/movimientos.py
+python3 tests/estaticas.py
 ```
 
-Falla si algún sistema mueve el personaje de un jugador (`raiz.CFrame = …`, `PivotTo`) sin nombrar al anti-cheat.
-Mover a alguien sin pedir gracia hace que el chequeo de velocidad lo **devuelva al punto de partida** y le anote
-una infracción: así se rompieron las piedras teleport y dos de los tres pergaminos.
+Cada regla salió de un bug que ya pasó y que ninguna prueba de reglas puras podía ver, porque no son cuestión de
+números sino de quién le avisa a quién:
+
+- **Nadie mueve a un jugador sin avisarle al anti-cheat.** Mover el personaje a mano (`raiz.CFrame = …`,
+  `PivotTo`) sin pedir gracia hace que el chequeo de velocidad lo **devuelva al punto de partida** y le anote una
+  infracción: así se rompieron las piedras teleport y dos de los tres pergaminos.
+- **Todo código de error está clasificado**: o tiene un texto para el jugador en `TEXTO_RECHAZO`, o figura en
+  `CODIGOS_SILENCIOSOS` con su motivo. Un código sin clasificar es un rechazo que el jugador no ve.
 
 No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz solo se pueden probar ahí.
 

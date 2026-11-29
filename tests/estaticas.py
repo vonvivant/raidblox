@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Revisiones estáticas del repo. No necesitan `luau` ni Studio.
+
+Cada regla nació de un bug que ya pasó, y que ninguna prueba de reglas puras
+podía ver porque no es una cuestión de números sino de quién le avisa a quién.
+
+1. Nadie mueve a un jugador sin avisarle al anti-cheat. Mover el personaje a
+   mano (`raiz.CFrame = ...` o `PivotTo`) sin pedir gracia hace que el chequeo
+   de velocidad lea el salto como imposible, **devuelva al jugador al punto de
+   partida** y encima le anote una infracción. Así se reportaron las piedras
+   teleport: "te hace viajar pero volvés a la piedra donde warpeaste". Lo mismo
+   les pasaba a dos de los tres pergaminos, al empujón del recinto de un
+   castillo y al "Ir" de depuración.
+
+2. Todo código de error está clasificado: o tiene un texto para el jugador en
+   `TEXTO_RECHAZO`, o figura en `CODIGOS_SILENCIOSOS` con su motivo. Solo 6 de
+   las 40 pantallas miran el `ErrorCode`, así que un código sin clasificar es un
+   rechazo que el jugador no ve: apretó un botón y no pasó nada.
+
+Corre con: python3 tests/estaticas.py
+"""
+
+import pathlib
+import re
+import sys
+
+RAIZ = pathlib.Path(__file__).resolve().parent.parent
+SERVIDOR = RAIZ / "src" / "ServerScriptService"
+TYPES = RAIZ / "src" / "ReplicatedStorage" / "Shared" / "Types.luau"
+PUENTE = RAIZ / "src" / "ReplicatedStorage" / "Modules" / "NetworkBridge.luau"
+
+MOVIMIENTO = re.compile(r"(raiz\.CFrame\s*=|personaje:PivotTo|Modelo:PivotTo|\.Character[^\n]*PivotTo)")
+# El anti-cheat es el que implementa la corrección: se exceptúa a sí mismo.
+SIN_GRACIA_OK = {"AntiCheat.luau"}
+
+
+def regla_movimientos() -> list[str]:
+    fallas = []
+    for archivo in sorted(SERVIDOR.rglob("*.luau")):
+        if archivo.name in SIN_GRACIA_OK:
+            continue
+        texto = archivo.read_text(encoding="utf-8")
+        if not MOVIMIENTO.search(texto):
+            continue
+        if "AntiCheat.Mover" in texto or "AntiCheat.Gracia" in texto:
+            continue
+        fallas.append(
+            f"{archivo.relative_to(RAIZ)} mueve un personaje sin nombrar al anti-cheat"
+            " (usá AntiCheat.Mover, que pide la gracia en el mismo paso)"
+        )
+    return fallas
+
+
+def _claves(texto: str, tabla: str) -> set[str]:
+    bloque = re.search(rf"local {tabla}[^=]*= \{{(.*?)\n\}}", texto, re.S)
+    if not bloque:
+        return set()
+    return set(re.findall(r"^\t(\w+) =", bloque.group(1), re.M))
+
+
+def regla_codigos_de_error() -> list[str]:
+    tipos = TYPES.read_text(encoding="utf-8")
+    bloque = re.search(r"export type CodigoError =(.*?)\n\n", tipos, re.S)
+    if not bloque:
+        return ["no encontré `export type CodigoError` en Types.luau"]
+    codigos = set(re.findall(r'"(\w+)"', bloque.group(1)))
+
+    puente = PUENTE.read_text(encoding="utf-8")
+    con_texto = _claves(puente, "TEXTO_RECHAZO")
+    silenciosos = _claves(puente, "CODIGOS_SILENCIOSOS")
+    if not con_texto or not silenciosos:
+        return ["no pude leer TEXTO_RECHAZO o CODIGOS_SILENCIOSOS en NetworkBridge.luau"]
+
+    fallas = []
+    for codigo in sorted(codigos - con_texto - silenciosos):
+        fallas.append(
+            f"el código de error {codigo} no está clasificado en NetworkBridge:"
+            " ponele un texto en TEXTO_RECHAZO o declaralo en CODIGOS_SILENCIOSOS con su motivo"
+        )
+    for codigo in sorted((con_texto | silenciosos) - codigos):
+        fallas.append(f"NetworkBridge clasifica {codigo}, que ya no existe en Types.CodigoError")
+    for codigo in sorted(con_texto & silenciosos):
+        fallas.append(f"el código {codigo} está en las dos listas: decidí si avisa o no")
+    return fallas
+
+
+def main() -> int:
+    reglas = (
+        ("movimientos declaran su gracia", regla_movimientos),
+        ("códigos de error clasificados", regla_codigos_de_error),
+    )
+    total = 0
+    for nombre, regla in reglas:
+        fallas = regla()
+        total += len(fallas)
+        if fallas:
+            print(f"✗ {nombre}")
+            for f in fallas:
+                print(f"    {f}")
+        else:
+            print(f"ok {nombre}")
+    return 1 if total else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
