@@ -1,0 +1,210 @@
+# Deuda técnica
+
+Lo que está a medias, lo que anda pero conviene cambiar, y lo que falta de afuera. No hay `TODO` sueltos en el
+código a propósito: lo que queda pendiente se anota acá, donde se puede leer completo y con el motivo.
+
+Para lo que falta **de diseño** (features que todavía no existen), el lugar es el [roadmap](roadmap.md). Esto es
+lo otro: lo que ya existe y tiene filo.
+
+## Lo que más duele
+
+| Deuda | Por qué pasa | Qué haría falta |
+| --- | --- | --- |
+| **Nada se probó en Studio** | No hay acceso a Roblox Studio desde donde se escribe el código | Correr la guía de [instalación](instalacion.md) y marcar en la [matriz](npcs-matriz.md) lo que se verifique |
+| **Falta arte** | Varios sistemas quedaron listos esperando imágenes y modelos | Texturas de decals (imágenes planas), pares ColorMap+NormalMap de las marcas, accesorios de peinado del barbero y modelos `.glb` de armas y armaduras |
+| **Faltan ids del Creator Hub** | Los productos hay que crearlos en la cuenta del juego | Developer Products de las tres skins premium, pases y productos de la tienda; con `Id = 0` figuran como "próximamente" |
+| **El equipo se dibuja con piezas de código** | Nunca hubo modelos | Modelos con partes con nombre y UV; hasta entonces las marcas de normal map casi no se ven, porque necesitan MeshParts |
+
+## Cosas que andan pero tienen filo
+
+- **El índice de subastas lee las 200 publicaciones más baratas** de cada página del MemoryStore (hasta 1.000).
+  Con mucho volumen, buscar un ítem caro y raro puede no encontrarlo. Lo prolijo sería un índice por tipo de ítem.
+- **Los vencimientos se procesan cuando alguien los toca**, no con un proceso global: el vendedor al entrar, el
+  ganador de una puja al entrar, o cualquiera que intente comprar o pujar después de la hora. Es a propósito (un
+  recorredor global sería caro), pero significa que una publicación puede quedar "Activa" en el DataStore un rato
+  después de su hora. Ningún jugador puede comprarla ni pujarla en ese estado: la condición se revisa adentro del
+  `UpdateAsync`.
+- **El buzón reintenta al volver a entrar.** Si el inventario estaba lleno cuando llegó algo, no se reintenta
+  hasta la próxima sesión.
+- **Las pujas (de subasta y de parcela) y la reparación de campo gastan escrituras de DataStore.** Si alguna vez el presupuesto queda
+  corto, lo primero a subir son los enfriamientos por jugador de `AuctionManager.ESPERAS`.
+- **El remate de una parcela dura 6 horas** (10 minutos en Studio). Con pocos jugadores puede sentirse lento,
+  porque ya no hay compra directa: la perilla es `ParcelasConfig.Remate.Horas`. Si alguna vez molesta de verdad,
+  la salida prolija es cerrar antes un remate con una sola puja, no volver a la compra directa.
+- **Los remates de parcela se cierran cuando alguien los toca** (el panel, el refresco de carteles cada 45 s, u
+  otra puja), igual que los vencimientos de subasta. Un remate puede quedar vencido y abierto en el DataStore un
+  rato; nadie puede ganarlo en ese estado, porque la condición se revisa dentro del `UpdateAsync`.
+- **El viaje del Navegante no se ve**: el vehículo no se mueve. Se sube, se espera la salida y se llega, con la
+  pantalla de carga del teleport en el medio. Con los mapas reales conviene que el carro o el barco hagan el
+  recorrido, aunque sea corto, porque hoy la parte "vehículo" es decorado.
+- **Los castillos son un bloque sobre una base**: el núcleo funciona, pero no hay murallas, ni puertas, ni nada
+  que defender además del núcleo. Cuando existan los mapas reales se reemplaza el modelo; lo único que el código
+  necesita es que el núcleo conserve su tag y su atributo.
+- **Las máquinas de asedio siguen siendo datos**: catapulta, ariete y barril figuran en los parámetros del NPC-039
+  pero no se construyen ni hacen nada. El asedio hoy se gana pegándole al núcleo.
+- **El `SoloLoAtaca` del núcleo se apoya en la hermandad del atacante en este servidor.** Si alguien se cambia de
+  hermandad en medio del asedio, deja de poder pegarle en el momento, que es lo correcto, pero no hay aviso: el
+  jugador solo ve que no puede seleccionar el núcleo.
+- **Los talentos no están balanceados contra nada**: los números por punto (−4% de recarga, +3% de potencia…)
+  son razonables sobre el papel, pero nadie jugó 60 niveles con ellos. El primer ajuste de verdad va a salir de
+  ver el combate andando, y como son datos del config, cambiarlos no toca código.
+- **El Chatarrero tiene talentos genéricos** (`Habilidad = "*"`) porque sus 30 habilidades no caben en un árbol
+  de 9. Funciona, pero se siente menos específico que el de las otras clases; lo prolijo sería un árbol por barra.
+- **El alquiler entre jugadores no se renueva solo.** Ya avisa (a un día, a una hora y al vencer, al inquilino; al
+  vencer también al dueño), pero solo a quien esté **en este servidor** en ese momento: el aviso sale del ciclo de
+  45 s que refresca los carteles del barrio. Quien no esté conectado no se entera. Mandarlo por buzón sería ruido en
+  la bandeja para algo que es una cortesía, no un derecho; si alguna vez se quiere garantizado, el lugar es el buzón
+  con un id fijo por umbral.
+- **`Meta.Pers` va por la versión 3** y las tres versiones se siguen leyendo. Cada campo nuevo suma una rama;
+  cuando haya arte definitiva conviene una migración que reescriba todo a la última y borre las ramas viejas.
+- **Webhook de Discord**: necesita un proxy y la URL en `ConfigServidor.WebhookAdmin` (ver [interfaz](interfaz.md)).
+- **PlaceId de prueba** en `ZoneConfig`: hay que poner los reales cuando existan los places.
+
+## Decisiones de la auditoría del 29/11 que quedaron como están
+
+- **Subir un talento no exige estar al lado del NPC-028, resetear sí.** No es un olvido: gastar un punto es una
+  decisión del jugador sobre su propio árbol, como repartir estadísticas, y se hace desde el panel. Borrar lo hecho
+  es el oficio del **Borrador de Recuerdos**, y por eso se paga y hay que ir hasta él.
+- **El minijuego de recolección se juzga con la hora que informa el cliente** (acotada por el ping medido). Un bot
+  que informe siempre el centro de la zona verde no falla nunca. No duplica nada y el nodo se agota igual, así que
+  lo único que se gana es saltear la prueba de habilidad; cerrarlo del todo pediría exigir que la hora de recepción
+  del servidor también caiga en la zona, y eso castiga a cualquiera con latencia real.
+- **Si `capturar` no logra escribir, el núcleo se cura y el castillo no cambia de dueño.** El repaso lo reabre con
+  vida completa en menos de 60 s, así que hay que volver a tirarlo con lo que quede de ventana. Es recuperable y
+  ahora se le avisa a la hermandad atacante (antes creía que había ganado), pero sigue siendo una ventana perdida.
+
+## Resuelto el 29/11 (quedan anotadas por qué se decidieron así)
+
+- **La espera de la reparación de campo pasó al perfil.** Estaba en memoria con `os.clock`, así que cambiar de
+  servidor la reiniciaba y el recargo del triple era el único freno real. Ahora usa el mismo mapa de recargas largas
+  que el combate (`CooldownsLargos`, clave `forja:campo`), que ya sobrevive a morir y a reconectar.
+- **El alquiler entre jugadores avisa antes de caerse** (a un día, a una hora y al vencer). Lo que queda anotado
+  arriba es que el aviso solo llega a quien esté en ese servidor.
+- **Premio del asedio:** la hermandad que gana se queda con el **acceso exclusivo** al castillo hasta el próximo
+  asedio, además de la renta. No se sumó honor ni botín: el exclusivo y la renta no tocan el combate, y eso es lo
+  que hace que un castillo no sea una ventaja de poder.
+- **La ficha de cambio de bando se sacó de la tienda:** cambiar de bando es gratis en el panel Personaje, así que
+  vender una ficha para eso era vender algo que ya es gratis. A quien le quedó alguna comprada se le sigue
+  mostrando para que la pueda usar.
+- **El Maestro Personalizador es el #40.** Antes llevaba la etiqueta "A MEDIDA" por no ser uno de los 39; ahora
+  lleva número como cualquier otro, así no hay dos formas de nombrar a un NPC.
+- **El Chatarrero quedó conectado:** su Yunque Portátil también es su **bóveda** mientras dura (solo para él), y
+  desmantelar un equipo **roto** rinde la mitad.
+
+- **Las herramientas del kit inicial se reponen al entrar.** El kit se entrega una sola vez, pero las piezas que
+  falten vuelven en la próxima sesión: así nadie queda sin forma de recolectar si el kit crece o si vendió su pico.
+  Eso significa que vender una herramienta y volver a entrar regala una nueva de 8 de oro. Se aceptó a propósito: el
+  callejón sin salida (nodos con la E que no dan nada) cuesta mucho más que esos 8 de oro. Si alguna vez molesta, el
+  arreglo prolijo es versionar el kit en el perfil en lugar de un booleano.
+
+## Trampas conocidas del entorno
+
+Cosas que ya rompieron algo una vez y conviene no repetir.
+
+- **Mover un personaje sin avisarle al anti-cheat lo devuelve al punto de partida.** El chequeo de velocidad lee el
+  salto como imposible, lo manda a su última posición válida y además le anota una infracción (tres seguidas fuerzan
+  un respawn). Se reportó como "usás una piedra, te hace viajar pero volvés a la piedra donde warpeaste", y al
+  buscarlo aparecieron cuatro sistemas con el mismo olvido: las piedras, **dos de los tres pergaminos**, el empujón
+  del recinto de un castillo (que devolvía al intruso **adentro**) y el "Ir" de depuración. La forma correcta es
+  `AntiCheat.Mover(player, cframe)`, que pide la gracia en el mismo paso; `python3 tests/estaticas.py` falla si
+  algún archivo mueve un personaje sin nombrar al anti-cheat.
+
+- **`AntiCheat.SetVelocidadPermitida` tiene un solo cupo.** Montura, adrenalina y buffs escriben en el mismo lugar,
+  así que quien quiera **devolver** el permiso tiene que mirar primero si el que está puesto sigue siendo el suyo
+  (`AntiCheat.VelocidadPermitida`). Apagar la adrenalina sin mirar le saca el permiso a la montura y el anti-cheat
+  empieza a rubberbandear a un jugador montado que no hizo nada; y al revés, devolverlo solo cuando no hay montura
+  dejaba el umbral alto el resto de la sesión si el jugador se montaba antes de que se terminara.
+- **Un bucle que corrige cada medio segundo no puede avisar cada medio segundo.** El recinto del castillo empujaba
+  y avisaba juntos: parado en el borde eran dos remotes por segundo, para siempre. El empujón sigue a 0,5 s; el
+  aviso tiene enfriamiento por jugador.
+- **Una foto para "deshacer" se guarda después de que el cambio entró, no antes.** En Cosméticos se guardaba al
+  entrar, así que un pedido que fallaba o que no cambiaba nada igual encendía el deshacer, y el próximo cobraba (y
+  duplicaba el precio) por restaurar lo mismo que ya estaba.
+- **Un `FireAll` periódico tiene que comparar antes de mandar.** El estado de la Guerra se difundía cada segundo
+  incluso en "Esperando", sin cambios: un remote por segundo a todo el servidor para no decir nada. Ahora se compara
+  con el último y el que entra fuerza una difusión, porque necesita el estado aunque no haya cambiado.
+- **Preparar dos veces el mismo objeto deja dos conexiones.** Un nodo de recolección al que se le vuelve a poner la
+  etiqueta abría dos minijuegos por apretada, y el segundo rebotaba contra el primero. Las tablas indexadas por
+  `Instance` también se sueltan en `Destroying`, o crecen para siempre.
+
+- **Una escritura que falla no siempre es una escritura que no entró.** Un `UpdateAsync` puede escribir y devolver
+  error igual (timeout después del commit). Un camino de devolución que confía en ese error regala lo que acaba de
+  vender: pasó con la puja de parcela, el alquiler, la toma de un alquiler y los 25.000 de declarar un asedio. Antes
+  de devolver hay que releer y buscar la **prueba** de que la operación entró. La Casa de Subastas lo resuelve con
+  un token, porque ninguna otra transición toca la publicación después; en las parcelas el token no sirve (otro
+  servidor escribe encima), así que la prueba es el estado mismo: quién es el pujador, hasta cuándo está pagada,
+  quién es el inquilino.
+- **`DataManager.AddGold` puede devolver `false`** (perfil ya inactivo, o monto sobre el tope, donde es todo o nada
+  y no recorta). Ignorarlo destruye el oro en silencio: sin buzón y sin un aviso en el log. La regla práctica:
+  **una devolución sin ninguna pausa desde el cobro no puede fallar** (mismo oro, mismo perfil, mismo tick) y puede
+  usar `AddGold` directo; **después de una pausa** — un teleport, una escritura de DataStore — tiene que ir por
+  `Buzon.DarOro` o por un helper con id fijo, porque el jugador puede haberse ido en el medio. Lo mismo vale para
+  cualquier oro que se **gana** y no se devuelve (recompensa de mazmorra, oro de combate): ahí el que falla es el
+  tope, y lo que no entra va al buzón. Lo mismo con los **ítems**: `AddItem` falla con la mochila llena, así que un
+  ítem que se devuelve después de una pausa va por `Buzon.EnviarItem` con id fijo (pasó con la semilla al plantar).
+  Los `AddItem` y `AddGold` directos que quedan en el repo son todos del caso sin pausas, donde no pueden fallar.
+- **Un id fijo de buzón tiene que ser único para siempre, no por ronda.** `parcela:{id}:puja:1` era el mismo id en
+  todos los remates de esa parcela, así que el primer superado del segundo remate perdía la puja entera: el buzón lo
+  descartaba como repetido. Los ids llevan ahora la generación del remate.
+- **Un `:: any` sobre una tabla incompleta esconde un campo faltante hasta que explota en producción.** Guardar un
+  `Remate` recortado "solo con los reembolsos" dejaba un `Remate = {}` que al releerse es una tabla verdadera sin
+  `Cierra` ni `Base`: rompía el panel de parcelas para todos, impedía volver a rematar esa parcela y hacía fallar el
+  `Init()` entero del sistema. Si una tabla necesita un `:: any` para compilar, el tipo está mintiendo.
+- **Un tope que cruza varias claves no se puede validar dentro de una sola.** El "un asedio por hermandad" se
+  contaba afuera del `UpdateAsync` del castillo y adentro se revalidaba con un 0 fijo. La hermandad tiene ahora su
+  propia clave y se reserva antes de escribir el castillo.
+- **Todo DataStore global necesita su variante `_Studio`.** Faltaba en las parcelas, así que probar en Studio con
+  acceso a la API escribía sobre las parcelas reales de los jugadores.
+
+- **La franja de los avisos no se comparte.** Las pastillas de `Avisos` ocupan desde y = 0,6 hacia abajo, 520 px de
+  ancho, y se dibujan sobre todo (`DisplayOrder` 900). La barra del minijuego de recolección estaba en y = 0,68: el
+  aviso "+Mineral de Hierro x3" del golpe anterior la tapaba durante sus 4 segundos, y con la barra escondida no se
+  puede acertar la zona verde. Fue la otra mitad del mismo reporte de "recolectás y no te dan nada". Al poner una
+  ventana con la que haya que interactuar, mirar esa franja primero.
+- **Un `Fail(...)` no se ve.** Solo 6 de las 40 pantallas miran el `ErrorCode` de la respuesta, y las que lo miran
+  casi siempre revisan un código puntual. Así que un handler que rechaza sin llamar a `avisar` deja al jugador sin
+  ninguna señal. Está resuelto en el puente (manda el aviso él si el handler no mandó ninguno), pero la lección
+  sirve igual: **el valor de retorno de un remote no es un canal para el jugador**, es un canal para la pantalla, y
+  la pantalla tiene que querer leerlo.
+- **Un ProximityPrompt encendido es una promesa.** Si aparece la E, apretarla tiene que hacer algo o decir por qué
+  no. Rompió dos veces el mismo síntoma ("apretás, recolectás y no te dan nada"): los nodos de la Guerra de
+  Arquitectos ofrecían la E sin partida en curso y para espectadores, y la recolección de profesiones tenía tres
+  retornos mudos (nodo agotado, jugador lejos, herramienta cambiada) más un intento que podía quedar colgado y
+  bloquear todos los siguientes. Regla: el prompt se apaga cuando el sistema no puede atender, y **ningún rechazo
+  es silencioso**. La fase de la Guerra pasa toda por `setFase()` para que los carteles no queden desfasados.
+- **Un slot y tres herramientas no se resuelven con un cartel.** Con un solo slot de herramienta y tres profesiones
+  de recolección, pedirle al jugador que vaya al inventario a cambiar de pico a hoz en cada nodo se leía como un
+  bug. El servidor equipa sola la que el nodo pide. Para que eso funcione, el kit inicial tiene que traer una pieza
+  de cada tipo que pida un nodo de nivel 1: faltaba la caña, y las orillas quedaban inrecolectables para todo
+  jugador nuevo. Las pruebas lo vigilan en `tests/recoleccion.spec.luau`.
+- **`Enum.Material.Water` y `Air` son materiales de terreno.** Asignarlos a una `Part` tira error. Pasó: estaba
+  en las orillas de prueba de la pesca, el error ocurría dentro de `RecoleccionManager.Init()` y dejaba **todos**
+  los nodos del juego sin recolectar, en Studio y en el servidor publicado. Desde entonces el arranque de
+  `Main.server` es tolerante a fallas (cada sistema en su `pcall`) e imprime un informe con lo que falló.
+- **`SurfaceAppearance` reemplaza el aspecto del material** y solo funciona en MeshParts. Por eso las marcas de
+  normal map no tienen escala ni opacidad, y una pieza con `SurfaceAppearance` de base casi no muestra el cambio
+  de material que elige el jugador.
+- **Las texturas PBR de Roblox topan en 1024×1024**, y el importador acepta `.fbx`, `.gltf` y `.obj`, pero el
+  recomendado es `.glb`: trae jerarquía, nombres y texturas embebidas, que es lo que hace falta para que cada
+  pieza sea un MeshPart editable. Detalle completo en [personalizador](personalizador.md).
+- **JSON corta los arrays con huecos**, por eso las ranuras del inventario tienen clave de texto y las gemas se
+  corren al sacar una.
+- **No se puede ceder el hilo dentro de `DataManager.Mutar` ni de un `UpdateAsync`.** El valor nuevo se calcula
+  sincrónicamente y se devuelve.
+
+## Cómo se verifica hoy
+
+```bash
+/home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
+python3 tests/run.py       # 146 pruebas de reglas puras, fuera de Roblox
+python3 tests/estaticas.py # reglas que no son de números: quién le avisa a quién
+python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
+```
+
+Las cuatro pasan limpias. Y hay una quinta verificación que corre **dentro del juego**, al final del arranque: el
+**autodiagnóstico** (`Systems/Autodiagnostico.luau`), que revisa lo que ninguna de las cuatro puede ver — si cada
+sistema llegó a engancharse. Remotes sin handler, servicios de NPC sin acción registrada, nodos sin cartel,
+etiquetas esperadas vacías. Es la red contra la falla que ya rompió el juego dos veces: un `Init` que tira error, el
+`pcall` de `Main.server` que lo contiene para que no se lleve a los demás, y nada que lo diga salvo el jugador
+apretando un botón que no responde. Lo que **no** cubren: nada que necesite Roblox de verdad (DataStore, MemoryStore,
+ProximityPrompt, render, física, replicación). Eso es exactamente la primera deuda de la tabla de arriba.

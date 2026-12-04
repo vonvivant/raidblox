@@ -30,6 +30,7 @@ type Definicion = {
 	Tipo: TipoRemote,
 	Critico: boolean, -- críticos: 10 req/s; normales: límite más bajo
 	SoloServidorACliente: boolean?, -- el cliente nunca debería dispararlo
+	Timeout: number?, -- RemoteFunctions lentas (DataStore): segundos; por defecto GameConfig.Red.TimeoutInvoke
 }
 
 -- Registro central de remotes. Agregar acá cada remote nuevo de las próximas fases.
@@ -43,10 +44,178 @@ local DEFINICIONES: { [string]: Definicion } = {
 	GuerraCarga = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (recursos que lleva el jugador)
 	-- Cliente -> servidor
 	SolicitarDatos = { Tipo = "Function", Critico = false },
-	MoverItem = { Tipo = "Event", Critico = true }, -- Fase 4
-	UsarItem = { Tipo = "Event", Critico = true }, -- Fase 4
+	-- Fase 4: inventario
+	MoverItem = { Tipo = "Event", Critico = true }, -- (desde, hacia)
+	UsarItem = { Tipo = "Event", Critico = true }, -- (ranura)
+	DividirPila = { Tipo = "Event", Critico = true }, -- (desde, cantidad)
+	DestruirItem = { Tipo = "Function", Critico = false }, -- (ranura)
+	-- Fase 4: crafteo y recolección
+	CraftearIniciar = { Tipo = "Function", Critico = false }, -- (recetaId)
+	CrafteoAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estacion)
+	CrafteoEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado)
+	MinijuegoRecoleccion = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (datos)
+	RecoleccionGolpe = { Tipo = "Event", Critico = true }, -- (token, horaServidorVistaPorElCliente)
+	-- Fase 5: grupos
+	GrupoEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado|nil)
+	GrupoInvitacion = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (deUserId, nombre)
+	GrupoInvitar = { Tipo = "Function", Critico = false }, -- (userId)
+	GrupoResponder = { Tipo = "Function", Critico = false }, -- (deUserId, acepta)
+	GrupoSalir = { Tipo = "Function", Critico = false },
+	GrupoExpulsar = { Tipo = "Function", Critico = false }, -- (userId)
+	GrupoLider = { Tipo = "Function", Critico = false }, -- (userId)
+	-- Pruebas: editor de la piedra del castillo
+	EditorPiedraAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- ({Actual, Original})
+	EditorPiedraGuardar = { Tipo = "Function", Critico = false, Timeout = 20 }, -- (valores)
+	-- Fase 6: tienda, pases y monturas
+	TiendaInfo = { Tipo = "Function", Critico = false, Timeout = 15 },
+	TiendaComprarPase = { Tipo = "Function", Critico = false }, -- (clave)
+	TiendaGuardarTitulo = { Tipo = "Function", Critico = false, Timeout = 15 }, -- (texto)
+	MonturaAlternar = { Tipo = "Function", Critico = false }, -- (id)
+	TiendaProductos = { Tipo = "Function", Critico = false, Timeout = 15 },
+	TiendaComprarProducto = { Tipo = "Function", Critico = false, Timeout = 15 }, -- (clave)
+	TiendaUsarReroll = { Tipo = "Function", Critico = false }, -- (ranura)
+	TiendaUsarBando = { Tipo = "Function", Critico = false }, -- (bando)
+	TiendaCajaAbierta = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (nombre, items)
+	PaseInfo = { Tipo = "Function", Critico = false },
+	PaseReclamar = { Tipo = "Function", Critico = false }, -- (nivel, via)
+	CanjearCodigo = { Tipo = "Function", Critico = false }, -- (texto)
+	EquiparSkinCastillo = { Tipo = "Function", Critico = false }, -- (skin)
+	EquiparTransmog = { Tipo = "Function", Critico = false }, -- (slot, apariencia|"")
+	EquiparMascota = { Tipo = "Function", Critico = false }, -- (mascota|"")
+	-- Chatarrero
+	BarraAlternar = { Tipo = "Function", Critico = false }, -- (idHabilidad): equipa o quita de su barra
+	ChatarreroDesmantelar = { Tipo = "Function", Critico = false }, -- (ranura), cerca de tu Yunque Portátil
+	ChatarreroOlfato = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (segundos, radio)
+	-- Fase 7.4: panel de administración (el servidor valida que seas admin)
+	AdminAccion = { Tipo = "Function", Critico = false, Timeout = 20 }, -- (accion, a, b, c)
+	AdminInfo = { Tipo = "Function", Critico = false },
+	-- Fase 5: mazmorras
+	MazmorraEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado|nil)
+	-- Arenas clasificatorias (NPC-038)
+	ArenaEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado|nil)
+	ArenaSalirCola = { Tipo = "Event", Critico = false }, -- ()
+	-- Juegos del Crupier (NPC-036)
+	JuegoEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado|nil)
+	JuegoJugar = { Tipo = "Function", Critico = false, Timeout = 10 }, -- (runa|carta)
+	JuegoSalir = { Tipo = "Event", Critico = false }, -- ()
+	-- Parcelas (NPC-033)
+	ParcelaPanel = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (abrir)
+	ParcelaListar = { Tipo = "Function", Critico = false, Timeout = 15 }, -- (barrioId?)
+	ParcelaAccion = { Tipo = "Function", Critico = true, Timeout = 20 }, -- (accion, parcelaId, extra?)
+	ConstruirPanel = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (abrir)
+	ParcelaConstruir = { Tipo = "Function", Critico = true, Timeout = 20 }, -- (parcelaId, accion, datos)
+	RazaElegir = { Tipo = "Function", Critico = true, Timeout = 10 }, -- (razaId)
+	StencilsMios = { Tipo = "Function", Critico = false, Timeout = 10 }, -- ()
+	-- NPC Cosméticos
+	CosmeticosAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado)
+	CosmeticosEstado = { Tipo = "Function", Critico = false, Timeout = 10 }, -- ()
+	CosmeticosAplicar = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (pestaña, slot, datos)
+	CosmeticosDeshacer = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (slot)
+	CosmeticosCerrar = { Tipo = "Event", Critico = false }, -- ()
+	-- Rutas del Navegante (NPC-022)
+	RutasPanel = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (abrir)
+	RutasEstado = { Tipo = "Function", Critico = false }, -- () -> rutas de esta zona
+	RutasSubir = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (rutaId)
+	RutasBajar = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (rutaId)
+	-- Castillos de hermandad y asedios (NPC-039 Estratega de Asedio)
+	AsedioPanel = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (abrir)
+	AsedioListar = { Tipo = "Function", Critico = false, Timeout = 20 }, -- () -> castillos
+	AsedioDeclarar = { Tipo = "Function", Critico = true, Timeout = 30 }, -- (castilloId)
+	-- Talentos (NPC-028 Entrenador de Clase y NPC-004 Borrador de Recuerdos)
+	TalentosPanel = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (abrir)
+	TalentosEstado = { Tipo = "Function", Critico = false }, -- () -> estado del árbol
+	TalentosSubir = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (talentoId)
+	TalentosResetear = { Tipo = "Function", Critico = true, Timeout = 15 }, -- (npcId)
+	-- Reparación de campo: arreglar lo puesto sin ir hasta el Reparador, caro.
+	ForjaCampoCotizar = { Tipo = "Function", Critico = false }, -- () -> {Costo, Piezas, Espera}
+	ForjaCampoReparar = { Tipo = "Function", Critico = true, Timeout = 15 }, -- ()
+	MazmorraSalir = { Tipo = "Function", Critico = false, Timeout = 15 },
+	-- Fase 5: voz
+	VozEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- ({Canal, Grupo, Hermandad, Oyentes})
+	VozCanal = { Tipo = "Function", Critico = false }, -- (canal)
+	-- Fase 5: hermandades (DataStore: timeouts largos)
+	HermandadCambio = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- ({Id, Nombre}|nil, queCambio)
+	HermandadInvitacion = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (id, nombre, deNombre)
+	HermandadCrear = { Tipo = "Function", Critico = false, Timeout = 40 }, -- (nombre)
+	HermandadInfo = { Tipo = "Function", Critico = false, Timeout = 20 },
+	HermandadInvitar = { Tipo = "Function", Critico = false, Timeout = 20 }, -- (userId)
+	HermandadResponder = { Tipo = "Function", Critico = false, Timeout = 30 }, -- (id, acepta)
+	HermandadSalir = { Tipo = "Function", Critico = false, Timeout = 30 },
+	HermandadDisolver = { Tipo = "Function", Critico = false, Timeout = 40 },
+	HermandadExpulsar = { Tipo = "Function", Critico = false, Timeout = 30 }, -- (userId)
+	HermandadRango = { Tipo = "Function", Critico = false, Timeout = 30 }, -- (userId, rango)
+	HermandadTransferir = { Tipo = "Function", Critico = false, Timeout = 30 }, -- (userId)
+	HermandadPermiso = { Tipo = "Function", Critico = false, Timeout = 30 }, -- (rango, permiso, valor)
+	HermandadBanco = { Tipo = "Function", Critico = false, Timeout = 20 },
+	HermandadDepositarItem = { Tipo = "Function", Critico = false, Timeout = 40 }, -- (ranura, cantidad, pestana)
+	HermandadRetirarItem = { Tipo = "Function", Critico = false, Timeout = 40 }, -- (pestana, ranura, uid)
+	HermandadDepositarOro = { Tipo = "Function", Critico = false, Timeout = 40 }, -- (cantidad)
+	HermandadRetirarOro = { Tipo = "Function", Critico = false, Timeout = 40 }, -- (cantidad)
+	-- Fase 5: misiones
+	MisionDialogo = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (npcId)
+	MisionAceptar = { Tipo = "Function", Critico = false }, -- (misionId)
+	MisionEntregar = { Tipo = "Function", Critico = false }, -- (misionId)
+	MisionAbandonar = { Tipo = "Function", Critico = false }, -- (misionId)
+	-- Bandos y ajustes del jugador
+	BandoElegir = { Tipo = "Function", Critico = false }, -- (bando): "Violeta" | "Rojo" | "Azul"
+	GuardarAjuste = { Tipo = "Function", Critico = false }, -- (clave, valor)
+	-- Pruebas: NPCs de oro y materiales (solo con Pruebas.Activas())
+	TiendaPruebaAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true },
+	TiendaPruebaComprar = { Tipo = "Function", Critico = false }, -- (itemId, cantidad)
+	-- NPCs por arquetipo (NpcManager)
+	NpcAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (npcId, arquetipo, faccion, datos)
+	NpcVentana = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (nombre): abre otra ventana del cliente
+	NpcComprar = { Tipo = "Function", Critico = false }, -- (npcId, indiceOferta, cantidad)
+	NpcVender = { Tipo = "Function", Critico = false }, -- (npcId, ranura, cantidad)
+	NpcServicio = { Tipo = "Function", Critico = false }, -- (npcId, servicioId)
+	NpcFabricar = { Tipo = "Function", Critico = false }, -- (npcId): abre las recetas de su estación
+	NpcSobreItem = { Tipo = "Function", Critico = false }, -- (npcId, operacion, ranura, extra?): desencantar, reforjar, engarzar
+	NpcViajar = { Tipo = "Function", Critico = false, Timeout = 20 }, -- (npcId, zonaId)
+
+	-- Barbero (AparienciaManager)
+	BarberoAplicar = { Tipo = "Function", Critico = false, Timeout = 15 }, -- (npcId, piel?, peinado?, marca?)
+
+	-- Progresión social (ProgresionSocialManager)
+	EmisarioComprar = { Tipo = "Function", Critico = false }, -- (npcId, indiceOferta)
+
+	-- Exploración: piedras de teletransporte y puntos de interés
+	PiedraAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (piedraId, nombre, destinos)
+	PiedraViajar = { Tipo = "Function", Critico = false, Timeout = 20 }, -- (destinoId)
+
+	-- NPC vendedor y personalizador (PersonalizadorManager)
+	PersonalizadorAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (posicionNpc, categoria?)
+	PersonalizadorCerrar = { Tipo = "Event", Critico = false }, -- el cliente cerró el probador
+	PersonalizadorPresupuesto = { Tipo = "Function", Critico = false }, -- (itemId, personalizacion)
+	PersonalizadorComprar = { Tipo = "Function", Critico = false, Timeout = 15 }, -- (itemId, requestId, personalizacion, precioVisto)
+	PersonalizadorRetocar = { Tipo = "Function", Critico = false, Timeout = 15 }, -- (uid, requestId, personalizacion, precioVisto)
+
+	-- Bóveda global (VaultManager)
+	VaultAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (pestañas disponibles)
+	VaultDepositar = { Tipo = "Function", Critico = false }, -- (ranuraMochila, pestana, cantidad)
+	VaultRetirar = { Tipo = "Function", Critico = false }, -- (pestana, ranura, cantidad)
+	VaultMover = { Tipo = "Function", Critico = false }, -- (pestanaA, ranuraA, pestanaB, ranuraB | 0 = primera libre)
+	VaultExpandir = { Tipo = "Function", Critico = false }, -- compra la próxima pestaña
+	VaultPersonalizar = { Tipo = "Function", Critico = false, Timeout = 10 }, -- (pestana, nombre, icono)
+
+	-- Fase 4: Casa de Subastas
+	SubastaAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true },
+	SubastaBuscar = { Tipo = "Function", Critico = false, Timeout = 10 }, -- (texto, rareza, categoria?, precioMaximo?)
+	SubastaPublicar = { Tipo = "Function", Critico = false, Timeout = 40 }, -- (uid, precio, tipo?)
+	SubastaPujar = { Tipo = "Function", Critico = true, Timeout = 50 }, -- (id, monto)
+	SubastaComprar = { Tipo = "Function", Critico = false, Timeout = 50 }, -- (id)
+	SubastaCancelar = { Tipo = "Function", Critico = false, Timeout = 20 }, -- (id)
+	SubastaMias = { Tipo = "Function", Critico = false, Timeout = 30 },
+	-- Fase 4: comercio 1v1
+	ComercioSolicitar = { Tipo = "Event", Critico = false }, -- (jugador)
+	ComercioResponder = { Tipo = "Event", Critico = false }, -- (jugador, acepta)
+	ComercioOfertar = { Tipo = "Event", Critico = false }, -- (uids, oro)
+	ComercioBloquear = { Tipo = "Event", Critico = false },
+	ComercioConfirmar = { Tipo = "Event", Critico = false },
+	ComercioCancelar = { Tipo = "Event", Critico = false },
+	ComercioInvitacion = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (jugador)
+	ComercioEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado)
 	-- Fase 3: combate y botín
-	UsarHabilidad = { Tipo = "Event", Critico = true }, -- (indice 1..4, modeloObjetivo?)
+	UsarHabilidad = { Tipo = "Event", Critico = true }, -- (indice en las habilidades de la clase, modeloObjetivo?, punto?)
 	Parry = { Tipo = "Event", Critico = true },
 	RecogerBotin = { Tipo = "Event", Critico = true }, -- (idBotin)
 	ElegirClase = { Tipo = "Function", Critico = false }, -- (clase)
@@ -215,6 +384,24 @@ NetworkBridge.Server = Server
 
 type Balde = { tokens: number, ultimo: number }
 local baldes: { [Player]: { [string]: Balde } } = {}
+
+-- Cuántas notificaciones se le mandaron a cada jugador. Se compara antes y
+-- después del handler: si el número cambió, el handler ya dijo lo suyo y no hay
+-- que agregar nada. Un contador y no un booleano porque los handlers ceden el
+-- hilo y dos pedidos del mismo jugador pueden solaparse.
+local avisosEnviados: { [Player]: number } = {}
+
+-- Qué remotes tienen handler. Un remote que el cliente puede disparar y que
+-- nadie atiende es un sistema que no arrancó: el jugador aprieta y no pasa
+-- nada, que es el síntoma que ya nos rompió dos veces. `Server.SinAtender()` lo
+-- convierte en una lista para el autodiagnóstico del arranque.
+local atendidos: { [string]: boolean } = {}
+
+-- Último aviso automático por jugador. Un cliente que martilla un remote
+-- recibiría un aviso por rechazo, o sea el doble de tráfico del que provocó:
+-- con el freno, el aviso se ve pero no se multiplica.
+local ultimoAvisoAuto: { [Player]: number } = {}
+local ESPERA_AVISO_AUTO = 3
 local infracciones: { [Player]: { cantidad: number, ultimoAviso: number } } = {}
 local remotesServidor: { [string]: RemoteEvent | RemoteFunction } = {}
 local inicializado = false
@@ -295,7 +482,9 @@ function Server.Init()
 
 	Players.PlayerRemoving:Connect(function(player: Player)
 		baldes[player] = nil
+		avisosEnviados[player] = nil
 		infracciones[player] = nil
+		ultimoAvisoAuto[player] = nil
 	end)
 end
 
@@ -311,6 +500,7 @@ end
 function Server.OnEvent(nombre: string, handler: (Player, ...unknown) -> ())
 	local def = definicionDe(nombre)
 	local remote = remoteEventServidor(nombre)
+	atendidos[nombre] = true
 	remote.OnServerEvent:Connect(function(player: Player, ...: unknown)
 		if not permitir(player, nombre, def.Critico) then
 			return
@@ -326,28 +516,102 @@ function Server.OnEvent(nombre: string, handler: (Player, ...unknown) -> ())
 end
 
 -- Responde una RemoteFunction. El handler devuelve una Respuesta (usar Ok/Fail).
+-- Red de seguridad contra el rechazo mudo. Solo 6 de las 40 pantallas miran el
+-- `ErrorCode` de la respuesta, así que un handler que devuelve `Fail(...)` sin
+-- avisar deja al jugador sin ninguna señal: apretó un botón y no pasó nada. Es
+-- el mismo síntoma que se reportó dos veces (los nodos de recolección, el
+-- minijuego tapado), y no se arregla call site por call site: se arregla acá.
+--
+-- Solo se avisa por los códigos que significan "tu acción fue rechazada". Los
+-- que son respuesta normal de una consulta (`NOT_FOUND`), ruido de carga
+-- (`DATA_NOT_LOADED`) o un pedido mal armado por el cliente (`INVALID_ARGS`, que
+-- es un bug nuestro o un exploit) no generan nada: el objetivo es que no haya
+-- silencio, no llenar la pantalla de carteles.
+local TEXTO_RECHAZO: { [string]: string } = {
+	NOT_ALLOWED = "No podés hacer eso ahora.",
+	INSUFFICIENT_FUNDS = "No te alcanza el oro.",
+	INVENTORY_FULL = "No tenés lugar en la mochila.",
+	RATE_LIMITED = "Vas demasiado rápido: probá de nuevo en un momento.",
+	TIMEOUT = "El servidor tardó demasiado. Probá de nuevo.",
+	INTERNAL_ERROR = "Algo falló de nuestro lado. Probá de nuevo.",
+}
+
+-- Los que no avisan, y por qué. Está escrito para que se vea que es una
+-- decisión: `python3 tests/estaticas.py` falla si se agrega un código a
+-- `Types.CodigoError` y no queda en una de las dos listas, para que un código
+-- nuevo no vuelva a ser un rechazo mudo por olvido.
+local CODIGOS_SILENCIOSOS: { [string]: boolean } = {
+	NOT_FOUND = true, -- respuesta normal de una consulta: "no hay nada"
+	DATA_NOT_LOADED = true, -- todavía cargando; la pantalla ya muestra su estado
+	INVALID_ARGS = true, -- pedido mal armado: bug nuestro o exploit, no del jugador
+}
+
+local function avisarRechazo(player: Player, codigo: CodigoError?)
+	local texto = if codigo then TEXTO_RECHAZO[codigo] else nil
+	if not texto then
+		if codigo and not CODIGOS_SILENCIOSOS[codigo] then
+			-- Código nuevo sin clasificar: el rechazo queda mudo, que es
+			-- justamente lo que hay que evitar. Sale en el log del servidor.
+			warn(`[NetworkBridge] el código de error {codigo} no está clasificado en TEXTO_RECHAZO`)
+		end
+		return
+	end
+	if player.Parent == nil then
+		return
+	end
+	local ahora = os.clock()
+	if ahora - (ultimoAvisoAuto[player] or -math.huge) < ESPERA_AVISO_AUTO then
+		return
+	end
+	ultimoAvisoAuto[player] = ahora
+	Server.FireClient("Notificacion", player, texto, "Rojo")
+end
+
 function Server.OnInvoke(nombre: string, handler: (Player, ...unknown) -> Respuesta)
 	local def = definicionDe(nombre)
 	assert(def.Tipo == "Function", `[NetworkBridge] {nombre} no es una RemoteFunction`)
 	local remote = remotesServidor[nombre]
 	assert(remote and remote:IsA("RemoteFunction"), "NetworkBridge.Server.Init() no se llamó")
 
+	atendidos[nombre] = true
 	remote.OnServerInvoke = function(player: Player, ...: unknown): Respuesta
 		if not permitir(player, nombre, def.Critico) then
 			return NetworkBridge.Fail("RATE_LIMITED")
 		end
 		local args = table.pack(...)
-		local ok, resultado = ejecutarConTimeout(GameConfig.Red.TimeoutInvoke, function(): Respuesta
+		local avisosAntes = avisosEnviados[player] or 0
+		local ok, resultado = ejecutarConTimeout(def.Timeout or GameConfig.Red.TimeoutInvoke, function(): Respuesta
 			return handler(player, table.unpack(args, 1, args.n))
 		end)
-		if ok then
-			return resultado :: Respuesta
+		local respuesta: Respuesta = if ok then resultado :: Respuesta else NetworkBridge.Fail(resultado :: CodigoError)
+		-- Si el handler rechazó sin decir nada, lo dice el puente.
+		if not respuesta.Success and (avisosEnviados[player] or 0) == avisosAntes then
+			avisarRechazo(player, respuesta.ErrorCode)
 		end
-		return NetworkBridge.Fail(resultado :: CodigoError)
+		return respuesta
 	end
 end
 
+-- Remotes que el cliente puede disparar y que nadie atiende. Se llama al final
+-- del arranque: si devuelve algo, hay un sistema que no llegó a registrar sus
+-- handlers (casi siempre porque su `Init` tiró error y el `pcall` de
+-- `Main.server` lo contuvo). Del lado del jugador eso se ve como "apreté y no
+-- pasó nada", así que conviene enterarse por el log y no por un reporte.
+function Server.SinAtender(): { string }
+	local faltan: { string } = {}
+	for nombre, def in DEFINICIONES do
+		if not def.SoloServidorACliente and not atendidos[nombre] then
+			table.insert(faltan, nombre)
+		end
+	end
+	table.sort(faltan)
+	return faltan
+end
+
 function Server.FireClient(nombre: string, player: Player, ...: any)
+	if nombre == "Notificacion" then
+		avisosEnviados[player] = (avisosEnviados[player] or 0) + 1
+	end
 	remoteEventServidor(nombre):FireClient(player, ...)
 end
 
@@ -357,7 +621,11 @@ end
 
 function Server.FireList(nombre: string, jugadores: { Player }, ...: any)
 	local remote = remoteEventServidor(nombre)
+	local esAviso = nombre == "Notificacion"
 	for _, player in jugadores do
+		if esAviso then
+			avisosEnviados[player] = (avisosEnviados[player] or 0) + 1
+		end
 		remote:FireClient(player, ...)
 	end
 end
@@ -398,18 +666,44 @@ function Client.OnEvent(nombre: string, handler: (...any) -> ()): RBXScriptConne
 end
 
 -- Pide algo al servidor. Nunca tira error: siempre devuelve una Respuesta.
+-- Quién muestra los avisos locales. Va por hook porque requerir `Avisos` desde
+-- acá cerraría un ciclo (Avisos → Hud → EstadoCliente → NetworkBridge). Lo
+-- registra el script que ya atiende el remote "Notificacion".
+local avisador: ((string, string) -> ())? = nil
+
+function Client.SetAvisador(fn: (texto: string, tipo: string) -> ())
+	avisador = fn
+end
+
+-- Un fallo que el cliente arma solo (el servidor no contestó, o contestó algo
+-- que no es una respuesta) **no pasa por el aviso automático del servidor**, que
+-- es el que cubre los rechazos. El caso típico es un sistema que falló al
+-- arrancar: su remote quedó sin handler, el Invoke se queda sin respuesta y la
+-- pantalla no muestra nada. Es la misma forma del bug de la recolección, con el
+-- silencio en el otro lado del cable.
+local function avisarFalloLocal(codigo: CodigoError)
+	local texto = TEXTO_RECHAZO[codigo]
+	if texto and avisador then
+		avisador(texto, "Rojo")
+	end
+end
+
 function Client.Invoke(nombre: string, ...: any): Respuesta
 	local remote = remoteCliente(nombre)
 	assert(remote:IsA("RemoteFunction"), `[NetworkBridge] {nombre} no es una RemoteFunction`)
 	local args = table.pack(...)
 	-- Margen extra sobre el timeout del servidor para el viaje de ida y vuelta.
-	local ok, resultado = ejecutarConTimeout(GameConfig.Red.TimeoutInvoke + 2, function(): any
+	local def = definicionDe(nombre)
+	local ok, resultado = ejecutarConTimeout((def.Timeout or GameConfig.Red.TimeoutInvoke) + 2, function(): any
 		return remote:InvokeServer(table.unpack(args, 1, args.n))
 	end)
 	if not ok then
+		avisarFalloLocal(resultado :: CodigoError)
 		return NetworkBridge.Fail(resultado :: CodigoError)
 	end
 	if typeof(resultado) ~= "table" then
+		warn(`[NetworkBridge] {nombre} no contestó una Respuesta: ¿su sistema arrancó bien?`)
+		avisarFalloLocal("INTERNAL_ERROR")
 		return NetworkBridge.Fail("INTERNAL_ERROR")
 	end
 	return resultado :: Respuesta
