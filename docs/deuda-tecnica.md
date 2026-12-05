@@ -86,6 +86,24 @@ rompe, se rompen todos los que dependen de ella a la vez.
   dos disparadores (`CharacterAdded` y `PerfilCargado`) esperan hasta 70 s en `WaitForData`, y el segundo en
   despertar se va al ver que el personaje ya tiene combatiente.
 
+## Deuda que generan las decisiones del 05/12 (planificadas, no ejecutadas)
+
+Anotada antes de ejecutar nada, para que el precio de cada decisión esté a la vista cuando se pague.
+
+- **Dos fuentes de posición** mientras dure la migración a marcadores (etapa H del
+  [plan-maestro.md](plan-maestro.md)): la config y el marcador colocado. Es el precio de que la migración sea
+  gradual en vez de un día de mudanza. Mientras dure, saber de dónde salió cada cosa exige leer el informe de
+  arranque, que lo imprime.
+- **Dos carpetas de modelos** (`Plantillas` del repo y `ModelosRaidBlox` del propietario) con un orden de
+  precedencia que hay que recordar. Mitigado por la línea del log que lo dice en cada arranque. La alternativa
+  —una sola carpeta— era peor: el sync de Rojo sobrescribiría un modelo definitivo que reemplace a un placeholder
+  con el mismo nombre.
+- **Si se unifican `Types.Bando` y `NpcArquetiposConfig.Faccion`** en un solo tipo, el compilador deja de distinguir
+  una facción de jugador de una de NPC; hoy las distingue porque son uniones distintas. Decisión abierta.
+- **El nombre técnico y el identificador lógico pueden separarse** si alguien renombra un objeto en el Explorador.
+  No rompe nada —el software no lee `Instance.Name`— pero confunde a quien lee el Explorador. Lo detecta la
+  herramienta de validación de la etapa C.
+
 ## Lo que queda con filo (a propósito)
 
 - **`ArenaManager` lee y escribe `Pvp`, y `PersonalizadorManager` `Stencils`, por `(datos :: any)`**, aunque los dos

@@ -13,6 +13,9 @@
 | [registro-places.md](registro-places.md) | qué place existe, está configurado, sincronizado y probado |
 | [instalacion.md](instalacion.md) | instalar, sincronizar y la guía de pruebas en Studio paso a paso |
 | [plan-interfaces.md](plan-interfaces.md) | las tres opciones para que diseñes las pantallas |
+| [tareas-studio.md](tareas-studio.md) | **lo que hace falta de tus manos**, paso a paso |
+| [convenciones-nombres.md](convenciones-nombres.md) | cómo nombrar lo que colocás, y por qué el software no lee esos nombres |
+| [placeholders.md](placeholders.md) | modelos provisionales y cómo reemplazar su apariencia |
 
 ## Si vas a programar
 
@@ -25,6 +28,7 @@
 | [red-y-seguridad.md](red-y-seguridad.md) | el puente de red, el anti-cheat y las superficies de ataque |
 | [datos.md](datos.md) | el esquema del perfil, las migraciones y el guardado |
 | [`../tools/README.md`](../tools/README.md) | el portón de calidad: `./tools/verificar.sh` |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | qué cambió, y qué está en una rama sin fusionar |
 
 Antes de escribir un sistema nuevo, las trampas del entorno de `deuda-tecnica.md` ahorran más tiempo que cualquier
 otra cosa de esta lista: cada una nació de un bug que ya pasó.
@@ -33,7 +37,10 @@ otra cosa de esta lista: cada una nació de un bug que ya pasó.
 
 | | |
 | --- | --- |
+| [plan-maestro.md](plan-maestro.md) | **el plan completo**: etapas B a J, dependencias, riesgos y orden |
 | [plan-migracion-neutral.md](plan-migracion-neutral.md) | Violeta → Neutral: migración de datos, Teams, PvP y pruebas |
+| [convenciones-nombres.md](convenciones-nombres.md) | la gramática de nombres técnicos |
+| [placeholders.md](placeholders.md) | arquitectura de modelos provisionales y definitivos |
 | [rojo-sincronizacion.md](rojo-sincronizacion.md) | riesgos de sincronización y la configuración propuesta |
 | [plan-interfaces.md](plan-interfaces.md) | quién es dueño de las pantallas |
 

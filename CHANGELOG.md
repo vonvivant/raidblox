@@ -1,0 +1,81 @@
+# Changelog
+
+Qué cambió y por qué, de lo más nuevo a lo más viejo. Lo que está en una rama se dice que está en una rama: acá
+nada figura como fusionado, publicado o desplegado si no lo está.
+
+**Estado del repositorio:** rama de trabajo `fase-4-economia`. PR #2 (`fase-4-economia` → `fase-3-combate`) y PR #1
+(`fase-3-combate` → `main`) **abiertos, sin fusionar**. En `main` están solo las fases 1 y 2. Nada publicado desde
+la última sesión de pruebas del 08/11.
+
+---
+
+## Sin fusionar — rama `fase-4-economia`
+
+### 2026-12-05 · Planificación: integración visual y colaboración con Studio
+
+Sin ejecutar: solo documentación y planificación, por pedido explícito.
+
+- **Plan maestro** ([docs/plan-maestro.md](docs/plan-maestro.md)): las etapas B a J con sus dependencias, criterios
+  de aceptación, riesgos y el orden recomendado. Dice en la primera línea el dato que más importa del proyecto:
+  hay ~57.700 líneas de Luau que nunca se ejecutaron.
+- **Convención de nombres** ([docs/convenciones-nombres.md](docs/convenciones-nombres.md)): tres nombres con tres
+  trabajos distintos (identificador lógico, nombre técnico, nombre visible) y una gramática verificable
+  mecánicamente, porque el nombre técnico se deriva del id lógico con una regla fija.
+- **Modelos provisionales** ([docs/placeholders.md](docs/placeholders.md)): la cadena `ModelosRaidBlox` (del
+  propietario, fuera del alcance de Rojo) → `Plantillas` (del repo) → procedural; el contrato de modelo; el rechazo
+  de modelos con scripts; `EscalaFijada` para que el software no reescale arte ajeno.
+- **Tareas para Studio** ([docs/tareas-studio.md](docs/tareas-studio.md)): el formato de trece campos, las tres
+  tareas abiertas y cinco que todavía no corresponden.
+- Ampliados: contratos visuales (siete contratos de marcadores planificados), registro de places (ficha de doce
+  campos por place), y el índice de documentación.
+
+### 2026-12-05 · Fase A: el proyecto se puede verificar solo (`3cd4d1e`)
+
+Sin tocar `src/`.
+
+- **`./tools/verificar.sh`**: una orden, seis pasos. Antes el portón de calidad vivía fuera del repo, con rutas a
+  una sola máquina: el propietario no podía verificar un cambio antes de seguir.
+- **`rokit.toml`** con las cuatro versiones fijadas, y las definiciones de la API de Roblox incluidas en el repo
+  para que el chequeo de tipos funcione sin red.
+- **Cuarta regla estática**: ningún place se declara creado con PlaceId 0. En su primera corrida atrapó cinco ids
+  de zona inventados en el registro.
+- **`tests/inventario.py`**: genera el inventario de contenido desde las configs.
+- Documentación nueva: auditoría de arquitectura, contratos visuales, respaldos visuales, registro de places,
+  plan de migración a Neutral, sincronización de Rojo, plan de interfaces, índice.
+
+### 2026-12-05 · Auditoría del núcleo: 5 altas, 6 medias, 11 bajas (`3a3b8ec`)
+
+Tercera y última pasada, sobre lo que las dos anteriores no habían mirado. Lo más grave: `ElegirClase` era una cura
+completa gratis e ilimitada en el servidor publicado; un pergamino se podía usar infinitas veces moviéndolo de
+ranura durante su propio rezo; el pasaje del Guardián de Portales se cobraba y no volvía nunca si el jugador se
+desconectaba durante el teleport. Detalle completo en el commit y en
+[docs/deuda-tecnica.md](docs/deuda-tecnica.md).
+
+### 2026-12-05 · Invariante de `NpcManager` documentado (`f0183d0` y anterior)
+
+Verificado y escrito en tres lugares: `NpcManager` valida distancia, facción y perfil antes de llamar a cualquier
+acción registrada, y el servicio se busca en el arquetipo de ese NPC. Seis sistemas dependían de eso sin que
+estuviera escrito en ninguna parte.
+
+### 2026-11-29 y 2026-12-04 · Auditorías 1 y 2
+
+Los once sistemas de la semana de la Fase 4 y los veinte que faltaban. Entre las tres auditorías: 4 críticos, 12
+altos, 19 medios y 32 bajos; todos arreglados menos ocho, anotados con su motivo. Resumen en
+[docs/auditoria-arquitectura.md](docs/auditoria-arquitectura.md) y en el doc de auditorías del proyecto.
+
+### 2026-11-08 al 2026-11-13 · Fases 3 a 7 y todo lo posterior al catálogo
+
+Combate, economía, voz, misiones, hermandades, mazmorras, monetización, interfaz y administración, más los 39 NPC,
+la bóveda global, el personalizador 3D, las razas, las parcelas y las pujas. El detalle por fase está en el doc de
+estado del proyecto.
+
+---
+
+## En `main`
+
+### 2026-11-08 · Fase 2: mundo y mapa pasivo
+
+### 2026-11-07 · Fase 1: core, datos y seguridad
+
+Probada en Studio el 08/11: la persistencia aguanta entre sesiones. **Es lo único que se probó en Roblox hasta
+hoy.**

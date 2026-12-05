@@ -144,6 +144,10 @@ Si no encuentra un mapa válido: `[Guerra] No se encontró un mapa válido; la G
   gratis y no toca datos.
 - **Nombres de instancia en el Workspace**: no los lee nadie, salvo `HumanoidRootPart` y `PrimaryPart`. Poneles lo
   que te sirva para encontrarlos.
+- **Nombre técnico vs. identificador lógico**: son dos cosas distintas y conviene no mezclarlas. La convención
+  completa está en [convenciones-nombres.md](convenciones-nombres.md). Lo esencial: el software **no lee
+  `Instance.Name`**, así que podés renombrar cualquier objeto del Workspace sin romper nada; el identificador lógico
+  (la clave de la config) sí está escrito en los perfiles de los jugadores, y cambiarlo es una migración.
 - **Facciones**: los tres nombres oficiales son **Azul**, **Rojo** y **Neutral**. Neutral se identifica con el color
   blanco, pero nunca se llama "Blanco". Hoy el código todavía usa `Violeta` como id lógico del neutral; la
   migración está planificada en [plan-migracion-neutral.md](plan-migracion-neutral.md) y **no se ejecutó**.
@@ -166,6 +170,30 @@ y editarlos en Studio no sirve de nada porque se recrean:
 
 ---
 
+## Contratos de marcadores: planificados, todavía no implementados
+
+Estos son los que faltan para que puedas **colocar** cosas que hoy el software genera desde una configuración. Son
+la etapa G del [plan-maestro.md](plan-maestro.md) y **no existen en el código todavía**: poner estas etiquetas hoy
+no hace nada.
+
+| Etiqueta | Objeto | Atributos | Qué haría |
+| --- | --- | --- | --- |
+| `SpawnEnemigo` | `BasePart` | `Enemigo` (id del enemigo), `Cantidad` (opcional), `Dispersion` (opcional) | el puesto de aparición en tu posición, en lugar del `Vector3` de la config |
+| `SpawnJefe` | `BasePart` | `Jefe` (id del jefe) | ídem para jefes de mundo |
+| `PuntoLlegada` | `BasePart` | `Llegada` (nombre del punto) | a dónde cae quien entra por un portal con ese `Spawn` |
+| `Cofre` | `Model` o `BasePart` | `Cofre` (id de la tabla de botín) | un cofre abrible |
+| `ZonaSegura` | `BasePart` | — | lo contrario de `ZonaPvP`: nadie puede atacar ahí, ni en Guerra |
+| `ActivadorMision` | `BasePart` | `Mision` (id), `Paso` (opcional) | avanzar una misión al entrar en el área |
+| `Interactuable` | `Model` o `BasePart` | `Accion` (id de la acción) | un objeto con prompt para cosas sueltas |
+
+**Cómo van a convivir con las configs.** Si hay marcador, gana el marcador; si no hay, se usa la config. Las dos
+fuentes funcionan a la vez, así que no hay día de la mudanza: colocás marcadores cuando quieras y lo que todavía no
+tiene sigue andando. El informe de arranque va a decir de dónde salió cada cosa:
+
+```
+[Spawns] Lobo: marcador (3) · config (1)
+```
+
 ## Contratos que todavía no existen y hacen falta
 
 Lo anoto acá porque es lo que te va a frenar en cuanto empieces a poner arte, y porque son decisiones que necesitan
@@ -173,10 +201,12 @@ las dos firmas.
 
 ### Modelos para enemigos y jefes
 
-Hoy `EnemyManager.crearModelo` arma una figura simple. Para que puedas usar tus modelos hace falta un contrato que
-hoy no está: una carpeta tipo `ReplicatedStorage/ModelosEnemigos/<idEnemigo>` de donde el servidor clone, con el
-requisito de tener `Humanoid` y `HumanoidRootPart`, y un respaldo procedural si el modelo falta. Es el mismo patrón
-que ya existe para armas y armaduras (`ReplicatedStorage.CustomizableItems`), que Rojo respeta y no borra.
+Diseñado y pendiente de aprobación: está en [placeholders.md](placeholders.md). En resumen, la cadena
+`ModelosRaidBlox/` (tuya, fuera del alcance de Rojo) → `Plantillas/` (mía, del repo) → procedural, con el contrato
+de lo que un modelo tiene que traer y el rechazo de los que lleven scripts adentro.
+
+Lo bueno: la separación entre lo funcional y lo visual **ya existe** en los enemigos, así que reemplazar el rig
+completo ya funciona. Falta solamente el paso de búsqueda.
 
 ### <a id="posiciones-en-config-vs-en-el-mundo"></a>Posiciones en config vs. en el mundo
 

@@ -35,6 +35,33 @@ config coincide con el suyo. Todo lo demás existe como configuración y nunca s
 
 <!-- REGISTRO:FIN -->
 
+La tabla de arriba es la que lee `python3 tests/estaticas.py`, por eso tiene esas siete columnas y no más. Los
+demás datos de cada place viven en su ficha, abajo.
+
+### Ficha por place
+
+Cuando un place exista, se le abre una ficha con estos campos. Es la plantilla; hoy no hay ninguna llena porque no
+hay ningún place de zona creado.
+
+```
+Nombre:                   el nombre visible de la experiencia o del place
+PlaceId:                  el número real. NUNCA 0: cero significa "no creado"
+Tipo de mapa:             ciudad | territorio de facción | arena de guerra | mazmorra | isla inicial
+Estado de publicación:    no creado | creado | publicado privado | publicado
+Estado de sincronización: nunca | commit <sha> del <fecha>
+Sistemas habilitados:     qué sistemas corren ahí (los decide la zona y la presencia del contenido)
+Dependencias:             otros places a los que viaja o de los que recibe jugadores
+Versión de software:      el tag publicado, p. ej. v1.2.3
+Contratos visuales:       qué etiquetas y marcadores tiene que haber colocados (de contratos-visuales.md)
+Estado de pruebas:        sin probar | autodiagnóstico limpio | probado con 1 cliente | probado con 2 clientes
+Responsables:             diseño visual / software
+Documentación:            el doc del sistema principal de ese place
+```
+
+**Cómo se incorpora un place nuevo.** Cuando me digas que creaste uno: me pasás su PlaceId, verifico que exista y
+que sea el que decís, lo agrego a `servePlaceIds` y a la config, le abro la ficha, y recién entonces queda dentro
+del alcance del software. No invento PlaceIds ni uso 0 como válido.
+
 Además existe, fuera de esta tabla, **la experiencia publicada "RaidBlox"**, que es donde probás hoy. No tiene fila
 porque no es ninguna de las zonas de la config: es el place genérico que corre en modo pruebas. Cuando crees los
 places reales, el primero debería *ser* este, renombrado y con su id en `ZoneConfig`.
