@@ -186,10 +186,13 @@ fi
 paso "Documentos generados al día"
 ######################################################################
 if command -v python3 >/dev/null 2>&1 && buscar luau >/dev/null; then
-	ANTES="$(git status --porcelain docs/ 2>/dev/null)"
+	ANTES="$(git status --porcelain docs/ 2>/dev/null | grep -v 'estado-git.md')"
 	python3 tests/matriz.py >/dev/null 2>&1
 	python3 tests/inventario.py >/dev/null 2>&1
-	DESPUES="$(git status --porcelain docs/ 2>/dev/null)"
+	# El estado de git se regenera siempre y NO se compara: cambia en cada commit
+	# por definición, así que exigir que "no haya cambiado" sería absurdo.
+	./tools/estado.sh >/dev/null 2>&1
+	DESPUES="$(git status --porcelain docs/ 2>/dev/null | grep -v 'estado-git.md')"
 	if [ "$ANTES" = "$DESPUES" ]; then
 		ok "docs/npcs-matriz.md y docs/inventario-contenido.md coinciden con las configs"
 	else

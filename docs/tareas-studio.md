@@ -116,13 +116,81 @@ adivinar.
 
 ---
 
+## T-009 🔵 Comprobar que Rojo no puede borrar tus modelos definitivos
+
+| | |
+| --- | --- |
+| **Objetivo** | confirmar, con evidencia, que una carpeta en `ServerStorage` sobrevive a una sincronización |
+| **Motivo** | Escribí que `ReplicatedStorage.ModelosRaidBlox` quedaba fuera del alcance de Rojo y **era falso**: ese nodo tiene `$path`, así que Rojo borra lo que se le agregue a mano. El diseño corregido usa `ServerStorage`, donde Rojo no tiene ninguna ruta. Pero no voy a pedirte que pongas un modelo ahí confiando en mi análisis: comprobémoslo con una carpeta de prueba que no cueste nada perder |
+| **Place afectado** | RaidBlox |
+| **Ruta del Explorador** | `ServerStorage` |
+| **Objeto necesario** | una `Folder` y una `Part` de prueba |
+| **Nombre técnico** | `PRUEBA_PROTECCION` |
+| **Etiquetas / Atributos** | ninguno |
+| **Componentes obligatorios** | ninguno |
+
+**Pasos**
+
+1. Con Rojo **desconectado**, en el **Explorador**, buscá `ServerStorage` (está más abajo que
+   `ReplicatedStorage`; si no lo ves, bajá en la lista).
+2. Clic derecho en `ServerStorage` → *Insertar objeto* → `Folder`. Renombrala `PRUEBA_PROTECCION`.
+3. Clic derecho en esa carpeta → *Insertar objeto* → `Part`. Dejale el nombre que venga.
+4. **Guardá el place** (Ctrl+S).
+5. Ahora sí: `./rojo.exe serve` y *Connect* en Studio. Esperá a que termine de sincronizar.
+6. Mirá el Explorador de nuevo.
+
+**Validación:** si `ServerStorage.PRUEBA_PROTECCION` con su `Part` adentro **sigue ahí**, la protección es real y
+podés poner modelos definitivos en `ServerStorage` con tranquilidad. Si desapareció, avisame y rediseño: no pongas
+nada importante ahí.
+
+**Resultado esperado:** la carpeta sobrevive. Después podés borrarla, ya cumplió su función.
+
+> Hacé la prueba contraria si querés verlo con tus ojos: la misma carpeta dentro de `ReplicatedStorage` **sí**
+> debería desaparecer al sincronizar. Eso es lo que detectaste y es correcto.
+
+---
+
+## T-010 🔵 Correr la auditoría del Workspace y pasarme la salida
+
+| | |
+| --- | --- |
+| **Objetivo** | saber qué hay colocado en el mundo y qué le falta a cada objeto |
+| **Motivo** | Hoy yo no sé qué tenés construido ni etiquetado, y vos no sabés qué le falta a cada objeto para que el software lo reconozca. Todo el resto del plan se ordena mejor con esos datos que con mis supuestos |
+| **Place afectado** | RaidBlox |
+| **Ruta del Explorador** | ninguna: se corre desde la barra de comandos |
+| **Objeto necesario** | ninguno |
+| **Etiquetas / Atributos** | ninguno |
+| **Componentes obligatorios** | ninguno |
+
+**Pasos** — el detalle, con el glosario de cada hallazgo, está en [auditoria-workspace.md](auditoria-workspace.md).
+El resumen:
+
+1. Abrí el place con Rojo conectado (la herramienta viene del repositorio: sin sincronizar, no está).
+2. *Vista* → **Barra de comandos**. Pegá y Enter:
+   ```lua
+   require(game.ServerScriptService.Herramientas.AuditorWorkspace).Correr()
+   ```
+3. *Vista* → **Salida**. Copiá todo y pegámelo, o guardalo en un archivo y corré
+   `python3 tools/importar-inventario.py <archivo>`.
+
+**No hace falta darle Play.** Corre en modo edición, que es más seguro: el juego no está andando, así que no hay
+nada que pueda cambiar mientras mira.
+
+**Validación:** la salida arranca con `--- Versión que está corriendo ---`. Esa sección es la que me dice qué
+código produjo el informe, y sin ella no puedo interpretar nada.
+
+**Resultado esperado:** la lista de objetos con contrato y los hallazgos. Si el mundo está vacío todavía, va a
+decir `objetos con contrato: 0`, y eso también es información útil.
+
+---
+
 ## Tareas que todavía no corresponden
 
 Las anoto para que se vea qué viene, pero **no las hagas**: dependen de decisiones o de trabajo mío que no está.
 
 | | Qué | Depende de |
 | --- | --- | --- |
-| T-004 | Crear la carpeta `ModelosRaidBlox` y reemplazar la apariencia de un placeholder | que apruebes [placeholders.md](placeholders.md) y que yo entregue el primer placeholder |
+| T-004 | Crear `ServerStorage.ModelosRaidBlox` y reemplazar la apariencia de un placeholder | **T-009 primero**, más que apruebes [placeholders.md](placeholders.md) y que yo entregue el primer placeholder |
 | T-005 | Crear los tres objetos `Team` | que apruebes la migración de facciones y que estén las pruebas de PvP |
 | T-006 | Colocar marcadores de aparición de enemigos | que apruebes la etapa F del [plan-maestro.md](plan-maestro.md) y que yo escriba los contratos |
 | T-007 | Llenar la guía de estilo de interfaces | que elijas una de las tres opciones de [plan-interfaces.md](plan-interfaces.md) |

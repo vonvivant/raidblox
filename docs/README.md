@@ -14,6 +14,7 @@
 | [instalacion.md](instalacion.md) | instalar, sincronizar y la guía de pruebas en Studio paso a paso |
 | [plan-interfaces.md](plan-interfaces.md) | las tres opciones para que diseñes las pantallas |
 | [tareas-studio.md](tareas-studio.md) | **lo que hace falta de tus manos**, paso a paso |
+| [auditoria-workspace.md](auditoria-workspace.md) | cómo correr la auditoría del mundo desde Studio |
 | [convenciones-nombres.md](convenciones-nombres.md) | cómo nombrar lo que colocás, y por qué el software no lee esos nombres |
 | [placeholders.md](placeholders.md) | modelos provisionales y cómo reemplazar su apariencia |
 
@@ -29,6 +30,7 @@
 | [datos.md](datos.md) | el esquema del perfil, las migraciones y el guardado |
 | [`../tools/README.md`](../tools/README.md) | el portón de calidad: `./tools/verificar.sh` |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | qué cambió, y qué está en una rama sin fusionar |
+| estado-git.md | rama, commit, PR y sello de versión. **No está en el repo**: generalo con `./tools/estado.sh` |
 
 Antes de escribir un sistema nuevo, las trampas del entorno de `deuda-tecnica.md` ahorran más tiempo que cualquier
 otra cosa de esta lista: cada una nació de un bug que ya pasó.
@@ -70,3 +72,5 @@ No se editan a mano. Los regenera `./tools/verificar.sh`, que falla si quedaron 
 | --- | --- |
 | [npcs-matriz.md](npcs-matriz.md) | `python3 tests/matriz.py` |
 | [inventario-contenido.md](inventario-contenido.md) | `python3 tests/inventario.py` |
+| [inventario-workspace.md](inventario-workspace.md) | el auditor en Studio + `tools/importar-inventario.py`. **Todavía no existe:** nadie corrió la auditoría |
+| `docs/estado-git.md` | `./tools/estado.sh` — no se commitea: sería viejo en cuanto se commiteara |

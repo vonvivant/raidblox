@@ -3,13 +3,49 @@
 Qué cambió y por qué, de lo más nuevo a lo más viejo. Lo que está en una rama se dice que está en una rama: acá
 nada figura como fusionado, publicado o desplegado si no lo está.
 
-**Estado del repositorio:** rama de trabajo `fase-4-economia`. PR #2 (`fase-4-economia` → `fase-3-combate`) y PR #1
-(`fase-3-combate` → `main`) **abiertos, sin fusionar**. En `main` están solo las fases 1 y 2. Nada publicado desde
-la última sesión de pruebas del 08/11.
+**Estado del repositorio:** se genera con `./tools/estado.sh` y se lee en `docs/estado-git.md` — rama, último commit, estado de los dos PR y sello de versión. Acá no se
+copia, para que no envejezca. Lo estable: PR #1 y #2 **abiertos, sin fusionar**; en `main` solo las fases 1 y 2;
+nada publicado desde la sesión de pruebas del 08/11.
 
 ---
 
 ## Sin fusionar — rama `fase-4-economia`
+
+### 2026-12-05 · Etapa C: auditoría del Workspace, de solo lectura
+
+- **`AuditorWorkspace.luau`**: inventario y validación del mundo colocado, corre desde la barra de comandos de
+  Studio **sin darle Play**. No crea, renombra, etiqueta, mueve, redimensiona ni borra nada; cuando encuentra un
+  script dentro de un modelo informa su clase y su nombre, **nunca su contenido**. Valida 19 contratos de etiqueta,
+  revisa la compatibilidad estructural de rigs (Animator, Motor6D, anclaje, tipo de rig declarado) y propone el
+  nombre técnico derivado del id lógico.
+- **Sello de versión** (`src/ReplicatedStorage/Version.luau` + `tools/sellar-version.sh`): qué código está
+  corriendo realmente un place. Distingue una versión sellada de una sincronización en vivo de Rojo, y marca
+  `+sucio` cuando se sella con cambios sin commitear. Sin esto un log de F9 no se puede interpretar.
+- **`tools/importar-inventario.py`**: trae la salida del auditor al repositorio, y detecta si la consola de Studio
+  cortó la salida comparando la cuenta con la marca de cierre.
+- **Quinta regla estática**: toda etiqueta de CollectionService que el código usa está en la tabla de contratos del
+  auditor. Tenía un punto ciego (las etiquetas definidas como campo de tabla sin punto, como `TagZonaPvP`) que se
+  cerró, y se verificó que la regla falla cuando debe.
+- **`tools/estado.sh`** → `docs/estado-git.md` generado: rama, commit, remoto, PR y sello. Ningún otro documento
+  repite esos datos, que era el origen de la inconsistencia detectada (el plan maestro citaba un commit que había
+  dejado de ser el último).
+
+### Correcciones de esta sesión
+
+- **Error mío, corregido:** `placeholders.md` decía que una carpeta creada a mano en `ReplicatedStorage` quedaba
+  fuera del alcance de Rojo. Es falso: ese nodo tiene `$path` y por lo tanto `$ignoreUnknownInstances` vale `false`,
+  así que Rojo borra lo que se agregue. El diseño corregido manda los modelos definitivos a `ServerStorage`, donde
+  Rojo **no tiene ninguna ruta**, con las tres opciones y sus riesgos documentados.
+- **Afirmación de más, corregida:** había escrito que cualquier modelo con `Humanoid` y `HumanoidRootPart` servía.
+  No alcanza: sin `Animator` no se anima, sin `Motor6D` se desliza, anclado no se mueve. De ahí el validador de
+  compatibilidad por capas.
+- **Bug encontrado en mi propia documentación:** `.gitignore` ignoraba `*.rbxmx`, así que el procedimiento de
+  respaldo visual que había documentado —exportar a `assets/mundo/` y commitear— **no habría agregado nada, en
+  silencio**. Dos excepciones explícitas lo arreglan, verificadas con `git check-ignore`. Los `.rbxl` siguen
+  ignorados.
+- **Distinción escrita:** generar, clonar, mover y destruir instancias **durante una partida** es ejecución normal
+  y está permitido; lo prohibido es la edición persistente del mundo. La prueba práctica: ¿sobrevive al apagado del
+  servidor?
 
 ### 2026-12-05 · Planificación: integración visual y colaboración con Studio
 
@@ -29,7 +65,7 @@ Sin ejecutar: solo documentación y planificación, por pedido explícito.
 - Ampliados: contratos visuales (siete contratos de marcadores planificados), registro de places (ficha de doce
   campos por place), y el índice de documentación.
 
-### 2026-12-05 · Fase A: el proyecto se puede verificar solo (`3cd4d1e`)
+### 2026-12-05 · Fase A: el proyecto se puede verificar solo
 
 Sin tocar `src/`.
 
@@ -43,7 +79,7 @@ Sin tocar `src/`.
 - Documentación nueva: auditoría de arquitectura, contratos visuales, respaldos visuales, registro de places,
   plan de migración a Neutral, sincronización de Rojo, plan de interfaces, índice.
 
-### 2026-12-05 · Auditoría del núcleo: 5 altas, 6 medias, 11 bajas (`3a3b8ec`)
+### 2026-12-05 · Auditoría del núcleo: 5 altas, 6 medias, 11 bajas
 
 Tercera y última pasada, sobre lo que las dos anteriores no habían mirado. Lo más grave: `ElegirClase` era una cura
 completa gratis e ilimitada en el servidor publicado; un pergamino se podía usar infinitas veces moviéndolo de
@@ -51,7 +87,7 @@ ranura durante su propio rezo; el pasaje del Guardián de Portales se cobraba y 
 desconectaba durante el teleport. Detalle completo en el commit y en
 [docs/deuda-tecnica.md](docs/deuda-tecnica.md).
 
-### 2026-12-05 · Invariante de `NpcManager` documentado (`f0183d0` y anterior)
+### 2026-12-05 · Invariante de `NpcManager` documentado
 
 Verificado y escrito en tres lugares: `NpcManager` valida distancia, facción y perfil antes de llamar a cualquier
 acción registrada, y el servicio se busca en el arquetipo de ese NPC. Seis sistemas dependían de eso sin que

@@ -45,9 +45,17 @@ Cuando una zona, un edificio o un conjunto de modelos queda terminado:
    `assets/mundo/ciudad-principal-plaza.rbxmx`.
 4. `git add assets/mundo/ && git commit -m "Respaldo visual: plaza de la Ciudad Principal"` y `git push`.
 
-`.rbxmx` es **XML**, no binario: git lo versiona bien, se puede diffear y no está en el `.gitignore`. Un edificio
-pesa unos cientos de KB; un terreno completo no se exporta así, pero un terreno completo tampoco es lo que se
-pierde por accidente.
+`.rbxmx` es **XML**, no binario: git lo versiona bien y se puede diffear. Un edificio pesa unos cientos de KB; un
+terreno completo no se exporta así, pero un terreno completo tampoco es lo que se pierde por accidente.
+
+> **Corregido el 05/12.** La primera versión de este documento decía que `.rbxmx` no estaba en el `.gitignore`, y
+> estaba: la regla `*.rbxmx` lo ignoraba junto con los binarios. O sea que el `git add assets/mundo/` de abajo
+> **no habría agregado nada, en silencio**, y vos habrías quedado creyendo que tenías respaldos. Ahora hay dos
+> excepciones explícitas (`!assets/mundo/**/*.rbxmx` y las plantillas) y lo verifiqué con `git check-ignore`. Los
+> `.rbxl` siguen ignorados, que es correcto.
+
+Después de agregar un respaldo, conviene confirmarlo: `git status` tiene que listar el archivo. Si no aparece,
+algo lo está ignorando y conviene avisarme antes de seguir.
 
 Qué te da esta capa: historial propio, en tu repo, independiente de Roblox, por pedazo de mundo. Si mañana borrás
 la plaza sin querer, la recuperás arrastrando el `.rbxmx` de vuelta al Explorador.

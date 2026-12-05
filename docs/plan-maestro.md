@@ -7,14 +7,21 @@ documento es para aprobar, discutir o reordenar; no se toca un sistema existente
 
 ## Estado real, sin adornos
 
+El estado de git **no se escribe acá**: se genera. Corré `./tools/estado.sh` y lo tenés al día en `docs/estado-git.md` — rama, último commit, si el remoto está al día, el estado de los dos PR y el sello
+de versión. Un commit copiado a mano en un documento queda viejo en la sesión siguiente, y después nadie sabe si
+lo que lee es el estado actual o una foto vieja. (Eso ya pasó en este documento: decía un commit que dejó de ser
+el último en cuanto se hizo el siguiente.)
+
+Lo que sí es estable y vale escribir:
+
 | | |
 | --- | --- |
-| Rama de trabajo | `fase-4-economia`, commit `3cd4d1e`, sincronizada con el remoto |
+| Rama de trabajo | `fase-4-economia` |
 | PR #2 | `fase-4-economia` → `fase-3-combate`, **abierto, sin fusionar** |
 | PR #1 | `fase-3-combate` → `main`, **abierto, sin fusionar** |
 | En `main` | las fases 1 y 2 nada más |
-| Fase A | commiteada y pusheada en `fase-4-economia`. **No está en `main` ni publicada** |
-| Verificación | `./tools/verificar.sh` → `Todo verificado.` (6 pasos) |
+| Nada publicado | la última publicación fue antes de la sesión de pruebas del 08/11 |
+| Verificación | `./tools/verificar.sh` → `Todo verificado.` |
 | Probado en Roblox | la persistencia de la Fase 1, el 08/11. **Nada más** |
 
 Esa última línea es el riesgo más grande del proyecto y conviene no perderla de vista: **hay unas 57.700 líneas de
@@ -77,7 +84,7 @@ un script puesto a mano en `StarterCharacterScripts` sobrevive a un sync; el log
 
 ---
 
-### C 🔵 Herramienta de inventario y validación del Workspace — *lista para empezar*
+### C ✅ Herramienta de inventario y validación del Workspace — *hecha, pendiente de que la corras*
 
 **Qué.** Dos herramientas de **solo lectura** que corren dentro de Studio:
 
@@ -102,7 +109,14 @@ no reporta falsos positivos sobre los objetos que sí están bien; `tests/import
 
 **Riesgo.** Nulo: solo lee.
 
-**Tu tarea.** Darle Play, copiar la salida de F9 → Server y pegármela.
+**Tu tarea.** Correrla desde la barra de comandos de Studio —**no hace falta Play**— y pegarme la salida. El paso
+a paso está en [auditoria-workspace.md](auditoria-workspace.md), y es la tarea T-010 de
+[tareas-studio.md](tareas-studio.md).
+
+**Entregado.** `AuditorWorkspace.luau`, el sello de versión (`Version.luau` + `tools/sellar-version.sh`),
+`tools/importar-inventario.py`, la quinta regla estática y las instrucciones. La validación de compatibilidad de
+rigs quedó incluida acá, aunque pertenecía a la etapa F, porque el auditor ya recorre los modelos y era el lugar
+natural: lo que falta de F es la cadena de resolución, no la validación.
 
 ---
 
@@ -302,8 +316,8 @@ A ✅ ──┬─► B (Rojo)            ← espera T-001: el PlaceId
 
 **El orden que propongo, y por qué así:**
 
-1. **C — inventario del Workspace.** Riesgo cero, no depende de nada, y nos da a los dos la información que hoy
-   falta. Empezar por acá hace que todo lo demás se planifique con datos en vez de con supuestos.
+1. ~~**C — inventario del Workspace.**~~ ✅ Hecha. Falta que la corras: es lo que convierte el resto del plan de
+   supuestos en datos.
 2. **B — Rojo**, en cuanto me pases el PlaceId. Protege tu trabajo y es barato.
 3. **F — placeholders.** Es lo que más desbloquea probar en Studio, que es el riesgo grande del proyecto.
 4. **D — facciones**, con la prueba de PvP primero.

@@ -29,6 +29,11 @@ podía ver porque no es una cuestión de números sino de quién le avisa a qui�
    regla también exige que toda zona y toda mazmorra de la config tenga su fila
    en el registro, para que no se agregue una zona y quede sin rastrear.
 
+5. Toda etiqueta de CollectionService que algún sistema consume está en la
+   tabla CONTRATOS del auditor del Workspace. El auditor es lo que le dice al
+   diseñador qué poner y qué le falta a cada objeto; una etiqueta que el código
+   usa y el auditor no conoce es un objeto que nadie va a saber cómo colocar.
+
 Corre con: python3 tests/estaticas.py
 """
 
@@ -171,12 +176,60 @@ def regla_registro_de_places() -> list[str]:
     return fallas
 
 
+AUDITOR = RAIZ / "src" / "ServerScriptService" / "Herramientas" / "AuditorWorkspace.luau"
+
+# Sitios donde una etiqueta aparece como literal. Se buscan las llamadas reales a
+# CollectionService y las constantes que después se le pasan; no se busca
+# `Etiqueta = "..."` sin punto, porque en las configs eso también nombra textos
+# de interfaz ("10 honor") y daría falsos positivos.
+PATRONES_ETIQUETA = (
+    re.compile(r'CollectionService:(?:GetTagged|HasTag|AddTag|RemoveTag|GetInstanceAddedSignal|GetInstanceRemovedSignal)\(\s*"(\w+)"'),
+    re.compile(r'^\s*local TAG_\w+ = "(\w+)"', re.M),
+    re.compile(r'\.Tag\w* = "(\w+)"'),
+    # Campo de tabla sin punto, como `TagZonaPvP = "ZonaPvP"` dentro de GameConfig.
+    # Era el punto ciego de la primera versión de esta regla.
+    re.compile(r'^\s*Tag\w+ = "(\w+)"', re.M),
+    re.compile(r'\.Etiqueta = "(\w+)"'),
+    re.compile(r'\bTags = \{([^}]*)\}'),
+)
+
+
+def regla_etiquetas_en_el_auditor() -> list[str]:
+    if not AUDITOR.exists():
+        return ["falta src/ServerScriptService/Herramientas/AuditorWorkspace.luau"]
+    texto_auditor = AUDITOR.read_text(encoding="utf-8")
+    conocidas = set(re.findall(r'Etiqueta = "(\w+)"', texto_auditor))
+    if not conocidas:
+        return ["no pude leer la tabla CONTRATOS del auditor"]
+
+    usadas: dict[str, str] = {}
+    for archivo in sorted(RAIZ.joinpath("src").rglob("*.luau")):
+        if "Packages" in archivo.parts or archivo == AUDITOR:
+            continue
+        texto = archivo.read_text(encoding="utf-8")
+        rel = str(archivo.relative_to(RAIZ))
+        for patron in PATRONES_ETIQUETA:
+            for hallado in patron.findall(texto):
+                for etiqueta in re.findall(r'"(\w+)"', hallado) or [hallado]:
+                    usadas.setdefault(etiqueta, rel)
+
+    fallas = []
+    for etiqueta, donde in sorted(usadas.items()):
+        if etiqueta not in conocidas:
+            fallas.append(
+                f'la etiqueta "{etiqueta}" se usa en {donde} y no está en la tabla'
+                " CONTRATOS de AuditorWorkspace.luau"
+            )
+    return fallas
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
         ("códigos de error clasificados", regla_codigos_de_error),
         ("un handler por remote", regla_un_handler_por_remote),
         ("registro de places coherente", regla_registro_de_places),
+        ("etiquetas conocidas por el auditor", regla_etiquetas_en_el_auditor),
     )
     total = 0
     for nombre, regla in reglas:

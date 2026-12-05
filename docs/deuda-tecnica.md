@@ -104,6 +104,22 @@ Anotada antes de ejecutar nada, para que el precio de cada decisión esté a la 
   No rompe nada —el software no lee `Instance.Name`— pero confunde a quien lee el Explorador. Lo detecta la
   herramienta de validación de la etapa C.
 
+### Lo que la etapa C dejó pendiente
+
+- **El sello de versión no lo lee el arranque todavía.** Lo lee solo el auditor, porque enganchar
+  `ReplicatedStorage.Version` en `Main.server.luau` es modificar un sistema y eso no estaba autorizado. Mientras
+  tanto, el informe `[RaidBlox]` del arranque **no dice qué commit lo produjo**: hay que correr el auditor para
+  saberlo. Es una línea de código y espera aprobación.
+- **La validación de compatibilidad de rigs es estructural, no funcional.** Dice si falta el `Animator` o el
+  `Motor6D`; no dice si la animación se ve bien ni si el enemigo camina. Eso lo tiene que informar una persona con
+  Play, y hasta que llegue ese informe un modelo queda como "compatibilidad sin verificar".
+- **La salida del auditor viaja copiando y pegando.** Un script de Studio no puede escribir archivos, así que el
+  CSV sale por la consola. Si la consola corta la salida, el importador lo detecta comparando con la marca de
+  cierre, pero no lo puede arreglar: hay que copiar de nuevo con `.Inventario()`, que imprime menos.
+- **El auditor solo mira el Workspace.** Las plantillas de `ReplicatedStorage` y los modelos de `ServerStorage`
+  quedan afuera a propósito (es un inventario de lo *colocado*), así que no valida un modelo definitivo hasta que
+  esté puesto en el mundo.
+
 ## Lo que queda con filo (a propósito)
 
 - **`ArenaManager` lee y escribe `Pvp`, y `PersonalizadorManager` `Stencils`, por `(datos :: any)`**, aunque los dos
