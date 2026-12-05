@@ -60,6 +60,17 @@ lo otro: lo que ya existe y tiene filo.
 - **Webhook de Discord**: necesita un proxy y la URL en `ConfigServidor.WebhookAdmin` (ver [interfaz](interfaz.md)).
 - **PlaceId de prueba** en `ZoneConfig`: hay que poner los reales cuando existan los places.
 
+## Invariantes verificados (para no volver a dudarlos)
+
+Cosas que varios sistemas dan por hechas y que **se comprobaron**, con el lugar donde se cumplen. Si alguna se
+rompe, se rompen todos los que dependen de ella a la vez.
+
+- **`NpcManager` valida distancia, facción y perfil antes de llamar a cualquier acción registrada** (`validar`,
+  llamado desde el handler de `NpcServicio`), y el servicio se busca en la lista del arquetipo de ese NPC, así que
+  no se puede invocar el oficio de uno estando frente a otro. Por eso la compra de monturas y mascotas no
+  revalida cercanía por su cuenta: lo hereda. Está escrito también en el comentario de `RegistrarAccion`, que es
+  donde lo va a leer quien registre la próxima.
+
 ## Lo que queda con filo (a propósito)
 
 - **`ArenaManager` lee y escribe `Pvp`, y `PersonalizadorManager` `Stencils`, por `(datos :: any)`**, aunque los dos

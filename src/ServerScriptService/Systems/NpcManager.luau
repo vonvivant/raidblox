@@ -393,6 +393,20 @@ end
 
 -- Registra qué hace un servicio (campo `Accion` del arquetipo). Otros sistemas
 -- pueden sumar las suyas (por ejemplo, el Vault para el Banquero).
+--
+-- **Qué garantiza este módulo antes de llamar a una acción**, para que quien la
+-- registra no tenga que revalidarlo (y para no tener que volver a auditarlo):
+--  * el jugador está a menos de `DistanciaInteraccion` del NPC, medido en el
+--    servidor contra la raíz de su personaje (`validar`);
+--  * puede hablarle a esa facción, y su perfil está cargado (`validar`);
+--  * el servicio sale de la lista **de ese arquetipo**, así que no se puede
+--    invocar el servicio de un NPC estando frente a otro: el id se busca en
+--    `npc.Arquetipo.Servicios` y no en un registro global;
+--  * el oro ya se verificó cuando el servicio tiene costo fijo, y se cobra
+--    recién si la acción devuelve true.
+-- Lo que la acción **sí** tiene que hacer: no ceder el hilo (entre la
+-- verificación del oro y el cobro no puede pasar nada), y validar lo suyo (que
+-- el ítem exista, que el jugador no tenga ya lo que compra, etc.).
 function NpcManager.RegistrarAccion(nombre: string, accion: Accion)
 	acciones[nombre] = accion
 end

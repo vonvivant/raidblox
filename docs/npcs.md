@@ -151,6 +151,19 @@ Al arrancar, la consola del servidor también imprime el rango de posiciones y e
 - Venta: solo desde ranuras de la mochila (nunca lo equipado) y solo los tipos que ese NPC compra. Vender
   equipo que no es Común pide un segundo clic.
 
+**Qué garantiza `NpcManager` antes de llamar a una acción registrada.** Media docena de sistemas (monturas,
+mascotas, arenas, juegos, talentos, forja…) registran su oficio con `RegistrarAccion` y **no revalidan la
+cercanía por su cuenta**, así que conviene tener escrito de qué se pueden fiar:
+
+- El jugador está a menos de `DistanciaInteraccion` del NPC, medido en el servidor contra la raíz de su
+  personaje; puede hablarle a esa facción; y su perfil está cargado.
+- El servicio se busca en la lista **de ese arquetipo** (`npc.Arquetipo.Servicios`), no en un registro global:
+  por construcción no se puede invocar el servicio de un NPC estando frente a otro.
+- Con costo fijo, el oro se verifica antes y se cobra **después** de que la acción devuelve true.
+
+Lo que sí le toca a la acción: no ceder el hilo (entre la verificación del oro y el cobro no puede pasar nada) y
+validar lo suyo — que el ítem exista, que el jugador no tenga ya lo que compra, y demás.
+
 ## Pendiente de decidir
 
 **Talentos: decidido que sí.** El NPC-028 (Entrenador de Clase) y el NPC-004 (Borrador de Recuerdos) esperaban
