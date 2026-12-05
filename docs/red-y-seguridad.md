@@ -86,6 +86,27 @@ en silencio (sin darle información al exploiter).
 `TIMEOUT`, `RATE_LIMITED`, `INVALID_ARGS`, `NOT_FOUND`, `NOT_ALLOWED`, `INSUFFICIENT_FUNDS`, `INVENTORY_FULL`,
 `DATA_NOT_LOADED`, `INTERNAL_ERROR`.
 
+### Red contra el rechazo mudo
+
+Si un handler devuelve `Fail(...)` y no le dijo nada al jugador, el puente manda el aviso por él (texto por
+código en `TEXTO_RECHAZO`, o nada si el código está en `CODIGOS_SILENCIOSOS`), con un freno de 3 s por jugador.
+
+Lo que marca "este handler ya avisó" va **por hilo**, no por jugador. Con un contador por jugador, dos pedidos
+solapados se tapaban entre sí: si el pedido A avisaba durante su pausa, el B veía el contador cambiado y se
+callaba aunque su rechazo fuera por otro motivo — justo el rechazo mudo que el mecanismo existe para evitar.
+Límite conocido: un handler que avisa desde un hilo que él mismo lanzó no se ve desde acá y el jugador recibe un
+aviso de más. Un aviso repetido es ruido; un rechazo mudo es un bug reportable.
+
+`Server.FireClient` y `Server.FireList` no le mandan nada al jugador que ya se fue. No es solo cortesía: el mapa
+de avisos se indexaba por Player antes de ese chequeo, y un aviso emitido en los milisegundos que siguen al
+`PlayerRemoving` creaba una entrada con un Player retirado como clave, que mantenía viva esa instancia hasta que
+se cerrara el servidor.
+
+Un remote no puede tener dos handlers: `OnInvoke` y `OnEvent` lo asertan. `OnServerInvoke` se sobreescribe y el
+primer handler se pierde sin una palabra; `OnEvent` los acumula, con lo que un `UsarItem` se ejecutaría dos veces
+por disparo. `python3 tests/estaticas.py` lo ve sin arrancar nada (el assert solo salta si los dos registros
+llegan a correr), y el autodiagnóstico cubre la punta contraria: remotes **sin** handler.
+
 ## Anti-cheat de movimiento
 
 El cliente simula su propio personaje, así que el speedhack y el vuelo no se pueden impedir del todo: se detectan y se

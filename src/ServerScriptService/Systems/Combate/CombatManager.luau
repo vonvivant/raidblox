@@ -30,6 +30,7 @@ local Signal = require(ReplicatedStorage.Modules.Signal)
 local DataManager = require(script.Parent.Parent.DataManager)
 local BandoManager = require(script.Parent.Parent.BandoManager)
 local Estadisticas = require(script.Parent.Estadisticas)
+local NpcsPrueba = require(script.Parent.Parent.Pruebas.NpcsPrueba)
 
 type Habilidad = ClassConfig.Habilidad
 type Efecto = ClassConfig.Efecto
@@ -164,13 +165,21 @@ local function distancia(a: Combatiente, b: Combatiente): number
 	return (a.Raiz.Position - b.Raiz.Position).Magnitude
 end
 
+-- Buffer reusado por `emitir`. Se puede compartir porque `emitir` no cede el
+-- hilo: llena, manda y vuelve.
+local destinatarios: { Player } = {}
+
 -- Envía un evento visual a los jugadores cercanos a una posición.
+--
+-- Recorre `porJugador` y no `Players:GetPlayers()`: ahí está la raíz ya resuelta,
+-- sin un `FindFirstChild` por jugador. Esto corre en cada golpe, cada cura, cada
+-- tick de daño en el tiempo y cada estado anunciado, así que un AoE de 5
+-- objetivos con 3 efectos son 15 pasadas en un frame; antes cada una alocaba una
+-- tabla nueva y hacía una búsqueda por nombre por jugador conectado.
 local function emitir(posicion: Vector3, tipo: string, modelo: Model, valor: any, extra: any?)
-	local destinatarios: { Player } = {}
-	for _, player in Players:GetPlayers() do
-		local personaje = player.Character
-		local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart")
-		if raiz and raiz:IsA("BasePart") and (raiz.Position - posicion).Magnitude <= DISTANCIA_EVENTOS then
+	table.clear(destinatarios)
+	for player, c in porJugador do
+		if (c.Raiz.Position - posicion).Magnitude <= DISTANCIA_EVENTOS then
 			table.insert(destinatarios, player)
 		end
 	end
@@ -571,14 +580,19 @@ local function aplicarEfecto(fuente: Combatiente, objetivo: Combatiente, efecto:
 			* (if critico then ClassConfig.MultiplicadorCritico else 1)
 		curar(fuente, objetivo, cantidad * potencia, critico)
 	elseif efecto.Tipo == "CuraTiempo" then
+		-- El piso del intervalo no es cosmético: el `while` que los ejecuta avanza
+		-- `Siguiente += Intervalo`, así que un 0 en la config (un dedo en
+		-- ClassConfig o en ConsumiblesConfig) es un bucle infinito dentro del
+		-- Heartbeat, o sea el servidor congelado. Se corta acá, donde entra.
+		local intervalo = math.max(0.05, efecto.Intervalo)
 		table.insert(objetivo.Periodicos, {
 			Tipo = "Cura",
 			Cantidad = (efecto.Base + statEfectivo(fuente, "Poder") * efecto.Factor) * potencia,
 			Escuela = "Magico",
 			Fuente = fuente,
-			Siguiente = t + efecto.Intervalo,
+			Siguiente = t + intervalo,
 			Hasta = t + efecto.Duracion + 0.05,
-			Intervalo = efecto.Intervalo,
+			Intervalo = intervalo,
 		})
 	elseif efecto.Tipo == "DanioTiempo" then
 		local defensa = statEfectivo(objetivo, "Defensa")
@@ -586,14 +600,15 @@ local function aplicarEfecto(fuente: Combatiente, objetivo: Combatiente, efecto:
 			* fuente.MultiplicadorDanio
 			* potencia
 			* (1 - defensa / (defensa + 100))
+		local intervalo = math.max(0.05, efecto.Intervalo) -- ver CuraTiempo, arriba
 		table.insert(objetivo.Periodicos, {
 			Tipo = "Danio",
 			Cantidad = porTick,
 			Escuela = efecto.Escuela,
 			Fuente = fuente,
-			Siguiente = t + efecto.Intervalo,
+			Siguiente = t + intervalo,
 			Hasta = t + efecto.Duracion + 0.05,
-			Intervalo = efecto.Intervalo,
+			Intervalo = intervalo,
 		})
 	elseif efecto.Tipo == "Aturdir" then
 		CombatManager.Aturdir(objetivo, efecto.Duracion)
@@ -1533,6 +1548,15 @@ local function alAparecer(player: Player, personaje: Model)
 		salud:Destroy()
 	end
 	local anterior = porJugador[player]
+	if anterior and anterior.Modelo == personaje then
+		-- El otro disparador ya lo registró. Hay dos (`CharacterAdded` y
+		-- `PerfilCargado`) y los dos esperan hasta 70 s en `WaitForData`: si el
+		-- perfil cargaba durante esa espera, los dos seguían. El segundo hacía
+		-- `Quitar` del combatiente recién hecho — desconectando su `Died` y su
+		-- `Destroying` — y volvía a crear todo, curando al jugador a tope y
+		-- disparando `JugadorListo` dos veces por una sola aparición.
+		return
+	end
 	if anterior then
 		CombatManager.Quitar(anterior.Modelo)
 	end
@@ -1690,6 +1714,14 @@ function CombatManager.DanioArea(fuente: Combatiente, objetivo: Combatiente, mul
 end
 
 -- Restaura vida, maná y estado (enemigos que vuelven a su spawn).
+-- Vuelve a dejar a un combatiente como recién aparecido. La usa el jefe que
+-- vuelve a su spawn cuando nadie lo sostuvo (`reiniciar`, en EnemyManager).
+--
+-- Tiene que borrar TODO el estado temporal, no solo lo visible: faltaban el
+-- escudo, el silencio, el aturdimiento, la reducción de daño, la invisibilidad,
+-- la furia y la inmovilización, con lo que un jefe reiniciado reaparecía con el
+-- escudo del intento anterior todavía absorbiendo golpes y con la furia del
+-- último porcentaje de vida.
 function CombatManager.Restaurar(c: Combatiente)
 	c.Humanoid.Health = c.Humanoid.MaxHealth
 	c.Mana = c.Stats.ManaMax
@@ -1698,6 +1730,18 @@ function CombatManager.Restaurar(c: Combatiente)
 	table.clear(c.Periodicos)
 	table.clear(c.Buffs)
 	c.ProvocadoPor = nil
+	c.Escudo = 0
+	c.EscudoHasta = 0
+	c.SilenciadoHasta = 0
+	c.AturdidoHasta = 0
+	c.InmuneAturdirHasta = 0
+	c.IgnoraArmaduraHasta = 0
+	c.ReduccionDanio = 0
+	c.ReduccionHasta = 0
+	c.InvisibleHasta = 0
+	c.MultiplicadorDanio = 1
+	inmoviles[c] = nil
+	publicarEfectos(c)
 end
 
 ------------------------------------------------------------------------
@@ -1877,16 +1921,29 @@ function CombatManager.Init()
 		if not id or not datos then
 			return NetworkBridge.Fail("INVALID_ARGS")
 		end
-		-- Elegir es gratis la primera vez; en pruebas se puede cambiar libremente.
-		if datos.Clase ~= "SinClase" and not Pruebas.Activas() then
+		-- Elegir es gratis la primera vez. Cambiar después solo lo pueden los
+		-- probadores anotados: `Pruebas.Activas()` es true para TODOS en el
+		-- servidor publicado, así que con ese flag solo, cualquiera invocaba
+		-- `ElegirClase` con su clase actual en medio de una pelea y se curaba a
+		-- tope — y de paso se reseteaba los talentos esquivando al Borrador de
+		-- Recuerdos. Es la misma trampa que ya nos comimos con el nivel de las
+		-- hermandades y de las mazmorras.
+		local primeraVez = datos.Clase == "SinClase"
+		if not primeraVez and not (Pruebas.Activas() and NpcsPrueba.Permitido(player)) then
 			return NetworkBridge.Fail("NOT_ALLOWED")
 		end
 		DataManager.SetClase(player, id :: any)
 		local c = porJugador[player]
 		if c then
 			table.clear(c.Cooldowns)
-			c.Humanoid.Health = c.Humanoid.MaxHealth
-			c.Mana = c.Stats.ManaMax
+			if primeraVez then
+				c.Humanoid.Health = c.Humanoid.MaxHealth
+				c.Mana = c.Stats.ManaMax
+			else
+				-- La vida máxima cambia con la clase: ajustar sin regalar nada.
+				c.Humanoid.Health = math.min(c.Humanoid.Health, c.Humanoid.MaxHealth)
+				c.Mana = math.min(c.Mana, c.Stats.ManaMax)
+			end
 			sincronizarMana(c)
 			restaurarCooldowns(player, c, false) -- las recargas largas no se saltean cambiando de clase
 		end

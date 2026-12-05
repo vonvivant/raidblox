@@ -71,6 +71,13 @@ rompe, se rompen todos los que dependen de ella a la vez.
   revalida cercanía por su cuenta: lo hereda. Está escrito también en el comentario de `RegistrarAccion`, que es
   donde lo va a leer quien registre la próxima.
 
+- **`BuffManager.Usar` y `CombatManager.RecuperarJugador` no ceden el hilo.** Por eso los consumibles comunes se
+  pueden consumir por ranura, sin el baile del `Uid` que necesitan los usos propios. Si alguno llega a ceder, los
+  tres caminos de `InventarioManager.usar` pasan a necesitar lo mismo.
+- **`nuevoCombatiente` no cede el hilo.** De eso depende que la guarda de reentrada de `alAparecer` alcance: los
+  dos disparadores (`CharacterAdded` y `PerfilCargado`) esperan hasta 70 s en `WaitForData`, y el segundo en
+  despertar se va al ver que el personaje ya tiene combatiente.
+
 ## Lo que queda con filo (a propósito)
 
 - **`ArenaManager` lee y escribe `Pvp`, y `PersonalizadorManager` `Stencils`, por `(datos :: any)`**, aunque los dos
@@ -91,6 +98,25 @@ rompe, se rompen todos los que dependen de ella a la vez.
 - **Si `capturar` no logra escribir, el núcleo se cura y el castillo no cambia de dueño.** El repaso lo reabre con
   vida completa en menos de 60 s, así que hay que volver a tirarlo con lo que quede de ventana. Es recuperable y
   ahora se le avisa a la hermandad atacante (antes creía que había ganado), pero sigue siendo una ventana perdida.
+
+## Decisiones de la auditoría del núcleo que quedaron como están
+
+- **La recompensa de un enemigo no se reparte proporcionalmente.** Se puso un piso de aporte
+  (`EnemigosConfig.AporteMinimo`, 1% de la vida máxima) porque un golpe de 1 de daño no puede pagar la recompensa
+  entera, pero el que llega al piso cobra completo. Repartir por fracción castigaría al grupo: un jefe pensado para
+  diez daría una décima parte a cada uno, y "todos los que pelearon cobran completo" es el diseño, no un descuido.
+  La tirada de botín por participante es botín personal por la misma razón.
+- **Tampoco se exige estar cerca cuando el enemigo muere.** Sería la red natural contra el "pegá y andate", pero
+  castiga a quien murió en la pelea y reapareció en el cementerio, que es el caso legítimo más común. El piso de
+  aporte corta el abuso sin ese daño colateral.
+- **`WaitForData` y `esperarPersonaje` siguen sondeando** (cada 0,1 s y cada 0,2 s) aunque existan
+  `PerfilCargado` y `CharacterAdded`. Con 50 jugadores entrando a la vez son cientos de `task.wait` por segundo,
+  pero solo mientras cargan. `WaitForData` está en el camino de **cada** aparición de personaje, con timeout de
+  70 s: un encuentro a mano entre señal, timeout y jugador que se va, escrito ahí, tiene más riesgo que valor.
+  Cuando haya que tocarlo, primero una prueba que cubra los tres finales.
+- **`validar` no mira si el arquetipo del NPC está en estado `Pendiente`.** Los NPC de oficios sin implementar se
+  pueden saludar; el servicio igual responde "todavía no está disponible". Dejar que se les hable es útil para
+  probar colocación de mapa.
 
 ## Resuelto el 29/11 (quedan anotadas por qué se decidieron así)
 
@@ -130,6 +156,29 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
   a propósito — es true para **todos**. Saltear un requisito de juego con ese flag solo (pasaba con el nivel para
   fundar hermandad y el de las mazmorras) lo desactiva para el juego entero. Lo que es para probadores se pregunta
   con `NpcsPrueba.Permitido(player)`.
+- **"La acción no cede el hilo" es un comentario, no una garantía.** `NpcManager.RegistrarAccion` es una API
+  pública que usan media docena de sistemas, y el cobro iba después de llamar a la acción confiando en ese
+  comentario: una sola acción que cediera, hoy o en un año, y dos pedidos simultáneos entregaban los dos con un
+  solo pago. Donde haya una verificación y un cobro con código ajeno en el medio, cobrar primero y devolver si
+  falló; `SpendGold` es atómico y no pide nada a nadie.
+- **Revalidar "¿hay algo en la ranura?" no es revalidar "¿está el mismo ítem?".** Los usos propios de
+  `InventarioManager` ceden el hilo, y en esos segundos el jugador puede mover el ítem con `MoverItem`: el consumo
+  se comía lo que hubiera quedado en la ranura. Después de una pausa, lo que identifica un ítem es su `Uid`.
+- **Una sola baja en una tabla indexada por instancia es una fuga.** `EnemyManager` solo borraba de `npcs` en el
+  handler de `Murio`, así que un enemigo cuyo modelo se destruye sin morir quedaba en la tabla para siempre: la IA
+  lo seguía pensando cada tick y retenía su Modelo, su Humanoid y las tablas de amenaza. Toda tabla indexada por
+  instancia necesita su `Destroying`, y si de esa baja depende algo más (la reaparición del puesto), un hook que lo
+  haga.
+- **Una tabla indexada por Player se puede volver a poblar después del `PlayerRemoving`.** El contador de avisos
+  del puente se incrementaba sin mirar si el jugador seguía: un aviso emitido en los milisegundos que siguen a la
+  salida creaba una clave con un Player retirado, que mantenía viva esa instancia hasta cerrar el servidor. El
+  `PlayerRemoving` limpia; la escritura tiene que negarse.
+- **`Siguiente += Intervalo` con `Intervalo = 0` es el servidor colgado.** El bucle de efectos periódicos corre
+  dentro del Heartbeat. No es explotable (el valor sale de config) pero un cero de dedo en `ClassConfig` cuelga el
+  juego, así que se pone el piso donde el efecto entra, no donde se ejecuta.
+- **Un contador por jugador no distingue dos pedidos del mismo jugador.** El aviso automático de rechazo se
+  tapaba entre pedidos solapados: si A avisaba durante su pausa, B se callaba. Lo que es por pedido se marca por
+  hilo.
 - **Un atributo de contrato no sirve si nadie lo escribe.** La exención de vuelo del anti-cheat miraba `Montado`;
   MonturaManager escribe `Montura`. Nunca se activó. Si un módulo documenta un atributo, hay que verificar que
   alguien lo esté escribiendo de verdad.
@@ -249,8 +298,8 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 
 ```bash
 /home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 146 pruebas de reglas puras, fuera de Roblox
-python3 tests/estaticas.py # reglas que no son de números: quién le avisa a quién
+python3 tests/run.py       # 147 pruebas de reglas puras, fuera de Roblox
+python3 tests/estaticas.py # 3 reglas que no son de números: quién le avisa a quién
 python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
 ```
 

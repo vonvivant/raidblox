@@ -35,6 +35,7 @@ local AREA_PRUEBA = Vector3.new(70, 0, -40)
 
 type Trabajo = { RecetaId: string, Receta: Receta, Estacion: BasePart, Fin: number }
 local trabajos: { [Player]: Trabajo } = {}
+local preparadas: { [BasePart]: true } = {} -- estaciones que ya tienen su cartel
 local duplicador: ((Player) -> boolean)? = nil
 -- Ganchos de RazaManager: más obras maestras y firma de autoría.
 local bonusMasterpiece: ((Player, number, number) -> number)? = nil
@@ -274,6 +275,17 @@ local function prepararEstacion(objeto: Instance)
 	if estacion:GetAttribute("SinPrompt") == true then
 		return
 	end
+	-- Una estación ya preparada no se vuelve a preparar: es la trampa de siempre
+	-- (ZoneManager se cuida con `portalesRegistrados`, NpcManager con el atributo
+	-- `NpcId`). Sin esto, volver a etiquetar una estación existente dejaba dos
+	-- conexiones en el mismo prompt y cada apretada mandaba dos `CrafteoAbrir`.
+	if preparadas[estacion] then
+		return
+	end
+	preparadas[estacion] = true
+	estacion.Destroying:Once(function()
+		preparadas[estacion] = nil
+	end)
 	local prompt = estacion:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
 	prompt.ActionText = "Fabricar"
 	prompt.ObjectText = NOMBRES_ESTACION[tipo]
@@ -351,12 +363,22 @@ function CraftingManager.Init()
 				if not DataManager.AddItem(player, itemId, cantidad) then
 					enviando += 1
 					task.spawn(function()
-						Buzon.EnviarItemAsync(
+						-- En pcall y descontando siempre: si `EnviarItemAsync`
+						-- tiraba error, el hilo moría sin descontar y el `while`
+						-- de abajo esperaba los 25 s completos de los ~30 que da
+						-- Roblox, arriesgando el guardado final de TODOS los
+						-- perfiles por un envío que ya estaba perdido.
+						local envio: Buzon.ItemEnvio = { ItemId = itemId, Cantidad = cantidad, Rareza = "Comun" }
+						local ok, err = pcall(
+							Buzon.EnviarItemAsync,
 							player.UserId,
-							{ ItemId = itemId, Cantidad = cantidad, Rareza = "Comun" },
+							envio,
 							"Crafteo interrumpido",
 							`crafteo:{player.UserId}:{math.floor(trabajo.Fin * 1000)}:{itemId}`
 						)
+						if not ok then
+							warn(`[Crafteo] no se pudo devolver {itemId} de {player.Name}: {err}`)
+						end
 						enviando -= 1
 					end)
 				end

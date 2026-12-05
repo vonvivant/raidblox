@@ -186,7 +186,21 @@ flowchart TD
 Si pierde a todos sus objetivos (murieron o se volvieron invisibles) estando herido, se **reinicia por completo**:
 vuelve al spawn con vida completa y olvida los aportes. Los muñecos de práctica no generan amenaza.
 
-Al morir, cada jugador que aportó (daño o curas a quienes peleaban) recibe XP, oro y su propia tirada de botín.
+Al morir, cada jugador que aportó recibe XP, oro y su propia tirada de botín — **si su aporte llega al piso**:
+`EnemigosConfig.AporteMinimo`, hoy el 1% de la vida máxima del enemigo. Cuenta tanto el daño como las curas a
+quienes peleaban. Sin ese piso, un golpe de 1 de daño pagaba la recompensa entera y diez alts tagueando a cada
+jefe de mundo cobraban como el grupo que lo mató.
+
+El reparto **no** es proporcional y **no** se pide estar cerca cuando el enemigo muere; las dos cosas están
+decididas así a propósito y el motivo está en `docs/deuda-tecnica.md`.
+
+Si un enemigo desaparece sin morir (una mazmorra que se limpia, un cambio de zona), su `AlDesaparecer` vuelve a
+encolar la reaparición de su puesto: antes el modelo destruido se quedaba en la tabla de la IA para siempre y el
+spawn quedaba vacío por el resto de la vida del servidor.
+
+Elegir clase es gratis la primera vez. Cambiarla después solo lo pueden los probadores anotados en
+`ConfigServidor`, no cualquiera con `Pruebas.Activas()`: ese flag es true para todos en el servidor publicado, y
+el cambio de clase cura a tope y resetea los talentos. La cura completa queda solo para la primera elección.
 
 ## RaidBlox (jefes de mundo)
 

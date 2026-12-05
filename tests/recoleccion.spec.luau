@@ -4,6 +4,23 @@
 -- herramientas a la vez y había un solo slot.
 local PROF = cargar("ReplicatedStorage/Configs/ProfesionesConfig")
 local ITEMS = cargar("ReplicatedStorage/Configs/ItemCatalog")
+local NPCS = cargar("ReplicatedStorage/Configs/NpcArquetiposConfig")
+
+prueba("estaciones: fabricar alcanza desde donde el NPC artesano te atiende", function()
+	-- El artesano abre la ventana de recetas a `DistanciaInteraccion`, y el
+	-- primer `CraftearIniciar` se valida contra `DistanciaEstacion`: si la
+	-- segunda es menor, queda una franja donde el NPC te atiende y fabricar
+	-- rebota. Es la misma forma del bug reportado dos veces ("apretás y no pasa
+	-- nada"), por eso vive en esta tanda.
+	exigir(
+		PROF.DistanciaEstacion >= NPCS.DistanciaInteraccion,
+		"DistanciaEstacion ("
+			.. PROF.DistanciaEstacion
+			.. ") es menor que DistanciaInteraccion ("
+			.. NPCS.DistanciaInteraccion
+			.. "): hay una franja donde el artesano atiende y fabricar rechaza"
+	)
+end)
 
 prueba("recoleccion: cada nodo pide una herramienta que existe como ítem", function()
 	local herramientas: { [string]: boolean } = {}

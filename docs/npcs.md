@@ -149,7 +149,14 @@ Al arrancar, la consola del servidor también imprime el rango de posiciones y e
 - Cantidades con tope (99 por compra; 10 si el ítem no se apila) y todos los argumentos pasan por `Guard`.
 - Compra: se verifica el saldo, se agrega el ítem (todo o nada) y se cobra, sin ceder el hilo en el medio.
 - Venta: solo desde ranuras de la mochila (nunca lo equipado) y solo los tipos que ese NPC compra. Vender
-  equipo que no es Común pide un segundo clic.
+  equipo que no es Común pide un segundo clic. Un ítem con `Meta` (gemas engarzadas, reforja, encantamiento)
+  **no se vende acá**: el NPC paga el precio de catálogo, que no sabe de mejoras, y la instancia se borraría con
+  todo adentro. Van al Desencantador (recupera las gemas) o al Chatarrero.
+- Servicios con costo fijo: el oro se cobra **antes** de llamar a la acción y vuelve por el buzón si la acción no
+  hizo nada. Antes se cobraba después, lo que dependía de que ninguna acción registrada ceda el hilo; con una
+  sola que lo hiciera, dos pedidos simultáneos entregaban los dos y el segundo cobro fallaba en silencio.
+- `NpcManager.Cerca` exige el arquetipo. Era opcional, y omitirlo concedía el permiso estando al lado de
+  cualquiera de los 39 oficios.
 
 **Qué garantiza `NpcManager` antes de llamar a una acción registrada.** Media docena de sistemas (monturas,
 mascotas, arenas, juegos, talentos, forja…) registran su oficio con `RegistrarAccion` y **no revalidan la

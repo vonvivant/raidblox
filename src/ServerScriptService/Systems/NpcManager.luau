@@ -133,11 +133,17 @@ local function validar(player: Player, npcId: unknown): (Npc?, Types.CodigoError
 	return npc, nil
 end
 
--- ¿El jugador está junto a ese NPC y puede hablarle? `arquetipo` exige además
--- que sea de ese tipo. Lo usan otros sistemas que atienden sus propios remotes.
-function NpcManager.Cerca(player: Player, npcId: unknown, arquetipo: string?): boolean
+-- ¿El jugador está junto a ese NPC, puede hablarle y es del oficio que espera
+-- quien pregunta? Lo usan los sistemas que atienden sus propios remotes.
+--
+-- `arquetipo` es obligatorio a propósito. Era opcional, y omitirlo concedía el
+-- permiso estando al lado de *cualquiera* de los 39 oficios: en la plaza de
+-- prueba, con los puestos a 10 studs y `DistanciaInteraccion` de 14, uno queda
+-- "cerca" de media docena a la vez. Un parámetro que se puede olvidar y cuyo
+-- olvido abre el permiso es una trampa; así el compilador lo pide.
+function NpcManager.Cerca(player: Player, npcId: unknown, arquetipo: string): boolean
 	local npc = validar(player, npcId)
-	return npc ~= nil and (arquetipo == nil or npc.ArquetipoId == arquetipo)
+	return npc ~= nil and npc.ArquetipoId == arquetipo
 end
 
 -- ¿Hay algún NPC de ese arquetipo al lado del jugador, sin saber su id?
@@ -203,6 +209,28 @@ local function destinos(faccionNpc: Faccion): { Destino }
 	return lista
 end
 
+-- Devuelve el pasaje de un viaje que se cobró y no se completó, si hay uno.
+--
+-- Reclama el pasaje antes de hacer nada (no hay yield entre leer y borrar), así
+-- que se puede llamar desde los tres lugares que se enteran de que el viaje no
+-- va a pasar — `ZoneManager.Cancelado`, `AntesDeLiberar` y `PlayerRemoving` —
+-- sin riesgo de devolver dos veces ni de depender del orden entre ellos.
+--
+-- Por `Buzon.DarOro` y no `AddGold`: el reembolso llega segundos o minutos
+-- después del cobro (reintentos con espera creciente, watchdog a los 60 s), con
+-- lo que el jugador puede estar en el tope de oro o con el perfil ya liberado.
+local function devolverPasaje(player: Player, aviso: string?)
+	local costo = viajesPagados[player]
+	if not costo then
+		return
+	end
+	viajesPagados[player] = nil
+	Buzon.DarOro(player, costo, "Viaje del Guardián no realizado")
+	if aviso then
+		avisar(player, string.format(aviso, costo), "Oro")
+	end
+end
+
 local function viajar(player: Player, npc: Npc, zonaId: string): Types.Respuesta
 	local zona = ZoneConfig.Zonas[zonaId]
 	if not npc.Arquetipo.Viajes or zonaId == ZoneManager.ZonaActual() or not llevaA(npc.Faccion, zona) then
@@ -221,12 +249,7 @@ local function viajar(player: Player, npc: Npc, zonaId: string): Types.Respuesta
 	-- (ZoneManager.Cancelado), el oro vuelve.
 	viajesPagados[player] = costo
 	if not ZoneManager.Teleportar(player, zonaId) then
-		if viajesPagados[player] == costo then
-			viajesPagados[player] = nil
-			-- Por `Buzon.DarOro`: `Teleportar` cede el hilo y el jugador puede
-			-- haberse ido, con lo que `AddGold` falla y el pasaje se perdía.
-			Buzon.DarOro(player, costo, "Viaje del Guardián no realizado")
-		end
+		devolverPasaje(player, nil)
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
 	return NetworkBridge.Ok({ Costo = costo })
@@ -280,6 +303,14 @@ local function compradoEnCiclo(player: Player, npc: Npc): { [string]: number }
 	return registro.Items
 end
 
+-- Anota lo comprado del stock rotativo para los topes por ciclo.
+--
+-- Escribe `datos` directo en vez de pasar por `DataManager.Mutar`: persiste
+-- igual (`GetData` devuelve la tabla viva del perfil) pero no dispara
+-- `DataSync`, y eso es deliberado — el cliente recibe el conteo del ciclo en la
+-- respuesta de `NpcComprar`, así que replicarlo sería tráfico de más. Si alguna
+-- pantalla llega a leerlo del estado replicado va a ver datos viejos: ahí hay
+-- que agregar una sección y usar `Mutar`, no parchear la pantalla.
 local function anotarCompra(player: Player, npc: Npc, itemId: string, cantidad: number)
 	local datos = DataManager.GetData(player)
 	if not datos then
@@ -363,6 +394,15 @@ local function vender(player: Player, npc: Npc, clave: string, cantidad: number)
 	local def = ItemCatalog[item.ItemId]
 	if not def or def.PrecioVenta <= 0 or not table.find(compra.Tipos, def.Tipo) then
 		avisar(player, "Eso no me interesa.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
+	-- Lo que paga el NPC sale del catálogo: no sabe de gemas, reforjas ni
+	-- encantamientos. Vender acá una espada con dos gemas engarzadas y
+	-- reforjada pagaba el precio de una espada pelada y borraba el `Meta` —
+	-- miles de oro en servicios, sin vuelta. Para eso están el Desencantador
+	-- (recupera las gemas) y el Chatarrero.
+	if item.Meta then
+		avisar(player, `{def.Nombre} tiene mejoras: llevalo al Desencantador o al Chatarrero.`, "Info")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
 	local pago = math.floor(def.PrecioVenta * compra.Factor) * cantidad
@@ -489,18 +529,25 @@ local function servicio(player: Player, npc: Npc, servicioId: string): Types.Res
 		-- Costo variable: la acción valida y cobra.
 		return if accion(player, npc, elegido) then NetworkBridge.Ok(nil) else NetworkBridge.Fail("NOT_ALLOWED")
 	end
-	local datos = DataManager.GetData(player)
-	if not datos or datos.Oro < elegido.Costo then
+	-- Se cobra ANTES de la acción y se devuelve si la acción no hizo nada.
+	--
+	-- Antes era al revés: verificar el saldo, llamar a la acción, cobrar. Eso
+	-- dependía de que ninguna acción registrada ceda el hilo, y `RegistrarAccion`
+	-- es una API pública que usan media docena de sistemas. Con una sola acción
+	-- que ceda, dos `NpcServicio` simultáneos pasaban los dos la verificación,
+	-- entregaban los dos y el segundo cobro fallaba en silencio: servicio
+	-- gratis. `SpendGold` es atómico, así que cobrar primero cierra la carrera
+	-- sin pedirle nada a la acción.
+	if elegido.Costo > 0 and not DataManager.SpendGold(player, elegido.Costo) then
 		avisar(player, `{elegido.Nombre} cuesta {elegido.Costo} de oro.`)
 		return NetworkBridge.Fail("INSUFFICIENT_FUNDS")
 	end
-	-- Las acciones no ceden el hilo: entre la verificación del oro y el cobro
-	-- no puede cambiar el saldo.
 	if not accion(player, npc, elegido) then
+		if elegido.Costo > 0 then
+			-- Por `Buzon.DarOro` y no `AddGold`: la acción pudo ceder el hilo.
+			Buzon.DarOro(player, elegido.Costo, `{elegido.Nombre} no realizado`)
+		end
 		return NetworkBridge.Fail("NOT_ALLOWED")
-	end
-	if elegido.Costo > 0 then
-		DataManager.SpendGold(player, elegido.Costo)
 	end
 	return NetworkBridge.Ok(nil)
 end
@@ -824,16 +871,19 @@ function NpcManager.Init()
 	end
 
 	ZoneManager.Cancelado:Connect(function(player: Player)
-		local costo = viajesPagados[player]
-		if costo then
-			viajesPagados[player] = nil
-			if DataManager.AddGold(player, costo) then
-				avisar(player, `Se te devolvieron {costo} de oro del viaje.`, "Oro")
-			end
-		end
+		devolverPasaje(player, "Se te devolvieron %d de oro del viaje.")
+	end)
+	-- Las dos redes para el jugador que se va con el pasaje cobrado y el viaje
+	-- en curso. `AntesDeLiberar` es la mejor: el perfil todavía está activo, así
+	-- que el oro vuelve a la mano y lo guarda el `EndSession` que viene atrás.
+	-- `PlayerRemoving` queda como respaldo por si el perfil nunca cargó; el
+	-- orden entre las dos no importa porque `devolverPasaje` reclama el pasaje
+	-- de forma atómica y la segunda en correr no encuentra nada.
+	DataManager.AntesDeLiberar:Connect(function(player: Player)
+		devolverPasaje(player, nil)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		viajesPagados[player] = nil
+		devolverPasaje(player, nil)
 	end)
 
 	local Guard = NetworkBridge.Guard

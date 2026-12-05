@@ -115,7 +115,7 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 - Vender una herramienta del kit y volver a entrar regala otra: las piezas que faltan se reponen a propósito, para
   que nadie quede sin poder recolectar. Son 8 de oro contra un callejón sin salida.
 - **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`) y las reglas puras
-  (`python3 tests/run.py`, 146 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+  (`python3 tests/run.py`, 147 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
 - Falta arte y faltan ids: texturas de decals, pares ColorMap+NormalMap de las marcas, accesorios de peinado del
   barbero, modelos `.glb` de armas y armaduras, y los Developer Products de las tres skins premium.
 - Las pujas y la reparación de campo gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto

@@ -235,7 +235,7 @@ Necesita el intérprete [`luau`](https://github.com/luau-lang/luau/releases) en 
 los NPC exista y no se pueda revender con ganancia, que las recetas usen ítems reales, que los consumibles tengan
 efecto, que haya 39 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `tests/*.spec.luau` cubren las reglas
 puras de cada sistema nuevo: arenas, pesca y cocina, minijuegos, parcelas, construcción, pergaminos, razas,
-stencils, cosméticos, subastas, talentos, asedios, rutas y recolección. **146 pruebas** en total.
+stencils, cosméticos, subastas, talentos, asedios, rutas y recolección. **147 pruebas** en total.
 
 Hay además revisiones estáticas que no necesitan `luau` ni Studio:
 
@@ -251,6 +251,9 @@ números sino de quién le avisa a quién:
   infracción: así se rompieron las piedras teleport y dos de los tres pergaminos.
 - **Todo código de error está clasificado**: o tiene un texto para el jugador en `TEXTO_RECHAZO`, o figura en
   `CODIGOS_SILENCIOSOS` con su motivo. Un código sin clasificar es un rechazo que el jugador no ve.
+- **Ningún remote tiene dos handlers.** `OnInvoke` sobreescribe `OnServerInvoke` y el primero se pierde en
+  silencio; `OnEvent` los acumula, con lo que un `UsarItem` se ejecutaría dos veces por disparo. El `assert` del
+  puente solo salta si los dos registros llegan a correr; esta regla lo ve sin arrancar nada.
 
 No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz solo se pueden probar ahí.
 

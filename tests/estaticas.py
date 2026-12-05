@@ -17,6 +17,12 @@ podía ver porque no es una cuestión de números sino de quién le avisa a qui�
    las 40 pantallas miran el `ErrorCode`, así que un código sin clasificar es un
    rechazo que el jugador no ve: apretó un botón y no pasó nada.
 
+3. Ningún remote tiene dos handlers. `OnInvoke` sobreescribe `OnServerInvoke`
+   y el primer handler se pierde sin una palabra; `OnEvent` los acumula, con lo
+   que un `UsarItem` se ejecutaría dos veces por disparo. El autodiagnóstico
+   solo ve los remotes SIN handler, y el `assert` del puente solo salta si los
+   dos registros llegan a correr: esta regla lo ve sin arrancar nada.
+
 Corre con: python3 tests/estaticas.py
 """
 
@@ -84,10 +90,27 @@ def regla_codigos_de_error() -> list[str]:
     return fallas
 
 
+REGISTRO = re.compile(r'Server\.On(?:Invoke|Event)\(\s*"(\w+)"')
+
+
+def regla_un_handler_por_remote() -> list[str]:
+    donde: dict[str, list[str]] = {}
+    for archivo in sorted(SERVIDOR.rglob("*.luau")):
+        texto = archivo.read_text(encoding="utf-8")
+        for nombre in REGISTRO.findall(texto):
+            donde.setdefault(nombre, []).append(str(archivo.relative_to(RAIZ)))
+    fallas = []
+    for nombre, archivos in sorted(donde.items()):
+        if len(archivos) > 1:
+            fallas.append(f"el remote {nombre} se registra {len(archivos)} veces: " + ", ".join(archivos))
+    return fallas
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
         ("códigos de error clasificados", regla_codigos_de_error),
+        ("un handler por remote", regla_un_handler_por_remote),
     )
     total = 0
     for nombre, regla in reglas:

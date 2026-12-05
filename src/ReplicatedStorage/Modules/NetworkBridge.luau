@@ -385,11 +385,27 @@ NetworkBridge.Server = Server
 type Balde = { tokens: number, ultimo: number }
 local baldes: { [Player]: { [string]: Balde } } = {}
 
--- Cuántas notificaciones se le mandaron a cada jugador. Se compara antes y
--- después del handler: si el número cambió, el handler ya dijo lo suyo y no hay
--- que agregar nada. Un contador y no un booleano porque los handlers ceden el
--- hilo y dos pedidos del mismo jugador pueden solaparse.
-local avisosEnviados: { [Player]: number } = {}
+-- Hilos de handler en vuelo: false = todavía no avisó nada, true = ya avisó.
+-- Se mira al terminar el handler para saber si hace falta el aviso automático.
+--
+-- Va por hilo y no por jugador porque los handlers ceden el hilo y dos pedidos
+-- del mismo jugador se solapan: con un contador por jugador, si el pedido A
+-- avisaba durante su pausa, el pedido B veía el contador cambiado y se callaba
+-- aunque su rechazo fuera por otro motivo — justo el rechazo mudo que esto
+-- existe para evitar. La presencia de la clave marca "en vuelo", así que un
+-- aviso que llega tarde (handler que siguió después del timeout) no deja basura.
+--
+-- Límite conocido: si un handler avisa desde un hilo que él mismo lanzó, acá no
+-- se ve y el jugador recibe un aviso de más. Un aviso repetido es un ruido; un
+-- rechazo mudo es un bug reportable, así que el error se prefiere de este lado.
+local avisadoEnHilo: { [thread]: boolean } = {}
+
+local function marcarAviso()
+	local hilo = coroutine.running()
+	if avisadoEnHilo[hilo] == false then
+		avisadoEnHilo[hilo] = true
+	end
+end
 
 -- Qué remotes tienen handler. Un remote que el cliente puede disparar y que
 -- nadie atiende es un sistema que no arrancó: el jugador aprieta y no pasa
@@ -482,7 +498,6 @@ function Server.Init()
 
 	Players.PlayerRemoving:Connect(function(player: Player)
 		baldes[player] = nil
-		avisosEnviados[player] = nil
 		infracciones[player] = nil
 		ultimoAvisoAuto[player] = nil
 	end)
@@ -500,6 +515,7 @@ end
 function Server.OnEvent(nombre: string, handler: (Player, ...unknown) -> ())
 	local def = definicionDe(nombre)
 	local remote = remoteEventServidor(nombre)
+	assert(not atendidos[nombre], `[NetworkBridge] {nombre} ya tiene handler`) -- ver OnInvoke
 	atendidos[nombre] = true
 	remote.OnServerEvent:Connect(function(player: Player, ...: unknown)
 		if not permitir(player, nombre, def.Critico) then
@@ -573,19 +589,33 @@ function Server.OnInvoke(nombre: string, handler: (Player, ...unknown) -> Respue
 	local remote = remotesServidor[nombre]
 	assert(remote and remote:IsA("RemoteFunction"), "NetworkBridge.Server.Init() no se llamó")
 
+	-- Registrar dos veces el mismo remote: `OnServerInvoke` se sobreescribe y el
+	-- primer handler se pierde en silencio, y en `OnEvent` los handlers se
+	-- acumulan (un `UsarItem` consumiría dos veces por disparo). `SinAtender`
+	-- solo ve los remotes SIN handler, así que esta punta queda acá.
+	assert(not atendidos[nombre], `[NetworkBridge] {nombre} ya tiene handler`)
 	atendidos[nombre] = true
 	remote.OnServerInvoke = function(player: Player, ...: unknown): Respuesta
 		if not permitir(player, nombre, def.Critico) then
 			return NetworkBridge.Fail("RATE_LIMITED")
 		end
 		local args = table.pack(...)
-		local avisosAntes = avisosEnviados[player] or 0
+		local hiloHandler: thread? = nil
 		local ok, resultado = ejecutarConTimeout(def.Timeout or GameConfig.Red.TimeoutInvoke, function(): Respuesta
+			local hilo = coroutine.running()
+			hiloHandler = hilo
+			avisadoEnHilo[hilo] = false
 			return handler(player, table.unpack(args, 1, args.n))
 		end)
 		local respuesta: Respuesta = if ok then resultado :: Respuesta else NetworkBridge.Fail(resultado :: CodigoError)
+		local aviso = false
+		local hilo = hiloHandler
+		if hilo then
+			aviso = avisadoEnHilo[hilo] == true
+			avisadoEnHilo[hilo] = nil
+		end
 		-- Si el handler rechazó sin decir nada, lo dice el puente.
-		if not respuesta.Success and (avisosEnviados[player] or 0) == avisosAntes then
+		if not respuesta.Success and not aviso then
 			avisarRechazo(player, respuesta.ErrorCode)
 		end
 		return respuesta
@@ -609,8 +639,17 @@ function Server.SinAtender(): { string }
 end
 
 function Server.FireClient(nombre: string, player: Player, ...: any)
+	-- El jugador que ya se fue no recibe nada. Los otros mapas por jugador se
+	-- cuidan solos (`permitir` y `avisarRechazo` lo chequean); este no, y un
+	-- aviso emitido en los milisegundos que siguen al `PlayerRemoving` —el tick
+	-- de combate cancelando un casteo, por ejemplo— creaba una entrada nueva con
+	-- un Player retirado como clave, que mantenía viva esa instancia hasta que
+	-- se cerrara el servidor.
+	if player.Parent ~= Players then
+		return
+	end
 	if nombre == "Notificacion" then
-		avisosEnviados[player] = (avisosEnviados[player] or 0) + 1
+		marcarAviso()
 	end
 	remoteEventServidor(nombre):FireClient(player, ...)
 end
@@ -621,12 +660,13 @@ end
 
 function Server.FireList(nombre: string, jugadores: { Player }, ...: any)
 	local remote = remoteEventServidor(nombre)
-	local esAviso = nombre == "Notificacion"
+	if nombre == "Notificacion" then
+		marcarAviso()
+	end
 	for _, player in jugadores do
-		if esAviso then
-			avisosEnviados[player] = (avisosEnviados[player] or 0) + 1
+		if player.Parent == Players then
+			remote:FireClient(player, ...)
 		end
-		remote:FireClient(player, ...)
 	end
 end
 

@@ -41,6 +41,15 @@ Los equipos y herramientas llevan sus metadatos en `Meta` (multiplicador, efecto
 de equipo son Casco, Pechera, Arma, Secundaria, Accesorio 1 y 2, y **Herramienta** (pico, hoz o caña, sin stats de
 combate).
 
+**Usos que tardan.** Un pergamino o un libro de stencils registra su uso con `InventarioManager.RegistrarUso`, y
+esos usos **ceden el hilo** (el rezo de un pergamino dura segundos). Por eso el consumo va por `Uid` y no por
+ranura: durante la pausa el jugador puede mover el ítem con `MoverItem`, y mirar solo "¿hay algo en la ranura?" se
+comía lo que hubiera quedado ahí — poner Madera en la ranura del pergamino durante el rezo daba el buff gratis y
+gastaba la Madera. Además el `Uid` queda tomado mientras el uso está en vuelo, así que dos `UsarItem` seguidos no
+aplican el efecto dos veces con un solo ítem. Si al terminar el `Uid` ya no está (lo destruyó, lo vendió), no se
+consume nada: el ítem se fue por otro lado. Las pociones y los consumibles con efecto no pasan por esto porque
+`BuffManager.Usar` y `RecuperarJugador` no ceden el hilo.
+
 ## Profesiones
 
 | Profesión | Tipo | Estación / herramienta | Produce |

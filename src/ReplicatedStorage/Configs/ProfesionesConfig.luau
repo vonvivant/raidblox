@@ -88,7 +88,12 @@ local ProfesionesConfig = {
 	XpBase = 50,
 	XpExponente = 1.4,
 
-	DistanciaEstacion = 12, -- studs
+	-- Igual a `NpcArquetiposConfig.DistanciaInteraccion` a propósito: el NPC
+	-- artesano abre la ventana de recetas a 14 studs, así que con 12 acá quedaba
+	-- una franja de 2 studs donde el NPC te atendía y el primer `CraftearIniciar`
+	-- rebotaba con "Necesitás estar junto a un Yunque". Si una de las dos cambia,
+	-- la otra también.
+	DistanciaEstacion = 14, -- studs
 	DistanciaNodo = 12,
 
 	-- Calidad Masterpiece: probabilidad base + extra por cada nivel sobre el requerido.

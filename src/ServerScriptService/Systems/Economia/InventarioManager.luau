@@ -41,6 +41,11 @@ end
 -- La función devuelve (hizoAlgo, motivo); el ítem se gasta solo si hizo algo.
 local usosPropios: { [string]: (Player) -> (boolean, string?) } = {}
 
+-- Uids con un uso propio en vuelo. Los usos propios SÍ ceden el hilo (el rezo
+-- de un pergamino dura segundos), así que sin esto dos `UsarItem` seguidos
+-- aplicaban el efecto dos veces gastando un solo ítem.
+local enUso: { [string]: true } = {}
+
 function InventarioManager.RegistrarUso(itemId: string, fn: (Player) -> (boolean, string?))
 	usosPropios[itemId] = fn
 end
@@ -53,20 +58,37 @@ local function usar(player: Player, clave: string)
 	end
 	local propio = usosPropios[item.ItemId]
 	if propio then
-		local ok, motivo = propio(player)
-		if not ok then
-			if motivo then
+		local uid = item.Uid
+		if enUso[uid] then
+			return -- ya se está usando ese mismo ítem
+		end
+		enUso[uid] = true
+		-- En pcall para que un error del uso propio no deje el Uid trabado para
+		-- siempre: sin esto, un error ahí adentro inutilizaba ese ítem.
+		local resultado = table.pack(pcall(propio, player))
+		enUso[uid] = nil
+		if not resultado[1] then
+			warn(`[Inventario] el uso de {item.ItemId} falló: {resultado[2]}`)
+			avisar(player, "No se pudo usar.")
+			return
+		end
+		if not resultado[2] then
+			local motivo = resultado[3]
+			if typeof(motivo) == "string" then
 				avisar(player, motivo)
 			end
 			return
 		end
-		-- Se gasta recién cuando el efecto se aplicó. Ojo: el uso propio puede
-		-- haber tardado (un pergamino con rezo), así que se busca de nuevo por
-		-- si el ítem se movió de ranura mientras tanto.
-		if DataManager.ItemEnRanura(player, clave) then
-			DataManager.QuitarDeRanura(player, clave, 1)
-		else
-			DataManager.RemoveItem(player, item.ItemId, 1)
+		-- Se gasta recién cuando el efecto se aplicó, y se gasta ESE ítem: el uso
+		-- propio cede el hilo, y en esos segundos el jugador puede mover el ítem
+		-- de ranura con `MoverItem`. Mirar solo "¿hay algo en la ranura?" se
+		-- comía lo que hubiera quedado ahí — poner Madera en la ranura del
+		-- pergamino durante el rezo daba el buff gratis y gastaba la Madera.
+		-- Si el Uid ya no está (lo destruyó, lo vendió), no hay nada que gastar:
+		-- el ítem ya se fue por otro lado.
+		local claveAhora = DataManager.BuscarPorUid(player, uid)
+		if claveAhora then
+			DataManager.QuitarDeRanura(player, claveAhora, 1)
 		end
 		return
 	end
@@ -83,6 +105,9 @@ local function usar(player: Player, clave: string)
 		avisar(player, `Esperá {math.ceil((proximaPocion[player] or 0) - t)} s para otra poción.`)
 		return
 	end
+	-- Los dos caminos que siguen (`BuffManager.Usar` y `RecuperarJugador`) no
+	-- ceden el hilo: aplican el efecto y vuelven. Por eso acá sí alcanza con
+	-- consumir por ranura, sin el baile del Uid de arriba.
 	if conEfecto then
 		local ok, motivo = BuffManager.Usar(player, item.ItemId)
 		if not ok then

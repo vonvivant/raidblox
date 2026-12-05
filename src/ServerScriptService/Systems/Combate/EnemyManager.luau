@@ -61,6 +61,9 @@ export type Npc = {
 	AlTick: ((npc: Npc) -> ())?,
 	AlMorir: ((npc: Npc) -> ())?,
 	AlReiniciar: ((npc: Npc) -> ())?,
+	-- El modelo se destruyó sin que el enemigo muriera (una mazmorra que se
+	-- limpia, un cambio de zona). No corre si murió: para eso está `AlMorir`.
+	AlDesaparecer: ((npc: Npc) -> ())?,
 }
 
 local EnemyManager = {}
@@ -341,8 +344,29 @@ function EnemyManager.Crear(params: ParametrosNpc): Npc?
 		AlTick = nil,
 		AlMorir = nil,
 		AlReiniciar = nil,
+		AlDesaparecer = nil,
 	}
 	npcs[c] = npc
+	-- La única baja de `npcs` estaba en el handler de `Murio`, así que un enemigo
+	-- cuyo modelo se destruye sin morir —una mazmorra que destruye su carpeta,
+	-- un cambio de zona— quedaba en la tabla para siempre: el Heartbeat de la IA
+	-- lo seguía pensando cada tick, el handler de curas lo recorría en cada cura,
+	-- y retenía su Modelo, su Humanoid y las tablas de amenaza y aportes (que
+	-- apuntan a combatientes de jugadores). Y como `AlMorir` no corría, el punto
+	-- de spawn del que venía quedaba vacío por el resto de la vida del servidor.
+	modelo.Destroying:Once(function()
+		if npcs[c] ~= npc then
+			return
+		end
+		npcs[c] = nil
+		if npc.Muerto then
+			return -- es el cadáver que se limpia solo: ya cobró por `AlMorir`
+		end
+		local alDesaparecer = npc.AlDesaparecer
+		if alDesaparecer then
+			task.spawn(alDesaparecer, npc)
+		end
+	end)
 	return npc
 end
 
@@ -362,10 +386,19 @@ function EnemyManager.Recompensar(
 	tipo: string?
 )
 	local posicion = npc.Combatiente.Raiz.Position
+	-- Hay que haber aportado algo de verdad, no un golpe. Ver `AporteMinimo`.
+	--
+	-- A propósito NO se reparte proporcionalmente ni se pide estar cerca al
+	-- morir: lo primero castigaría al grupo (un jefe pensado para diez daría una
+	-- décima parte a cada uno, y la recompensa completa para todos los que
+	-- pelearon es justamente el diseño), y lo segundo castigaría a quien murió en
+	-- la pelea y reapareció en el cementerio. El piso corta el abuso sin daño
+	-- colateral; la tirada de botín por participante es botín personal, no un bug.
+	local piso = npc.Combatiente.Stats.VidaMax * EnemigosConfig.AporteMinimo
 	local participantes: { Player } = {}
 	for userId, aporte in npc.Aportes do
 		local player = Players:GetPlayerByUserId(userId)
-		if not player or aporte <= 0 then
+		if not player or aporte < piso then
 			continue
 		end
 		if xp > 0 then
@@ -423,6 +456,12 @@ local function crearDeSpawn(spawn: EnemigosConfig.Spawn, def: EnemigosConfig.Def
 	end
 	npc.AlMorir = function(n: Npc)
 		EnemyManager.Recompensar(n, def.Xp, def.Oro, def.Botin, def.Nombre, spawn.Enemigo)
+		task.delay(spawn.Reaparicion, crearDeSpawn, spawn, def, indice)
+	end
+	-- Si el modelo se destruye sin morir, el puesto igual tiene que volver a
+	-- llenarse: sin esto una corrida de mazmorra dejaba el spawn vacío para
+	-- siempre.
+	npc.AlDesaparecer = function()
 		task.delay(spawn.Reaparicion, crearDeSpawn, spawn, def, indice)
 	end
 end
@@ -515,9 +554,14 @@ function EnemyManager.Init(zona: string?)
 	end)
 
 	CombatManager.Murio:Connect(function(c: Combatiente)
-		-- Nadie guarda referencias a combatientes muertos en su tabla de amenaza.
+		-- Nadie guarda referencias a combatientes muertos en su tabla de amenaza
+		-- ni en la de confundidos. `Ignora` no se limpiaba: cada combatiente que
+		-- hubiera confundido a un NPC quedaba como clave viva en ese NPC, y al
+		-- morir y reaparecer el jugador estrena combatiente, con lo que el viejo
+		-- —con su Model y su Humanoid— se quedaba retenido ahí.
 		for _, otro in npcs do
 			otro.Amenaza[c] = nil
+			otro.Ignora[c] = nil
 		end
 		local npc = npcs[c]
 		if not npc or npc.Muerto then
