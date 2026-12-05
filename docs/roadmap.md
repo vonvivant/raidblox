@@ -114,8 +114,12 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 - El buzón de ítems reintenta recién al volver a entrar si el inventario estaba lleno.
 - Vender una herramienta del kit y volver a entrar regala otra: las piezas que faltan se reponen a propósito, para
   que nadie quede sin poder recolectar. Son 8 de oro contra un callejón sin salida.
-- **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`) y las reglas puras
-  (`python3 tests/run.py`, 147 pruebas). Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+- **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`), las reglas puras
+  (`python3 tests/run.py`, 147 pruebas), las tres reglas estáticas (`python3 tests/estaticas.py`) y, dentro del
+  juego, el autodiagnóstico de arranque. Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+- **El servidor pasó tres auditorías independientes** (29/11, 04/12 y 05/12): los once sistemas de la semana de la
+  Fase 4, los veinte que faltaban, y el núcleo del que todos dependen. 4 críticos, 12 altos, 19 medios y 32 bajos;
+  todos arreglados menos ocho, anotados con su motivo en [deuda técnica](deuda-tecnica.md).
 - Falta arte y faltan ids: texturas de decals, pares ColorMap+NormalMap de las marcas, accesorios de peinado del
   barbero, modelos `.glb` de armas y armaduras, y los Developer Products de las tres skins premium.
 - Las pujas y la reparación de campo gastan presupuesto de escrituras de DataStore; si alguna vez el presupuesto
