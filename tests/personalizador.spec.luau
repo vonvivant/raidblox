@@ -19,7 +19,10 @@ prueba("personalizador: colores hexadecimales", function()
 end)
 
 prueba("personalizador: ids de pieza, materiales y pedidos", function()
-	exigir(P.IdPiezaValido("Hoja") and P.IdPiezaValido("Guarda/Gema#2") and P.IdPiezaValido("Pomo 1.b_c-d"), "ids válidos")
+	exigir(
+		P.IdPiezaValido("Hoja") and P.IdPiezaValido("Guarda/Gema#2") and P.IdPiezaValido("Pomo 1.b_c-d"),
+		"ids válidos"
+	)
 	for _, malo in { "", "Hoja=1", "a|b", "a,b", string.rep("x", P.LargoIdPieza + 1), 5, {} } do
 		exigir(not P.IdPiezaValido(malo), "aceptó un id inválido")
 	end
@@ -55,11 +58,21 @@ prueba("personalizador: codificar y decodificar dan lo mismo, en orden estable",
 end)
 
 prueba("personalizador: decodificar rechaza datos corruptos o demasiado grandes", function()
-	for _, malo in {
-		"", "99|Hoja=Metal,A0B1C2", "1|Hoja", "1|Hoja=Metal", "1|Hoja=Metal,ZZZZZZ", "1|=Metal,A0B1C2",
-		"1|Hoja=Me tal,A0B1C2", "1|Hoja=Metal,A0B1C2|Hoja=Wood,112233", 5, false,
-		string.rep("x", 5000),
-	} do
+	for _, malo in
+		{
+			"",
+			"99|Hoja=Metal,A0B1C2",
+			"1|Hoja",
+			"1|Hoja=Metal",
+			"1|Hoja=Metal,ZZZZZZ",
+			"1|=Metal,A0B1C2",
+			"1|Hoja=Me tal,A0B1C2",
+			"1|Hoja=Metal,A0B1C2|Hoja=Wood,112233",
+			5,
+			false,
+			string.rep("x", 5000),
+		}
+	do
 		exigir(P.Decodificar(malo) == nil, "aceptó: " .. tostring(malo))
 	end
 	local muchas = { "1" }
@@ -84,12 +97,9 @@ prueba("retoque: se cobra por pieza que cambia respecto de cómo está hoy", fun
 	exigir(P.Diferencias(antes, { Hoja = { Material = "Metal", Color = "00FF00" } }) == 1, "cambiar el color")
 	exigir(P.Diferencias(antes, { Hoja = { Material = "Wood", Color = "FF0000" } }) == 1, "cambiar el material")
 	exigir(P.Diferencias(antes, {}) == 1, "volver una pieza a su original también se cobra")
-	exigir(
-		P.Diferencias(antes, {
-			Hoja = { Material = "Metal", Color = "FF0000" },
-			Mango = { Material = "Wood", Color = "000000" },
-		}) == 1,
-		"agregar una pieza"
-	)
+	exigir(P.Diferencias(antes, {
+		Hoja = { Material = "Metal", Color = "FF0000" },
+		Mango = { Material = "Wood", Color = "000000" },
+	}) == 1, "agregar una pieza")
 	exigir(P.Diferencias({}, {}) == 0, "nada contra nada")
 end)

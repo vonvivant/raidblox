@@ -57,7 +57,8 @@ prueba("recoleccion: el kit inicial cubre toda profesión de recolección de niv
 		if (def.NivelRequerido or 0) <= 1 then
 			exigir(
 				delKit[def.Herramienta] == true,
-				id .. " se puede recolectar desde nivel 1 pero el kit inicial no trae su herramienta ("
+				id
+					.. " se puede recolectar desde nivel 1 pero el kit inicial no trae su herramienta ("
 					.. def.Herramienta
 					.. ")"
 			)

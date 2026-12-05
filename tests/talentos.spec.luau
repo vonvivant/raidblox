@@ -153,7 +153,7 @@ prueba("talentos: los modificadores multiplican y nunca llegan a cero", function
 		if talento.Habilidad == "*" then
 			local todas = T.Modificadores("Mago", { [talento.Id] = 1 }, "CualquierCosa")
 			local alguno = false
-            for clave in talento.Por do
+			for clave in talento.Por do
 				alguno = alguno or todas[clave] ~= 1
 			end
 			exigir(alguno, "un talento de todas las habilidades tiene que aplicar siempre")

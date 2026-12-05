@@ -39,7 +39,10 @@ prueba("recetas: materiales y resultado existen en el catálogo", function()
 			exigir(ItemCatalog[material] ~= nil, id .. " usa un material inexistente: " .. material)
 			exigir(cantidad >= 1, id .. " con cantidad inválida de " .. material)
 		end
-		exigir(receta.NivelRequerido >= 1 and receta.NivelRequerido <= Profesiones.NivelMaximo, id .. " con nivel fuera de rango")
+		exigir(
+			receta.NivelRequerido >= 1 and receta.NivelRequerido <= Profesiones.NivelMaximo,
+			id .. " con nivel fuera de rango"
+		)
 	end
 end)
 
@@ -55,7 +58,10 @@ prueba("consumibles: definiciones completas y dentro de los límites", function(
 			-- Los buffs que no son un ítem (los reparte otro sistema, como el
 			-- Pergamino de Fortaleza) se declaran con SinItem.
 			if string.sub(id, 1, 8) ~= "Servicio" and not def.SinItem then
-				exigir(ItemCatalog[id] and ItemCatalog[id].Tipo == "Consumible", id .. " no es un consumible del catálogo")
+				exigir(
+					ItemCatalog[id] and ItemCatalog[id].Tipo == "Consumible",
+					id .. " no es un consumible del catálogo"
+				)
 			end
 			local listas = { def.Efectos }
 			if def.Riesgo then
@@ -65,11 +71,20 @@ prueba("consumibles: definiciones completas y dentro de los límites", function(
 			for _, lista in listas do
 				for _, efecto in lista do
 					if efecto.Tipo == "Aura" then
-						exigir(efecto.Stat == "Ataque" or efecto.Stat == "Poder" or efecto.Stat == "Defensa", id .. " con stat inválido")
+						exigir(
+							efecto.Stat == "Ataque" or efecto.Stat == "Poder" or efecto.Stat == "Defensa",
+							id .. " con stat inválido"
+						)
 					elseif efecto.Tipo == "Prisa" then
-						exigir(efecto.Porcentaje > 0 and efecto.Porcentaje <= Consumibles.PrisaMaxima, id .. " con prisa fuera de rango")
+						exigir(
+							efecto.Porcentaje > 0 and efecto.Porcentaje <= Consumibles.PrisaMaxima,
+							id .. " con prisa fuera de rango"
+						)
 					else
-						exigir(efecto.Tipo == "RegenMana" or efecto.Tipo == "RegenVida", id .. " con efecto desconocido: " .. tostring(efecto.Tipo))
+						exigir(
+							efecto.Tipo == "RegenMana" or efecto.Tipo == "RegenVida",
+							id .. " con efecto desconocido: " .. tostring(efecto.Tipo)
+						)
 					end
 				end
 			end
@@ -109,7 +124,10 @@ prueba("NPCs: lo que venden existe y cuesta más de lo que paga un NPC al compra
 			exigir(def ~= nil, id .. " vende un ítem inexistente: " .. oferta.ItemId)
 			exigir(oferta.Precio >= 1, id .. " con precio inválido")
 			if oferta.Moneda ~= "Honor" then
-				exigir(oferta.Precio > def.PrecioVenta * factorMaximo, id .. " vende " .. oferta.ItemId .. " por debajo de su precio de reventa")
+				exigir(
+					oferta.Precio > def.PrecioVenta * factorMaximo,
+					id .. " vende " .. oferta.ItemId .. " por debajo de su precio de reventa"
+				)
 			end
 		end
 	end
@@ -124,10 +142,17 @@ prueba("NPCs: un arquetipo Listo ofrece al menos un servicio que funciona", func
 				local dueno = Npcs.Arquetipos[a.Absorbido]
 				exigir(dueno ~= nil, id .. " dice estar absorbido por un arquetipo que no existe: " .. a.Absorbido)
 				exigir(dueno.Estado == "Listo", id .. " fue absorbido por " .. a.Absorbido .. ", que no está listo")
-				exigir(#(dueno.Servicios or {}) > 0, a.Absorbido .. " absorbió a " .. id .. " pero no ofrece servicios")
+				exigir(
+					#(dueno.Servicios or {}) > 0,
+					a.Absorbido .. " absorbió a " .. id .. " pero no ofrece servicios"
+				)
 				continue
 			end
-			local sirve = a.Viajes or a.Estacion ~= nil or (a.Vende and #a.Vende > 0) or a.Compra ~= nil or (a.SobreItem and #a.SobreItem > 0)
+			local sirve = a.Viajes
+				or a.Estacion ~= nil
+				or (a.Vende and #a.Vende > 0)
+				or a.Compra ~= nil
+				or (a.SobreItem and #a.SobreItem > 0)
 			for _, s in a.Servicios or {} do
 				sirve = sirve or s.Accion ~= nil
 			end
@@ -145,7 +170,10 @@ prueba("NPCs de prueba: arquetipo existente, facción con versión y sin superpo
 	for _, puesto in Npcs.DePrueba do
 		local a = Npcs.Arquetipos[puesto.Arquetipo]
 		exigir(a ~= nil, "arquetipo inexistente: " .. puesto.Arquetipo)
-		exigir(table.find(a.Facciones, puesto.Faccion) ~= nil, puesto.Arquetipo .. " no tiene versión " .. puesto.Faccion)
+		exigir(
+			table.find(a.Facciones, puesto.Faccion) ~= nil,
+			puesto.Arquetipo .. " no tiene versión " .. puesto.Faccion
+		)
 		local clave = puesto.Posicion.X .. "," .. puesto.Posicion.Z
 		exigir(not ocupados[clave], "dos NPC en " .. clave)
 		ocupados[clave] = true
@@ -187,8 +215,14 @@ prueba("forja: durabilidad entera por defecto, rota en 0 y costo proporcional", 
 	local mitad = Forja.CostoReparar(equipo("Epico", { Dur = 50 }))
 	local todo = Forja.CostoReparar(equipo("Epico", { Dur = 0 }))
 	exigir(mitad == 100 and todo == 200, "costo épico: " .. mitad .. " / " .. todo)
-	exigir(Forja.CostoReparar({ Uid = "x", ItemId = "PocionVida", Cantidad = 1, Rareza = "Comun" }) == 0, "una poción no se repara")
-	exigir(not Forja.TieneDurabilidad({ Uid = "x", ItemId = "PicoHierro", Cantidad = 1, Rareza = "Comun" }), "las herramientas no se desgastan")
+	exigir(
+		Forja.CostoReparar({ Uid = "x", ItemId = "PocionVida", Cantidad = 1, Rareza = "Comun" }) == 0,
+		"una poción no se repara"
+	)
+	exigir(
+		not Forja.TieneDurabilidad({ Uid = "x", ItemId = "PicoHierro", Cantidad = 1, Rareza = "Comun" }),
+		"las herramientas no se desgastan"
+	)
 end)
 
 prueba("forja: qué ítems acepta cada operación", function()
@@ -199,7 +233,10 @@ prueba("forja: qué ítems acepta cada operación", function()
 	exigir(Forja.Aplica("Engarzar", equipo("Raro")), "el Raro tiene una ranura")
 	exigir(not Forja.Aplica("Engarzar", equipo("Raro", { Gema1 = "Rubi" })), "ranura ya ocupada")
 	exigir(Forja.Aplica("Engarzar", equipo("Unico", { Gema1 = "Rubi", Gema2 = "Zafiro" })), "el Único tiene tres")
-	exigir(not Forja.Aplica("Engarzar", { Uid = "x", ItemId = "PocionVida", Cantidad = 1, Rareza = "Raro" }), "solo equipo")
+	exigir(
+		not Forja.Aplica("Engarzar", { Uid = "x", ItemId = "PocionVida", Cantidad = 1, Rareza = "Raro" }),
+		"solo equipo"
+	)
 	exigir(not Forja.Aplica("Inventada", equipo("Unico")), "operación desconocida")
 end)
 
@@ -268,7 +305,10 @@ prueba("forja: la vista previa de la reforja no adelanta el resultado", function
 	local recargo = Forja.RecargoReforja(equipo("Raro", { Reforjas = 2 }))
 	exigir(recargo == 2 * Forja.Reforjar.AumentoPorReforja, "recargo mostrado " .. recargo)
 	exigir(Forja.RecargoReforja(equipo("Raro")) == 0, "sin reforjas previas no hay recargo")
-	exigir(Forja.RecargoReforja(equipo("Raro", { Reforjas = 1000 })) == Forja.Reforjar.MaximoAumento, "tope del recargo")
+	exigir(
+		Forja.RecargoReforja(equipo("Raro", { Reforjas = 1000 })) == Forja.Reforjar.MaximoAumento,
+		"tope del recargo"
+	)
 end)
 
 prueba("forja: catálogos coherentes (gemas, esencias, materiales y rarezas)", function()
@@ -322,7 +362,10 @@ prueba("NPCs: el stock rotativo está bien armado", function()
 		end
 		if a.Rotacion then
 			exigir(a.Rotacion.Cada >= 60, id .. " rota demasiado seguido")
-			exigir(a.Rotacion.Cantidad >= 1 and a.Rotacion.Cantidad <= rotativas, id .. " muestra más ofertas rotativas de las que tiene")
+			exigir(
+				a.Rotacion.Cantidad >= 1 and a.Rotacion.Cantidad <= rotativas,
+				id .. " muestra más ofertas rotativas de las que tiene"
+			)
 		else
 			exigir(rotativas == 0, id .. " tiene ofertas rotativas pero no define Rotacion")
 		end
@@ -358,7 +401,10 @@ prueba("exploración: piedras y puntos están en zonas que existen", function()
 	for _, tabla in { Exploracion.Piedras, Exploracion.Interes } do
 		for id, dato in tabla do
 			exigir(type(dato.Nombre) == "string" and dato.Nombre ~= "", id .. " sin nombre")
-			exigir(Zonas.Zonas[dato.Zona] ~= nil or dato.Zona == "Pruebas", id .. " en una zona inexistente: " .. dato.Zona)
+			exigir(
+				Zonas.Zonas[dato.Zona] ~= nil or dato.Zona == "Pruebas",
+				id .. " en una zona inexistente: " .. dato.Zona
+			)
 			exigir(dato.Posicion ~= nil, id .. " sin posición")
 		end
 	end
@@ -539,7 +585,10 @@ prueba("contratos de PvP: piden bando y no se pueden arreglar entre dos", functi
 	exigir(Social.Pvp.MaximoPorDia >= minimo, "con ese tope diario el contrato más corto no se puede terminar")
 	-- Tercer freno: la víctima tiene que haber peleado. La ventana tiene que ser
 	-- corta (que valga para la pelea que acaba de pasar) pero no absurda.
-	exigir(Social.Pvp.VentanaPelea >= 5 and Social.Pvp.VentanaPelea <= 120, "ventana de pelea: " .. Social.Pvp.VentanaPelea)
+	exigir(
+		Social.Pvp.VentanaPelea >= 5 and Social.Pvp.VentanaPelea <= 120,
+		"ventana de pelea: " .. Social.Pvp.VentanaPelea
+	)
 end)
 
 prueba("reputación: niveles ordenados y ofertas alcanzables", function()
@@ -556,7 +605,10 @@ prueba("reputación: niveles ordenados y ofertas alcanzables", function()
 	for i, oferta in Social.Ofertas do
 		exigir(oferta.Costo > 0, "oferta " .. i .. " sin costo")
 		exigir(oferta.Reputacion <= Social.Reputacion.Maximo, "oferta " .. i .. " pide más de lo alcanzable")
-		exigir((oferta.Titulo ~= nil) ~= (oferta.ItemId ~= nil), "oferta " .. i .. " tiene que dar un título o un ítem")
+		exigir(
+			(oferta.Titulo ~= nil) ~= (oferta.ItemId ~= nil),
+			"oferta " .. i .. " tiene que dar un título o un ítem"
+		)
 		if oferta.ItemId then
 			exigir(ItemCatalog[oferta.ItemId] ~= nil, "oferta " .. i .. " con ítem inexistente")
 		end
@@ -617,13 +669,19 @@ prueba("NPCs: las acciones de los servicios siguen el patrón esperado", functio
 			if montura then
 				exigir(Monet.Monturas[montura] ~= nil, id .. ": montura inexistente " .. montura)
 				exigir(Monet.Monturas[montura].Precio ~= nil, id .. ": " .. montura .. " no se vende por oro")
-				exigir(s.Costo == Monet.Monturas[montura].Precio, id .. ": el costo del servicio no coincide con el precio")
+				exigir(
+					s.Costo == Monet.Monturas[montura].Precio,
+					id .. ": el costo del servicio no coincide con el precio"
+				)
 			end
 			local mascota = string.match(accion, "^ComprarMascota(%w+)$")
 			if mascota then
 				exigir(Mascotas.Mascotas[mascota] ~= nil, id .. ": mascota inexistente " .. mascota)
 				exigir(Mascotas.Mascotas[mascota].Precio ~= nil, id .. ": " .. mascota .. " no se vende por oro")
-				exigir(s.Costo == Mascotas.Mascotas[mascota].Precio, id .. ": el costo del servicio no coincide con el precio")
+				exigir(
+					s.Costo == Mascotas.Mascotas[mascota].Precio,
+					id .. ": el costo del servicio no coincide con el precio"
+				)
 			end
 		end
 	end

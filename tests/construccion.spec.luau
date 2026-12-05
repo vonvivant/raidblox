@@ -79,7 +79,10 @@ prueba("construcción: dos piezas no pueden ocupar el mismo lugar", function()
 	exigir(not C.SePisan(mesa, 0, origen, mesa, 0, alLado), "pegadas de canto no se pisan")
 	exigir(C.SePisan(mesa, 0, origen, mesa, 0, Vector3.new(mesa.Tamano.X - 1, 1.5, 0)), "superpuestas sí")
 	-- Una arriba de la otra, a distinta altura, no se pisan.
-	exigir(not C.SePisan(mesa, 0, origen, silla, 0, Vector3.new(0, 1.5 + mesa.Tamano.Y / 2 + silla.Tamano.Y / 2, 0)), "apilar vale")
+	exigir(
+		not C.SePisan(mesa, 0, origen, silla, 0, Vector3.new(0, 1.5 + mesa.Tamano.Y / 2 + silla.Tamano.Y / 2, 0)),
+		"apilar vale"
+	)
 	-- Girar cambia qué se pisa con qué.
 	local pared = C.Pieza("Pared")
 	local lejosEnZ = Vector3.new(0, 4, pared.Tamano.X / 2)

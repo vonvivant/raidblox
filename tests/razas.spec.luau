@@ -13,8 +13,14 @@ prueba("razas: las dos existen y la de por defecto está entre ellas", function(
 		exigir(R.Valida(raza.Id), "Valida() tiene que aceptarla")
 		-- Los bonos son porcentajes razonables, no números locos.
 		exigir(raza.BonusVenta >= 0 and raza.BonusVenta <= 0.5, raza.Id .. " con bono de venta irreal")
-		exigir(raza.DescuentoReparacion >= 0 and raza.DescuentoReparacion < 1, raza.Id .. " no puede regalar reparaciones")
-		exigir(raza.BonusMasterpiece >= 0 and raza.BonusMasterpiece <= 0.2, raza.Id .. " con bono de obra maestra irreal")
+		exigir(
+			raza.DescuentoReparacion >= 0 and raza.DescuentoReparacion < 1,
+			raza.Id .. " no puede regalar reparaciones"
+		)
+		exigir(
+			raza.BonusMasterpiece >= 0 and raza.BonusMasterpiece <= 0.2,
+			raza.Id .. " con bono de obra maestra irreal"
+		)
 	end
 	exigir(ids[R.PorDefecto], "la raza por defecto tiene que existir")
 	exigir(not R.Valida("Elfo") and not R.Valida(nil) and not R.Valida(42), "no acepta cualquier cosa")

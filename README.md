@@ -17,8 +17,8 @@ el cliente solo pide y muestra; el servidor valida y decide.
 | 7 | HUD, números de combate, minimapa, mapa y panel de admin | ✅ Lista |
 | + | Clase Chatarrero (30 habilidades), esquiva y fallo | ✅ Lista |
 
-Las 7 fases del diseño están programadas y pasan el chequeo de tipos, el linter y 147 pruebas de reglas fuera de
-Roblox. **Nada se probó todavía en Studio**, y por eso ningún NPC figura como "Probado" en la
+Las 7 fases del diseño están programadas y pasan `./tools/verificar.sh`: formato, tipos estrictos, linter,
+4 reglas estáticas y 147 pruebas de reglas fuera de Roblox. **Nada se probó todavía en Studio**, y por eso ningún NPC figura como "Probado" en la
 [matriz](docs/npcs-matriz.md): **los 39 están implementados** (sin verificar en Studio).
 
 Después del catálogo se sumaron los 39 NPC, la [bóveda global](docs/vault.md), el
@@ -28,6 +28,15 @@ de Subastas.
 Falta armar los mapas reales, cargar los Ids de pases, productos y skins, subir el arte que todavía no existe
 (texturas de decals y marcas, modelos `.glb`) y probar todo en Studio: ver el final de
 [docs/roadmap.md](docs/roadmap.md).
+
+## Por dónde entrar
+
+| | |
+| --- | --- |
+| **Vas a diseñar en Studio** | [docs/contratos-visuales.md](docs/contratos-visuales.md): qué poner en el mundo y cómo etiquetarlo |
+| **Vas a programar** | [docs/deuda-tecnica.md](docs/deuda-tecnica.md), sección "trampas conocidas del entorno" |
+| **Querés verificar un cambio** | `./tools/verificar.sh` — ver [tools/README.md](tools/README.md) |
+| **Buscás un documento** | [docs/README.md](docs/README.md), el índice de los 40 |
 
 Detalle por fase y pendientes en [docs/roadmap.md](docs/roadmap.md).
 

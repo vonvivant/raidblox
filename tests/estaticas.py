@@ -23,6 +23,12 @@ podía ver porque no es una cuestión de números sino de quién le avisa a qui�
    solo ve los remotes SIN handler, y el `assert` del puente solo salta si los
    dos registros llegan a correr: esta regla lo ve sin arrancar nada.
 
+4. Ningún place se declara creado con `PlaceId = 0`. Cero significa "place no
+   creado" y el portal se lo dice al jugador; una fila del registro que diga
+   "creado" con cero es una afirmación falsa sobre el estado del proyecto. La
+   regla también exige que toda zona y toda mazmorra de la config tenga su fila
+   en el registro, para que no se agregue una zona y quede sin rastrear.
+
 Corre con: python3 tests/estaticas.py
 """
 
@@ -106,11 +112,71 @@ def regla_un_handler_por_remote() -> list[str]:
     return fallas
 
 
+REGISTRO_PLACES = RAIZ / "docs" / "registro-places.md"
+CONFIGS = RAIZ / "src" / "ReplicatedStorage" / "Configs"
+
+
+def regla_registro_de_places() -> list[str]:
+    if not REGISTRO_PLACES.exists():
+        return ["falta docs/registro-places.md"]
+    texto = REGISTRO_PLACES.read_text(encoding="utf-8")
+    bloque = re.search(r"<!-- REGISTRO:INICIO -->(.*?)<!-- REGISTRO:FIN -->", texto, re.S)
+    if not bloque:
+        return ["no encontré las marcas REGISTRO:INICIO / REGISTRO:FIN en docs/registro-places.md"]
+
+    # Filas: | `idZona` | Nombre | PlaceId | Creado | Configurado | Sincronizado | Probado |
+    filas = {}
+    for linea in bloque.group(1).splitlines():
+        campos = [c.strip() for c in linea.strip().strip("|").split("|")]
+        if len(campos) != 7 or not campos[0].startswith("`"):
+            continue
+        filas[campos[0].strip("`")] = {"placeid": campos[2], "creado": campos[3].lower()}
+    if not filas:
+        return ["no pude leer ninguna fila del registro de places"]
+
+    fallas = []
+    for zona, datos in sorted(filas.items()):
+        creado = datos["creado"] in ("sí", "si", "yes")
+        pid = datos["placeid"]
+        if creado and pid in ("—", "-", "", "0"):
+            fallas.append(
+                f"el registro dice que {zona} está creado pero su PlaceId es {pid!r}:"
+                " PlaceId 0 (o vacío) significa place no creado"
+            )
+        if not creado and pid not in ("—", "-", ""):
+            fallas.append(f"{zona} tiene PlaceId {pid} en el registro pero figura como no creado")
+
+    # Toda zona y mazmorra de la config tiene que tener su fila. Se lee solo
+    # dentro de la tabla que corresponde: `ZoneConfig` tiene varias tablas con
+    # la misma forma (una de ellas es la del minimapa) y tomarlas todas metía
+    # entradas que no son zonas.
+    declaradas = set()
+    for archivo, tabla in (("ZoneConfig.luau", "Zonas"), ("MazmorrasConfig.luau", "Mazmorras")):
+        ruta = CONFIGS / archivo
+        if not ruta.exists():
+            continue
+        lineas = ruta.read_text(encoding="utf-8").splitlines()
+        dentro = False
+        for linea in lineas:
+            if not dentro:
+                dentro = bool(re.match(rf"^\t{tabla} = \{{", linea))
+                continue
+            if re.match(r"^\t\}", linea):
+                break
+            clave = re.match(r"^\t\t(\w+) = \{", linea)
+            if clave:
+                declaradas.add(clave.group(1))
+    for zona in sorted(declaradas - set(filas)):
+        fallas.append(f"la zona o mazmorra {zona} no tiene fila en docs/registro-places.md")
+    return fallas
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
         ("códigos de error clasificados", regla_codigos_de_error),
         ("un handler por remote", regla_un_handler_por_remote),
+        ("registro de places coherente", regla_registro_de_places),
     )
     total = 0
     for nombre, regla in reglas:

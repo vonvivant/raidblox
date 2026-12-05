@@ -111,7 +111,10 @@ prueba("cosméticos: las skins premium apuntan a apariencias reales", function()
 		local apariencia = AP.Apariencias[id]
 		exigir(apariencia ~= nil, clave .. " apunta a una apariencia que no existe: " .. tostring(id))
 		exigir(AP.Modelos[apariencia.Modelo] ~= nil, "la skin " .. clave .. " usa un modelo inexistente")
-		exigir(table.find(AP.SlotsVisibles, apariencia.Slot) ~= nil, "la skin " .. clave .. " va a un slot que no se ve")
+		exigir(
+			table.find(AP.SlotsVisibles, apariencia.Slot) ~= nil,
+			"la skin " .. clave .. " va a un slot que no se ve"
+		)
 		exigir(producto.UnaVez == true, clave .. " tendría que ser de una sola compra: desbloquea para siempre")
 		exigir(not apariencias[id], "dos productos desbloquean la misma apariencia: " .. tostring(id))
 		apariencias[id] = true

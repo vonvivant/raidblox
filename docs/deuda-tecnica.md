@@ -74,6 +74,14 @@ rompe, se rompen todos los que dependen de ella a la vez.
 - **`BuffManager.Usar` y `CombatManager.RecuperarJugador` no ceden el hilo.** Por eso los consumibles comunes se
   pueden consumir por ranura, sin el baile del `Uid` que necesitan los usos propios. Si alguno llega a ceder, los
   tres caminos de `InventarioManager.usar` pasan a necesitar lo mismo.
+- **`NpcManager.FaccionDe` ya traduce Violeta a Neutral.** `"Rojo"→"Rojo"`, `"Azul"→"Azul"`, todo lo demás
+  `→"Neutral"`. O sea: hay dos vocabularios para el mismo concepto (`Types.Bando` con Violeta para jugadores,
+  `NpcArquetiposConfig.Faccion` con Neutral para NPC) y esa función es el puente. De eso se deduce que el renombre
+  planificado en [plan-migracion-neutral.md](plan-migracion-neutral.md) **no cambia el comportamiento de ningún
+  sistema de NPC**: la función pasa a ser la identidad.
+- **La única facción persistida es `DatosJugador.Faccion`.** Revisados los almacenes de parcelas, hermandades,
+  subastas y los MemoryStore: ninguno guarda un valor de facción. El `actual.Bando = nil` de `ParcelaManager` limpia
+  un campo que nada escribe. El atributo `Bando` del Player es derivado y se reescribe en cada carga.
 - **`nuevoCombatiente` no cede el hilo.** De eso depende que la guarda de reentrada de `alAparecer` alcance: los
   dos disparadores (`CharacterAdded` y `PerfilCargado`) esperan hasta 70 s en `WaitForData`, y el segundo en
   despertar se va al ver que el personaje ya tiene combatiente.
@@ -297,13 +305,25 @@ Cosas que ya rompieron algo una vez y conviene no repetir.
 ## Cómo se verifica hoy
 
 ```bash
-/home/claude/chk.sh        # StyLua + luau-lsp --!strict + selene
-python3 tests/run.py       # 147 pruebas de reglas puras, fuera de Roblox
-python3 tests/estaticas.py # 3 reglas que no son de números: quién le avisa a quién
-python3 tests/matriz.py    # regenera docs/npcs-matriz.md desde la config
+./tools/verificar.sh       # formato, tipos, lint, reglas estáticas, pruebas y docs generados
 ```
 
-Las cuatro pasan limpias. Y hay una quinta verificación que corre **dentro del juego**, al final del arranque: el
+Eso es todo: una orden, dentro del repo, sin servicios externos. Corre en este orden y ninguno de los pasos se
+cuenta como aprobado si se salteó por falta de una herramienta:
+
+| Paso | Qué |
+| --- | --- |
+| Formato | StyLua sobre `src` y `tests` |
+| Tipos | luau-lsp `--!strict` sobre `src`, con las definiciones de Roblox incluidas en `tools/` |
+| Lint | selene sobre `src` |
+| Reglas estáticas | `python3 tests/estaticas.py` — 4 reglas que no son de números |
+| Pruebas | `python3 tests/run.py` — 147 pruebas de reglas puras |
+| Docs generados | regenera la matriz de NPC y el inventario, y falla si quedaron viejos |
+
+Hasta el 05/12 el portón vivía **fuera del repo**, en una máquina, con rutas absolutas: el propietario no podía
+verificar un cambio antes de seguir. Eso era la primera deuda real del proyecto y está cerrada.
+
+Los seis pasos pasan limpios. Y hay una quinta verificación que corre **dentro del juego**, al final del arranque: el
 **autodiagnóstico** (`Systems/Autodiagnostico.luau`), que revisa lo que ninguna de las cuatro puede ver — si cada
 sistema llegó a engancharse. Remotes sin handler, servicios de NPC sin acción registrada, nodos sin cartel,
 etiquetas esperadas vacías. Es la red contra la falla que ya rompió el juego dos veces: un `Init` que tira error, el

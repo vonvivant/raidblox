@@ -39,10 +39,7 @@ prueba("asedios: la renta rinde pero no paga el costo de declarar en un día", f
 	-- Si un castillo rindiera en un día más de lo que cuesta tomarlo, declarar
 	-- asedios sería una máquina de hacer oro.
 	for _, castillo in A.Castillos do
-		exigir(
-			A.RentaDe(castillo) < A.CostoDeclarar,
-			castillo.Id .. ": la renta de un día paga el asedio entero"
-		)
+		exigir(A.RentaDe(castillo) < A.CostoDeclarar, castillo.Id .. ": la renta de un día paga el asedio entero")
 	end
 	exigir(A.CostoDeclarar > 0, "declarar tiene que costar algo")
 	-- La renta se paga una vez por día: el día sale de la hora, no de un contador.
@@ -136,7 +133,10 @@ prueba("asedios: el texto del estado dice lo que pasa", function()
 	local enCurso = { Dueno = "G2", Asedio = { Hermandad = "G1", Empieza = AHORA - 10, Termina = AHORA + 100 } }
 	exigir(string.find(A.Texto(enCurso, "Los Lobos", AHORA), "ASEDIO") ~= nil, "un asedio en curso se avisa")
 	local porVenir = { Dueno = "G2", Asedio = { Hermandad = "G1", Empieza = AHORA + 600, Termina = AHORA + 2400 } }
-	exigir(string.find(A.Texto(porVenir, "Los Lobos", AHORA), "min") ~= nil, "un asedio por venir muestra cuánto falta")
+	exigir(
+		string.find(A.Texto(porVenir, "Los Lobos", AHORA), "min") ~= nil,
+		"un asedio por venir muestra cuánto falta"
+	)
 end)
 
 prueba("asedios: el NPC-039 atiende y el permiso que pide existe", function()

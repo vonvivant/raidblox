@@ -96,7 +96,7 @@ prueba("parcelas: el alquiler no se puede pagar de más ni quedar en el aire", f
 
 	-- Recién comprada: ya trae días pagos, así que no se puede pagar el máximo.
 	local recien = ahora + P.DiasAlCompar * 86400
-    local puede = P.DiasQuePuedePagar(recien, ahora)
+	local puede = P.DiasQuePuedePagar(recien, ahora)
 	exigir(puede == P.DiasMaximos - P.DiasAlCompar, "lo que falta para el techo")
 	exigir(puede >= 1, "después de comprar tiene que poder seguir pagando")
 	-- Al tope no se puede pagar más.

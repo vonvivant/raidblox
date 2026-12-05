@@ -117,7 +117,11 @@ prueba("stencils: viajan en la personalización y se cuentan como cambio", funct
 	exigir(P.Diferencias(pers, sin) == 1, "sacarlo también")
 	exigir(P.Diferencias(pers, pers) == 0, "lo mismo no es cambio")
 	local otraEscala = {
-		Hoja = { Material = "Metal", Color = "A0B1C2", Stencil = { Id = "RunaVida", Escala = S.EscalaMax, Opacidad = 80 } },
+		Hoja = {
+			Material = "Metal",
+			Color = "A0B1C2",
+			Stencil = { Id = "RunaVida", Escala = S.EscalaMax, Opacidad = 80 },
+		},
 	}
 	exigir(P.Diferencias(pers, otraEscala) == 1, "cambiar el tamaño es un cambio")
 	exigir(P.MismoStencil(nil, nil), "dos sin stencil son iguales")
