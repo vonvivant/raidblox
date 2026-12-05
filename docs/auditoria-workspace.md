@@ -87,13 +87,50 @@ cuenta cuántos leyó. Si no coinciden, avisa y conviene usar `.Inventario()` so
 | `RIG_SIN_MOTOR6D` | no hay articulaciones | el modelo se va a deslizar sin animarse. Suele pasar al importar un mesh suelto en vez de un rig |
 | `RIG_MOTOR_SUELTO:<nombre>` | un `Motor6D` con `Part0` o `Part1` vacío | reconectarlo, o borrarlo si quedó de más |
 | `RIG_PARTE_ANCLADA:<partes>` | alguna parte del rig tiene `Anchored` en true | **no se va a poder mover.** Destildar `Anchored` en esas partes. Se revisan todas y no solo la raíz: con una sola alcanza para clavarlo |
-| `RIG_SIN_TORSO:...` | el `Humanoid` declara un tipo de rig y no está ninguno de sus torsos | el torso es la parte que el motor usa para detectar las colisiones del humanoide con el entorno; sin él no hay con qué detectarlas |
+| `SIN_HUMANOID` | un NPC, mob o jefe sin `Humanoid` | el software le maneja la vida y el movimiento a través del `Humanoid`: sin eso no hay enemigo. **A un objeto no se le exige** |
+| `RIG_SIN_ARTICULACION` | ni `Motor6D` ni `Bone` en ningún descendiente | sin articulaciones el modelo se desliza en vez de animarse. Vale cualquiera de los dos mecanismos, o los dos |
+| `NO_ARCHIVABLE` | el modelo tiene `Archivable` en false | `Clone()` devolvería `nil`. Tildar `Archivable` en *Propiedades* |
+| `DESCENDIENTE_NO_ARCHIVABLE:<partes>` | alguna parte de adentro tiene `Archivable` en false | el clon se crearía **sin esas partes y sin avisar**. Tildarles `Archivable` |
 | `CANAL_ADENTRO:<objetos>` | el modelo trae `RemoteEvent`, `RemoteFunction` o `BindableEvent` propios | un modelo visual no necesita canales de comunicación. O esperaba traer su lógica, o es algo peor |
-| `aviso:RIG_TORSO_INCOMPLETO` | falta uno de los dos torsos de un R15 | no se rechaza, pero conviene mirarlo |
+| `aviso:RIG_SIN_TORSO_CLASICO` | el rig no tiene las partes con los nombres clásicos (`UpperTorso`, `Torso`) | **no se rechaza.** Es normal en un rig personalizado o skinneado, y esos son válidos |
+| `aviso:CATEGORIA_DEDUCIDA` | no se pasó la categoría y se dedujo de la presencia de un `Humanoid` | informativo |
 | `aviso:SIN_ATRIBUTO_VISUAL` | el modelo no declara si es placeholder o definitivo | poner el atributo `Visual` |
 | `NOMBRE_NO_CONVENCION` | el nombre no sigue la convención | **no rompe nada**: el software no lee `Instance.Name`. Es para que puedas encontrarlo. La columna *Nombre propuesto* dice cuál sería |
 | `PLACEHOLDER_PENDIENTE` | el atributo `Visual` dice `Placeholder` o `Provisional` | es un recordatorio, no un error: ese modelo espera el definitivo |
 | `ID_DUPLICADO` | dos objetos con la misma etiqueta y el mismo id lógico | puede ser legítimo (tres árboles de roble) o un error. Lo listo para que lo mires |
+
+### Qué se le exige a cada categoría
+
+No todo modelo necesita lo mismo, y exigirle rig a un cofre sería un falso positivo tan molesto como el de las
+colisiones:
+
+| | NPC, MOB, BOSS | OBJETO |
+| --- | --- | --- |
+| Ser un `Model` con raíz | sí | sí |
+| Sin scripts ni canales adentro | sí | sí |
+| `Archivable`, suyo y de sus descendientes | sí | sí |
+| `Humanoid` | **sí** | no se exige |
+| `Animator` dentro del `Humanoid` | **sí** | no se exige |
+| Articulaciones (`Motor6D` **o** `Bone`) | **sí** | no se exige |
+| Ninguna parte anclada | **sí** | no se exige |
+
+El auditor pasa la categoría según la etiqueta: lo etiquetado como NPC se revisa como personaje, todo lo demás como
+objeto. Los mobs y los jefes los crea el servidor, así que no aparecen en un inventario de lo colocado a mano.
+
+Un objeto que *igual* trae un `Humanoid` no se rechaza: se informa lo del rig como aviso y listo.
+
+### Sobre los rigs personalizados
+
+Un rig animable en Roblox se puede armar de más de una forma, y el validador no exige la estructura clásica:
+
+- **`Motor6D` entre partes:** el R6/R15 clásico y los rigs personalizados de partes separadas.
+- **`Bone` dentro de un MeshPart con skinning:** `Bone` hereda de `Attachment`, no de `Motor6D`, y un mesh con una
+  jerarquía de Bones equivalente a un R15 reproduce animaciones R15 tal cual.
+- **Las dos juntas:** los rigs híbridos existen y se usan (partes rígidas con Motor6D más partes deformables con
+  Bones).
+
+Por eso la exigencia es "al menos un mecanismo de articulación", y los nombres de las partes son un aviso y no un
+rechazo: un rig skinneado legítimamente puede no tener ninguna parte llamada `UpperTorso` y funcionar perfecto.
 
 ### Por qué no hay ningún código sobre colisiones
 

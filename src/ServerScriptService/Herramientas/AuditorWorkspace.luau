@@ -455,7 +455,13 @@ local function reunir(): ({ Entrada }, { string })
 				-- va a usar la cadena de resolución antes de clonar. Una sola
 				-- implementación: lo que acá se marca es lo que allá se rechaza.
 				if inst:IsA("Model") then
-					local revision = ValidadorModelo.Revisar(inst)
+					-- La categoría decide qué se le exige: a un NPC el software le
+					-- maneja la vida y el movimiento por el `Humanoid`, a un cofre
+					-- no. Las etiquetas que se colocan a mano son NPC u objetos;
+					-- los mobs y los jefes los crea el servidor, así que no
+					-- aparecen acá.
+					local catModelo: ValidadorModelo.Categoria = if contrato.Categoria == "NPC" then "NPC" else "OBJETO"
+					local revision = ValidadorModelo.Revisar(inst, catModelo)
 					for _, p in revision.Problemas do
 						table.insert(problemas, p)
 					end

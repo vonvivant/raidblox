@@ -55,6 +55,7 @@ no prueba nada sobre ella.
 | --- | --- | --- |
 | A — herramientas, documentación, respaldos | ✅ | — (no hay nada que probar en el juego) |
 | C — auditoría del Workspace | ✅ | **no**: esperando T-009 y T-010 |
+| C — `ValidadorModelo` | ✅ 25 pruebas | **no**, y además **ningún sistema de gameplay lo llama**: eso es etapa F |
 | Fases 1 a 7 y todo lo posterior | ✅ | **no**, salvo la persistencia de la Fase 1 (08/11) |
 | B, D, E, F, G, H, I, J | — sin ejecutar | — |
 
@@ -140,7 +141,7 @@ no reporta falsos positivos sobre los objetos que sí están bien; `tests/import
 a paso está en [auditoria-workspace.md](auditoria-workspace.md), y es la tarea T-010 de
 [tareas-studio.md](tareas-studio.md).
 
-**Entregado.** `AuditorWorkspace.luau`, `ValidadorModelo.luau`, el sello de versión (`Version.luau` + `tools/sellar-version.sh`),
+**Entregado.** `AuditorWorkspace.luau`, `ValidadorModelo.luau` (con 25 pruebas), el sello de versión (`Version.luau` + `tools/sellar-version.sh`),
 `tools/importar-inventario.py`, la quinta regla estática y las instrucciones. La validación de compatibilidad de
 rigs quedó incluida acá, aunque pertenecía a la etapa F, porque el auditor ya recorre los modelos y era el lugar
 natural: lo que falta de F es la cadena de resolución, no la validación.
@@ -199,6 +200,10 @@ documentación los van a nombrar siempre con su contenedor adelante para no conf
 ---
 
 ### F 🔵 Resolución de modelos y placeholders
+
+**Lo primero de esta etapa, y no es negociable:** integrar `ValidadorModelo.ClonarSiAprueba` en **todas** las
+rutas de resolución de modelos. No en la principal: en todas. Una ruta que no pase por ahí es un agujero por donde
+entra un modelo sin revisar, y es un agujero que nadie ve porque las otras rutas sí funcionan.
 
 **Qué.** El diseño está en [placeholders.md](placeholders.md): la cadena de búsqueda
 `ModelosRaidBlox/` (tuya, fuera de Rojo) → `Plantillas/` (mía, del repo) → procedural; el contrato de lo que un

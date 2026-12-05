@@ -11,6 +11,42 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-05 · Endurecimiento del validador de modelos
+
+Siete correcciones pedidas sobre `ValidadorModelo`. Las dos afirmaciones sobre la API de Roblox se verificaron
+contra la documentación antes de escribir código.
+
+- **Validación por categoría.** `Revisar(modelo, categoria)` con `NPC`/`MOB`/`BOSS`/`OBJETO`. A un personaje se le
+  exige `Humanoid`, `Animator`, articulaciones y ninguna parte anclada —el software le maneja la vida y el
+  movimiento por el `Humanoid`, así que sin eso no hay enemigo—; a un objeto, nada de eso. Sin categoría se deduce
+  de la presencia de un `Humanoid` y queda un aviso diciendo que se dedujo. Un objeto que igual trae `Humanoid` no
+  se rechaza: se informa como aviso.
+- **Clonación segura.** `Clone()` devuelve `nil` si la instancia no es `Archivable`, y **omite en silencio** los
+  descendientes que no lo sean: el clon se crea, parece bien y le faltan partes. Ahora se revisan las dos cosas
+  antes de clonar, y después de clonar se compara la cuenta de descendientes; si falta alguno la copia se descarta
+  y el resultado **no** queda aprobado. `Resultado.CopiaCompleta` solo lo puede afirmar `ClonarSiAprueba`, nunca
+  `Revisar`, que no clona.
+- **Rigs personalizados.** `Bone` hereda de `Attachment` y no de `Motor6D`, y un mesh con jerarquía de Bones anima
+  igual que un R15; además los rigs híbridos Bone+Motor6D existen y se usan. La exigencia pasó a ser "al menos un
+  mecanismo de articulación", y los nombres clásicos (`UpperTorso`, `Torso`) bajaron de rechazo a **aviso**: un rig
+  skinneado puede no tenerlos y funcionar perfecto.
+- **Seguridad de origen documentada.** El validador protege el camino de una carpeta de almacenamiento al mundo;
+  **no** protege la importación. Un modelo arrastrado del Creator Store directo al Workspace corre sus scripts ahí
+  mismo. De ahí que el procedimiento importe siempre a `ServerStorage` primero, donde los scripts no se ejecutan.
+- **Integración pendiente, escrita en tres lugares.** Ningún sistema de gameplay llama al validador: lo usa el
+  auditor, que solo informa. La etapa F tiene que integrarlo en **todas** las rutas de resolución, porque una ruta
+  que no pase por ahí es un agujero que nadie ve.
+- **25 pruebas automáticas** (`tests/validador-modelo.spec.luau`, total 172): rigs R15, R6 y skinneado con Bones;
+  objetos sin rig; la misma pieza aprobada como objeto y rechazada como mob; scripts de las tres clases, también
+  escondidos en un nieto; los cuatro tipos de canal; no archivable y descendiente no archivable; `Clone` que
+  devuelve nil; copia que sale incompleta sin que `Archivable` lo delatara; `Animator` ausente; sin articulación;
+  `Motor6D` suelto; parte anclada que no es la raíz; y una prueba que verifica que **no** se menciona ninguna
+  colisión, para que nadie reponga el falso positivo. Verificadas con cinco mutaciones deliberadas del validador:
+  cada una la atrapó la prueba correcta.
+- **Arreglo en el arnés de pruebas:** el `Enum` simulado creaba una tabla nueva en cada acceso, así que
+  `x == Enum.HumanoidRigType.R15` daba false siempre y cualquier prueba que dependiera de eso pasaba o fallaba por
+  el motivo equivocado. Ahora memoriza, como un Enum real.
+
 ### 2026-12-05 · Correcciones de la etapa C
 
 Dos correcciones técnicas pedidas, más la separación de estados.

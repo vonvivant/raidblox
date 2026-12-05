@@ -142,12 +142,13 @@ El validador va a revisar, por capas, y **reportar** sin tocar nada:
 | Capa | Qué revisa | Si falla |
 | --- | --- | --- |
 | **Estructura** | es un `Model`; tiene `PrimaryPart` o `HumanoidRootPart`; la raíz es `BasePart` | rechazo: sin esto no hay posición |
-| **Humanoid** | existe un `Humanoid`; tiene un `Animator` hijo | rechazo: sin `Animator` no se reproduce ninguna animación |
+| **Humanoid** | existe un `Humanoid` con un `Animator` hijo. **Solo para NPC, mob y jefe**: a un objeto no se le exige | rechazo: el software maneja vida y movimiento por el `Humanoid`, y sin `Animator` no se reproduce ninguna animación |
 | **Tipo de rig** | `Humanoid.RigType` (R6 o R15) y si la estructura de partes coincide con lo que declara | aviso: un R15 declarado con partes de R6 camina mal |
-| **Articulaciones** | que haya `Motor6D` conectando las partes, y que `Part0`/`Part1` apunten a partes que existan | rechazo: sin `Motor6D` el rig no se anima, solo se desliza |
+| **Articulaciones** | `Motor6D` **o** `Bone` (los dos sirven, y los rigs híbridos también), y que los `Motor6D` tengan `Part0` y `Part1` | rechazo si no hay ninguno de los dos: el rig no se anima, solo se desliza |
 | **Animaciones** | si el modelo trae `Animation` propias, que sus `AnimationId` no estén vacíos | aviso |
 | **Escala** | `Humanoid.BodyDepthScale` y familia, más el tamaño de la raíz | aviso si difiere mucho de la escala de la config |
-| **Torso** | que exista el torso que el tipo de rig declara (`UpperTorso`/`LowerTorso` en R15, `Torso` en R6) | rechazo: es la parte que el motor usa para detectar colisiones con el entorno |
+| **Torso** | que existan las partes con los nombres clásicos | **aviso, no rechazo**: un rig personalizado o skinneado puede no tenerlas y funcionar |
+| **Clonabilidad** | `Archivable` del modelo y de **cada descendiente** | rechazo: sin el primero `Clone` devuelve nil, y sin el segundo la copia sale incompleta y en silencio |
 | **Movimiento** | que **ninguna** parte del rig esté anclada (`Anchored`), no solo la raíz | rechazo: con una sola parte anclada no camina |
 | **Canales** | que no traiga `RemoteEvent`, `RemoteFunction` ni `BindableEvent` propios | rechazo: un modelo visual no necesita canales de comunicación |
 | **Attachments** | los `Attachment` que la IA y el combate esperen, cuando los haya | aviso con la lista de los que falten |
@@ -205,9 +206,20 @@ devuelve `nil` y la copia **nunca se crea**. Nunca parentea el resultado: eso lo
 ya aprobado en la mano. Y entre la revisión y el clon no hay un solo yield, así que nada puede meterle un script en
 el medio.
 
-El módulo es `ReplicatedStorage/Modules/ValidadorModelo.luau` y ya está escrito: lo usa el auditor del Workspace, y
-lo va a usar la cadena de resolución de la etapa F. **Una sola implementación**, así que lo que el auditor te marca
-hoy es exactamente lo que la resolución va a rechazar mañana.
+El módulo es `ReplicatedStorage/Modules/ValidadorModelo.luau` y ya está escrito, con 25 pruebas automáticas
+(`python3 tests/run.py`) que cubren modelos válidos de los tres tipos de rig, inválidos, no archivables, con
+descendientes no archivables, con scripts de cada clase, con canales, y los dos modos de copia fallida.
+
+**Lo que todavía NO pasa:** ningún sistema de gameplay lo llama. Lo usa el auditor, que solo informa. La etapa F
+tiene que integrarlo en **todas** las rutas de resolución de modelos — no en una, en todas, porque una ruta que no
+pase por ahí es un agujero por donde entra un modelo sin revisar. Hasta entonces la garantía vive en la forma de la
+API y no está ejercida por ningún camino del juego.
+
+**Y el límite del validador, que conviene tener presente:** protege el camino que va de una carpeta de
+almacenamiento al mundo. **No protege el momento de la importación.** Si arrastrás un modelo del Creator Store
+directo al Workspace, sus scripts corren ahí mismo, antes de que el validador exista para esa instancia. Por eso el
+procedimiento de §3 importa siempre a `ServerStorage` primero: los scripts no se ejecutan ahí, así que hay tiempo
+de revisar.
 
 **Qué pasa si encuentra algo:**
 

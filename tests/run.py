@@ -18,7 +18,11 @@ import tempfile
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(RAIZ, "src")
-CARPETAS = ["ReplicatedStorage/Configs", "ReplicatedStorage/Shared"]
+# Modules entra para poder probar los módulos de lógica pura que viven ahí
+# (ValidadorModelo, por ejemplo). Los módulos se envuelven en una función y solo
+# se ejecutan cuando una prueba los requiere, así que incluir los que tocan
+# servicios de Roblox no cuesta nada mientras nadie los pida.
+CARPETAS = ["ReplicatedStorage/Configs", "ReplicatedStorage/Shared", "ReplicatedStorage/Modules"]
 
 PRELUDIO = r"""
 local MODULOS = {}
@@ -116,8 +120,23 @@ local UDim2 = {
 }
 local CFrame = { new = function(...) return { ... } end, Angles = function(...) return { ... } end }
 local EnumProxy = {}
+-- Memoriza: un Enum real devuelve SIEMPRE el mismo objeto, así que
+-- `Enum.HumanoidRigType.R15 == Enum.HumanoidRigType.R15` tiene que ser true.
+-- Sin esto, cualquier comparación contra un Enum da false y una prueba que
+-- dependa de eso pasa o falla por el motivo equivocado.
 EnumProxy.__index = function(self, clave)
-	return setmetatable({ __nombre = rawget(self, "__nombre") .. "." .. clave }, EnumProxy)
+	local hijos = rawget(self, "__hijos")
+	if not hijos then
+		hijos = {}
+		rawset(self, "__hijos", hijos)
+	end
+	if hijos[clave] == nil then
+		hijos[clave] = setmetatable({
+			__nombre = rawget(self, "__nombre") .. "." .. clave,
+			Name = clave,
+		}, EnumProxy)
+	end
+	return hijos[clave]
 end
 local Enum = setmetatable({ __nombre = "Enum" }, EnumProxy)
 local typeof = function(v)

@@ -121,10 +121,19 @@ Anotada antes de ejecutar nada, para que el precio de cada decisión esté a la 
   —marcarlas daba falsos positivos y recomendaba lo contrario de lo correcto— y la pregunta se contesta con Play,
   en los criterios de la prueba manual. Si algún día hace falta responderla desde el código, tendría que ser en
   tiempo de ejecución y no antes.
-- **`ValidadorModelo` no lo llama nadie en el juego todavía.** Lo usa el auditor; la cadena de resolución que lo va
-  a usar antes de clonar es la etapa F, sin ejecutar. Mientras tanto la garantía de "rechazar antes de clonar"
-  existe en la forma de la API (`ClonarSiAprueba` es el único camino que entrega una copia) pero no está ejercida
-  por ningún camino del juego, así que tampoco está probada.
+- **`ValidadorModelo` no lo llama ningún sistema de gameplay todavía.** Lo usa el auditor, que solo informa. La
+  etapa F tiene que integrarlo en **todas** las rutas de resolución de modelos: una ruta que no pase por
+  `ClonarSiAprueba` es un agujero por donde entra un modelo sin revisar, y el agujero no lo ve nadie porque las
+  otras rutas sí funcionan. Mientras tanto la garantía vive en la forma de la API y tiene 25 pruebas automáticas
+  que la cubren, pero ningún camino del juego la ejerce.
+- **El validador no cubre el momento de la importación.** Protege el camino de una carpeta de almacenamiento al
+  mundo. Si alguien arrastra un modelo del Creator Store directo al Workspace, sus scripts corren antes de que el
+  validador exista para esa instancia. Eso no se puede arreglar con código: es un procedimiento (importar siempre
+  a `ServerStorage`, que no ejecuta, y revisar después) y está escrito en `docs/placeholders.md`.
+- **La verificación de la copia completa compara cuentas de descendientes.** Detecta que falten instancias, no que
+  una instancia salió con una propiedad distinta. Para lo que importa acá —`Archivable` omitiendo partes en
+  silencio— alcanza, y una comparación profunda de propiedades en el camino de creación de cada enemigo costaría
+  más de lo que daría.
 - **El auditor solo mira el Workspace.** Las plantillas de `ReplicatedStorage` y los modelos de `ServerStorage`
   quedan afuera a propósito (es un inventario de lo *colocado*), así que no valida un modelo definitivo hasta que
   esté puesto en el mundo.
