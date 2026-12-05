@@ -201,6 +201,11 @@ local DataManager = {}
 
 -- Se dispara cuando un perfil terminó de cargar y está listo para usarse.
 DataManager.PerfilCargado = Signal.new() :: Signal.Signal<Player, DatosJugador>
+-- Se dispara cuando el jugador se va, **con el perfil todavía activo**: es la
+-- última oportunidad de escribir algo que tenga que persistir (por ejemplo, la
+-- derrota de quien abandona una arena). Lo que se escriba acá entra en el
+-- guardado final. Nada de ceder el hilo adentro.
+DataManager.AntesDeLiberar = Signal.new() :: Signal.Signal<Player, DatosJugador>
 -- Se dispara después de cada cambio, con la sección modificada.
 DataManager.DatosCambiados = Signal.new() :: Signal.Signal<Player, SeccionDatos>
 
@@ -553,6 +558,18 @@ end
 local function alSalirJugador(player: Player)
 	local perfil = perfiles[player]
 	if perfil then
+		-- Última ventana para escribir en el perfil. Hace falta porque
+		-- `DataManager.Init` corre primero, así que este handler se ejecuta
+		-- antes que el `PlayerRemoving` de cualquier otro sistema: después de
+		-- `EndSession` el perfil está inactivo y `Mutar` devuelve false sin
+		-- hacer nada **y sin un warn**. Así se escapaba la derrota de arena de
+		-- quien se desconectaba: alt-F4 era gratis.
+		local ok, err = pcall(function()
+			DataManager.AntesDeLiberar:Fire(player, perfil.Data)
+		end)
+		if not ok then
+			warn(`[Datos] un oyente de AntesDeLiberar falló para {player.UserId}: {err}`)
+		end
 		perfil:EndSession() -- guarda y libera el session lock
 	end
 end

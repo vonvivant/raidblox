@@ -629,7 +629,23 @@ local function crear(player: Player, texto: string): Respuesta
 		local okG, escrito = actualizar(`G_{gid}`, function(actual: any): any
 			return if actual == nil then g else nil
 		end)
-		if not okG or not escrito then
+		if not okG then
+			-- "No se sabe": la escritura pudo entrar igual (un timeout después
+			-- del commit). Liberar el nombre y la reserva del jugador a ciegas
+			-- dejaba una hermandad real sin dueño alcanzable: su `J_` en blanco,
+			-- así que al entrar nadie la encontraba, y el nombre libre para que
+			-- otro fundara una igual. Así que primero se relee.
+			local okRelectura, despues = leerFresco(`G_{gid}`)
+			if okRelectura and typeof(despues) == "table" and not despues.Disuelta then
+				creada = despues :: Hermandad
+				resultado = NetworkBridge.Ok(nil)
+				return
+			end
+			liberar(claveJugador, gid)
+			liberar(claveNombre, gid)
+			return
+		end
+		if not escrito then
 			liberar(claveJugador, gid)
 			liberar(claveNombre, gid)
 			return

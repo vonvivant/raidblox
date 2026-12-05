@@ -101,6 +101,23 @@ lo otro: lo que ya existe y tiene filo.
 
 Cosas que ya rompieron algo una vez y conviene no repetir.
 
+- **Un `PlayerRemoving` tardío no puede escribir en el perfil.** El de `DataManager` corre primero (su `Init` es el
+  primero), y después de `EndSession` el perfil está inactivo: `Mutar` devuelve false sin hacer nada **y sin un
+  warn**. Así la arena no le cobraba la derrota a quien se desconectaba. Lo que tenga que persistir al irse va en
+  `DataManager.AntesDeLiberar`.
+- **Validar un permiso antes de escribir no alcanza si entre las dos cosas hay una pausa.** `disolver` cerraba el
+  banco de la hermandad y recién después verificaba que quien pedía fuera el líder: cualquier Recluta podía
+  invocar el remote y dejar el banco inusable durante cada ida y vuelta de DataStore. Y si la escritura siguiente
+  salía "no se sabe", el banco quedaba cerrado sin que **ningún** camino del código lo reabriera.
+- **Un flag en memoria no cierra nada.** `limpiar` de las mazmorras destruía la carpeta y sacaba la instancia del
+  registro, pero los `task.delay` pendientes seguían mirando `Estado == "Jugando"` y creaban los enemigos de la
+  sala siguiente fuera de una carpeta ya destruida: quedaban con su IA corriendo para siempre y atacaban al
+  próximo grupo que reusara el Lugar. Lo que se limpia se **marca** cerrado, y todo callback diferido mira la marca.
+- **Un `UnaVez` por tipo de producto.** El tope de "una sola vez" lo declaran cuatro productos, pero el chequeo
+  miraba un solo campo del perfil (`PackInicio`): las tres skins quedaban a la venta aunque el jugador ya las
+  tuviera. Y el tope hay que hacerlo cumplir también en `ProcessReceipt`, porque el cliente puede disparar
+  `PromptProductPurchase` por su cuenta.
+
 - **Mover un personaje sin avisarle al anti-cheat lo devuelve al punto de partida.** El chequeo de velocidad lee el
   salto como imposible, lo manda a su última posición válida y además le anota una infracción (tres seguidas fuerzan
   un respawn). Se reportó como "usás una piedra, te hace viajar pero volvés a la piedra donde warpeaste", y al

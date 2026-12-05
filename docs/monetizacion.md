@@ -64,7 +64,31 @@ siguen **sin límite de entradas**, así que no hay boletos.
 3. `PurchaseGranted` solo si `SaveNowAsync` confirma; si no, `NotProcessedYet`
    y Roblox reintenta (ya anotado: no se duplica).
 
-Lo que no entra en la mochila va por buzón con id fijo (`recibo:<id>:<n>`).
+**Nada durable antes de que el recibo esté marcado y guardado.** La entrega
+revisa que haya lugar (y margen de oro) **antes** de tocar el perfil, y si no
+hay, no entrega nada y devuelve `NotProcessedYet`: el jugador hace espacio y
+Roblox reintenta. Antes, lo que no entraba en la mochila se mandaba al buzón, y
+un envío al buzón es una escritura durable: si después fallaba el guardado del
+perfil y el servidor se caía, el recibo quedaba sin marcar, Roblox lo
+reintentaba, **la caja se volvía a sortear** (el azar no tiene semilla) y salía
+un lote distinto con otros ids que nada deduplica. Una compra de Robux, dos
+lotes de ítems.
+
+**El tope de "una sola vez" se hace cumplir también en el recibo.** El cliente
+puede disparar `PromptProductPurchase` por su cuenta, así que validarlo solo en
+`comprar` no alcanza. Si el jugador ya lo tiene no se reentrega, pero el recibo
+**se concede**: si no, Roblox lo reintentaría para siempre. Lo tienen cuatro
+productos: el Pack de Inicio y las tres skins. El chequeo miraba solo
+`PackInicio`, así que la tienda ofrecía una skin ya desbloqueada y el jugador
+podía pagar Robux por nada (la entrega es idempotente, no duplicaba la
+apariencia, pero tampoco devolvía nada).
+
+**Un producto que ya no está en el catálogo no se concede**, porque conceder
+consumiría una compra que no podemos entregar. Queda reintentándose, que es el
+lado seguro, pero ahora también se le avisa al jugador: antes el único rastro
+era un `warn` y el bucle era invisible. Si hay que sacar un producto de
+`MonetizacionConfig.Productos`, primero hay que dejar que se vacíen los recibos
+pendientes.
 
 ### Cajas: reglas de Roblox
 

@@ -145,7 +145,14 @@ local function desmontar(player: Player, motivo: string?)
 			m.Humanoid.WalkSpeed = 16
 		end
 	end
-	AntiCheat.SetVelocidadPermitida(player, nil)
+	-- Solo se devuelve el permiso si el que está puesto sigue siendo el nuestro.
+	-- Hay un solo cupo para ese permiso (montura, adrenalina, buffs), así que
+	-- devolverlo a ciegas se lo saca a quien lo haya puesto después: un jugador
+	-- con un buff de velocidad activo que se baja de la montura terminaba
+	-- rubberbandeado y con una infracción anotada, sin haber hecho nada.
+	if AntiCheat.VelocidadPermitida(player) == m.Velocidad + 2 then
+		AntiCheat.SetVelocidadPermitida(player, nil)
+	end
 	AntiCheat.Gracia(player, 1)
 	player:SetAttribute("Montura", nil)
 	if motivo then

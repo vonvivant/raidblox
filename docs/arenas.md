@@ -24,6 +24,14 @@ Morir en la arena no devuelve al jugador a la ciudad: reaparece en su punto de s
 siguiente. Irse del juego o quedarse solo con todos los compañeros desconectados cuenta como **rendirse**, y
 el rival gana la partida.
 
+**Y rendirse cuesta, incluso desconectándose.** La derrota del que abandona se anota en
+`DataManager.AntesDeLiberar`, que se dispara cuando el jugador se va **con el perfil todavía activo**, así que
+entra en el guardado final. Hacía falta ese enganche: el `PlayerRemoving` de `DataManager` corre primero (su
+`Init` es el primero), de modo que cuando llegaba el de la arena el perfil ya estaba liberado y `Mutar` devolvía
+false sin hacer nada y sin un aviso. Resultado: alt-F4 esquivaba toda la pérdida de rating mientras los
+compañeros sí cobraban la derrota, que es el incentivo dominante en cuanto el rating importe. Quien ya pagó su
+derrota así queda marcado para que el cierre de la partida no la cuente dos veces.
+
 ## PvP dentro de la arena
 
 En la arena manda la partida y no el bando: dos jugadores del mismo color, o dos Violeta, pueden pelear ahí y

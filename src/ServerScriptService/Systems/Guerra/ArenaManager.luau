@@ -71,6 +71,9 @@ local iniciado = false
 local colas: { [string]: { Entrada } } = {}
 local partidas: { [string]: Partida } = {}
 local partidaDe: { [Player]: Partida } = {}
+-- A quién ya se le anotó la derrota por abandono, para que `terminar` no la
+-- cuente dos veces. Se limpia en el mismo `PlayerRemoving`.
+local desertores: { [Player]: boolean } = {}
 local ladoDe: { [Player]: Lado } = {}
 local enCola: { [Player]: string } = {}
 local ultimoIntento: { [Player]: number } = {}
@@ -453,7 +456,8 @@ local function terminar(partida: Partida, ganador: Lado?, motivo: string)
 		local rival = if partida.Lados[1] == lado then partida.Lados[2] else partida.Lados[1]
 		local gano = ganador == lado
 		for _, player in lado.Jugadores do
-			if player.Parent ~= Players then
+			-- Al que se fue ya se le anotó la derrota en `AntesDeLiberar`.
+			if player.Parent ~= Players or desertores[player] then
 				continue
 			end
 			local delta = if ganador == nil then 0 else CFG.Delta(ratingDe(player, modoId), rival.Rating, gano)
@@ -858,10 +862,34 @@ function ArenaManager.Init()
 		end
 	end)
 
+	-- Irse de una partida en curso es rendirse, y eso tiene que costar. Antes no
+	-- costaba nada: `terminar` saltea a quien ya no está en el servidor, y para
+	-- quien todavía figuraba, `DataManager.Mutar` devuelve false sin hacer nada
+	-- cuando el perfil ya está inactivo. El `PlayerRemoving` de DataManager
+	-- corre primero (su Init es el primero), así que cuando llegaba el de acá el
+	-- perfil ya estaba liberado: alt-F4 esquivaba toda la pérdida de rating, y
+	-- en cuanto el rating importe ese es el incentivo dominante.
+	--
+	-- `AntesDeLiberar` se dispara con el perfil todavía activo, así que la
+	-- derrota entra en el guardado final.
+	DataManager.AntesDeLiberar:Connect(function(player: Player)
+		local partida = partidaDe[player]
+		local lado = ladoDe[player]
+		if not partida or partida.Terminada or not lado or partida.Fase ~= "Jugando" then
+			return
+		end
+		local rival = if partida.Lados[1] == lado then partida.Lados[2] else partida.Lados[1]
+		local delta = CFG.Delta(ratingDe(player, partida.Modo.Id), rival.Rating, false)
+		anotarResultado(player, partida.Modo.Id, false, delta)
+		-- Queda marcado para que `terminar` no lo cuente dos veces.
+		desertores[player] = true
+	end)
+
 	Players.PlayerRemoving:Connect(function(player: Player)
 		sacarDeCola(player, false)
 		abandonar(player)
 		partidaDe[player] = nil
+		desertores[player] = nil
 		ladoDe[player] = nil
 		enCola[player] = nil
 		ultimoIntento[player] = nil

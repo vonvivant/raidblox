@@ -129,6 +129,11 @@ Notas de diseño:
 - **`MonedasPremium`** existe en el perfil pero hoy no se usa: los pases y productos se compran directo con Robux.
 - **Campos nuevos = opcionales.** Si un campo puede faltar sin romper nada, se agrega como opcional y no se sube la
   versión (así no hay que republicar para migrar). La versión sube solo cuando hay que transformar datos viejos.
+- **`DataManager.AntesDeLiberar`:** se dispara cuando el jugador se va, con el perfil **todavía activo**. Es la
+  última ventana para escribir algo que tenga que persistir, y hace falta porque el `PlayerRemoving` de
+  `DataManager` corre antes que el de cualquier otro sistema: después de `EndSession`, `Mutar` devuelve false sin
+  hacer nada y sin un aviso. Lo usa la arena para cobrarle la derrota a quien abandona. Nada de ceder el hilo
+  adentro de un oyente.
 - **Diarios:** lo que sale del perfil hacia otro DataStore (subasta, banco de hermandad) se anota en `Pendientes` en
   el mismo paso; al entrar se reconcilia. Una entrada de `Compras` marcada con `Puja = true` se reconcilia distinto:
   una puja que entra deja la publicación **Activa**, no "Vendida", así que sin la marca se la confundía con una

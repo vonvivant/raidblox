@@ -30,7 +30,6 @@ local MonetizacionConfig = require(ReplicatedStorage.Configs.MonetizacionConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
 local DataManager = require(script.Parent.Parent.DataManager)
-local Buzon = require(script.Parent.Parent.Buzon)
 local LootManager = require(script.Parent.Parent.Combate.LootManager)
 local NpcsPrueba = require(script.Parent.Parent.Pruebas.NpcsPrueba)
 local Bonos = require(script.Parent.Bonos)
@@ -154,13 +153,57 @@ end
 -- Entrega (sin pausas: corre dentro de ProcessReceipt antes de guardar)
 ------------------------------------------------------------------------
 
-local function darItem(player: Player, item: ItemInstancia, id: string)
-	if not DataManager.AgregarInstancia(player, item) then
-		Buzon.EnviarItem(player.UserId, item, "Compra en la tienda", id)
+-- Nada durable antes de que el recibo esté marcado y guardado.
+--
+-- Esto **no** manda nada al buzón, a propósito. Antes lo hacía cuando la mochila
+-- estaba llena, y el envío al buzón es una escritura durable: si después fallaba
+-- el guardado del perfil y el servidor se caía, el recibo quedaba sin marcar.
+-- Roblox lo reintentaba en la sesión siguiente, la caja se volvía a sortear
+-- (azar sin semilla) y salía un lote **distinto**, con otros ids de buzón que
+-- nada deduplica: una compra de Robux, dos lotes de ítems.
+--
+-- Ahora, si no hay lugar, no se entrega nada y el recibo queda sin consumir:
+-- Roblox lo reintenta cuando el jugador haga espacio. El pedido se revisa antes
+-- de tocar el perfil, así que no puede quedar a medias.
+local function darItem(player: Player, item: ItemInstancia): boolean
+	if DataManager.AgregarInstancia(player, item) then
+		return true
 	end
+	warn(`[Productos] no entró {item.ItemId} para {player.UserId} pese al chequeo de lugar`)
+	return false
 end
 
-local function entregar(player: Player, clave: string, compraId: string): boolean
+-- ¿El jugador ya tiene lo que este producto entrega? `UnaVez` lo declaran cuatro
+-- productos: el Pack de Inicio y las **tres skins**, pero el chequeo miraba solo
+-- `PackInicio`, así que la tienda ofrecía una skin ya desbloqueada, `comprar` la
+-- dejaba pasar y el jugador pagaba Robux por nada (la entrega es idempotente, no
+-- duplica la apariencia). Ahora cada tipo sabe cómo responder.
+local function yaLoTiene(player: Player, p: MonetizacionConfig.Producto): boolean
+	if not p.UnaVez then
+		return false
+	end
+	local datos = DataManager.GetData(player)
+	if not datos then
+		return false
+	end
+	if p.Tipo == "Pack" then
+		return datos.PackInicio == true
+	end
+	if p.Tipo == "Skin" and p.Apariencia then
+		local lista: { string } = datos.Apariencias or {}
+		return table.find(lista, p.Apariencia) ~= nil
+	end
+	return false
+end
+
+-- ¿Entran `cuantos` ítems nuevos? Conservador: no cuenta que algunos podrían
+-- apilarse sobre una pila que ya está, porque equivocarse para el otro lado deja
+-- una entrega a medias.
+local function hayLugar(player: Player, cuantos: number): boolean
+	return DataManager.RanurasLibres(player) >= cuantos
+end
+
+local function entregar(player: Player, clave: string): boolean
 	local p = CFG.Productos[clave]
 	if not p or not DataManager.PerfilActivo(player) then
 		return false
@@ -172,21 +215,33 @@ local function entregar(player: Player, clave: string, compraId: string): boolea
 		end
 		avisar(player, "¡Booster de experiencia activo! 2× durante 1 hora.", "Oro")
 	elseif p.Tipo == "Pack" then
-		DataManager.MarcarPackInicio(player)
-		if not DataManager.AddGold(player, CFG.PackInicio.Oro) then
-			Buzon.EnviarOro(player.UserId, CFG.PackInicio.Oro, "Pack de Inicio", `{compraId}:oro`)
-		end
-		for n, e in CFG.PackInicio.Items do
+		-- Todo se arma y se revisa antes de tocar el perfil: lugar en la mochila
+		-- y margen para el oro. Si algo no entra, no se entrega nada y el recibo
+		-- queda sin consumir para reintentarlo después.
+		local lote: { ItemInstancia } = {}
+		for _, e in CFG.PackInicio.Items do
 			local g = LootManager.GenerarItem(e.ItemId, e.Cantidad, e.Rareza)
 			if g then
-				darItem(player, {
+				table.insert(lote, {
 					Uid = HttpService:GenerateGUID(false),
 					ItemId = g.ItemId,
 					Cantidad = g.Cantidad,
 					Rareza = g.Rareza,
 					Meta = g.Meta,
-				}, `{compraId}:{n}`)
+				})
 			end
+		end
+		if not hayLugar(player, #lote) then
+			avisar(player, `Hacé {#lote} lugares en la mochila y volvé a entrar: el Pack te espera.`, "Error")
+			return false
+		end
+		if not DataManager.AddGold(player, CFG.PackInicio.Oro) then
+			avisar(player, "Llegaste al tope de oro: gastá un poco y volvé a entrar.", "Error")
+			return false
+		end
+		DataManager.MarcarPackInicio(player)
+		for _, item in lote do
+			darItem(player, item)
 		end
 		avisar(player, "¡Pack de Inicio entregado!", "Oro")
 	elseif p.Tipo == "Ficha" and p.Ficha then
@@ -213,8 +268,12 @@ local function entregar(player: Player, clave: string, compraId: string): boolea
 			return false
 		end
 		local items = abrirCaja(caja)
-		for n, item in items do
-			darItem(player, item, `{compraId}:{n}`)
+		if not hayLugar(player, #items) then
+			avisar(player, `Hacé {#items} lugares en la mochila y volvé a entrar: la caja te espera.`, "Error")
+			return false
+		end
+		for _, item in items do
+			darItem(player, item)
 		end
 		NetworkBridge.Server.FireClient("TiendaCajaAbierta", player, caja.Nombre, items)
 	else
@@ -237,10 +296,32 @@ local function procesarRecibo(recibo: any): Enum.ProductPurchaseDecision
 	end
 	local clave = claveDeId(recibo.ProductId)
 	if not clave then
-		warn(`[Productos] Producto desconocido: {recibo.ProductId}`)
+		-- Producto que ya no está en el catálogo. **No** se concede: conceder
+		-- consumiría una compra que no podemos entregar. Queda reintentándose,
+		-- que es el lado seguro, pero el problema era que nadie se enteraba: el
+		-- único rastro era este warn. Ahora también se lo dice al jugador, así
+		-- el reporte llega en vez de quedar en un bucle invisible.
+		warn(
+			`[Productos] el producto {recibo.ProductId} no está en MonetizacionConfig: `
+				.. `la compra de {player.UserId} no se puede entregar y se va a reintentar`
+		)
+		avisar(player, "Tu compra quedó pendiente: avisale a un administrador.", "Error")
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	if not entregar(player, clave, id) then
+	-- `PromptProductPurchase` también lo puede disparar el cliente para sí mismo,
+	-- así que el tope de "una sola vez" tiene que hacerse cumplir también acá y
+	-- no solo en `comprar`. Si ya lo tiene no se entrega de nuevo, pero el recibo
+	-- se concede: si no, Roblox lo reintentaría para siempre.
+	local producto = CFG.Productos[clave]
+	if producto and yaLoTiene(player, producto) then
+		warn(`[Productos] {player.UserId} pagó {clave} teniéndolo ya: no se reentrega`)
+		avisar(player, `Ya tenías {producto.Nombre}: no se entregó de nuevo.`, "Error")
+		DataManager.MarcarRecibo(player, id)
+		return if DataManager.SaveNowAsync(player, 15)
+			then Enum.ProductPurchaseDecision.PurchaseGranted
+			else Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if not entregar(player, clave) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	DataManager.MarcarRecibo(player, id)
@@ -302,7 +383,7 @@ local function info(player: Player): Respuesta
 			ALaVenta = p.Id ~= 0,
 			Precio = precio(p.Id),
 			Simulable = simular and p.Id == 0,
-			Agotado = p.UnaVez == true and datos ~= nil and datos.PackInicio == true,
+			Agotado = yaLoTiene(player, p),
 			Probabilidades = if caja then probabilidades(caja) else nil,
 		})
 	end
@@ -330,9 +411,8 @@ local function comprar(player: Player, clave: string): Respuesta
 			return NetworkBridge.Fail("NOT_ALLOWED")
 		end
 	end
-	local datos = DataManager.GetData(player)
-	if p.UnaVez and datos and datos.PackInicio then
-		avisar(player, "Ya compraste este pack.", "Error")
+	if yaLoTiene(player, p) then
+		avisar(player, `Ya tenés {p.Nombre}: no hace falta comprarlo otra vez.`, "Error")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
 	if p.Id ~= 0 then
@@ -340,7 +420,7 @@ local function comprar(player: Player, clave: string): Respuesta
 		return NetworkBridge.Ok(nil)
 	end
 	if Pruebas.Activas() and NpcsPrueba.Permitido(player) then
-		local ok = entregar(player, clave, `prueba:{HttpService:GenerateGUID(false)}`)
+		local ok = entregar(player, clave)
 		return if ok then NetworkBridge.Ok(nil) else NetworkBridge.Fail("INTERNAL_ERROR")
 	end
 	avisar(player, "Todavía no está a la venta.", "Error")
