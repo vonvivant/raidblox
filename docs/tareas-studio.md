@@ -9,6 +9,11 @@ digo "listo" sin eso, estoy adivinando.
 
 Estado: 🔵 pendiente · 🟡 en curso · ✅ confirmada por vos · 🟢 confirmada por el log del juego
 
+**Resultados recibidos hasta ahora: ninguno.** Las dos tareas que validan la etapa C —T-009 (protección de
+`ServerStorage`) y T-010 (correr la auditoría)— siguen **pendientes**, y la etapa C queda como *implementada y
+validada localmente*, sin probar en Roblox Studio. Esa distinción está explicada en
+[plan-maestro.md](plan-maestro.md#dos-estados-distintos-y-conviene-no-mezclarlos).
+
 ---
 
 ## T-001 🔵 Pasar el PlaceId real de la experiencia RaidBlox

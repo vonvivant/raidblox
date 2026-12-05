@@ -147,10 +147,18 @@ El validador va a revisar, por capas, y **reportar** sin tocar nada:
 | **Articulaciones** | que haya `Motor6D` conectando las partes, y que `Part0`/`Part1` apunten a partes que existan | rechazo: sin `Motor6D` el rig no se anima, solo se desliza |
 | **Animaciones** | si el modelo trae `Animation` propias, que sus `AnimationId` no estén vacíos | aviso |
 | **Escala** | `Humanoid.BodyDepthScale` y familia, más el tamaño de la raíz | aviso si difiere mucho de la escala de la config |
-| **Colisiones** | que la raíz tenga `CanCollide`; que no haya partes gigantes con colisión que tranquen el movimiento | aviso |
-| **Movimiento** | `Humanoid.WalkSpeed`, `HipHeight`, y que la raíz no esté anclada (`Anchored`) | rechazo si está anclado: no se puede mover |
+| **Torso** | que exista el torso que el tipo de rig declara (`UpperTorso`/`LowerTorso` en R15, `Torso` en R6) | rechazo: es la parte que el motor usa para detectar colisiones con el entorno |
+| **Movimiento** | que **ninguna** parte del rig esté anclada (`Anchored`), no solo la raíz | rechazo: con una sola parte anclada no camina |
+| **Canales** | que no traiga `RemoteEvent`, `RemoteFunction` ni `BindableEvent` propios | rechazo: un modelo visual no necesita canales de comunicación |
 | **Attachments** | los `Attachment` que la IA y el combate esperen, cuando los haya | aviso con la lista de los que falten |
+| ~~Colisiones~~ | **no se revisa, a propósito.** Ver abajo | — |
 | **Seguridad** | ningún `Script`, `LocalScript` ni `ModuleScript` adentro | **rechazo**, ver abajo |
+
+**Las colisiones no se revisan, y es deliberado.** La primera versión de esto marcaba la raíz sin `CanCollide`
+como un problema, y estaba mal por dos motivos: en un rig lo normal es justamente que `HumanoidRootPart.CanCollide`
+sea false y que colisionen las otras partes, y además el motor **reescribe** `CanCollide` en las partes del
+personaje en tiempo de ejecución, así que leerlo en modo edición no predice nada. La pregunta "¿colisiona bien?" no
+se contesta leyendo propiedades: está en los criterios de la prueba manual, que corrés vos.
 
 **No modifico el rig para hacerlo compatible.** Si algo falla, el informe dice qué y vos decidís: arreglarlo en
 Studio, o pedirme que relaje un requisito si resulta que era de más.
@@ -188,12 +196,25 @@ Política estricta, porque un modelo del Creator Store es código de un desconoc
 `RemoteFunction` escondidos; `HttpService` o `require(<número>)` en cualquier fuente; `Sound` con ids ajenos;
 `Decal` y `Texture` con ids ajenos.
 
+**Cuándo se revisa, que es la parte que importa:** **antes de clonar y antes de parentear.** Detectarle un script
+a un modelo después de haberlo puesto en el Workspace no sirve de nada: en ese momento ya corrió.
+
+Eso no queda en una promesa, lo impone la forma de la API. `ValidadorModelo.ClonarSiAprueba(origen)` es el único
+camino sancionado para obtener una copia: revisa el **origen** en su carpeta de almacenamiento y, si no aprueba,
+devuelve `nil` y la copia **nunca se crea**. Nunca parentea el resultado: eso lo decide quien llama, con un modelo
+ya aprobado en la mano. Y entre la revisión y el clon no hay un solo yield, así que nada puede meterle un script en
+el medio.
+
+El módulo es `ReplicatedStorage/Modules/ValidadorModelo.luau` y ya está escrito: lo usa el auditor del Workspace, y
+lo va a usar la cadena de resolución de la etapa F. **Una sola implementación**, así que lo que el auditor te marca
+hoy es exactamente lo que la resolución va a rechazar mañana.
+
 **Qué pasa si encuentra algo:**
 
 - **Se rechaza el modelo entero**, con un informe que dice qué encontró y dónde.
 - **No se borra nada.** Borrarte un script de un modelo tuyo sería modificar tu trabajo sin permiso, y además te
   dejaría sin saber qué había. El informe te dice qué sacar; lo sacás vos.
-- **Nunca se ejecuta.** El software clona el modelo pero jamás hace correr código que venga adentro.
+- **Nunca se ejecuta.** El modelo no llega a existir dentro de un contenedor que ejecuta.
 
 **Qué NO hago:** no voy a intentar decidir si un script externo es malicioso leyendo su código. No tengo forma de
 saberlo con certeza y un falso negativo es caro. La regla es más simple y más segura: **un modelo funcional no

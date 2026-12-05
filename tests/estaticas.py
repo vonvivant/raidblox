@@ -34,6 +34,12 @@ podía ver porque no es una cuestión de números sino de quién le avisa a qui�
    diseñador qué poner y qué le falta a cada objeto; una etiqueta que el código
    usa y el auditor no conoce es un objeto que nadie va a saber cómo colocar.
 
+6. Toda ruta `require(game.ServerScriptService...)` que aparece en la
+   documentación corresponde a un archivo que existe. Es la ruta que una
+   persona copia y pega en la barra de comandos de Studio: si el archivo se
+   mueve y el documento no, la instrucción deja de funcionar y nadie se entera
+   hasta que alguien la prueba.
+
 Corre con: python3 tests/estaticas.py
 """
 
@@ -223,6 +229,23 @@ def regla_etiquetas_en_el_auditor() -> list[str]:
     return fallas
 
 
+RUTA_REQUIRE = re.compile(r"require\(game\.ServerScriptService\.([\w.]+)\)")
+
+
+def regla_rutas_documentadas() -> list[str]:
+    fallas = []
+    for doc in sorted(RAIZ.joinpath("docs").glob("*.md")):
+        texto = doc.read_text(encoding="utf-8")
+        for ruta in set(RUTA_REQUIRE.findall(texto)):
+            esperado = RAIZ.joinpath("src", "ServerScriptService", *ruta.split("."))
+            if not esperado.with_suffix(".luau").exists() and not esperado.is_dir():
+                fallas.append(
+                    f"{doc.name} dice require(game.ServerScriptService.{ruta}) y no existe"
+                    f" src/ServerScriptService/{'/'.join(ruta.split('.'))}.luau"
+                )
+    return fallas
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -230,6 +253,7 @@ def main() -> int:
         ("un handler por remote", regla_un_handler_por_remote),
         ("registro de places coherente", regla_registro_de_places),
         ("etiquetas conocidas por el auditor", regla_etiquetas_en_el_auditor),
+        ("rutas de require documentadas", regla_rutas_documentadas),
     )
     total = 0
     for nombre, regla in reglas:

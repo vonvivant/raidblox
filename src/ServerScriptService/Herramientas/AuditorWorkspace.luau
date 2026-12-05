@@ -36,6 +36,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Configs = ReplicatedStorage:WaitForChild("Configs")
+local ValidadorModelo = require(ReplicatedStorage.Modules.ValidadorModelo)
 
 local AuditorWorkspace = {}
 
@@ -383,61 +384,7 @@ local function scriptsDe(inst: Instance): { string }
 	return encontrados
 end
 
-local function raizDe(inst: Instance): BasePart?
-	if inst:IsA("BasePart") then
-		return inst
-	end
-	if not inst:IsA("Model") then
-		return nil
-	end
-	local primaria = inst.PrimaryPart
-	if primaria then
-		return primaria
-	end
-	local raiz = inst:FindFirstChild("HumanoidRootPart")
-	return if raiz and raiz:IsA("BasePart") then raiz else nil
-end
-
-------------------------------------------------------------------------
--- Compatibilidad de rig (solo estructura)
-------------------------------------------------------------------------
--- Esto NO prueba que el rig funcione: prueba que tenga las piezas que debería.
--- Que se anime, camine y colisione bien se ve con Play, y lo informa una persona.
-
-local function revisarRig(modelo: Model): { string }
-	local problemas: { string } = {}
-	local humanoid = modelo:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return problemas -- no es un rig; otros contratos ya exigen la raíz
-	end
-	if not humanoid:FindFirstChildOfClass("Animator") then
-		table.insert(problemas, "RIG_SIN_ANIMATOR")
-	end
-	local motores = 0
-	for _, d in modelo:GetDescendants() do
-		if d:IsA("Motor6D") then
-			motores += 1
-			if d.Part0 == nil or d.Part1 == nil then
-				table.insert(problemas, `RIG_MOTOR_SUELTO:{d.Name}`)
-			end
-		end
-	end
-	if motores == 0 then
-		table.insert(problemas, "RIG_SIN_MOTOR6D")
-	end
-	local raiz = raizDe(modelo)
-	if raiz and raiz.Anchored then
-		table.insert(problemas, "RIG_ANCLADO")
-	end
-	if raiz and not raiz.CanCollide then
-		table.insert(problemas, "RIG_RAIZ_SIN_COLISION")
-	end
-	local esperado = if humanoid.RigType == Enum.HumanoidRigType.R15 then "UpperTorso" else "Torso"
-	if not modelo:FindFirstChild(esperado) then
-		table.insert(problemas, `RIG_TIPO_DUDOSO:declara_{humanoid.RigType.Name}_sin_{esperado}`)
-	end
-	return problemas
-end
+local raizDe = ValidadorModelo.RaizDe
 
 ------------------------------------------------------------------------
 -- Recorrido
@@ -502,16 +449,21 @@ local function reunir(): ({ Entrada }, { string })
 						table.insert(problemas, `SIN_ATRIBUTO:{clave}`)
 					end
 				end
-				-- Scripts
+				-- Scripts: se informa clase y nombre, nunca el contenido.
 				local scripts = scriptsDe(inst)
-				if #scripts > 0 then
-					table.insert(problemas, "SCRIPT_ADENTRO")
-				end
-				-- Rig
+				-- Contrato del modelo (seguridad y rig), con el MISMO validador que
+				-- va a usar la cadena de resolución antes de clonar. Una sola
+				-- implementación: lo que acá se marca es lo que allá se rechaza.
 				if inst:IsA("Model") then
-					for _, p in revisarRig(inst) do
+					local revision = ValidadorModelo.Revisar(inst)
+					for _, p in revision.Problemas do
 						table.insert(problemas, p)
 					end
+					for _, aviso in revision.Avisos do
+						table.insert(problemas, `aviso:{aviso}`)
+					end
+				elseif #scripts > 0 then
+					table.insert(problemas, "SCRIPT_ADENTRO")
 				end
 				-- Id lógico y su validez
 				local id = ""

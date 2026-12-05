@@ -116,6 +116,15 @@ Anotada antes de ejecutar nada, para que el precio de cada decisión esté a la 
 - **La salida del auditor viaja copiando y pegando.** Un script de Studio no puede escribir archivos, así que el
   CSV sale por la consola. Si la consola corta la salida, el importador lo detecta comparando con la marca de
   cierre, pero no lo puede arreglar: hay que copiar de nuevo con `.Inventario()`, que imprime menos.
+- **Las colisiones de un rig no se pueden validar estáticamente.** El motor reescribe `CanCollide` en las partes
+  del personaje en tiempo de ejecución, así que leerlo en modo edición no predice nada. El validador no las revisa
+  —marcarlas daba falsos positivos y recomendaba lo contrario de lo correcto— y la pregunta se contesta con Play,
+  en los criterios de la prueba manual. Si algún día hace falta responderla desde el código, tendría que ser en
+  tiempo de ejecución y no antes.
+- **`ValidadorModelo` no lo llama nadie en el juego todavía.** Lo usa el auditor; la cadena de resolución que lo va
+  a usar antes de clonar es la etapa F, sin ejecutar. Mientras tanto la garantía de "rechazar antes de clonar"
+  existe en la forma de la API (`ClonarSiAprueba` es el único camino que entrega una copia) pero no está ejercida
+  por ningún camino del juego, así que tampoco está probada.
 - **El auditor solo mira el Workspace.** Las plantillas de `ReplicatedStorage` y los modelos de `ServerStorage`
   quedan afuera a propósito (es un inventario de lo *colocado*), así que no valida un modelo definitivo hasta que
   esté puesto en el mundo.

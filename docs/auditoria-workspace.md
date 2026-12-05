@@ -37,6 +37,22 @@ Hay tres variantes, según lo que necesites:
 > (`require` guarda en caché). Si editaste el código o sincronizaste una versión nueva, cerrá y abrí el place, o
 > desconectá y reconectá Rojo.
 
+## Dónde está el módulo, y por qué Rojo lo sincroniza
+
+| | |
+| --- | --- |
+| En el repositorio | `src/ServerScriptService/Herramientas/AuditorWorkspace.luau` |
+| En Studio | `game.ServerScriptService.Herramientas.AuditorWorkspace` |
+
+El nodo `ServerScriptService` del proyecto es `{ "$path": "src/ServerScriptService" }`, o sea que Rojo sincroniza
+esa carpeta **entera, con sus subcarpetas**. (cite index="25-1">Cualquier directorio se convierte en un `Folder`, y
+un archivo `.luau` en un `ModuleScript`</cite>, así que `Herramientas/` aparece como un `Folder` y el archivo como
+un `ModuleScript` adentro. No hay ningún `init.luau` en esa carpeta, que es lo único que cambiaría el mapeo.
+
+Eso no hay que creérmelo: la ruta se ve en el Explorador después de conectar Rojo, y `python3 tests/estaticas.py`
+tiene una regla que falla si la ruta documentada acá deja de corresponder a un archivo real. Si alguna vez mueven
+el archivo y se olvidan de este documento, la verificación lo avisa antes de que vos te encuentres con el error.
+
 ## Cómo traer el resultado al repositorio
 
 1. En la Salida, buscá la línea `===RAIDBLOX-INVENTARIO-INICIO===`.
@@ -70,12 +86,30 @@ cuenta cuántos leyó. Si no coinciden, avisa y conviene usar `.Inventario()` so
 | `RIG_SIN_ANIMATOR` | el `Humanoid` no tiene un `Animator` | sin eso **no se reproduce ninguna animación**. Insertar un `Animator` dentro del `Humanoid` |
 | `RIG_SIN_MOTOR6D` | no hay articulaciones | el modelo se va a deslizar sin animarse. Suele pasar al importar un mesh suelto en vez de un rig |
 | `RIG_MOTOR_SUELTO:<nombre>` | un `Motor6D` con `Part0` o `Part1` vacío | reconectarlo, o borrarlo si quedó de más |
-| `RIG_ANCLADO` | la parte raíz tiene `Anchored` en true | **no se va a poder mover.** Destildar `Anchored` |
-| `RIG_RAIZ_SIN_COLISION` | la raíz tiene `CanCollide` en false | puede atravesar el piso. Revisar si es a propósito |
-| `RIG_TIPO_DUDOSO:...` | el `Humanoid` declara un tipo de rig y las partes no se corresponden | un R15 sin `UpperTorso` o un R6 sin `Torso` camina mal |
+| `RIG_PARTE_ANCLADA:<partes>` | alguna parte del rig tiene `Anchored` en true | **no se va a poder mover.** Destildar `Anchored` en esas partes. Se revisan todas y no solo la raíz: con una sola alcanza para clavarlo |
+| `RIG_SIN_TORSO:...` | el `Humanoid` declara un tipo de rig y no está ninguno de sus torsos | el torso es la parte que el motor usa para detectar las colisiones del humanoide con el entorno; sin él no hay con qué detectarlas |
+| `CANAL_ADENTRO:<objetos>` | el modelo trae `RemoteEvent`, `RemoteFunction` o `BindableEvent` propios | un modelo visual no necesita canales de comunicación. O esperaba traer su lógica, o es algo peor |
+| `aviso:RIG_TORSO_INCOMPLETO` | falta uno de los dos torsos de un R15 | no se rechaza, pero conviene mirarlo |
+| `aviso:SIN_ATRIBUTO_VISUAL` | el modelo no declara si es placeholder o definitivo | poner el atributo `Visual` |
 | `NOMBRE_NO_CONVENCION` | el nombre no sigue la convención | **no rompe nada**: el software no lee `Instance.Name`. Es para que puedas encontrarlo. La columna *Nombre propuesto* dice cuál sería |
 | `PLACEHOLDER_PENDIENTE` | el atributo `Visual` dice `Placeholder` o `Provisional` | es un recordatorio, no un error: ese modelo espera el definitivo |
 | `ID_DUPLICADO` | dos objetos con la misma etiqueta y el mismo id lógico | puede ser legítimo (tres árboles de roble) o un error. Lo listo para que lo mires |
+
+### Por qué no hay ningún código sobre colisiones
+
+La primera versión del validador marcaba `RIG_RAIZ_SIN_COLISION` cuando la raíz tenía `CanCollide` en false. **Lo
+saqué: era un falso positivo y además recomendaba lo contrario de lo correcto.**
+
+En un rig lo normal es justamente que `HumanoidRootPart.CanCollide` sea false y que colisionen las otras partes. Y
+hay algo peor para un validador estático: el motor **reescribe** `CanCollide` en las partes del personaje en
+tiempo de ejecución, así que lo que yo leo en modo edición no dice casi nada de lo que va a pasar cuando el juego
+corra.
+
+Así que la pregunta "¿las colisiones funcionan?" no se contesta leyendo propiedades. Se contesta con Play, y está
+en los criterios de la prueba manual, abajo. Lo único estructural que quedó es `RIG_SIN_TORSO`, porque el torso es
+la parte que el motor usa para detectar colisiones con el entorno y su ausencia sí es un problema de armado.
+
+### Etiquetas que ningún sistema conoce
 
 Y una sección aparte: **etiquetas que ningún sistema conoce**. Si pusiste una etiqueta para organizarte, está bien y
 aparece ahí. Si le erraste a una letra de una que sí importa (`NodoRecolección` con acento, digamos), también
@@ -159,6 +193,28 @@ Y una regla que vale para los dos: **no doy por probada una funcionalidad si la 
 contiene.** Si me pasás un log, lo primero que voy a mirar es esa sección.
 
 ---
+
+## Criterios de la prueba manual (lo que el validador no puede contestar)
+
+Cuando haya un modelo para probar, esto es lo que hay que mirar con Play. Son las preguntas que ningún análisis
+estático contesta, y las respuestas las tenés que informar vos: **no voy a escribir que un modelo fue probado sin
+tu resultado o sin una línea del log que lo demuestre.**
+
+| # | Qué mirar | Resultado esperado |
+| --- | --- | --- |
+| 1 | Aparece en el mundo | se para en el piso, no se cae al vacío ni queda flotando |
+| 2 | Colisiones con el entorno | no atraviesa paredes ni el piso; puede subir un escalón |
+| 3 | Colisiones con el jugador | no te atraviesa ni te empuja de forma extraña |
+| 4 | Camina | se mueve hacia el jugador cuando lo detecta, sin deslizarse |
+| 5 | Animación | las piernas y los brazos se mueven al caminar (si no, suele faltar el `Animator` o los `Motor6D`) |
+| 6 | Escala | el tamaño es el que esperabas, y no lo reescaló el software (ver `EscalaFijada`) |
+| 7 | Recibe daño | la barra de vida baja al golpearlo |
+| 8 | Muere | la animación de muerte corre, el cadáver desaparece y el botín cae |
+| 9 | Reaparece | el puesto vuelve a llenarse después del tiempo de reaparición |
+| 10 | Dos clientes | con dos jugadores, los dos lo ven igual y en el mismo lugar |
+
+El estado de un modelo es **"compatibilidad sin verificar"** hasta que estos diez pasen. El validador dice si tiene
+las piezas; esto dice si funciona.
 
 ## Lo que esta herramienta NO puede hacer
 

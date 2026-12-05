@@ -11,6 +11,34 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-05 · Correcciones de la etapa C
+
+Dos correcciones técnicas pedidas, más la separación de estados.
+
+- **`RIG_RAIZ_SIN_COLISION` eliminado: era un falso positivo.** En un rig lo normal es que
+  `HumanoidRootPart.CanCollide` sea false y que colisionen las otras partes, así que el código marcaba lo correcto
+  como error y recomendaba lo contrario. Peor: el motor **reescribe** `CanCollide` en las partes del personaje en
+  tiempo de ejecución, así que ninguna lectura en modo edición predice el comportamiento. El validador ya no mira
+  colisiones; en su lugar revisa `RIG_SIN_TORSO`, que sí es estructural, y la pregunta pasó a los diez criterios de
+  la prueba manual.
+- **`RIG_ANCLADO` generalizado a `RIG_PARTE_ANCLADA`:** se revisan todas las partes del rig y no solo la raíz, que
+  era otro agujero — con una sola parte anclada el modelo no camina.
+- **Rechazo antes de clonar, impuesto por la API.** `ReplicatedStorage/Modules/ValidadorModelo.luau`:
+  `ClonarSiAprueba(origen)` revisa el **origen** y devuelve `nil` si no aprueba, así que un modelo con código
+  adentro no llega a existir dentro de un contenedor que ejecuta. Nunca parentea. Sin yields entre revisión y clon.
+  Detecta además `RemoteEvent`/`RemoteFunction`/`BindableEvent` propios, que un modelo visual no necesita. El
+  auditor usa el mismo módulo: una sola implementación, así que lo que marca hoy es lo que rechazará mañana.
+- **Sexta regla estática:** toda ruta `require(game.ServerScriptService...)` que aparece en la documentación
+  corresponde a un archivo real. Es la ruta que una persona copia a la barra de comandos; si el archivo se mueve y
+  el documento no, la verificación lo avisa antes de que alguien se encuentre con el error. Verificado que falla
+  cuando debe.
+- **Dos estados separados en toda la documentación:** *implementado y validado localmente* (compila, linter, reglas
+  estáticas, 147 pruebas) vs. *probado funcionalmente en Roblox Studio* (alguien lo corrió y lo informó). El
+  primero no implica el segundo, y el proyecto entero vive en esa brecha.
+- Confirmada la ubicación del auditor: `src/ServerScriptService/Herramientas/AuditorWorkspace.luau` →
+  `game.ServerScriptService.Herramientas.AuditorWorkspace`, sincronizado porque el nodo `ServerScriptService` tiene
+  `$path` sobre la carpeta entera.
+
 ### 2026-12-05 · Etapa C: auditoría del Workspace, de solo lectura
 
 - **`AuditorWorkspace.luau`**: inventario y validación del mundo colocado, corre desde la barra de comandos de

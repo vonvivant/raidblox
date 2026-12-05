@@ -31,6 +31,33 @@ como pediste en tu punto 12.
 
 ---
 
+## Dos estados distintos, y conviene no mezclarlos
+
+Un entregable pasa por dos validaciones que no se sustituyen entre sí:
+
+| Estado | Qué significa | Quién lo puede afirmar |
+| --- | --- | --- |
+| **Implementado y validado localmente** | compila con tipos estrictos, pasa el linter, las reglas estáticas y las pruebas de reglas puras. O sea: no tiene errores de los que una máquina pueda encontrar sin ejecutar el juego | yo, con `./tools/verificar.sh` |
+| **Probado funcionalmente en Roblox Studio** | alguien lo corrió, miró lo que pasó y lo informó | **vos**, o una línea del log |
+
+El primero **no implica** el segundo, y la mayor parte de este proyecto está en esa brecha: ~57.700 líneas
+validadas localmente y nunca ejecutadas. Un sistema en el primer estado puede fallar de todas las maneras que
+aparecen cuando algo corre de verdad: una propiedad que el motor reescribe, un orden de carga, dos jugadores a la
+vez.
+
+**Nunca voy a escribir que algo está probado por haber pasado la verificación local.** Y cuando me pases un log,
+lo primero que voy a mirar es el sello de versión, porque un log de una versión que no contiene la implementación
+no prueba nada sobre ella.
+
+### Estado hoy de cada etapa
+
+| Etapa | Validado localmente | Probado en Studio |
+| --- | --- | --- |
+| A — herramientas, documentación, respaldos | ✅ | — (no hay nada que probar en el juego) |
+| C — auditoría del Workspace | ✅ | **no**: esperando T-009 y T-010 |
+| Fases 1 a 7 y todo lo posterior | ✅ | **no**, salvo la persistencia de la Fase 1 (08/11) |
+| B, D, E, F, G, H, I, J | — sin ejecutar | — |
+
 ## Principios que gobiernan todo el plan
 
 Las decisiones nuevas, destiladas a reglas que se pueden verificar:
@@ -84,7 +111,7 @@ un script puesto a mano en `StarterCharacterScripts` sobrevive a un sync; el log
 
 ---
 
-### C ✅ Herramienta de inventario y validación del Workspace — *hecha, pendiente de que la corras*
+### C ✅ Herramienta de inventario y validación del Workspace — *validada localmente, sin probar en Studio*
 
 **Qué.** Dos herramientas de **solo lectura** que corren dentro de Studio:
 
@@ -113,7 +140,7 @@ no reporta falsos positivos sobre los objetos que sí están bien; `tests/import
 a paso está en [auditoria-workspace.md](auditoria-workspace.md), y es la tarea T-010 de
 [tareas-studio.md](tareas-studio.md).
 
-**Entregado.** `AuditorWorkspace.luau`, el sello de versión (`Version.luau` + `tools/sellar-version.sh`),
+**Entregado.** `AuditorWorkspace.luau`, `ValidadorModelo.luau`, el sello de versión (`Version.luau` + `tools/sellar-version.sh`),
 `tools/importar-inventario.py`, la quinta regla estática y las instrucciones. La validación de compatibilidad de
 rigs quedó incluida acá, aunque pertenecía a la etapa F, porque el auditor ya recorre los modelos y era el lugar
 natural: lo que falta de F es la cadena de resolución, no la validación.
