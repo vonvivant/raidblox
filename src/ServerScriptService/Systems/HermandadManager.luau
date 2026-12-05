@@ -37,6 +37,7 @@ local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Signal = require(ReplicatedStorage.Modules.Signal)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
+local NpcsPrueba = require(script.Parent.Pruebas.NpcsPrueba)
 local DataManager = require(script.Parent.DataManager)
 local Buzon = require(script.Parent.Buzon)
 local ZoneManager = require(script.Parent.ZoneManager)
@@ -302,7 +303,28 @@ local function leerHermandad(gid: string, fresco: boolean): (boolean, Hermandad?
 	return true, g
 end
 
+-- Cuántas hermandades se guardan en caché. `InfoAsync` (la usan los castillos
+-- para mostrar de quién es cada uno) siembra una entrada por cada hermandad
+-- consultada, y `alMensaje` solo limpia las que avisan: sin tope, la tabla
+-- crecía con cada hermandad vista en la vida del servidor.
+local MAX_CACHE = 64
+
 local function guardarCache(gid: string, g: Hermandad?)
+	-- Al llegar al tope se sueltan las entradas más viejas que la frescura, que
+	-- ya no se usarían igual. Las de los miembros de este servidor se vuelven a
+	-- sembrar solas en el próximo `leerHermandad`.
+	local cuantas = 0
+	for _ in cache do
+		cuantas += 1
+	end
+	if cuantas >= MAX_CACHE then
+		local limite = os.clock() - CACHE_SEGUNDOS
+		for otro, entrada in cache do
+			if otro ~= gid and entrada.Hora < limite then
+				cache[otro] = nil
+			end
+		end
+	end
 	cache[gid] = { Datos = if g and not g.Disuelta then g else nil, Hora = os.clock() }
 end
 
@@ -559,7 +581,12 @@ local function crear(player: Player, texto: string): Respuesta
 	if not datos then
 		return NetworkBridge.Fail("DATA_NOT_LOADED")
 	end
-	if not Pruebas.Activas() and datos.Nivel < CFG.NivelMinimo then
+	-- El requisito se saltea solo para los probadores, no para cualquiera. Con
+	-- `ModoPruebas` prendido en un servidor publicado (así está hoy, a
+	-- propósito), `Pruebas.Activas()` es true para todos: el nivel mínimo
+	-- quedaba desactivado para el juego entero.
+	local sinRequisitos = Pruebas.Activas() and NpcsPrueba.Permitido(player)
+	if not sinRequisitos and datos.Nivel < CFG.NivelMinimo then
 		avisar(player, `Necesitás nivel {CFG.NivelMinimo} para fundar una hermandad.`, "Error")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
@@ -1335,7 +1362,13 @@ local function operar(
 	pendiente: Types.PendienteBanco,
 	preparar: () -> boolean,
 	deshacer: (string) -> (), -- recibe el id de la operación (para el buzón)
-	transformar: (Banco, Op) -> string?
+	transformar: (Banco, Op) -> string?,
+	-- Se vuelve a preguntar justo antes de escribir el banco. Hace falta porque
+	-- entre el chequeo de permiso y la escritura hay un `SaveNowAsync` que puede
+	-- ceder el hilo hasta 10 segundos, y el permiso vive en otra clave (`G_`),
+	-- así que no se puede revalidar dentro del mismo `UpdateAsync`. Sin esto, un
+	-- oficial degradado o expulsado en esa ventana completaba el retiro.
+	revalidar: (() -> boolean)?
 ): (Respuesta, Op?)
 	local opId = HttpService:GenerateGUID(false)
 	if not preparar() then
@@ -1354,6 +1387,15 @@ local function operar(
 				DataManager.QuitarPendienteBanco(player, opId)
 			end
 			avisar(player, "No se pudo guardar tu perfil. Probá de nuevo.", "Error")
+			return
+		end
+		if revalidar and not revalidar() then
+			if DataManager.PerfilActivo(player) then
+				deshacer(opId)
+				DataManager.QuitarPendienteBanco(player, opId)
+			end
+			avisar(player, "Tu rango cambió mientras se guardaba: no se retiró nada.", "Error")
+			resultado = NetworkBridge.Fail("NOT_ALLOWED")
 			return
 		end
 		local motivo: string? = nil
@@ -1471,6 +1513,10 @@ local function retirarItem(player: Player, pestana: number, ranura: number, uid:
 		o.Item = it
 		anotar(b, o, player, "Retiró", `{nombreItem(it)} (pestaña {pestana})`)
 		return nil
+	end, function(): boolean
+		-- El permiso se relee después del guardado: pudo pasar hasta 10 s.
+		local okAun = miembroConPermiso(player, "RetirarItems") ~= nil
+		return okAun
 	end)
 	local item = op and op.Item
 	if resultado.Success and item then
@@ -1512,6 +1558,12 @@ local function moverOro(player: Player, cantidad: number, deposito: boolean): Re
 		op.Oro = cantidad
 		anotar(b, op, player, if deposito then "Depositó" else "Retiró", `{cantidad} de oro`)
 		return nil
+	end, function(): boolean
+		-- Depositar no pide permiso, así que solo el retiro se revalida.
+		if deposito then
+			return true
+		end
+		return miembroConPermiso(player, "RetirarOro") ~= nil
 	end)
 	if resultado.Success then
 		avisar(player, `{if deposito then "Depositaste" else "Retiraste"} {cantidad} de oro.`, "Oro")

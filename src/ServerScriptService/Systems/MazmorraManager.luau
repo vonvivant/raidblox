@@ -32,6 +32,7 @@ local MazmorrasConfig = require(ReplicatedStorage.Configs.MazmorrasConfig)
 local EnemigosConfig = require(ReplicatedStorage.Configs.EnemigosConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
+local NpcsPrueba = require(script.Parent.Pruebas.NpcsPrueba)
 local Buzon = require(script.Parent.Buzon)
 local DataManager = require(script.Parent.DataManager)
 local AntiCheat = require(script.Parent.AntiCheat)
@@ -796,7 +797,9 @@ local function entrar(lider: Player, clave: string)
 		elseif instanciaDe[m] or m:GetAttribute("EnGuerra") == true then
 			avisar(lider, `{m.DisplayName} está ocupado (en otra mazmorra o en la Guerra).`, "Error")
 			return
-		elseif not Pruebas.Activas() and (not datos or datos.Nivel < def.NivelMinimo) then
+		-- Igual que en las hermandades: el nivel mínimo se saltea solo para los
+		-- probadores, no para cualquiera que entre a un servidor con ModoPruebas.
+		elseif not (Pruebas.Activas() and NpcsPrueba.Permitido(m)) and (not datos or datos.Nivel < def.NivelMinimo) then
 			avisar(lider, `{m.DisplayName} necesita nivel {def.NivelMinimo}.`, "Error")
 			return
 		end

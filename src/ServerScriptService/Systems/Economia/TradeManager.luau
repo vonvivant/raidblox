@@ -384,6 +384,15 @@ function TradeManager.Init()
 
 	Players.PlayerRemoving:Connect(function(player: Player)
 		invitaciones[player] = nil
+		-- También las que **él** mandó: la entrada se borraba al responder o al
+		-- irse el invitado, así que si el que invitaba salía primero quedaba una
+		-- referencia viva a su Player. El vencimiento no limpia nada por su
+		-- cuenta: solo se mira cuando alguien responde.
+		for invitado, invitacion in invitaciones do
+			if invitacion.De == player then
+				invitaciones[invitado] = nil
+			end
+		end
 		local sesion = sesiones[player]
 		if sesion then
 			terminar(sesion, false, `{player.DisplayName} se desconectó.`)

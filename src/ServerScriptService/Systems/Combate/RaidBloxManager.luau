@@ -38,6 +38,9 @@ type Jefe = {
 local RaidBloxManager = {}
 
 local jefes: { [string]: Jefe } = {}
+-- Jefes con una reaparición agendada: la clave de `jefes` está vacía mientras
+-- esperan, así que sin esto se los podía invocar por duplicado.
+local reapariciones: { [string]: boolean } = {}
 local iniciado = false
 
 local COLOR_ANUNCIO = Color3.fromRGB(255, 120, 60)
@@ -235,8 +238,18 @@ local function alMorir(jefe: Jefe)
 	if jefe.Invocado then
 		return
 	end
+	-- La reaparición queda anotada mientras está pendiente: entre la muerte y la
+	-- reaparición la clave está vacía, así que el panel de admin podía invocar
+	-- ese mismo jefe en la ventana y el `task.delay` lo sobrescribía. Quedaban
+	-- dos vivos con el mismo id: el primero en morir borraba de la tabla al
+	-- otro, que seguía atacando sin barra de vida y, al morir, agendaba otra
+	-- reaparición.
+	reapariciones[jefe.Id] = true
 	local espera = if Pruebas.Activas() then jefe.Def.ReaparicionEnStudio else jefe.Def.Reaparicion
-	task.delay(espera, aparecer, jefe.Id, jefe.Def)
+	task.delay(espera, function()
+		reapariciones[jefe.Id] = nil
+		aparecer(jefe.Id, jefe.Def)
+	end)
 end
 
 aparecer = function(id: string, def: RaidBloxConfig.DefinicionRaidBlox, invocado: boolean?)
@@ -338,6 +351,9 @@ function RaidBloxManager.Invocar(id: string, posicion: Vector3): (boolean, strin
 	end
 	if jefes[id] then
 		return false, "Ese jefe ya está en el servidor."
+	end
+	if reapariciones[id] then
+		return false, "Ese jefe está por reaparecer solo: esperá un momento."
 	end
 	local copia = table.clone(def)
 	copia.Posicion = posicion

@@ -32,7 +32,10 @@ stateDiagram-v2
 
 - El jugador **elige su bando** (Violeta, Rojo o Azul) en el panel Personaje. Es gratis, pero no se puede en combate
   (10 s desde el último golpe), ni durante una partida de la Guerra, ni más de una vez cada
-  `GameConfig.Bandos.EsperaEntreCambios` segundos (60).
+  `GameConfig.Bandos.EsperaEntreCambios` segundos (60). Ese enfriamiento **vive en el perfil**, en el mismo mapa de
+  recargas largas que el combate y la forja: antes estaba en memoria con `os.clock()`, así que reconectar o cambiar
+  de servidor lo reiniciaba. Ahora que cambiar de bando es gratis, es el único freno que queda, y un freno que se
+  saltea reconectando no es un freno.
 - En la Guerra, Rojos y Azules juegan para su reino; los Violeta se reparten para emparejar los equipos y, al aportar,
   quedan en ese bando.
 - Las curas de área y en un aliado no alcanzan a jugadores del bando rival. Un Violeta tampoco puede curar ni

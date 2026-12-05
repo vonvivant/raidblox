@@ -8,8 +8,10 @@ Guardián** (`MazmorrasConfig`).
 En la zona de pruebas (y en la Ciudad Principal) hay un **portal violeta**. El
 **líder del grupo** (o alguien que juega solo) lo activa y entran juntos todos
 los del grupo que estén a menos de 60 studs del portal. No pueden estar en otra
-mazmorra ni en la Guerra, y necesitan el nivel mínimo (en modo pruebas no se
-pide).
+mazmorra ni en la Guerra, y necesitan el nivel mínimo. En modo pruebas no se
+pide, pero **solo a los probadores** (`NpcsPrueba.Permitido`): `ModoPruebas`
+está prendido a propósito en los servidores publicados, así que mirar solo ese
+flag desactivaba el requisito para el juego entero.
 
 ## Adentro
 
@@ -26,6 +28,14 @@ pide).
 reaparece en la entrada de la sala. Hay **3 intentos** y **20 minutos**; si se
 acaban, la mazmorra los expulsa. Arriba a la derecha está el panel con la sala,
 los enemigos que quedan, el tiempo, los intentos, la vida del jefe y **Salir**.
+
+**Una instancia que se limpia queda marcada como cerrada**, y todo lo que estaba
+agendado mira esa marca. Entre que una sala se despeja y arranca la siguiente
+hay 2 segundos: si en esa ventana salía el último jugador, el `task.delay` creaba
+los enemigos de la sala siguiente fuera de una carpeta ya destruida. Quedaban
+referenciados solo por una instancia inalcanzable, con su IA corriendo para
+siempre, y como el lugar de la instancia se reusa, atacaban al próximo grupo sin
+contar para ninguna puerta.
 
 ## Dos modos
 

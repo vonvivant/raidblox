@@ -474,9 +474,17 @@ local function terminar(partida: Partida, ganador: Lado?, motivo: string)
 	difundir(partida)
 
 	task.delay(CFG.Celebracion, function()
+		-- `limpiar` es el único lugar que libera el Lugar de la partida, así que
+		-- tiene que correr pase lo que pase. Si `devolver` tiraba error a mitad
+		-- del bucle, el Lugar quedaba ocupado para siempre; con
+		-- `CFG.PartidasSimultaneas` lugares quemados, `crearPartida` empieza a
+		-- fallar y el emparejador deja de armar partidas sin decir nada.
 		for _, lado in partida.Lados do
 			for _, player in lado.Jugadores do
-				devolver(partida, player)
+				local ok, err = pcall(devolver :: any, partida, player)
+				if not ok then
+					warn(`[Arenas] no pude devolver a {player.UserId}: {err}`)
+				end
 			end
 		end
 		limpiar(partida)
@@ -897,7 +905,7 @@ function ArenaManager.Init()
 
 	-- Si el personaje muere fuera del combate (caída, por ejemplo) también
 	-- cuenta como caído en la ronda.
-	Players.PlayerAdded:Connect(function(player: Player)
+	local function seguirPersonajes(player: Player)
 		player.CharacterAdded:Connect(function(personaje: Model)
 			local humanoid = personaje:FindFirstChildOfClass("Humanoid")
 			if humanoid then
@@ -916,7 +924,14 @@ function ArenaManager.Init()
 				end)
 			end
 		end)
-	end)
+	end
+	Players.PlayerAdded:Connect(seguirPersonajes)
+	-- Y los que ya estaban cuando arrancó este sistema: sin esto, una muerte que
+	-- no pasa por el combate (una caída) no cerraba la ronda para ellos y la
+	-- ronda se resolvía recién por tiempo.
+	for _, player in Players:GetPlayers() do
+		seguirPersonajes(player)
+	end
 
 	task.spawn(function()
 		while true do

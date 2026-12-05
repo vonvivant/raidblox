@@ -119,7 +119,10 @@ flowchart TD
 - **Nunca se banea automáticamente.** El lag de los móviles también genera picos; solo se registra y se corrige.
 - Otros sistemas avisan cuando mueven al jugador a propósito: `AntiCheat.Gracia(player, segundos)` para teleports y
   empujones, y `AntiCheat.SetVelocidadPermitida(player, n)` para monturas y buffs.
-- Los atributos `Montado` y `Volando` los pone el servidor. Si el cliente los cambia, el cambio no se replica, así que no los puede falsear.
+- Los atributos `Montura` (el id de la montura activa) y `Volando` los pone el servidor. Si el cliente los cambia,
+  el cambio no se replica, así que no los puede falsear. La exención de vuelo miraba `Montado`, que ningún sistema
+  escribe: nunca se activaba, y la montura sube 1,8 studs de cadera, así que sobre un puente o un barranco el
+  jugador montado quedaba sin la excepción escrita para él.
 - No hay chequeo de atravesar paredes con rayos: da falsos positivos al doblar esquinas. Igual no aporta ventaja,
   porque toda acción valiosa valida la distancia en el servidor.
 - La señal `AntiCheat.Infraccion(player, tipo, detalle)` queda disponible para logs.

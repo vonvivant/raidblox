@@ -8,7 +8,7 @@ oficial te asciende desde otro servidor, lo ves en el tuyo.
 Botón **Hermandad** (al lado de **Grupo**).
 
 - **Sin hermandad:** escribís un nombre y tocás **Fundar** (10.000 de oro,
-  nivel 5 o más; en modo pruebas no se pide nivel). También podés esperar una
+  nivel 5 o más; en modo pruebas no se pide nivel, pero **solo a los probadores**). También podés esperar una
   invitación: aparece un aviso con **Unirme / Rechazar** (vence al minuto).
 - **Miembros:** conectados primero, con su zona; los desconectados muestran
   hace cuánto se fueron. Según tu rango: ▲ / ▼ para cambiar rangos,
@@ -40,6 +40,19 @@ el líder los cambia en la pestaña **Rangos**. Además:
 - Quien entra lo hace como **Recluta**.
 - El líder no puede irse: primero pasa el liderazgo. Si queda solo, el botón
   pasa a **Disolver** (con el banco vacío).
+- **Disolver pregunta primero.** Se lee `G_` fresco y se exige líder y un solo
+  miembro **antes** de tocar el banco; la autoridad sigue siendo el transform de
+  `G_`, pero sin ese filtro cualquier Recluta podía invocar el remote y dejar el
+  banco de los otros 99 miembros inusable durante cada ida y vuelta de
+  DataStore, cada 5 segundos. Y reabrir el banco insiste hasta confirmarlo: si
+  quedara `Cerrado = true` con la hermandad viva, **ningún** otro camino del
+  código lo borra (todo se rechaza con `CERRADO` y la renta de castillos se va
+  en silencio).
+- **El permiso de retiro se vuelve a leer antes de escribir el banco.** Entre el
+  chequeo y la escritura hay un `SaveNowAsync` que puede ceder el hilo hasta 10
+  segundos, y el permiso vive en otra clave (`G_`), así que no se puede
+  revalidar dentro del mismo `UpdateAsync`. Un oficial degradado o expulsado en
+  esa ventana completaba el retiro.
 
 ## Cómo se guarda
 
@@ -94,7 +107,14 @@ esté vacío: después de eso no entra ningún depósito.
   devuelve lo depositado (y si no se puede saber, se vuelve a mirar más tarde;
   la devolución va al buzón con id fijo, así no se repite).
 - Retirar quita el ítem del banco y guarda la operación con el ítem; recién
-  después se entrega. Para retirar, los permisos se leen sin caché.
+  después se entrega. Para retirar, los permisos se leen sin caché, y se vuelven
+  a leer justo antes de escribir el banco.
+
+La caché de hermandades tiene **tope** (64 entradas): `InfoAsync`, que usan los
+castillos para mostrar de quién es cada uno, siembra una entrada por cada
+hermandad consultada, y el aviso que las limpia solo llega de las hermandades
+con miembros en este servidor. Sin tope, la tabla crecía con cada hermandad
+vista en la vida del servidor.
 - Para entrar a una hermandad primero se anota `J_` y después `G_`; para salir,
   al revés. Si algo se corta en el medio, al reconectarse se corrige solo.
 

@@ -60,6 +60,14 @@ lo otro: lo que ya existe y tiene filo.
 - **Webhook de Discord**: necesita un proxy y la URL en `ConfigServidor.WebhookAdmin` (ver [interfaz](interfaz.md)).
 - **PlaceId de prueba** en `ZoneConfig`: hay que poner los reales cuando existan los places.
 
+## Lo que queda con filo (a propósito)
+
+- **`ArenaManager` lee y escribe `Pvp`, y `PersonalizadorManager` `Stencils`, por `(datos :: any)`**, aunque los dos
+  campos **sí** están tipados en `Types.DatosJugador`. Un renombre o un cambio de forma en `Types` no rompería la
+  compilación de ninguno de los dos, que es justo lo que la trampa del `:: any` advierte. No se tocó porque es
+  código de persistencia que funciona y el refactor tiene más riesgo que valor hoy; cuando haya que cambiar la
+  forma de `Pvp` o de `Stencils`, el primer paso es sacarles el `:: any`.
+
 ## Decisiones de la auditoría del 29/11 que quedaron como están
 
 - **Subir un talento no exige estar al lado del NPC-028, resetear sí.** No es un olvido: gastar un punto es una
@@ -100,6 +108,23 @@ lo otro: lo que ya existe y tiene filo.
 ## Trampas conocidas del entorno
 
 Cosas que ya rompieron algo una vez y conviene no repetir.
+
+- **Un `pcall` que falta en una limpieza quema el recurso para siempre.** Si `devolver` tiraba error a mitad del
+  bucle, `limpiar` no corría, y es el único lugar que libera el Lugar de una partida de arena: con
+  `PartidasSimultaneas` lugares quemados, el emparejador deja de armar partidas **sin decir nada**.
+- **Un `PlayerAdded` no alcanza para los que ya estaban.** Las conexiones que se arman por jugador (la muerte del
+  personaje, en las arenas) necesitan además el bucle sobre `Players:GetPlayers()` en el `Init`, como hace
+  `MazmorraManager`. Si no, el primer jugador del servidor queda sin esa conexión.
+- **`Pruebas.Activas()` no es "soy probador".** Con `ModoPruebas` prendido en un servidor publicado — así está hoy,
+  a propósito — es true para **todos**. Saltear un requisito de juego con ese flag solo (pasaba con el nivel para
+  fundar hermandad y el de las mazmorras) lo desactiva para el juego entero. Lo que es para probadores se pregunta
+  con `NpcsPrueba.Permitido(player)`.
+- **Un atributo de contrato no sirve si nadie lo escribe.** La exención de vuelo del anti-cheat miraba `Montado`;
+  MonturaManager escribe `Montura`. Nunca se activó. Si un módulo documenta un atributo, hay que verificar que
+  alguien lo esté escribiendo de verdad.
+- **Una clave vacía no quiere decir "no hay nada en camino".** Entre la muerte de un jefe de mundo y su
+  reaparición, `jefes[id]` está vacío: el panel de admin podía invocar ese mismo jefe en la ventana y quedaban dos
+  vivos con el mismo id. Lo que está agendado también se anota.
 
 - **Un `PlayerRemoving` tardío no puede escribir en el perfil.** El de `DataManager` corre primero (su `Init` es el
   primero), y después de `EndSession` el perfil está inactivo: `Mutar` devuelve false sin hacer nada **y sin un

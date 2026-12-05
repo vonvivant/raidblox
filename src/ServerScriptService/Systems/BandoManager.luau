@@ -15,7 +15,6 @@
 -- combate le pasa su función "en combate" con SetEnCombate.
 
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -37,7 +36,12 @@ local enCombate: (Player) -> boolean = function(_player: Player): boolean
 	return false
 end
 local iniciado = false
-local ultimoCambio: { [Player]: number } = {} -- os.clock() del último cambio elegido
+-- El enfriamiento vive en el perfil, no en memoria: antes se guardaba con
+-- `os.clock()` por jugador, así que reingresar o cambiar de servidor lo
+-- reiniciaba. Ahora que cambiar de bando es gratis, ese enfriamiento es el
+-- único freno que queda, y un freno que se saltea reconectando no es un freno.
+-- Usa el mismo mapa de recargas largas que el combate y la forja.
+local CLAVE_ESPERA = "bando:cambio"
 
 -- Gancho de ArenaManager: en un arena manda la partida y no el bando, así
 -- dos del mismo color (o dos violetas) pueden pelear ahí y en ningún otro lado.
@@ -200,15 +204,17 @@ local function elegir(player: Player, bando: Bando): Types.Respuesta
 	if player:GetAttribute("EnGuerra") == true then
 		return rechazar("No podés cambiar de bando durante la Guerra.")
 	end
-	local ahora = os.clock()
-	local espera = (ultimoCambio[player] or -math.huge) + CFG.EsperaEntreCambios - ahora
+	local ahora = Workspace:GetServerTimeNow()
+	local datos = DataManager.GetData(player)
+	local hasta = datos and datos.CooldownsLargos and datos.CooldownsLargos[CLAVE_ESPERA]
+	local espera = (if typeof(hasta) == "number" then hasta else -math.huge) - ahora
 	if espera > 0 then
 		return rechazar(`Podés volver a cambiar de bando en {math.ceil(espera)} s.`)
 	end
 	if not DataManager.SetFaccion(player, bando) then
 		return NetworkBridge.Fail("DATA_NOT_LOADED")
 	end
-	ultimoCambio[player] = ahora
+	DataManager.SetCooldownLargo(player, CLAVE_ESPERA, ahora + CFG.EsperaEntreCambios)
 	NetworkBridge.Server.FireClient("Notificacion", player, `Ahora sos del bando {string.upper(bando)}.`, "Info")
 	return NetworkBridge.Ok(nil)
 end
@@ -266,9 +272,6 @@ function BandoManager.Init(zona: string?)
 			return NetworkBridge.Fail("INVALID_ARGS")
 		end
 		return elegir(player, elegido :: Bando)
-	end)
-	Players.PlayerRemoving:Connect(function(player: Player)
-		ultimoCambio[player] = nil
 	end)
 end
 

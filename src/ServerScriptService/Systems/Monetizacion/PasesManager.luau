@@ -318,6 +318,15 @@ function PasesManager.Init()
 	end
 	Players.PlayerAdded:Connect(alEntrar)
 	DataManager.PerfilCargado:Connect(function(player: Player)
+		-- Los efectos se vuelven a aplicar, no solo a consultar. Si el pase se
+		-- detectó **antes** de que cargara el perfil, `aplicar` salió sin hacer
+		-- nada (no había datos) y `marcar` no lo vuelve a intentar porque el
+		-- valor no cambió: el dueño de la Mochila Extra se quedaba con 30
+		-- ranuras hasta el próximo ingreso.
+		local suyos: { [string]: boolean } = tiene[player] or {}
+		for clave in suyos do
+			aplicar(player, clave, true)
+		end
 		consultar(player)
 		actualizarCartel(player)
 	end)

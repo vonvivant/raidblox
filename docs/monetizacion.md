@@ -90,6 +90,11 @@ era un `warn` y el bucle era invisible. Si hay que sacar un producto de
 `MonetizacionConfig.Productos`, primero hay que dejar que se vacíen los recibos
 pendientes.
 
+**Los efectos de los pases se vuelven a aplicar cuando carga el perfil.** Si el
+pase se detecta antes que el perfil, la Mochila Extra no podía agrandar el
+inventario (no había datos) y la marca en memoria impedía reintentarlo: el dueño
+se quedaba con 30 ranuras hasta el próximo ingreso.
+
 ### Cajas: reglas de Roblox
 
 - Las **probabilidades** de cada ítem y de cada rareza se calculan de los pesos

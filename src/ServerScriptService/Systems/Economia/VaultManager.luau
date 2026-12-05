@@ -426,11 +426,25 @@ end
 -- Puntos de bóveda del mapa
 ------------------------------------------------------------------------
 
+-- Puntos que ya tienen su cartel y su conexión. Volver a etiquetar un objeto
+-- hace que `GetInstanceAddedSignal` dispare de nuevo, y como el prompt se reusa
+-- (`FindFirstChildOfClass`), se conectaba un `Triggered` más: la bóveda se abría
+-- dos veces por apretada y las conexiones se acumulaban. Es la misma trampa que
+-- ya documentamos con los nodos de recolección.
+local preparados: { [BasePart]: boolean } = {}
+
 local function prepararPunto(objeto: Instance)
 	-- Los NPC (Banquero) abren la bóveda desde su propia ventana.
 	if not objeto:IsA("BasePart") or objeto:GetAttribute("SinPrompt") == true then
 		return
 	end
+	if preparados[objeto] then
+		return
+	end
+	preparados[objeto] = true
+	objeto.Destroying:Connect(function()
+		preparados[objeto] = nil
+	end)
 	local prompt = objeto:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
 	prompt.ActionText = "Abrir"
 	prompt.ObjectText = "Bóveda"

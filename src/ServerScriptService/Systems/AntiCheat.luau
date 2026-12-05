@@ -20,7 +20,7 @@
 -- Otros sistemas deben avisar cuando mueven al jugador a propósito:
 --   AntiCheat.Gracia(player, segundos)         -- teleports, empujones, dashes
 --   AntiCheat.SetVelocidadPermitida(player, n) -- monturas, buffs de velocidad
---   player:SetAttribute("Montado", true)       -- montura activa (exime del chequeo de vuelo)
+--   player:SetAttribute("Montura", "<id>")      -- montura activa (exime del chequeo de vuelo)
 --   player:SetAttribute("Volando", true)       -- vuelo legítimo (habilidad, evento)
 -- Los atributos que pone el cliente no se replican al servidor, así que no los puede falsear.
 
@@ -282,7 +282,13 @@ local function chequearVuelo(
 		estado.ultimaPosSuelo = posActual
 	end
 
-	local exento = player:GetAttribute("Montado") == true
+	-- `Montura` guarda el id de la montura mientras está activa, y es el atributo
+	-- que MonturaManager escribe de verdad. La exención miraba `Montado`, que
+	-- **ningún** sistema escribe: nunca se activaba. Casi no molestaba en
+	-- terreno plano, pero la montura sube 1,8 studs de cadera y come margen, así
+	-- que sobre un puente o un barranco el jugador montado quedaba sin la
+	-- excepción escrita justamente para él.
+	local exento = typeof(player:GetAttribute("Montura")) == "string"
 		or player:GetAttribute("Volando") == true
 		or humanoid.SeatPart ~= nil
 		or trepandoDeVerdad(raiz, humanoid)

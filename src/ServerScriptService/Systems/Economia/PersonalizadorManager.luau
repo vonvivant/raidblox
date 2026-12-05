@@ -616,10 +616,22 @@ local function etiquetar(modelo: Model)
 	end
 end
 
+-- NPC que ya tienen su cartel y su conexión: volver a etiquetarlos conectaría
+-- otro `Triggered` sobre el mismo prompt (se reusa con `FindFirstChildOfClass`)
+-- y la ventana se abriría dos veces por apretada. Misma trampa que los nodos.
+local preparados: { [Instance]: boolean } = {}
+
 local function prepararNpc(instancia: Instance)
 	if not instancia:IsA("Model") then
 		return
 	end
+	if preparados[instancia] then
+		return
+	end
+	preparados[instancia] = true
+	instancia.Destroying:Connect(function()
+		preparados[instancia] = nil
+	end)
 	-- Los del catálogo ya traen su número; a los demás se les pone la etiqueta.
 	if instancia:GetAttribute("Arquetipo") == nil then
 		etiquetar(instancia)
