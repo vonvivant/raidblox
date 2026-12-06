@@ -773,8 +773,19 @@ function NpcManager.Crear(arquetipoId: string, faccion: Faccion, posicion: Vecto
 		warn(`[Npc] No existe {arquetipoId} en versión {faccion}`)
 		return nil
 	end
-	local raiz, prompt, modelo =
-		NpcFactory.Crear(arquetipo.Nombre, titulo(arquetipo, faccion), posicion, arquetipo.Color, "Hablar", mirarA)
+	-- Dónde buscar un modelo tuyo, en orden: primero la variante de esta
+	-- facción, después la que sirve para las tres. Si no hay ninguna, la
+	-- fábrica usa el provisional y el NPC funciona igual.
+	local claves = { `{arquetipoId}_{faccion}`, arquetipoId }
+	local raiz, prompt, modelo = NpcFactory.Crear(
+		arquetipo.Nombre,
+		titulo(arquetipo, faccion),
+		posicion,
+		arquetipo.Color,
+		"Hablar",
+		mirarA,
+		claves
+	)
 	local marca = Instance.new("Highlight")
 	marca.Name = "MarcaFaccion"
 	marca.FillTransparency = 1
@@ -889,6 +900,7 @@ function NpcManager.Init()
 			NpcManager.Crear(puesto.Arquetipo, puesto.Faccion, puesto.Posicion)
 		end
 		local centro = (minimo + maximo) / 2
+		print(`[Npc] Apariencias: {NpcFactory.Resumen()}`)
 		print(
 			`[Npc] {#NpcArquetiposConfig.DePrueba} NPC de prueba entre {minimo} y {maximo}.`
 				.. ` Para ir: game.ServerStorage.RaidBloxDebug:Invoke("Ir", {math.round(centro.X)}, 0, {math.round(

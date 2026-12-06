@@ -8,7 +8,24 @@ editarlos en Studio**, y **tus modelos definitivos tienen prioridad y el softwar
 
 ---
 
-## 0. Lo que ya está resuelto por cómo está escrito el código
+> **Estado: implementado el 06/12 (Etapa F, hito 1).** La opción 2 de la sección 1 —`ServerStorage.ModelosRaidBlox`,
+> sin tocar el proyecto de Rojo— es la que quedó. El resolutor vive en `NpcFactory` y lo usan los seis sistemas que
+> crean NPC, así que la sustitución vale para todos sin cambiar ninguno.
+>
+> **Cómo poner un modelo tuyo**, en una línea: creá
+> `ServerStorage/ModelosRaidBlox/Npc/` y meté adentro un `Model` llamado como el arquetipo (`HerreroGeneral`), o
+> como el arquetipo y la facción si querés una versión por bando (`HerreroGeneral_Rojo`). El orden de búsqueda es
+> primero la variante de facción y después la compartida.
+>
+> **Si tu modelo no sirve, el NPC aparece igual.** Pasa por `ValidadorModelo`, que lo rechaza *antes* de clonarlo si
+> trae scripts, si no es archivable o si el rig no sirve; en ese caso se avisa con el motivo y se usa el
+> provisional. Un NPC que no se ve es un NPC que nadie puede usar: preferimos uno feo que atienda a uno lindo que no
+> exista. Al arrancar, la consola dice cuántos salieron de cada origen y qué modelos se rechazaron y por qué.
+>
+> Cada NPC lleva el atributo `OrigenApariencia` con `personalizado`, `provisional` o `primitivo`, para que se pueda
+> ver en el Explorer de dónde salió cada uno. Falta validarlo en Studio: es **T-015**.
+
+## 0. Lo que ya está resuelto por cómo está escrito el código## 0. Lo que ya está resuelto por cómo está escrito el código
 
 Buena noticia antes del plan, porque cambia el tamaño del trabajo.
 
@@ -269,6 +286,21 @@ Esa línea es el "validar que el software reconozca el modelo definitivo" de tu 
 confíes en mi palabra: lo dice el juego.
 
 ---
+
+## 3c. Los tres orígenes de la apariencia, en orden
+
+| Origen | De dónde sale | Cuándo se usa |
+| --- | --- | --- |
+| `personalizado` | `ServerStorage.ModelosRaidBlox.Npc.<Arquetipo>` o `<Arquetipo>_<Faccion>` | existe y pasa la validación |
+| `provisional` | un R15 armado con `HumanoidDescription`, del color del arquetipo | no hay modelo tuyo, o el que hay fue rechazado |
+| `primitivo` | una `Part` sola | falló `CreateHumanoidModelFromDescription` (sin red, por ejemplo) o el modelo no tenía parte raíz |
+
+El provisional se arma **solo si hace falta**: `CreateHumanoidModelFromDescription` es una llamada al motor, y
+construirlo para después descartarlo sería trabajo tirado por cada NPC.
+
+Los NPC que vos colocás a mano en el mapa (tag `NpcArquetipo`) **no pasan por este resolutor**: ya son tu modelo,
+puesto por vos, en el lugar que elegiste. El software les engancha el prompt y la conducta encima y no les toca la
+apariencia.
 
 ## 4. Catálogo de placeholders
 

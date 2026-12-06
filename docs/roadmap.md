@@ -124,6 +124,11 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
   La protección de `ServerStorage` también quedó confirmada (T-009), aunque la mitad visual de esa prueba sigue
   pendiente (T-012). Hay **un place real** registrado (`124089919373231`), que no corresponde a ninguna zona de la
   config y por eso corre como `Pruebas`. Detalle y alcance exacto en [tareas-studio.md](tareas-studio.md).
+- **Etapa F, hito 1 (06/12): la apariencia de los NPC se puede reemplazar por tus modelos.** Los NPC ya existían y
+  funcionaban —más de veinte en la plaza de pruebas, herrero y comerciante incluidos—; lo que faltaba era poder
+  sustituir la apariencia. Ahora un `Model` tuyo en `ServerStorage.ModelosRaidBlox.Npc` reemplaza al provisional, y
+  si no pasa la validación el NPC aparece igual con el provisional y se avisa el motivo. Falta probarlo en Studio
+  (T-015). Detalle en [placeholders.md](placeholders.md).
 - **Las tres correcciones de gameplay pendientes están hechas** (06/12): el Cambista cotiza con la misma fórmula
   con la que paga, el MemoryStore de mazmorras está aislado por nombre y no por una condición de flujo, y el
   autodiagnóstico distingue "nadie colocó NPC" de "la adopción falló". Las acompañan las reglas 8 y 9, que cierran

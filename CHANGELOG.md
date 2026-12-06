@@ -11,6 +11,45 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-06 · Etapa F, hito 1: la apariencia de los NPC se puede reemplazar
+
+Primer paso de la integración de modelos. Al investigar resultó que el hito
+estaba más cerca de lo que parecía: **los NPC ya existían y funcionaban**.
+`NpcArquetiposConfig.DePrueba` ya crea más de veinte en la plaza de pruebas,
+entre ellos el herrero (`HerreroGeneral`) y el comerciante
+(`ComercianteExcedentes`), y `NpcFactory` ya era el único punto de apariencia,
+usado por seis sistemas. Lo que no existía era la forma de poner un modelo
+propio, que es lo que se construyó.
+
+- **Tres orígenes de apariencia, en orden:** un modelo tuyo en
+  `ServerStorage.ModelosRaidBlox.Npc` (buscando primero `<Arquetipo>_<Faccion>`
+  y después `<Arquetipo>`), el provisional R15 de siempre, y una `Part` sola
+  como último recurso. ServerStorage porque Rojo no tiene ninguna ruta ahí, así
+  que la sincronización no toca ni borra tus modelos: es la opción 2 que ya
+  estaba planificada en `placeholders.md` y verificada en T-009.
+- **Fallback seguro, que es el punto.** Tu modelo pasa por `ValidadorModelo`,
+  que lo rechaza **antes** de clonarlo si trae scripts, si no es archivable o
+  si el rig no sirve. Rechazado, se avisa con el motivo y el NPC aparece con el
+  provisional. Un NPC que no se ve es un NPC que nadie puede usar.
+- **Desacoplado de verdad:** la fábrica devuelve modelo, raíz y prompt, y la
+  conducta se engancha encima igual en los tres casos. El mismo herrero abre las
+  mismas recetas con tu modelo o con el provisional.
+- **Se puede auditar:** cada NPC lleva el atributo `OrigenApariencia`, y al
+  arrancar la consola informa cuántos salieron de cada origen y qué modelos se
+  rechazaron y por qué.
+- **Los NPC que colocás a mano no pasan por el resolutor**, a propósito: ya son
+  tu modelo, en el lugar que elegiste. El software les engancha la conducta y no
+  les toca la apariencia.
+- **Un costo que encontré al reestructurar:** la primera versión armaba el
+  provisional igual cuando ya había modelo tuyo, o sea una llamada a
+  `CreateHumanoidModelFromDescription` tirada por cada NPC. Ahora solo se arma
+  si hace falta.
+- **T-015** es la prueba en Studio: los tres NPC atendiendo, el reemplazo por un
+  modelo propio, y un modelo con un script adentro que tiene que ser rechazado
+  sin que el NPC desaparezca. Sin modificar Workspace, Terrain, Lighting ni
+  MaterialService de forma persistente: todo lo que se crea son instancias
+  temporales de la partida.
+
 ### 2026-12-06 · Las tres correcciones de gameplay, con las reglas que las cierran
 
 Primer cambio de gameplay de esta tanda. Nueve reglas estáticas, 31 chequeos de

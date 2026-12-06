@@ -23,6 +23,7 @@ pendiente en una tarea nueva. La distinción entre los dos estados está en
 | T-012 contenido visual | 🔵 pendiente | todo |
 | T-013 qué experiencia es | 🔵 pendiente | todo |
 | T-014 autodiagnóstico de NPC | 🔵 pendiente | las tres combinaciones (necesita Play) |
+| T-015 Etapa F hito 1 | 🔵 pendiente | tres NPC visibles y el reemplazo de apariencia (necesita Play) |
 
 **Con T-011 aprobada, la auditoría del Workspace queda validada funcionalmente en Studio.** Los seis criterios de
 T-010 están cubiertos: los dos que ya estaban más los cuatro que dependían de que hubiera objetos.
@@ -286,6 +287,79 @@ copiámela: significa que algo más no arrancó.
 
 **Hasta que me pases eso**, la corrección del autodiagnóstico queda como
 «implementada y validada localmente», no como probada.
+
+## T-015 🔵 Tres NPC visibles e interactivos, y tu modelo reemplazando a uno
+
+**Para qué.** Es el primer hito de la Etapa F. Demuestra cuatro cosas de una:
+que los NPC se ven y atienden, que podés sustituir la apariencia por un modelo
+tuyo sin tocar código, que el sistema funciona igual con cualquiera de los dos,
+y que un modelo que no sirve no deja al NPC sin aparecer.
+
+**Place.** `124089919373231`. **Necesita Play.** No hace falta arte: para el
+paso 3 alcanza con cualquier modelo, aunque sea una caja.
+
+**Paso 1 — que los tres se vean y atiendan.** Apretá Play. En la consola del
+servidor va a aparecer dónde está la plaza de NPC de prueba, con un comando
+para ir. Copialo y pegalo en la barra de comandos. Buscá tres de ellos:
+
+| NPC | Qué tiene que pasar al apretar E |
+| --- | --- |
+| **Herrero** (`HerreroGeneral`, neutral) | se abre su ventana con las recetas de la estación de herrería |
+| **Comerciante** (`ComercianteExcedentes`, neutral) | se abre su ventana de compra y venta |
+| **Cambista** (`Prestamista`, neutral) | se abren los tres lotes de cambio, cada uno diciendo cuánto oro recibís |
+
+En el Cambista, fijate que las tres descripciones digan **5, 50 y 500 de oro**.
+Ese número ahora se calcula; si dice otra cosa, la tasa cambió y quiero saberlo.
+
+**Paso 2 — de dónde salió cada apariencia.** En la consola, al lado del aviso
+de la plaza, tiene que estar esta línea:
+
+```
+[Npc] Apariencias: 0 con tu modelo, N provisional(es)
+```
+
+Y si seleccionás cualquier NPC en el Explorer, tiene que tener el atributo
+`OrigenApariencia` con el valor `provisional`.
+
+**Paso 3 — poner un modelo tuyo.** Pará el Play. En el Explorer:
+
+1. Click derecho en `ServerStorage` → Insert Object → `Folder`, y llamala
+   `ModelosRaidBlox`.
+2. Dentro de esa, otra `Folder` llamada `Npc`.
+3. Dentro de `Npc`, poné un `Model` llamado exactamente `HerreroGeneral`.
+   Puede ser cualquier cosa: insertá un `Model`, metele una `Part` adentro y
+   listo. Si querés algo que se vea como un personaje, duplicá un NPC de los
+   que ya hay en el Workspace y arrastrá la copia ahí.
+
+Apretá Play. Ahora la línea tiene que decir `1 con tu modelo`, el herrero tiene
+que tener `OrigenApariencia = personalizado`, **y tiene que seguir atendiendo
+igual**: apretale E y fijate que se abran las recetas como en el paso 1. Eso es
+lo que quiere decir que el sistema está desacoplado de la apariencia.
+
+**Paso 4 — un modelo que no sirve.** Pará el Play. Metele un `Script` adentro
+de tu `HerreroGeneral` (click derecho → Insert Object → Script; no importa qué
+diga). Apretá Play. Ahora tiene que pasar esto:
+
+* un aviso naranja diciendo que no se pudo usar tu modelo, **con el motivo**
+  (`SCRIPT_ADENTRO`);
+* la línea de apariencias vuelve a decir `0 con tu modelo`;
+* **y el herrero aparece y atiende igual**, con el provisional.
+
+Ese paso es el que importa más de los cuatro. Un modelo con un script adentro
+es el caso del modelo bajado de la Toolbox, y lo que no puede pasar es que el
+software lo ejecute o que el NPC desaparezca.
+
+**Al terminar:** si querés, borrá el `Script` y dejá el modelo; o borrá toda la
+carpeta `ModelosRaidBlox`. Las dos cosas están bien.
+
+**Qué informarme.** Si los tres NPC abrieron su ventana (paso 1), los números
+de la línea de apariencias en los pasos 2, 3 y 4, el valor de
+`OrigenApariencia` en cada caso, y el texto exacto del aviso del paso 4. Si
+algún NPC **no apareció** en alguno de los pasos, eso es lo más importante que
+me podés decir.
+
+**Hasta que me pases eso**, el hito 1 de la Etapa F queda como «implementado y
+validado localmente», no como probado.
 
 ## T-012 🔵 Comparar que la sincronización no tocó tu trabajo visual
 
