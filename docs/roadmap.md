@@ -117,6 +117,11 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 - **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`), las reglas puras
   (`python3 tests/run.py`, 147 pruebas), las tres reglas estáticas (`python3 tests/estaticas.py`) y, dentro del
   juego, el autodiagnóstico de arranque. Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+- **Primeras pruebas reales en Studio, el 05/12.** El auditor del Workspace corre en modo edición sin errores y la
+  protección de `ServerStorage` quedó confirmada; las dos pruebas quedaron **a medias a propósito**, porque con 0
+  objetos etiquetados la detección no se pudo probar y la comparación del contenido visual no se hizo. Detalle y
+  alcance exacto en [tareas-studio.md](tareas-studio.md). Hay **un place real** registrado
+  (`124089919373231`), que no corresponde a ninguna zona de la config y por eso corre como `Pruebas`.
 - **La planificación está más adelantada que la verificación en el mundo real**, y eso es una forma de deuda. El
   plan por etapas vive en [plan-maestro.md](plan-maestro.md) con sus dependencias y su orden recomendado; las
   decisiones de integración visual, en [contratos-visuales.md](contratos-visuales.md),

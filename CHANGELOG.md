@@ -11,6 +11,31 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-05 · Primeras pruebas en Roblox Studio: T-001, T-009 y T-010
+
+Solo documentación: se registró la evidencia recibida. Ningún cambio de código, de configuración de Rojo ni de
+datos.
+
+- **T-001 ✅** PlaceId recibido: `124089919373231`. Queda una ambigüedad sin resolver, anotada como T-013: en la
+  cuenta hay dos experiencias y el auditor informa el id del place abierto, no su nombre, así que **no se sabe cuál
+  de las dos es**. No se supuso: escribir `servePlaceIds` con el id equivocado autorizaría justo el place que ese
+  campo existe para excluir.
+- **T-009 🟢 la mitad.** `ServerStorage.PRUEBA_PROTECCION` y su `Part` sobrevivieron al sync del commit `1c78982`:
+  queda confirmado que `ServerStorage` está fuera del alcance de Rojo, y con eso se habilita que los modelos
+  definitivos vivan ahí. Lo que **no** se probó: que la sincronización no haya modificado contenido visual (el
+  propietario informó que no hizo la comparación, que es mejor que suponerla) → T-012.
+- **T-010 🟢 corre, todavía no detecta.** El módulo se sincroniza, es alcanzable en la ruta documentada, corre en
+  modo edición sin errores, no se cuelga con un mundo sin objetos, la sección de versión funciona y las marcas del
+  CSV también. Pero con **0 objetos etiquetados no se detectó nada porque no había nada que detectar**, y ése es el
+  mismo resultado que daría un auditor roto: de los seis criterios de T-010, **cuatro siguen sin probar**
+  (detección, etiquetas y atributos, nombres propuestos, detección de problemas) → T-011, que son diez minutos con
+  tres cubos y no necesita arte.
+- **Place de desarrollo registrado** en `docs/registro-places.md` con su ficha completa, y explícitamente **sin
+  asociarlo a ninguna zona** de la config: no corresponde a ninguna, y por eso el juego corre ahí como `Pruebas`.
+  La decisión de si este place pasa a *ser* una zona queda abierta y no es de software.
+- **Deuda técnica, lección anotada:** una herramienta de inspección que no encuentra nada **no está probada**. Vale
+  para las que vengan, no solo para esta.
+
 ### 2026-12-05 · Endurecimiento del validador de modelos
 
 Siete correcciones pedidas sobre `ValidadorModelo`. Las dos afirmaciones sobre la API de Roblox se verificaron

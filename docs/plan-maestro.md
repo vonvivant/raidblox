@@ -54,7 +54,8 @@ no prueba nada sobre ella.
 | Etapa | Validado localmente | Probado en Studio |
 | --- | --- | --- |
 | A — herramientas, documentación, respaldos | ✅ | — (no hay nada que probar en el juego) |
-| C — auditoría del Workspace | ✅ | **no**: esperando T-009 y T-010 |
+| C — auditoría del Workspace | ✅ | **a medias** (05/12): corre en modo edición sin errores y la sección de versión funciona, pero con 0 objetos **la detección sigue sin probar** → T-011 |
+| C — protección de `ServerStorage` | — | **a medias** (05/12): la carpeta sobrevive al sync ✅; que no se tocara nada visual, sin verificar → T-012 |
 | C — `ValidadorModelo` | ✅ 25 pruebas | **no**, y además **ningún sistema de gameplay lo llama**: eso es etapa F |
 | Fases 1 a 7 y todo lo posterior | ✅ | **no**, salvo la persistencia de la Fase 1 (08/11) |
 | B, D, E, F, G, H, I, J | — sin ejecutar | — |
@@ -88,7 +89,7 @@ Las decisiones nuevas, destiladas a reglas que se pueden verificar:
 
 ---
 
-### B 🔵 Protección de Rojo — *bloqueada por un número*
+### B 🔵 Protección de Rojo — *el número llegó, falta saber de qué place es*
 
 **Qué.** `servePlaceIds` con el PlaceId real; `$ignoreUnknownInstances: true` en `StarterCharacterScripts`;
 `emitLegacyScripts` explícito. La configuración completa está escrita en
@@ -100,7 +101,11 @@ columna— desaparece en el próximo sync. Es la guía de Roblox para este probl
 (cite index="26-1">agregar `servePlaceIds` al archivo de proyecto para que Rojo solo sincronice a los places que
 listes</cite>.
 
-**Depende de.** T-001: el PlaceId real. Los otros dos cambios no dependen de nada.
+**Depende de.** T-013. El PlaceId llegó el 05/12 (`124089919373231`), pero en la cuenta hay dos experiencias y el
+auditor informa el id del place abierto, no su nombre: todavía no se sabe si ése es "RaidBlox" o la "Experiencia sin
+título". Escribir `servePlaceIds` con el id equivocado autorizaría justo el place que ese campo existe para
+excluir, así que falta confirmarlo. Los otros dos cambios (el `$ignoreUnknownInstances` de
+`StarterCharacterScripts` y el `emitLegacyScripts` explícito) no dependen de nada.
 
 **Criterios de aceptación.** `./tools/verificar.sh` verde; Rojo conecta al place autorizado y **se niega** a otro;
 un script puesto a mano en `StarterCharacterScripts` sobrevive a un sync; el log arranca con
@@ -350,12 +355,15 @@ A ✅ ──┬─► B (Rojo)            ← espera T-001: el PlaceId
 
 1. ~~**C — inventario del Workspace.**~~ ✅ Hecha. Falta que la corras: es lo que convierte el resto del plan de
    supuestos en datos.
-2. **B — Rojo**, en cuanto me pases el PlaceId. Protege tu trabajo y es barato.
-3. **F — placeholders.** Es lo que más desbloquea probar en Studio, que es el riesgo grande del proyecto.
-4. **D — facciones**, con la prueba de PvP primero.
-5. **E — Teams.**
-6. **G — marcadores.**
-7. **I — interfaces, opción A.**
+2. **T-011 y T-012**, que son veinte minutos entre las dos y cierran la etapa C de verdad. T-011 es la que más
+   vale: convierte "el auditor corre" en "el auditor detecta", que es la diferencia entre una herramienta y una que
+   parece funcionar.
+3. **B — Rojo**, en cuanto T-013 diga de qué experiencia es el id. Protege tu trabajo y es barato.
+4. **F — placeholders.** Es lo que más desbloquea probar en Studio, que es el riesgo grande del proyecto.
+5. **D — facciones**, con la prueba de PvP primero.
+6. **E — Teams.**
+7. **G — marcadores.**
+8. **I — interfaces, opción A.**
 8. Después de la primera sesión de pruebas en Studio: **H**, la separación por capas de **I**, y **J**.
 
 Lo pongo así porque **probar es más urgente que ordenar**. Cada etapa de refactor sobre código que nunca corrió es

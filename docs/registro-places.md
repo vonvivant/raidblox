@@ -62,13 +62,49 @@ Documentación:            el doc del sistema principal de ese place
 que sea el que decís, lo agrego a `servePlaceIds` y a la config, le abro la ficha, y recién entonces queda dentro
 del alcance del software. No invento PlaceIds ni uso 0 como válido.
 
-Además existe, fuera de esta tabla, **la experiencia publicada "RaidBlox"**, que es donde probás hoy. No tiene fila
-porque no es ninguna de las zonas de la config: es el place genérico que corre en modo pruebas. Cuando crees los
-places reales, el primero debería *ser* este, renombrado y con su id en `ZoneConfig`.
+## El place de desarrollo
 
-> **Ojo:** hay una "Experiencia sin título" duplicada en la cuenta. Publicar siempre en **RaidBlox**. Esa
-> duplicación es justamente el motivo por el que `servePlaceIds` es importante (ver
-> [rojo-sincronizacion.md](rojo-sincronizacion.md)).
+Existe **un place real**, que es donde se corrieron T-009 y T-010 el 05/12. No está en la tabla de arriba a
+propósito: **no corresponde a ninguna de las siete zonas de la config**, y por eso el juego corre ahí como zona
+`Pruebas` (ningún `PlaceId` de `ZoneConfig` coincide con el suyo).
+
+```
+Nombre:                   a confirmar — ver la pregunta abierta de abajo
+PlaceId:                  124089919373231
+Tipo de mapa:             place de desarrollo y pruebas
+Estado de publicación:    publicado (privado o de evaluadores)
+Estado de sincronización: commit 1c78982, por sincronización en vivo de Rojo (sello "sin-sellar")
+Sistemas habilitados:     los de la zona "Pruebas", con ModoPruebas = true
+Dependencias:             ninguna (no hay viaje entre places: todos los PlaceId de la config son 0)
+Versión de software:      sin sellar — no es una versión reproducible, es una copia del disco
+Contratos visuales:       ninguno colocado todavía (T-010: 0 objetos con contrato)
+Estado de pruebas:        auditoría del Workspace corrida sin errores; sin pruebas funcionales
+Responsables:             diseño visual: el propietario · software: Codex
+Documentación:            docs/tareas-studio.md (T-009, T-010)
+```
+
+**Procedencia del PlaceId:** lo informó el propietario desde la salida del auditor (`game.PlaceId`) el 05/12. No lo
+verifiqué por mi cuenta y no tengo forma de hacerlo: no puedo abrir el Creator Hub ni el place.
+
+**Pregunta abierta, y es la razón de que el campo "Nombre" esté vacío.** En la cuenta hay **dos** experiencias: la
+que se llama "RaidBlox" y una "Experiencia sin título" duplicada. El auditor informa el `PlaceId` del place que
+está abierto en Studio, no su nombre, así que **no sé cuál de las dos es `124089919373231`** y no lo voy a suponer:
+una asociación inventada acá es exactamente el error que haría que `servePlaceIds` autorice el place equivocado.
+Hace falta confirmarlo mirando el nombre de la experiencia en el Creator Hub para ese id.
+
+**Decisión pendiente:** si este place pasa a *ser* una de las zonas de la config (la candidata natural es
+`CiudadPrincipal`) o si queda como place de desarrollo aparte y las zonas se crean nuevas. De eso depende si su
+`PlaceId` va a `ZoneConfig` o solo a `servePlaceIds`. No es una decisión de software.
+
+## Lo que sigue sin auditar
+
+- **Los demás places: no existen.** Las siete zonas de la tabla tienen `PlaceId = 0`, o sea que no hay nada que
+  auditar todavía. Cuando se creen, cada uno necesita su propia corrida del auditor: una auditoría de un place no
+  dice nada de otro, porque el Workspace es por place.
+- **El contenido visual de este place.** T-010 informó **0 objetos con contrato**, lo que significa que no hay nada
+  etiquetado. No significa que el mundo esté vacío: puede haber geometría, terreno y modelos sin etiquetas, y el
+  auditor no los ve porque solo mira lo que tiene un contrato. Ver el alcance real de esa prueba en
+  [tareas-studio.md](tareas-studio.md).
 
 ## Qué pasa si se apaga `ModoPruebas` antes de tener PlaceIds
 

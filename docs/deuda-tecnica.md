@@ -106,6 +106,12 @@ Anotada antes de ejecutar nada, para que el precio de cada decisión esté a la 
 
 ### Lo que la etapa C dejó pendiente
 
+- **Un resultado de cero es ambiguo, y conviene no olvidarlo.** T-010 corrió con 0 objetos etiquetados y devolvió 0
+  hallazgos. Eso es exactamente lo que devolvería también un auditor roto: si `CollectionService:GetTagged`
+  fallara en silencio, la salida sería idéntica. Vale para cualquier herramienta de inspección que escribamos:
+  **una herramienta que no encuentra nada no está probada**, hace falta plantarle algo conocido. Está anotado como
+  T-011 en [tareas-studio.md](tareas-studio.md), y la lección aplica a las herramientas que vengan.
+
 - **El sello de versión no lo lee el arranque todavía.** Lo lee solo el auditor, porque enganchar
   `ReplicatedStorage.Version` en `Main.server.luau` es modificar un sistema y eso no estaba autorizado. Mientras
   tanto, el informe `[RaidBlox]` del arranque **no dice qué commit lo produjo**: hay que correr el auditor para
