@@ -54,7 +54,7 @@ no prueba nada sobre ella.
 | Etapa | Validado localmente | Probado en Studio |
 | --- | --- | --- |
 | A — herramientas, documentación, respaldos | ✅ | — (no hay nada que probar en el juego) |
-| C — auditoría del Workspace | ✅ | **a medias** (05/12): corre en modo edición sin errores y la sección de versión funciona, pero con 0 objetos **la detección sigue sin probar** → T-011 |
+| C — auditoría del Workspace | ✅ | **✅ aprobada** (05/12, T-010 + T-011): corre en modo edición, detecta objetos, informa etiquetas y atributos, propone nombres y marca los problemas. Los seis criterios cubiertos |
 | C — protección de `ServerStorage` | — | **a medias** (05/12): la carpeta sobrevive al sync ✅; que no se tocara nada visual, sin verificar → T-012 |
 | C — `ValidadorModelo` | ✅ 25 pruebas | **no**, y además **ningún sistema de gameplay lo llama**: eso es etapa F |
 | Fases 1 a 7 y todo lo posterior | ✅ | **no**, salvo la persistencia de la Fase 1 (08/11) |
@@ -353,11 +353,11 @@ A ✅ ──┬─► B (Rojo)            ← espera T-001: el PlaceId
 
 **El orden que propongo, y por qué así:**
 
-1. ~~**C — inventario del Workspace.**~~ ✅ Hecha. Falta que la corras: es lo que convierte el resto del plan de
-   supuestos en datos.
-2. **T-011 y T-012**, que son veinte minutos entre las dos y cierran la etapa C de verdad. T-011 es la que más
-   vale: convierte "el auditor corre" en "el auditor detecta", que es la diferencia entre una herramienta y una que
-   parece funcionar.
+1. ~~**C — inventario del Workspace.**~~ ✅ **Hecha y aprobada en Studio** (T-010 + T-011, 05/12). Es la primera
+   pieza del proyecto que pasó de "validada localmente" a "probada funcionalmente": sabemos que la herramienta
+   encuentra lo que hay, porque se le plantaron objetos conocidos y los encontró.
+2. **T-012 y T-013**, diez minutos entre las dos. T-012 cierra la mitad que a T-009 le faltó, y conviene hacerla
+   **antes** de la próxima sincronización porque después no hay con qué comparar. T-013 destraba la etapa B.
 3. **B — Rojo**, en cuanto T-013 diga de qué experiencia es el id. Protege tu trabajo y es barato.
 4. **F — placeholders.** Es lo que más desbloquea probar en Studio, que es el riesgo grande del proyecto.
 5. **D — facciones**, con la prueba de PvP primero.

@@ -104,6 +104,51 @@ Anotada antes de ejecutar nada, para que el precio de cada decisión esté a la 
   No rompe nada —el software no lee `Instance.Name`— pero confunde a quien lee el Explorador. Lo detecta la
   herramienta de validación de la etapa C.
 
+### Hallazgos de la primera sesión de pruebas en Studio (05/12)
+
+Todo lo que sigue está **verificado en el código**, no deducido de un log que no tengo. Ninguno está arreglado: son
+cambios de gameplay y esa tanda era solo documental.
+
+- **El Cambista (`Prestamista`) tiene tres servicios que declaran cotización y nadie la registra.** Los tres
+  (`Cambiar10`, `Cambiar100`, `Cambiar1000`) tienen `Cotiza = true` y `Accion = "CambiarHonor"`. La **acción sí
+  está registrada** (`NpcManager.luau:574`) y el cambio funciona: valida el honor, entrega el oro y lo descuenta.
+  Lo que falta es la **cotización**: `cotizaciones["CambiarHonor"]` no existe, así que en
+  `NpcManager.luau:635` el `cotizar` queda nil y el cliente no recibe el número calculado. Es lo que el
+  autodiagnóstico avisa, y avisa bien.
+  *El riesgo real no es lo que se ve hoy:* las tres descripciones dicen "Recibís 5 / 50 / 500 de oro" escrito a
+  mano, y el oro verdadero sale de `NpcArquetiposConfig.Cambio.OroPorHonor`. **El día que alguien toque esa
+  constante, las tres descripciones mienten** y nada lo detecta. El arreglo que propongo es registrar la cotización
+  (`lote * OroPorHonor`), que de paso hace imposible la divergencia. La alternativa —poner `Cotiza = false`— calla
+  el aviso y deja el texto a mano, o sea deja el problema.
+- **El aviso de `NpcArquetipo` es correcto pero no sirve para decidir nada.** `adoptar()` en `NpcManager` pone
+  `NpcServicio`, `EstacionCrafteo` y los tags del arquetipo, pero **nunca pone `NpcArquetipo`**: esa etiqueta es un
+  contrato de **lectura**, para encontrar los NPC que el diseñador coloca a mano. Los NPC que crea la plaza de
+  prueba se adoptan directo, sin pasar por la etiqueta. Entonces `Autodiagnostico` encuentra cero objetos con esa
+  etiqueta y avisa "¿arrancó el sistema que los crea?", que es la pregunta equivocada: el sistema arrancó y los NPC
+  existen. El chequeo **no puede distinguir** "el diseñador no colocó ninguno" (lo esperado hoy) de "el sistema de
+  adopción falló" (una falla real), y eso lo vuelve ruido. Un chequeo que avisa siempre enseña a ignorarlo, que es
+  peor que no tenerlo. El arreglo: contar los NPC **registrados** (`NpcManager` sabe cuántos tiene) en vez de los
+  etiquetados, y dejar la etiqueta como lo que es.
+- **Datos durante las pruebas con Play: están aislados, y lo verifiqué store por store.** Perfiles, subastas (store
+  y MemoryStore), hermandades (store, MemoryStore y tópico), parcelas, asedios, códigos de uso, config del mundo y
+  baneos: todos llevan `_Studio` en Studio. El de baneos me hizo dudar porque la llamada no tiene el condicional,
+  pero está en la constante (`Baneos_Studio`), así que está bien.
+  **La única excepción es el MemoryStore de mazmorras** (`MazmorrasReservadas`), que no lleva sufijo. Hoy no se
+  puede alcanzar desde Studio porque `MazmorraManager.luau:812` hace
+  `local esLocal = def.PlaceId == 0 or RunService:IsStudio()`, y el camino local nunca escribe. O sea: **la
+  protección está en el comportamiento y no en el nombre.** El día que alguien saque ese `or IsStudio()` para
+  probar servidores reservados desde Studio —que es justo lo que uno querría hacer— Studio empieza a escribir en
+  el espacio de nombres de producción sin que nada lo avise. Vale ponerle el sufijo antes de que llegue ese día, no
+  después.
+- **Lo que sí persiste entre pruebas:** el perfil de Studio. El oro, los ítems y el estado que te des probando
+  quedan guardados en `_Studio` y aparecen en la próxima sesión. No es un riesgo para los datos reales, pero sí una
+  fuente de confusión: una prueba puede pasar por algo que quedó de la anterior. Cuando haga falta, lo limpio con
+  el panel de admin o reseteando ese perfil.
+- **Un ejemplo en la documentación es una afirmación sobre el código, y nadie la verificaba.** La prueba T-011
+  encontró que siete lugares de los documentos citaban un nodo (`ArbolRoble`) que no existe. Están corregidos, pero
+  el agujero de proceso sigue: propongo una regla estática que compruebe que todo identificador citado en `docs/`
+  existe en las configs. No la escribí todavía porque esa tanda era solo documental.
+
 ### Lo que la etapa C dejó pendiente
 
 - **Un resultado de cero es ambiguo, y conviene no olvidarlo.** T-010 corrió con 0 objetos etiquetados y devolvió 0

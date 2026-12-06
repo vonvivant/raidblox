@@ -68,11 +68,17 @@ cualquier pedido, así que el Model no necesita colliders ni prompts especiales.
 | --- | --- |
 | **Objeto** | `BasePart` |
 | **Etiqueta** | `NodoRecoleccion` |
-| **Atributos** | `Nodo` (string): la clave del nodo en `ProfesionesConfig.Nodos`, p. ej. `ArbolRoble` |
+| **Atributos** | `Nodo` (string): la clave del nodo en `ProfesionesConfig.Nodos`, p. ej. `VetaHierro`. **Los siete valores válidos están en [inventario-contenido.md](inventario-contenido.md#nodos-de-recolección)** — no inventes uno |
 | **Si no es Part** | `[Recoleccion] <ruta> tiene la etiqueta de nodo pero no es una Part` |
 | **Si falta el atributo** | aviso en el log con la ruta y la lista de claves válidas |
 | **Verificación al arrancar** | `[Recoleccion] N de M nodos listos`. Si N < M, hay nodos mal etiquetados y el log dice cuáles |
 | **Qué pone el software** | el `ProximityPrompt` con la tecla, el alcance (14 studs) y el minijuego |
+
+> **No existe ningún nodo de árbol ni de madera**, y conviene saberlo antes de buscarlo. Las profesiones de
+> recolección son tres —Minería (pico), Herboristería (hoz) y Pesca (caña)— y sus siete nodos son vetas, hierbas,
+> lino y orillas. La `Madera` como material existe, pero sale del botín de enemigos y de los nodos de recurso de la
+> **arena de la Guerra**, que es otro sistema con su propio atributo `Recurso` y no usa esta etiqueta. Si algún día
+> querés una profesión de leñador, hoy no está: es contenido nuevo, no un nodo que falte etiquetar.
 
 ## 5. Estación de crafteo
 
@@ -137,7 +143,7 @@ Si no encuentra un mapa válido: `[Guerra] No se encontró un mapa válido; la G
 
 ## Convenciones de nombres e identificadores
 
-- **Claves de configuración**: `PascalCase` sin espacios ni acentos (`ArbolRoble`, `CriptaDelGuardian`,
+- **Claves de configuración**: `PascalCase` sin espacios ni acentos (`VetaHierro`, `CriptaDelGuardian`,
   `BosqueSusurrante`). Son identificadores internos y **se persisten en los datos del jugador**, así que renombrar
   una clave es una migración, no un cambio de texto.
 - **Nombres visibles**: el campo `Nombre` de la config, con acentos y espacios (`Cripta del Guardián`). Cambiarlo es

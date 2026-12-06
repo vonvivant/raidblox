@@ -18,7 +18,13 @@ pendiente en una tarea nueva. La distinción entre los dos estados está en
 | --- | --- | --- |
 | T-001 PlaceId | ✅ recibido: `124089919373231` | de qué experiencia es (hay dos en la cuenta) → T-013 |
 | T-009 protección | 🟢 **la mitad**: `ServerStorage` sobrevive | que no se tocó nada visual → T-012 |
-| T-010 auditoría | 🟢 **corre, no detecta nada todavía**: 0 objetos | que la detección funcione → T-011 |
+| T-010 auditoría | 🟢 corre y no modifica; identifica la versión | la detección: se cerró con T-011 |
+| T-011 detección | ✅ **aprobada** (05/12) | — |
+| T-012 contenido visual | 🔵 pendiente | todo |
+| T-013 qué experiencia es | 🔵 pendiente | todo |
+
+**Con T-011 aprobada, la auditoría del Workspace queda validada funcionalmente en Studio.** Los seis criterios de
+T-010 están cubiertos: los dos que ya estaban más los cuatro que dependían de que hubiera objetos.
 
 ---
 
@@ -124,8 +130,8 @@ Explorador.
 2. Seleccioná un objeto en el Explorador y, en ese panel, agregale la etiqueta que le corresponde según la tabla de
    contratos. Por ejemplo, un árbol: `NodoRecoleccion`.
 3. Con el objeto todavía seleccionado, abrí **Propiedades** y bajá hasta la sección **Atributos**. Agregá el
-   atributo que pide la tabla. Para el árbol: `Nodo` (texto) con valor `ArbolRoble` — los valores válidos están en
-   [inventario-contenido.md](inventario-contenido.md).
+   atributo que pide la tabla. Para una veta de hierro: `Nodo` (texto) con valor `VetaHierro` — los siete valores
+   válidos están en [inventario-contenido.md](inventario-contenido.md#nodos-de-recolección), y son los únicos.
 4. Dale **Play**.
 5. Abrí la consola del servidor: **F9** → pestaña *Server*.
 
@@ -191,7 +197,8 @@ idéntica a la que recibí. Así que de los seis criterios de verificación de T
 | Propone nombres técnicos | ❌ **sin probar** |
 | Detecta problemas de integración | ❌ **sin probar** |
 
-Eso se cierra con **T-011**, que son diez minutos y no necesita arte: alcanza con dos o tres partes cualquiera.
+Eso se cerró con **T-011**, aprobada el 05/12: los cuatro criterios quedaron cubiertos. La tabla de arriba está
+actualizada.
 
 **Un dato que vale leer de los 0 objetos:** no significa que el mundo esté vacío. Significa que **no hay nada
 etiquetado**. Puede haber geometría, terreno y modelos; el auditor solo mira lo que tiene un contrato. Si ya
@@ -199,50 +206,41 @@ construiste algo, T-011 también te va a decir cómo engancharlo.
 
 ---
 
-## T-011 🔵 Probar que la detección funciona, con objetos plantados a propósito
+## T-011 ✅ La detección funciona — **aprobada** (05/12)
 
-| | |
+Corrida con `Correr()`, sin Play, Rojo sincronizado, en el PlaceId `124089919373231`.
+
+| Lo esperado | Lo que pasó |
 | --- | --- |
-| **Objetivo** | convertir "el auditor corre" en "el auditor detecta", que es lo que T-010 no pudo probar |
-| **Motivo** | Con 0 objetos, una salida vacía es indistinguible de la que daría un auditor roto. Hacen falta objetos conocidos —uno bien puesto y uno mal a propósito— para ver si los encuentra y si dice lo correcto de cada uno |
-| **Place afectado** | `124089919373231` |
-| **Ruta del Explorador** | `Workspace` |
-| **Objeto necesario** | tres `Part` cualesquiera. No hace falta arte: sirven tres cubos |
-| **Nombre técnico** | el que quieras; justamente vamos a ver qué nombre propone |
-| **Etiquetas / Atributos** | las de abajo |
+| `objetos con contrato: 3` | ✅ 3 |
+| `objetos con algo que corregir: 2` | ✅ 2 |
+| la parte bien puesta, sin problemas | ✅ `NODE_VETA_HIERRO_001`, limpia |
+| la parte sin atributo → `SIN_ATRIBUTO:Nodo` | ✅ `PruebaNodo2`, más `NOMBRE_NO_CONVENCION` |
+| la parte con id falso → `ID_INVALIDO` | ✅ `PruebaNodo3`: `ID_INVALIDO:ArbolQueNoExiste_no_esta_en_la_config` |
+| CSV con tres filas, etiquetas, atributos y nombres propuestos | ✅ |
+| la sección de versión | ✅ `sin-sellar`, esquema v5, `ModoPruebas = true` |
 
-**Pasos**
+Con esto quedan cubiertos **los seis criterios de verificación** de T-010, incluidos los cuatro que con un mundo
+vacío no se podían probar: detecta los objetos, informa etiquetas y atributos, propone nombres técnicos y detecta
+problemas de integración. La carpeta temporal `Workspace.PRUEBA_AUDITOR` se borró al terminar.
 
-1. En `Workspace`, insertá tres `Part` (clic derecho en `Workspace` → *Insertar objeto* → `Part`). Separalas para
-   que las veas.
-2. Abrí el **Editor de etiquetas** (*Vista* → *Etiquetas*) y el panel de **Propiedades**.
-3. **Parte 1, bien puesta:** etiqueta `NodoRecoleccion`; en *Propiedades* → sección **Atributos**, agregá un
-   atributo de texto llamado `Nodo` con valor `ArbolRoble`.
-4. **Parte 2, con un error a propósito:** etiqueta `NodoRecoleccion` y **ningún atributo**.
-5. **Parte 3, con otro error a propósito:** etiqueta `NodoRecoleccion` y atributo `Nodo` con valor `ArbolQueNoExiste`.
-6. Corré de nuevo:
-   ```lua
-   require(game.ServerScriptService.Herramientas.AuditorWorkspace).Correr()
-   ```
-7. Cuando termines, podés borrar las tres partes: ya cumplieron su función.
+Y el nombre propuesto salió exactamente como predecía la regla de derivación: `VetaHierro` → `NODE_VETA_HIERRO_001`.
+O sea que la conversión de PascalCase a `MAYUSCULA_CON_GUIONES` anda, que era la parte de la convención que no se
+había ejercido nunca.
 
-**Validación — lo que tendría que decir la salida:**
+### El error que encontró esta prueba, y era mío
 
-| | Lo esperado |
-| --- | --- |
-| Resumen | `objetos con contrato: 3` y `objetos con algo que corregir: 2` |
-| Parte 1 | sin problemas, salvo `NOMBRE_NO_CONVENCION` si no la renombraste, y un nombre propuesto `NODE_ARBOL_ROBLE_001` |
-| Parte 2 | `SIN_ATRIBUTO:Nodo` |
-| Parte 3 | `ID_INVALIDO:ArbolQueNoExiste_no_esta_en_la_config` |
-| CSV | tres filas, con las etiquetas y los atributos en sus columnas |
+La documentación usaba **`ArbolRoble`** como ejemplo de nodo válido, en siete lugares. **Ese id no existe**, así que
+la primera corrida lo marcó `ID_INVALIDO` — y el auditor tenía razón. Peor: tampoco existe **ningún nodo de árbol
+ni de madera**. Las profesiones de recolección son tres (Minería con pico, Herboristería con hoz, Pesca con caña) y
+sus siete nodos son `VetaHierro`, `VetaPlata`, `HierbaSanadora`, `FlorLunar`, `Lino`, `OrillaRio` y `LagoProfundo`.
+La `Madera` existe como material, pero sale del botín de enemigos y de los nodos de la **arena de la Guerra**, que
+es otro sistema con su propio atributo `Recurso`.
 
-**Si algo de eso no coincide, es un error mío y lo arreglo.** Mandame la salida completa igual, coincida o no: lo
-que no coincide es lo que más me sirve.
-
-**Resultado esperado:** con esto, los cuatro criterios que T-010 dejó sin probar quedan cubiertos, y la etapa C se
-puede cerrar de verdad.
-
----
+Las siete referencias están corregidas. Y hay una lección más general en esto que la de cambiar un nombre: **un
+ejemplo en la documentación es una afirmación sobre el código, y nadie la estaba verificando.** La propuesta para
+que no vuelva a pasar está en la deuda técnica; es una regla estática que compruebe que todo id citado en los
+documentos existe en las configs, y no la escribí todavía porque esta tanda es solo documental.
 
 ## T-012 🔵 Comparar que la sincronización no tocó tu trabajo visual
 

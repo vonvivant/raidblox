@@ -10,7 +10,7 @@ El error clásico es tener un solo nombre y pedirle que sirva para todo. Acá ha
 
 | | Para qué | Ejemplo | ¿Lo lee el software? | ¿Se persiste? |
 | --- | --- | --- | --- | --- |
-| **Identificador lógico** | la clave en las configuraciones y en los datos guardados | `Herrero`, `ArbolRoble`, `CriptaDelGuardian` | **sí, es lo que usa** | **sí** |
+| **Identificador lógico** | la clave en las configuraciones y en los datos guardados | `Herrero`, `VetaHierro`, `CriptaDelGuardian` | **sí, es lo que usa** | **sí** |
 | **Nombre técnico** | `Instance.Name` en el Workspace, para que vos navegues el Explorador | `NPC_NEUTRAL_HERRERO_001` | **no** | no |
 | **Nombre visible** | lo que lee el jugador en pantalla | `Herrero`, `Cripta del Guardián` | solo para mostrarlo | no |
 
@@ -34,7 +34,7 @@ jugadores: cambiarlo es una migración de datos.
 - **CATEGORIA** — de la tabla de abajo, en mayúsculas.
 - **FACCION** — `AZUL`, `ROJO` o `NEUTRAL`. **Solo si el objeto tiene facción.** Un árbol no la tiene.
 - **ID_LOGICO** — el identificador lógico pasado a `MAYUSCULA_CON_GUIONES`. La regla de conversión es mecánica:
-  cortar el PascalCase en cada mayúscula y unir con `_`. `ArbolRoble` → `ARBOL_ROBLE`;
+  cortar el PascalCase en cada mayúscula y unir con `_`. `VetaHierro` → `VETA_HIERRO`;
   `CriptaDelGuardian` → `CRIPTA_DEL_GUARDIAN`. **Esto es lo que hace que la convención se pueda verificar sola**:
   la herramienta de auditoría deriva el nombre esperado desde la config y lo compara.
 - **NNN** — tres dígitos, desde `001`, contando por cada combinación de categoría + facción + id lógico dentro de
@@ -104,7 +104,7 @@ desactualizado y nadie va a saber cuál.
 Los que ya existen se quedan como están: están escritos en los perfiles de los jugadores. Para los nuevos:
 
 - `PascalCase`, sin espacios, **sin acentos ni ñ**. `CriptaDelGuardian`, no `CriptaDelGuardián`.
-- Descriptivo del qué, no del dónde ni del cuándo. `ArbolRoble`, no `ArbolDelBosqueNorte`.
+- Descriptivo del qué, no del dónde ni del cuándo. `VetaHierro`, no `VetaDelCerroNorte`.
 - **Estable para siempre.** Renombrar uno es una migración de datos con su versión de esquema, como la de
   facciones ([plan-migracion-neutral.md](plan-migracion-neutral.md)). No se hace por gusto.
 - Único dentro de su categoría. Dos nodos no pueden llamarse igual; un nodo y un NPC sí.

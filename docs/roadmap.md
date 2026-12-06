@@ -117,11 +117,17 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 - **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`), las reglas puras
   (`python3 tests/run.py`, 147 pruebas), las tres reglas estáticas (`python3 tests/estaticas.py`) y, dentro del
   juego, el autodiagnóstico de arranque. Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
-- **Primeras pruebas reales en Studio, el 05/12.** El auditor del Workspace corre en modo edición sin errores y la
-  protección de `ServerStorage` quedó confirmada; las dos pruebas quedaron **a medias a propósito**, porque con 0
-  objetos etiquetados la detección no se pudo probar y la comparación del contenido visual no se hizo. Detalle y
-  alcance exacto en [tareas-studio.md](tareas-studio.md). Hay **un place real** registrado
-  (`124089919373231`), que no corresponde a ninguna zona de la config y por eso corre como `Pruebas`.
+- **La auditoría del Workspace es la primera pieza probada funcionalmente en Studio** (05/12, T-010 + T-011). Se le
+  plantaron tres objetos conocidos —uno bien puesto y dos con errores a propósito— y encontró los tres, con el
+  diagnóstico correcto en cada uno y el nombre técnico derivado como predecía la regla. Es la primera cosa del
+  proyecto que pasó de "validada localmente" a "probada": todo lo demás sigue en esa brecha.
+  La protección de `ServerStorage` también quedó confirmada (T-009), aunque la mitad visual de esa prueba sigue
+  pendiente (T-012). Hay **un place real** registrado (`124089919373231`), que no corresponde a ninguna zona de la
+  config y por eso corre como `Pruebas`. Detalle y alcance exacto en [tareas-studio.md](tareas-studio.md).
+- **Esa misma prueba encontró un error de documentación de siete lugares:** los ejemplos citaban un nodo
+  (`ArbolRoble`) que no existe, y de paso no existe ningún nodo de árbol ni de madera. Corregido. La lección quedó
+  anotada en [deuda-tecnica.md](deuda-tecnica.md): un ejemplo en la documentación es una afirmación sobre el código
+  y nadie la estaba verificando.
 - **La planificación está más adelantada que la verificación en el mundo real**, y eso es una forma de deuda. El
   plan por etapas vive en [plan-maestro.md](plan-maestro.md) con sus dependencias y su orden recomendado; las
   decisiones de integración visual, en [contratos-visuales.md](contratos-visuales.md),

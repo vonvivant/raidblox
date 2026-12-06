@@ -313,7 +313,7 @@ local FACCIONES: { [string]: true } = { Rojo = true, Azul = true, Neutral = true
 -- Utilidades de lectura
 ------------------------------------------------------------------------
 
--- `ArbolRoble` -> `ARBOL_ROBLE`. Es la regla que vuelve verificable la
+-- `VetaHierro` -> `VETA_HIERRO`. Es la regla que vuelve verificable la
 -- convención: el nombre técnico se deriva del id lógico, no se inventa.
 local function aMayusculas(id: string): string
 	local partes: { string } = {}

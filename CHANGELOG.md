@@ -11,6 +11,31 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-05 · T-011 aprobada: la auditoría del Workspace está probada en Studio
+
+Solo documentación, más un comentario corregido en el auditor. Sin cambios de gameplay ni de Rojo.
+
+- **T-011 ✅.** Tres objetos plantados, tres detectados, con el diagnóstico correcto en cada uno: la parte bien
+  puesta limpia, la de sin atributo con `SIN_ATRIBUTO:Nodo`, la del id falso con `ID_INVALIDO`. El CSV salió con sus
+  tres filas y el nombre propuesto fue `NODE_VETA_HIERRO_001`, exactamente lo que predecía la regla de derivación de
+  PascalCase a `MAYUSCULA_CON_GUIONES` — la parte de la convención que no se había ejercido nunca. Con esto quedan
+  cubiertos **los seis criterios** de T-010, y la auditoría del Workspace es **la primera pieza del proyecto que
+  pasa de "validada localmente" a "probada funcionalmente"**.
+- **Error mío corregido en siete lugares:** la documentación usaba `ArbolRoble` como ejemplo de nodo válido y **ese
+  id no existe**. El auditor lo marcó `ID_INVALIDO` en la primera corrida y tenía razón. Peor: tampoco existe
+  ningún nodo de árbol ni de madera — las profesiones de recolección son tres (Minería, Herboristería, Pesca) y sus
+  siete nodos son vetas, hierbas, lino y orillas; la `Madera` sale del botín y de la arena de la Guerra, que es otro
+  sistema. Quedó una nota en los contratos para que nadie la busque donde no está.
+- **Cuatro hallazgos del punto 4, verificados en el código y documentados sin arreglar** (son gameplay):
+  el Cambista declara cotización en sus tres servicios y nadie la registra —la acción sí funciona, lo que falta es
+  el número calculado, y el riesgo de fondo es que las descripciones escritas a mano mientan si cambia
+  `OroPorHonor`—; el aviso de `NpcArquetipo` es correcto pero no distingue "nadie colocó NPC" de "la adopción
+  falló", así que es ruido; los datos de Play están aislados en **todos** los stores salvo el MemoryStore de
+  mazmorras, que no lleva sufijo y hoy está protegido solo por un `or IsStudio()` en el comportamiento y no por el
+  nombre; y el perfil de Studio persiste entre pruebas, lo que no es riesgo pero sí fuente de confusión.
+- **Propuesta anotada, no hecha:** una regla estática que verifique que todo identificador citado en `docs/` existe
+  en las configs. Es lo que habría atajado el `ArbolRoble` antes de que te costara una corrida.
+
 ### 2026-12-05 · Primeras pruebas en Roblox Studio: T-001, T-009 y T-010
 
 Solo documentación: se registró la evidencia recibida. Ningún cambio de código, de configuración de Rojo ni de
