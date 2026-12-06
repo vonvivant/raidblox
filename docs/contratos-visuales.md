@@ -98,7 +98,7 @@ Yunque, mesa de alquimia, telar, fogón. Los tipos están en [inventario-conteni
 | --- | --- |
 | **Objeto** | `BasePart` (funciona por contacto: `CanCollide` en false y atravesable es lo habitual) |
 | **Etiqueta** | `Portal` |
-| **Atributos** | `Destino` (string): el id de la zona en `ZoneConfig.Zonas`, p. ej. `BosqueSusurrante`. `Spawn` (string, opcional): a qué punto de llegada va dentro de esa zona |
+| **Atributos** | `Destino` (string): el id de la zona en `ZoneConfig.Zonas`, p. ej. `Bosque`. **Las seis zonas válidas son `CiudadPrincipal`, `CapitalRoja`, `CapitalAzul`, `Bosque`, `ReinoFuego` y `GuerraArquitectos`**. `Spawn` (string, opcional): a qué punto de llegada va dentro de esa zona |
 | **Si falta `Destino`** | `[ZoneManager] Portal <ruta> sin atributo Destino` |
 | **Si el place no existe** | el portal avisa al jugador que la zona no está disponible. Un `PlaceId = 0` en `ZoneConfig` es exactamente eso: ver [registro-places.md](registro-places.md) |
 
@@ -144,7 +144,7 @@ Si no encuentra un mapa válido: `[Guerra] No se encontró un mapa válido; la G
 ## Convenciones de nombres e identificadores
 
 - **Claves de configuración**: `PascalCase` sin espacios ni acentos (`VetaHierro`, `CriptaDelGuardian`,
-  `BosqueSusurrante`). Son identificadores internos y **se persisten en los datos del jugador**, así que renombrar
+  `CapitalRoja`). Son identificadores internos y **se persisten en los datos del jugador**, así que renombrar
   una clave es una migración, no un cambio de texto.
 - **Nombres visibles**: el campo `Nombre` de la config, con acentos y espacios (`Cripta del Guardián`). Cambiarlo es
   gratis y no toca datos.

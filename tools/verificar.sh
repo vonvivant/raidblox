@@ -163,6 +163,15 @@ paso "Reglas estáticas (no necesitan luau)"
 ######################################################################
 if command -v python3 >/dev/null 2>&1; then
 	if python3 tests/estaticas.py; then ok "reglas estáticas"; else mal "reglas estáticas"; fi
+	# Las reglas se prueban a sí mismas: una regla que nunca se ejercitó contra
+	# un caso que debería fallar no es una regla, es una función que devuelve
+	# una lista vacía. Esta autoprueba encontró dos bugs de la regla 7 el
+	# mismo día que se escribió.
+	if python3 tests/autoprueba_estaticas.py; then
+		ok "autoprueba de las reglas"
+	else
+		mal "autoprueba de las reglas"
+	fi
 else
 	salteo "python3 no encontrado — las reglas estáticas no corrieron"
 fi

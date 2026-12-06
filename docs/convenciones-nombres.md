@@ -25,6 +25,34 @@ jugadores: cambiarlo es una migración de datos.
 
 ---
 
+## La regla que verifica esta convención
+
+Desde el 05/12 la regla 7 de `tests/estaticas.py` comprueba que **todo
+identificador que la documentación cita exista**. Corre con
+`./tools/verificar.sh`, sin depender de GitHub Actions, y hace dos cosas
+distintas:
+
+1. **Que el token exista en algún lugar del código.** Todo token PascalCase
+   entre backticks en cualquier `.md` tiene que aparecer en `src/`, `tests/` o
+   `tools/`. De los 795 tokens que hay en los documentos, 23 no aparecían, y
+   dos de esos 23 eran identificadores inventados.
+2. **Que un ejemplo de una tabla de configuración sea clave de esa tabla.** Si
+   una línea nombra `ProfesionesConfig.Nodos` y después dice `p. ej. X`, la
+   regla lee las claves reales de esa tabla y exige que `X` esté entre ellas.
+   Este segundo chequeo existe porque el primero no alcanza: `Herrero` existe
+   en el código —es un arquetipo de NPC— así que un documento que lo cite como
+   nodo de recolección pasaría limpio por el chequeo 1 y le diría a una
+   persona que ponga un atributo que el juego va a rechazar.
+
+Los nombres técnicos en mayúsculas (`NODE_VETA_HIERRO_001`, `SPAWN`) no se
+chequean: por convención van en mayúsculas y nunca son claves de configuración.
+
+Cuando un documento necesita nombrar algo que el código no tiene —un módulo
+planificado, un nombre viejo, un contraejemplo— va en
+`tests/identificadores-documentados.txt` **con su motivo**, que la regla exige.
+Ese archivo terminó siendo útil por sí solo: es el registro de todo lo que los
+documentos prometen y el código todavía no tiene.
+
 ## Gramática del nombre técnico
 
 ```

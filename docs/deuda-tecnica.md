@@ -104,10 +104,41 @@ Anotada antes de ejecutar nada, para que el precio de cada decisión esté a la 
   No rompe nada —el software no lee `Instance.Name`— pero confunde a quien lee el Explorador. Lo detecta la
   herramienta de validación de la etapa C.
 
+### La regla 7 y lo que encontró al nacer (05/12)
+
+La regla que verifica los identificadores citados en la documentación
+(`convenciones-nombres.md` la explica) encontró dos cosas el mismo día que se
+escribió, y las dos valen más que la regla:
+
+- **Una zona inventada en una tabla de contrato.** `contratos-visuales.md`
+  decía que el atributo `Destino` de un portal lleva el id de la zona "p. ej.
+  `BosqueSusurrante`", y esa zona no existe: las seis reales son
+  `CiudadPrincipal`, `CapitalRoja`, `CapitalAzul`, `Bosque`, `ReinoFuego` y
+  `GuerraArquitectos`. Es el mismo error que el `ArbolRoble` y en el mismo
+  archivo: una tabla que le dice a una persona qué escribir en Studio, con un
+  valor que el juego habría rechazado. Corregido, y ahora el documento lista
+  las seis para que no haya que adivinar.
+- **Un agujero de cobertura en la propia regla.** Su lector de configuraciones
+  entendía `Zonas = {` pero no `Config.Castillos = {`, que es la forma que
+  usan **diez** de los treinta y ocho archivos de configuración. Esas diez
+  tablas resolvían a "no existe" y el segundo chequeo las salteaba en
+  silencio, que es la peor clase de falla: una herramienta que informa cero
+  problemas porque no está mirando. Lo encontró la autoprueba de la regla, no
+  yo. Hoy el chequeo vigila 19 tablas con claves reales.
+
+Lo que la regla **no** puede ver, para que nadie le pida más de lo que da: una
+ruta como `GameConfig.Datos.VersionEsquema` apunta a un número, no a una tabla
+de claves, y la regla la saltea sin chistar. Quejarse de esas daba veinte
+falsos positivos y un falso positivo repetido enseña a ignorar la
+verificación. El precio es que un documento que nombre una tabla renombrada
+pasa limpio por el segundo chequeo; lo cubre el primero, que exige que el
+nombre exista en el código.
+
 ### Hallazgos de la primera sesión de pruebas en Studio (05/12)
 
 Todo lo que sigue está **verificado en el código**, no deducido de un log que no tengo. Ninguno está arreglado: son
-cambios de gameplay y esa tanda era solo documental.
+cambios de gameplay y esperan autorización. Los tres primeros tienen plan escrito, con alcance, riesgo, prueba que
+los demuestra y orden recomendado, en **[plan-correcciones-gameplay.md](plan-correcciones-gameplay.md)**.
 
 - **El Cambista (`Prestamista`) tiene tres servicios que declaran cotización y nadie la registra.** Los tres
   (`Cambiar10`, `Cambiar100`, `Cambiar1000`) tienen `Cotiza = true` y `Accion = "CambiarHonor"`. La **acción sí

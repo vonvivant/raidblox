@@ -40,6 +40,18 @@ podía ver porque no es una cuestión de números sino de quién le avisa a qui�
    mueve y el documento no, la instrucción deja de funcionar y nadie se entera
    hasta que alguien la prueba.
 
+7. Todo identificador que la documentación cita existe. Dos chequeos: que el
+   token exista en algún lugar del código (o esté registrado en
+   `tests/identificadores-documentados.txt` con su motivo), y que un valor
+   dado como ejemplo de una tabla de configuración sea una clave de **esa**
+   tabla. Nació del `ArbolRoble`: siete documentos, entre ellos dos tablas de
+   contrato que le dicen a una persona qué atributo poner en Studio, citaban
+   un nodo de recolección que nunca existió. Nadie lo vio hasta que la prueba
+   T-011 lo cargó en el motor y el auditor lo marcó inválido. El segundo
+   chequeo existe porque el primero no alcanza: un documento puede citar
+   `Herrero` —que existe, pero es un arquetipo de NPC— como si fuera un nodo,
+   y para el primer chequeo eso pasa limpio.
+
 Corre con: python3 tests/estaticas.py
 """
 
@@ -246,6 +258,210 @@ def regla_rutas_documentadas() -> list[str]:
     return fallas
 
 
+# ----------------------------------------------------------------------
+# Regla 7: identificadores citados en la documentación
+# ----------------------------------------------------------------------
+
+CONFIGS = RAIZ / "src" / "ReplicatedStorage" / "Configs"
+REGISTRO_IDS = RAIZ / "tests" / "identificadores-documentados.txt"
+SECCIONES_IDS = ("planificados", "historicos", "contraejemplos", "prosa")
+
+# PascalCase: arranca en mayúscula y tiene al menos una minúscula. Lo segundo
+# descarta los nombres técnicos (`SPAWN`, `NODE_VETA_HIERRO_001`), que por
+# convención van en mayúsculas y nunca son claves de configuración.
+TOKEN_DOC = re.compile(r"`([A-Z][A-Za-z0-9]*)`")
+ES_PASCAL = re.compile(r"^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*$")
+# "p. ej." es como los documentos introducen un valor de ejemplo. Es el único
+# disparador del segundo chequeo: sin él habría que adivinar cuál de los
+# tokens de la línea es el valor y cuáles son nombres de atributo.
+MARCA_EJEMPLO = re.compile(r"p\.\s*ej\.|por ejemplo|\bej\.")
+RUTA_CONFIG = re.compile(
+    r"`?\b([A-Z][A-Za-z0-9]*Config)((?:\.[A-Z][A-Za-z0-9]*)+)`?"
+)
+# Después de la marca, los ejemplos vienen encadenados: `A`, `B` o `C`.
+SIGUIENTE_EJEMPLO = re.compile(r"^[\s,;]*(?:o|y|ó)?\s*`([A-Za-z][A-Za-z0-9]*)`")
+
+
+def _limpiar_luau(texto: str) -> str:
+    """Saca comentarios y cadenas para que contar llaves sea confiable."""
+    texto = re.sub(r"--\[\[.*?\]\]", " ", texto, flags=re.S)
+    texto = re.sub(r"--[^\n]*", " ", texto)
+    texto = re.sub(r'"(?:\\.|[^"\\])*"', '""', texto)
+    texto = re.sub(r"'(?:\\.|[^'\\])*'", "''", texto)
+    return texto
+
+
+def _cuerpo_de_tabla(texto: str, tabla: str) -> str | None:
+    """El texto entre las llaves de `tabla = {`, a cualquier indentación."""
+    # Acepta las dos formas que usan los configs: la clave dentro de una tabla
+    # literal (`Zonas = {`) y la asignación por campo (`Config.Castillos = {`),
+    # que usan diez de los treinta y ocho archivos. Sin el prefijo opcional,
+    # esas diez tablas resolvían a None y el chequeo 7b las salteaba en
+    # silencio: un agujero de cobertura que no avisaba.
+    m = re.search(
+        rf"(?m)^\s*(?:[A-Za-z_]\w*\.)*{re.escape(tabla)}\s*=\s*\{{", texto
+    )
+    if not m:
+        return None
+    i = texto.index("{", m.start())
+    prof = 0
+    for j in range(i, len(texto)):
+        if texto[j] == "{":
+            prof += 1
+        elif texto[j] == "}":
+            prof -= 1
+            if prof == 0:
+                return texto[i + 1 : j]
+    return None
+
+
+def claves_de_ruta(texto_config: str, segmentos: list[str]) -> set[str] | None:
+    """Claves de primer nivel de `Config.A.B`. None si la ruta no existe."""
+    cuerpo = _limpiar_luau(texto_config)
+    for seg in segmentos:
+        cuerpo = _cuerpo_de_tabla(cuerpo, seg)  # type: ignore[assignment]
+        if cuerpo is None:
+            return None
+    claves, prof = set(), 0
+    for m in re.finditer(r"\{|\}|([A-Za-z_]\w*)\s*=", cuerpo):
+        if m.group(0) == "{":
+            prof += 1
+        elif m.group(0) == "}":
+            prof -= 1
+        elif m.group(1) and prof == 0:
+            claves.add(m.group(1))
+    return claves
+
+
+def leer_registro_ids(texto: str) -> tuple[dict[str, str], list[str]]:
+    """Parsea el registro de excepciones. Devuelve (token -> motivo, quejas)."""
+    registro: dict[str, str] = {}
+    quejas: list[str] = []
+    seccion = None
+    for n, linea in enumerate(texto.splitlines(), 1):
+        linea = linea.strip()
+        if not linea or linea.startswith("#"):
+            continue
+        if linea.startswith("[") and linea.endswith("]"):
+            seccion = linea[1:-1]
+            if seccion not in SECCIONES_IDS:
+                quejas.append(f"identificadores-documentados.txt:{n} sección desconocida [{seccion}]")
+            continue
+        if "=" not in linea:
+            quejas.append(f"identificadores-documentados.txt:{n} esperaba `Token = motivo`: {linea!r}")
+            continue
+        token, motivo = (p.strip() for p in linea.split("=", 1))
+        if seccion is None:
+            quejas.append(f"identificadores-documentados.txt:{n} `{token}` está fuera de toda sección")
+        if not motivo:
+            quejas.append(
+                f"identificadores-documentados.txt:{n} `{token}` no tiene motivo."
+                " Un token sin motivo es indistinguible de un error"
+            )
+        registro[token] = motivo
+    return registro, quejas
+
+
+def revisar_identificadores(
+    docs: dict[str, str],
+    simbolos: set[str],
+    tablas: dict[str, set[str] | None],
+    registro: dict[str, str],
+) -> list[str]:
+    """El núcleo de la regla 7, sin tocar el disco. Lo ejercita la autoprueba.
+
+    `docs`: nombre -> texto. `simbolos`: todo lo que el código menciona.
+    `tablas`: "ZoneConfig.Zonas" -> claves, o None si esa ruta no existe.
+    `registro`: las excepciones con su motivo.
+    """
+    fallas: list[str] = []
+    for nombre in sorted(docs):
+        texto = docs[nombre]
+        # 7a: el token existe en algún lugar del código, o está registrado.
+        for m in TOKEN_DOC.finditer(texto):
+            token = m.group(1)
+            if not ES_PASCAL.match(token):
+                continue
+            if token in simbolos or token in registro:
+                continue
+            linea = texto.count("\n", 0, m.start()) + 1
+            fallas.append(
+                f"{nombre}:{linea} cita `{token}` y no existe en src/, tests/ ni tools/."
+                " Si el documento está mal, corregilo; si el símbolo está planificado,"
+                " registralo en tests/identificadores-documentados.txt con su motivo"
+            )
+        # 7b: un ejemplo de una tabla de config es una clave de esa tabla.
+        for n, linea_texto in enumerate(texto.splitlines(), 1):
+            rutas = [
+                f"{m.group(1)}{m.group(2)}" for m in RUTA_CONFIG.finditer(linea_texto)
+            ]
+            if not rutas:
+                continue
+            # Una ruta que no resuelve a una tabla de claves se saltea sin
+            # chistar: `GameConfig.Datos.VersionEsquema` es un número y
+            # `NpcArquetiposConfig.Faccion` es un campo de cada arquetipo.
+            # Quejarse de eso daría veinte falsos positivos y enseñaría a
+            # ignorar la regla. El precio es que un documento que nombre una
+            # tabla renombrada pasa limpio; lo paga el chequeo 7a.
+            validas: set[str] = set()
+            for ruta in rutas:
+                validas |= tablas.get(ruta) or set()
+            if not validas:
+                continue
+            for marca in MARCA_EJEMPLO.finditer(linea_texto):
+                cursor = marca.end()
+                while True:
+                    sig = SIGUIENTE_EJEMPLO.match(linea_texto[cursor:])
+                    if not sig:
+                        break
+                    valor = sig.group(1)
+                    cursor += sig.end()
+                    if not ES_PASCAL.match(valor) or valor in registro:
+                        continue
+                    if valor not in validas:
+                        fallas.append(
+                            f"{nombre}:{n} da `{valor}` como ejemplo de"
+                            f" {' / '.join(rutas)} y no es una clave de esa tabla"
+                        )
+    return fallas
+
+
+def regla_identificadores_documentados() -> list[str]:
+    docs: dict[str, str] = {}
+    for doc in sorted(RAIZ.glob("*.md")) + sorted((RAIZ / "docs").glob("*.md")):
+        if doc.name == "estado-git.md":  # generado, no versionado
+            continue
+        docs[doc.relative_to(RAIZ).as_posix()] = doc.read_text(encoding="utf-8")
+
+    simbolos: set[str] = set()
+    for raiz in ("src", "tests", "tools"):
+        for archivo in (RAIZ / raiz).rglob("*"):
+            if not archivo.is_file() or "__pycache__" in archivo.parts:
+                continue
+            try:
+                contenido = archivo.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue
+            simbolos |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", contenido))
+
+    tablas: dict[str, set[str] | None] = {}
+    for texto in docs.values():
+        for m in RUTA_CONFIG.finditer(texto):
+            ruta = f"{m.group(1)}{m.group(2)}"
+            if ruta in tablas:
+                continue
+            archivo = CONFIGS / f"{m.group(1)}.luau"
+            if not archivo.exists():
+                tablas[ruta] = None
+                continue
+            tablas[ruta] = claves_de_ruta(
+                archivo.read_text(encoding="utf-8"), m.group(2).strip(".").split(".")
+            )
+
+    registro, fallas = leer_registro_ids(REGISTRO_IDS.read_text(encoding="utf-8"))
+    return fallas + revisar_identificadores(docs, simbolos, tablas, registro)
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -254,6 +470,7 @@ def main() -> int:
         ("registro de places coherente", regla_registro_de_places),
         ("etiquetas conocidas por el auditor", regla_etiquetas_en_el_auditor),
         ("rutas de require documentadas", regla_rutas_documentadas),
+        ("identificadores documentados existen", regla_identificadores_documentados),
     )
     total = 0
     for nombre, regla in reglas:

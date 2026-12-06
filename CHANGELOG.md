@@ -11,6 +11,53 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-06 · Regla 7: los identificadores que la documentación cita tienen que existir
+
+La regla que faltaba después del `ArbolRoble`. Corre en `./tools/verificar.sh`,
+sin GitHub Actions, y encontró dos errores el mismo día que se escribió.
+
+- **Dos chequeos, no uno.** El primero exige que todo token PascalCase entre
+  backticks exista en `src/`, `tests/` o `tools/`: de los 795 que hay en los
+  documentos, 23 no existían. El segundo exige que un valor dado como ejemplo
+  de una tabla de configuración sea clave **de esa tabla**, leyendo las claves
+  reales del archivo. El segundo existe porque el primero no alcanza:
+  `Herrero` existe —es un arquetipo de NPC— así que un documento que lo cite
+  como nodo de recolección pasaría limpio y le diría a una persona que ponga
+  un atributo que el juego rechaza. Hoy vigila 19 tablas.
+- **Encontró una zona inventada en una tabla de contrato.** `contratos-visuales.md`
+  daba `BosqueSusurrante` como ejemplo del atributo `Destino` de un portal, y
+  esa zona no existe. Mismo error que el `ArbolRoble`, mismo archivo, mismo
+  tipo de tabla: la que le dice a una persona qué escribir en Studio.
+  Corregido a `Bosque`, y ahora el documento lista las seis zonas reales.
+- **Y encontró un agujero en sí misma.** Su lector de configuraciones entendía
+  `Zonas = {` pero no `Config.Castillos = {`, la forma que usan diez de los
+  treinta y ocho configs: esas diez resolvían a "no existe" y el segundo
+  chequeo las salteaba **en silencio**. Lo encontró la autoprueba de la regla,
+  no yo. Es la peor clase de falla —una herramienta que informa cero problemas
+  porque no está mirando— y es la segunda vez en dos días que aparece.
+- **Falsos positivos: ninguno, y costó diseño.** La primera versión se quejaba
+  de `XxxConfig.luau` (un nombre de archivo) y de `NpcArquetiposConfig.Faccion`
+  (un campo de cada arquetipo): veinte quejas falsas. Una ruta que no resuelve
+  a una tabla de claves ahora se saltea sin chistar, porque un falso positivo
+  repetido enseña a ignorar la verificación.
+- **`tests/identificadores-documentados.txt`**: el registro de lo que los
+  documentos nombran y el código no tiene, con motivo obligatorio y en cuatro
+  categorías (planificados, históricos, contraejemplos, prosa). Terminó siendo
+  útil por sí solo: es la lista de lo que el proyecto promete y todavía no
+  escribió.
+- **`tests/autoprueba_estaticas.py`**: 22 casos que ejercitan la regla sobre
+  documentos inventados, en los dos sentidos. Integrada en `verificar.sh` como
+  paso propio, porque una regla que nunca se probó contra un caso que debería
+  fallar no es una regla, es una función que devuelve una lista vacía.
+- **Plan de las tres correcciones de gameplay**, en
+  `docs/plan-correcciones-gameplay.md`: Cambista, MemoryStore de mazmorras y
+  autodiagnóstico de NPC, con alcance, riesgo, la prueba que demuestra cada
+  una, prioridades y dependencias. Sin implementar. Verifiqué con el
+  verificador de tipos que ensanchar la firma de las cotizaciones no obliga a
+  tocar las cinco que ya existen, así que el arreglo del Cambista es chico y
+  no mediano. Propongo dos reglas estáticas más junto con esas correcciones:
+  cotizaciones completas, y almacenes conscientes de Studio.
+
 ### 2026-12-05 · T-011 aprobada: la auditoría del Workspace está probada en Studio
 
 Solo documentación, más un comentario corregido en el auditor. Sin cambios de gameplay ni de Rojo.
