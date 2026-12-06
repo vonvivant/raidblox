@@ -124,8 +124,12 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
   La protección de `ServerStorage` también quedó confirmada (T-009), aunque la mitad visual de esa prueba sigue
   pendiente (T-012). Hay **un place real** registrado (`124089919373231`), que no corresponde a ninguna zona de la
   config y por eso corre como `Pruebas`. Detalle y alcance exacto en [tareas-studio.md](tareas-studio.md).
-- **La verificación local ya son 7 reglas estáticas, 22 casos de autoprueba y 172 pruebas puras.** La regla 7
-  (identificadores citados en la documentación, 06/12) cerró la clase de error del `ArbolRoble` y encontró otros
+- **Las tres correcciones de gameplay pendientes están hechas** (06/12): el Cambista cotiza con la misma fórmula
+  con la que paga, el MemoryStore de mazmorras está aislado por nombre y no por una condición de flujo, y el
+  autodiagnóstico distingue "nadie colocó NPC" de "la adopción falló". Las acompañan las reglas 8 y 9, que cierran
+  sus clases de error. Falta validar el autodiagnóstico en Studio (T-014).
+- **La verificación local ya son 9 reglas estáticas, 31 chequeos de autoprueba y 177 pruebas puras.** La regla 7
+  (identificadores citados en la documentación) cerró la clase de error del `ArbolRoble` y encontró otros
   dos al nacer: una zona inventada en una tabla de contrato y un agujero de cobertura en su propio lector de
   configs. Las tres correcciones de gameplay pendientes tienen plan con prioridades y dependencias en
   [plan-correcciones-gameplay.md](plan-correcciones-gameplay.md); ninguna está implementada.

@@ -52,6 +52,22 @@ podía ver porque no es una cuestión de números sino de quién le avisa a qui�
    `Herrero` —que existe, pero es un arquetipo de NPC— como si fuera un nodo,
    y para el primer chequeo eso pasa limpio.
 
+8. Todo servicio que declara `Cotiza = true` tiene una cotización registrada
+   para su acción. Un servicio que promete cotizar y no tiene quién cotice
+   deja `datos.Costos` sin su entrada, y el cliente no recibe el precio
+   calculado. Pasó con los tres lotes del Cambista: la acción estaba
+   registrada y funcionaba, la cotización no existía, y el único que lo
+   notaba era el autodiagnóstico en una línea que había que ir a leer. Esta
+   regla lo ve sin arrancar nada.
+
+9. Todo almacén que se abre usa un nombre que depende de `IsStudio()`. Es la
+   regla que convierte en permanente una auditoría que hice a mano: de los
+   nueve almacenes del proyecto, ocho llevaban sufijo en Studio y el
+   MemoryStore de mazmorras no, y lo único que lo protegía era una condición
+   de flujo (`or RunService:IsStudio()`) que alguien iba a querer sacar justo
+   para probar servidores reservados. Revisar treinta y ocho archivos a mano
+   no es algo que vaya a pasar seguido; esto sí.
+
 Corre con: python3 tests/estaticas.py
 """
 
@@ -462,6 +478,148 @@ def regla_identificadores_documentados() -> list[str]:
     return fallas + revisar_identificadores(docs, simbolos, tablas, registro)
 
 
+# ----------------------------------------------------------------------
+# Regla 8: todo servicio que cotiza tiene quién lo cotice
+# ----------------------------------------------------------------------
+
+ARQUETIPOS = CONFIGS / "NpcArquetiposConfig.luau"
+COTIZA = re.compile(r"Cotiza\s*=\s*true")
+REGISTRA_COTIZACION = re.compile(r'RegistrarCotizacion\(\s*"(\w+)"')
+
+
+def _bloque_que_contiene(texto: str, pos: int) -> str:
+    """El constructor de tabla `{...}` más cercano que envuelve a `pos`."""
+    prof, ini = 0, None
+    for i in range(pos, -1, -1):
+        if texto[i] == "}":
+            prof += 1
+        elif texto[i] == "{":
+            if prof == 0:
+                ini = i
+                break
+            prof -= 1
+    if ini is None:
+        return ""
+    prof = 0
+    for j in range(ini, len(texto)):
+        if texto[j] == "{":
+            prof += 1
+        elif texto[j] == "}":
+            prof -= 1
+            if prof == 0:
+                return texto[ini : j + 1]
+    return texto[ini:]
+
+
+def servicios_que_cotizan(config: str) -> list[tuple[str, str]]:
+    """(id, accion) de cada servicio con `Cotiza = true`.
+
+    Busca el constructor de tabla que envuelve a cada `Cotiza = true` en vez de
+    recorrer la lista de servicios, porque no todos están escritos como
+    literales: los tres lotes del Cambista los arma una función, y una regla
+    que solo mirara los literales los dejaría afuera sin avisar.
+    """
+    encontrados: list[tuple[str, str]] = []
+    for m in COTIZA.finditer(config):
+        bloque = _bloque_que_contiene(config, m.start())
+        accion = re.search(r'Accion\s*=\s*"(\w+)"', bloque)
+        ident = re.search(r'Id\s*=\s*"(\w+)"', bloque)
+        encontrados.append(
+            (ident.group(1) if ident else "(id armado en código)", accion.group(1) if accion else "")
+        )
+    return encontrados
+
+
+def revisar_cotizaciones(config: str, registradas: set[str]) -> list[str]:
+    fallas: list[str] = []
+    for id_servicio, accion in servicios_que_cotizan(config):
+        if not accion:
+            fallas.append(
+                f"el servicio {id_servicio} declara Cotiza = true y no dice qué acción usa"
+            )
+        elif accion not in registradas:
+            fallas.append(
+                f"el servicio {id_servicio} declara Cotiza = true con la acción {accion}"
+                " y nadie registró una cotización para esa acción:"
+                " el cliente no va a recibir el precio calculado"
+            )
+    return fallas
+
+
+def regla_cotizaciones_completas() -> list[str]:
+    registradas: set[str] = set()
+    for archivo in sorted(SERVIDOR.rglob("*.luau")):
+        registradas |= set(REGISTRA_COTIZACION.findall(archivo.read_text(encoding="utf-8")))
+    return revisar_cotizaciones(ARQUETIPOS.read_text(encoding="utf-8"), registradas)
+
+
+# ----------------------------------------------------------------------
+# Regla 9: los almacenes saben distinguir Studio de producción
+# ----------------------------------------------------------------------
+
+# `ProfileStore.New` entra acá porque es la puerta del almacén más importante
+# de todos, el perfil del jugador.
+ABRE_ALMACEN = re.compile(
+    r"(GetDataStore|GetOrderedDataStore|GetHashMap|GetSortedMap|ProfileStore\.New)\s*\("
+)
+# Código de terceros: no lo tocamos, y quien lo usa pasa el nombre ya resuelto.
+ALMACENES_AJENOS = ("Packages/",)
+
+
+def _argumentos(texto: str, desde: int) -> str:
+    """El texto entre los paréntesis de una llamada que arranca en `desde`."""
+    i = texto.index("(", desde)
+    prof = 0
+    for j in range(i, len(texto)):
+        if texto[j] == "(":
+            prof += 1
+        elif texto[j] == ")":
+            prof -= 1
+            if prof == 0:
+                return texto[i + 1 : j]
+    return texto[i + 1 :]
+
+
+def revisar_almacenes(archivos: dict[str, str]) -> list[str]:
+    """Cada apertura de almacén usa un nombre que depende de IsStudio().
+
+    Acepta las cuatro formas que usa el proyecto: el `if IsStudio()` escrito en
+    la propia llamada, y el nombre armado en una constante local (`NOMBRE_STORE`,
+    `NOMBRE_MEMORIA`, `SUFIJO`), que se resuelve leyendo su definición.
+    """
+    fallas: list[str] = []
+    for nombre_archivo in sorted(archivos):
+        if any(a in nombre_archivo for a in ALMACENES_AJENOS):
+            continue
+        texto = archivos[nombre_archivo]
+        locales: dict[str, str] = dict(
+            re.findall(r"(?m)^\s*local\s+(\w+)\s*=\s*(.+)$", texto)
+        )
+        for m in ABRE_ALMACEN.finditer(texto):
+            args = _argumentos(texto, m.start())
+            consciente = "IsStudio" in args
+            if not consciente:
+                for ident in re.findall(r"[A-Za-z_]\w*", args):
+                    if "IsStudio" in locales.get(ident, ""):
+                        consciente = True
+                        break
+            if not consciente:
+                linea = texto.count("\n", 0, m.start()) + 1
+                fallas.append(
+                    f"{nombre_archivo}:{linea} abre un almacén con un nombre que no"
+                    f" distingue Studio de producción: {args.strip()!r}."
+                    " Una prueba con Play escribiría sobre los datos reales"
+                )
+    return fallas
+
+
+def regla_almacenes_studio() -> list[str]:
+    archivos: dict[str, str] = {}
+    for archivo in sorted((RAIZ / "src").rglob("*.luau")):
+        archivos[archivo.relative_to(RAIZ).as_posix()] = archivo.read_text(encoding="utf-8")
+    return revisar_almacenes(archivos)
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -471,6 +629,8 @@ def main() -> int:
         ("etiquetas conocidas por el auditor", regla_etiquetas_en_el_auditor),
         ("rutas de require documentadas", regla_rutas_documentadas),
         ("identificadores documentados existen", regla_identificadores_documentados),
+        ("cotizaciones completas", regla_cotizaciones_completas),
+        ("almacenes conscientes de Studio", regla_almacenes_studio),
     )
     total = 0
     for nombre, regla in reglas:

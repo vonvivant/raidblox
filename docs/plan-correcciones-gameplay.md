@@ -1,12 +1,17 @@
 # Plan de las tres correcciones de gameplay pendientes
 
 Las tres salieron de la primera sesión de pruebas en Studio (05/12) y están
-**verificadas en el código**, no deducidas de un log. Ninguna está
-implementada: todas tocan gameplay y esperan autorización.
+**verificadas en el código**, no deducidas de un log.
 
-Este documento existe para que la autorización sea una decisión informada y no
-un sí a ciegas. Para cada una: qué está roto, qué se cambia, cuánto se toca,
-qué prueba lo demuestra y de qué depende.
+> **Estado: las tres implementadas el 06/12**, con las dos reglas estáticas que
+> las acompañan (8 y 9). El documento se deja como estaba porque el
+> razonamiento sigue valiendo y porque conviene poder leer después por qué se
+> decidió cada cosa. Lo que cambió en el camino está anotado abajo, en
+> «[Lo que cambió al implementarlo](#lo-que-cambió-al-implementarlo)»: entre
+> otras cosas, una de las pruebas que este plan prometía resultó ser una
+> tautología, y lo digo acá porque el plan la prometió.
+>
+> Falta la validación funcional en Studio, que es **T-014**.
 
 ---
 
@@ -215,14 +220,57 @@ configs. Ese es el rendimiento esperable de una regla bien elegida.
 
 ---
 
+## Lo que cambió al implementarlo
+
+Cuatro cosas que el plan no previó, anotadas porque las tres correcciones ya
+están hechas y conviene que se sepa qué salió distinto.
+
+**La prueba del Cambista que este plan prometía es una tautología.** El plan
+decía que una prueba comparara la descripción con la fórmula, y que eso "habría
+encontrado el bug original". Lo implementé, lo muté bajando la tasa de 0.5 a
+0.3, y **la prueba no falló**: como las descripciones ahora se generan desde la
+misma constante, los dos valores salen de la misma expresión. Lo que arregló el
+bug no fue una prueba sino la estructura. La prueba quedó, con su alcance
+corregido en el comentario: atrapa a quien vuelva a escribir una descripción a
+mano con el número equivocado, que es el único camino que queda para mentir. La
+que sí tiene dientes es la de las cinco tasas, porque compara contra valores
+calculados a mano; verificado mutando `math.floor` a `math.ceil`.
+
+**Los ids de los servicios casi dejan de ser buscables.** Al armar los tres
+servicios con una función escribí `Id = `Cambiar{lote}``, y la regla 7 se quejó:
+`Cambiar10` ya no existía como texto en el repo. Tenía razón y el que estaba mal
+era yo. Esos ids viajan por la red, son la clave de `Costos` y aparecen en los
+logs: un id que ningún archivo escribe es un id que no se puede buscar cuando
+algo falla. Quedaron escritos y lo que no se repite es la fórmula, que era la
+duplicación peligrosa.
+
+**El Cambista no muestra la cotización, y conviene saberlo.** En el cliente la
+`Etiqueta` tiene prioridad sobre el precio cotizado (`NpcUI.client.luau:184`),
+así que el botón sigue diciendo "10 honor" —lo que el jugador paga— y el oro que
+va a recibir lo lee en la descripción, que ahora sale de la constante. De los
+ocho servicios que cotizan, los tres del Cambista son los únicos que combinan
+`Cotiza` con `Etiqueta`. Si querés que el botón muestre las dos cosas
+("10 honor → 5 oro") es un cambio de una línea, pero es texto de interfaz y no
+lo toco sin que lo pidas.
+
+**Las tres combinaciones del autodiagnóstico no se pueden probar acá.** El plan
+pedía una prueba pura. El autodiagnóstico vive en `ServerScriptService` y el
+arnés solo carga `ReplicatedStorage`; hacerlo cargable obligaría a inlinear unos
+cuarenta módulos de servidor. Y aunque se hiciera, la prueba ejercitaría tres
+`if` sobre dos enteros, mientras que el riesgo real es si `NpcId` es el marcador
+correcto y qué devuelve `GetTagged` en un mapa de verdad: ninguna de esas dos se
+puede ver fuera de Roblox. Las tres combinaciones quedaron como criterios de
+**T-014** en [tareas-studio.md](tareas-studio.md), que es donde se pueden
+verificar de verdad.
+
 ## Lo que este plan no decide
 
 Tres cosas quedan a tu criterio y las dejo explícitas para que no se cuelen
 como decisión mía:
 
-- Si las descripciones del Cambista pierden el número o se generan (sección 1,
-  paso 3).
-- Si las dos reglas estáticas entran con sus correcciones o después.
-- Si la corrección 2 entra ya o se agenda con la etapa de Places. Mi
-  recomendación es ya, porque cuesta dos líneas y la ventana de riesgo se abre
-  sola.
+- ~~Si las descripciones del Cambista pierden el número o se generan.~~ Se
+  generan, y mantienen el oro visible.
+- ~~Si las dos reglas estáticas entran con sus correcciones o después.~~
+  Entraron con ellas (reglas 8 y 9).
+- ~~Si la corrección 2 entra ya o se agenda con la etapa de Places.~~ Entró ya.
+- Si el botón del Cambista muestra el oro además del honor (ver arriba).

@@ -41,6 +41,7 @@ MonedasRobux = nombre viejo de MonedasPremium; se nombra al documentar el renomb
 # estos empezara a existir en el código, el documento quedaría sin sentido.
 ArbolRoble = el nodo inexistente que encontró T-011; se nombra al documentar el error
 VetaDelCerroNorte = contraejemplo de nombre que describe el dónde en vez del qué
+HerreroQueNoExiste = arquetipo inválido a propósito en el paso 3 de T-014, para que el autodiagnóstico avise
 PruebaNodo2 = objeto de prueba de T-011, nombrado a propósito fuera de convención
 PruebaNodo3 = objeto de prueba de T-011, nombrado a propósito fuera de convención
 

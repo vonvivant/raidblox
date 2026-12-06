@@ -136,11 +136,19 @@ nombre exista en el código.
 
 ### Hallazgos de la primera sesión de pruebas en Studio (05/12)
 
-Todo lo que sigue está **verificado en el código**, no deducido de un log que no tengo. Ninguno está arreglado: son
-cambios de gameplay y esperan autorización. Los tres primeros tienen plan escrito, con alcance, riesgo, prueba que
-los demuestra y orden recomendado, en **[plan-correcciones-gameplay.md](plan-correcciones-gameplay.md)**.
+Todo lo que sigue está **verificado en el código**, no deducido de un log que no tengo.
 
-- **El Cambista (`Prestamista`) tiene tres servicios que declaran cotización y nadie la registra.** Los tres
+> **Los tres primeros se corrigieron el 06/12**, con las reglas estáticas 8 y 9 que cierran sus clases de error.
+> El detalle de qué se cambió, y de las cuatro cosas que salieron distinto de lo planeado, está en
+> **[plan-correcciones-gameplay.md](plan-correcciones-gameplay.md)**. Falta la validación en Studio del
+> autodiagnóstico, que es T-014. Dejo los hallazgos escritos porque el motivo de cada corrección sigue siendo
+> la mejor explicación de por qué el código quedó como quedó.
+
+- ✅ **Corregido el 06/12. El Cambista (`Prestamista`) tenía tres servicios que declaraban cotización y nadie la
+  registraba.** El arreglo: la tasa y la fórmula viven en una sola función (`OroDeLote`) de la que salen las tres
+  cosas que tienen que coincidir —la descripción que lee el jugador, la cotización que informa el servidor y el oro
+  que entrega la operación—, así que divergir dejó de ser posible. La regla 8 exige desde ahora que todo servicio
+  con `Cotiza = true` tenga su cotización. Lo que sigue es el hallazgo original: Los tres
   (`Cambiar10`, `Cambiar100`, `Cambiar1000`) tienen `Cotiza = true` y `Accion = "CambiarHonor"`. La **acción sí
   está registrada** (`NpcManager.luau:574`) y el cambio funciona: valida el honor, entrega el oro y lo descuenta.
   Lo que falta es la **cotización**: `cotizaciones["CambiarHonor"]` no existe, así que en
@@ -151,7 +159,10 @@ los demuestra y orden recomendado, en **[plan-correcciones-gameplay.md](plan-cor
   constante, las tres descripciones mienten** y nada lo detecta. El arreglo que propongo es registrar la cotización
   (`lote * OroPorHonor`), que de paso hace imposible la divergencia. La alternativa —poner `Cotiza = false`— calla
   el aviso y deja el texto a mano, o sea deja el problema.
-- **El aviso de `NpcArquetipo` es correcto pero no sirve para decidir nada.** `adoptar()` en `NpcManager` pone
+- ✅ **Corregido el 06/12. El aviso de `NpcArquetipo` era correcto y no servía para decidir nada.** Ahora el
+  autodiagnóstico informa dos números distintos —cuántos NPC hay colocados a mano y cuántos quedaron registrados— y
+  avisa solo cuando hay un modelo colocado que no llegó a registrarse, que es la falla real. Cero colocados pasó a
+  ser información. Falta probarlo en Studio (T-014). Lo que sigue es el hallazgo original: `adoptar()` en `NpcManager` pone
   `NpcServicio`, `EstacionCrafteo` y los tags del arquetipo, pero **nunca pone `NpcArquetipo`**: esa etiqueta es un
   contrato de **lectura**, para encontrar los NPC que el diseñador coloca a mano. Los NPC que crea la plaza de
   prueba se adoptan directo, sin pasar por la etiqueta. Entonces `Autodiagnostico` encuentra cero objetos con esa
@@ -164,7 +175,10 @@ los demuestra y orden recomendado, en **[plan-correcciones-gameplay.md](plan-cor
   y MemoryStore), hermandades (store, MemoryStore y tópico), parcelas, asedios, códigos de uso, config del mundo y
   baneos: todos llevan `_Studio` en Studio. El de baneos me hizo dudar porque la llamada no tiene el condicional,
   pero está en la constante (`Baneos_Studio`), así que está bien.
-  **La única excepción es el MemoryStore de mazmorras** (`MazmorrasReservadas`), que no lleva sufijo. Hoy no se
+  ✅ **Corregido el 06/12: el MemoryStore de mazmorras ya lleva sufijo en Studio**, y la regla 9 exige que todo
+  almacén del proyecto use un nombre que dependa de `IsStudio()`. En producción el nombre no cambió, así que los
+  datos reales no se tocaron. Lo que sigue es el hallazgo original:
+  **La única excepción era el MemoryStore de mazmorras** (`MazmorrasReservadas`), que no lleva sufijo. Hoy no se
   puede alcanzar desde Studio porque `MazmorraManager.luau:812` hace
   `local esLocal = def.PlaceId == 0 or RunService:IsStudio()`, y el camino local nunca escribe. O sea: **la
   protección está en el comportamiento y no en el nombre.** El día que alguien saque ese `or IsStudio()` para

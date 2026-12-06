@@ -11,6 +11,55 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-06 · Las tres correcciones de gameplay, con las reglas que las cierran
+
+Primer cambio de gameplay de esta tanda. Nueve reglas estáticas, 31 chequeos de
+autoprueba, 177 pruebas puras. Sin publicar nada ni fusionar nada.
+
+- **Cambista: la tasa y la fórmula viven en un solo lugar.** `OroDeLote` es
+  ahora la única fórmula, y de ella salen las tres cosas que tienen que
+  coincidir: la descripción que lee el jugador, la cotización que informa el
+  servidor al abrir la ventana, y el oro que entrega la operación. Las tres
+  descripciones se generan desde la constante y mantienen el importe visible.
+  Divergir dejó de ser posible, que es mejor que detectarlo. La cotización que
+  faltaba quedó registrada; para eso el registro ahora recibe el servicio, y
+  **las cinco cotizaciones que ya existían no hubo que tocarlas** porque Luau
+  acepta guardar una función de un parámetro donde se espera una de dos.
+- **MemoryStore de mazmorras: aislado por nombre.** Antes lo protegía solo el
+  `or RunService:IsStudio()` de `esLocal`, que es justo la condición que alguien
+  iba a querer sacar para probar servidores reservados desde Studio. En
+  producción el nombre no cambia: los datos reales no se tocaron.
+- **Autodiagnóstico de NPC: dos números en vez de uno.** Informa cuántos NPC
+  hay colocados a mano en el mapa y cuántos quedaron registrados, y avisa solo
+  cuando hay un modelo colocado que no llegó a registrarse. Cero colocados pasó
+  a ser información, no advertencia. `NpcArquetipo` salió de
+  `ETIQUETAS_ESPERADAS`, donde nunca correspondió: ningún sistema la pone.
+- **Regla 8 (cotizaciones completas)** y **regla 9 (almacenes conscientes de
+  Studio)**, las dos con casos positivos y negativos en la autoprueba y las dos
+  mutadas contra el repo real. La 9 convierte en permanente una auditoría que
+  hice a mano sobre nueve almacenes; acepta las cuatro formas que usa el
+  proyecto, incluida la de `AdminManager`, que tiene el condicional en la
+  constante y no en la llamada, y que me había hecho dar un falso hallazgo.
+- **`tests/cambista.spec.luau`**: 5 pruebas, los tres lotes a cinco tasas
+  distintas, con los valores calculados a mano y no con la expresión que se
+  prueba.
+- **Dos cosas que salieron distinto de lo planeado, y las anoto porque el plan
+  prometía otra cosa.** La prueba que comparaba la descripción con la fórmula
+  resultó ser una **tautología**: la muté bajando la tasa a 0.3 y no falló,
+  porque los dos valores salen de la misma expresión. Quedó, con su alcance
+  corregido: atrapa a quien escriba una descripción a mano con el número
+  equivocado. Y las tres combinaciones del autodiagnóstico **no se pueden
+  probar en el arnés**, porque vive en `ServerScriptService` y haría falta
+  inlinear unos cuarenta módulos de servidor; además la prueba ejercitaría tres
+  `if` sobre dos enteros mientras el riesgo real —si `NpcId` es el marcador
+  correcto, qué devuelve `GetTagged`— solo se ve en Roblox. Pasaron a ser los
+  criterios de **T-014**.
+- **La regla 7 encontró un error mío mientras implementaba esto.** Al armar los
+  tres servicios con una función escribí `Id = `Cambiar{lote}`` y los ids
+  dejaron de existir como texto en el repo. Tenía razón la regla: esos ids
+  viajan por la red, son la clave de `Costos` y aparecen en los logs. Quedaron
+  escritos; lo que no se repite es la fórmula.
+
 ### 2026-12-06 · Regla 7: los identificadores que la documentación cita tienen que existir
 
 La regla que faltaba después del `ArbolRoble`. Corre en `./tools/verificar.sh`,

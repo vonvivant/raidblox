@@ -22,6 +22,7 @@ pendiente en una tarea nueva. La distinción entre los dos estados está en
 | T-011 detección | ✅ **aprobada** (05/12) | — |
 | T-012 contenido visual | 🔵 pendiente | todo |
 | T-013 qué experiencia es | 🔵 pendiente | todo |
+| T-014 autodiagnóstico de NPC | 🔵 pendiente | las tres combinaciones (necesita Play) |
 
 **Con T-011 aprobada, la auditoría del Workspace queda validada funcionalmente en Studio.** Los seis criterios de
 T-010 están cubiertos: los dos que ya estaban más los cuatro que dependían de que hubiera objetos.
@@ -241,6 +242,50 @@ Las siete referencias están corregidas. Y hay una lección más general en esto
 ejemplo en la documentación es una afirmación sobre el código, y nadie la estaba verificando.** La propuesta para
 que no vuelva a pasar está en la deuda técnica; es una regla estática que compruebe que todo id citado en los
 documentos existe en las configs, y no la escribí todavía porque esta tanda es solo documental.
+
+## T-014 🔵 Que el autodiagnóstico distinga las tres situaciones
+
+**Para qué.** El autodiagnóstico ahora separa los NPC que vos colocás a mano en
+el mapa de los que registra el sistema. Las tres combinaciones son lógica de
+tres líneas, pero lo que no se puede probar fuera de Roblox es si `NpcId` es el
+marcador correcto y qué devuelve `GetTagged` en un mapa de verdad. Esto se
+prueba acá o no se prueba.
+
+**Place.** Cualquiera con el juego corriendo. **Necesita Play**, no modo edición.
+
+**Antes de empezar:** nada. No hay que colocar nada todavía.
+
+**Paso 1 — el caso de hoy (ningún NPC colocado a mano).** Apretá Play y mirá la
+consola del servidor. Tiene que aparecer una línea así:
+
+```
+[Autodiagnostico] NPC: 0 colocado(s) en el mapa, N registrado(s) y andando.
+```
+
+con N mayor que cero, porque la plaza de pruebas crea los suyos. **No tiene que
+haber ninguna advertencia sobre `NpcArquetipo`.** Antes aparecía siempre, y era
+la que no servía para decidir nada.
+
+**Paso 2 — un NPC colocado y bien puesto.** Pará el Play. En `Workspace`, creá
+un `Model` con una `Part` adentro, ponele el tag `NpcArquetipo` y los atributos
+`Arquetipo` (texto) = `Herrero` y `Faccion` (texto) = `Neutral`. Apretá Play.
+Ahora la línea tiene que decir `1 colocado(s)` y el número de registrados tiene
+que haber subido en uno. Sigue sin haber advertencia.
+
+**Paso 3 — un NPC colocado que el sistema no puede tomar.** Pará el Play. Al
+mismo modelo, cambiale el atributo `Arquetipo` a `HerreroQueNoExiste`. Apretá
+Play. Ahora sí tiene que aparecer una advertencia, diciendo que 1 NPC colocado
+no llegó a registrarse y nombrando el modelo. **Esa es la falla real que antes
+quedaba tapada.**
+
+**Al terminar:** borrá el modelo de prueba. No hace falta que lo guardes.
+
+**Qué informarme.** Las tres líneas de la consola, una por paso, y si la
+advertencia del paso 3 nombra el modelo. Si el paso 1 ya trae una advertencia,
+copiámela: significa que algo más no arrancó.
+
+**Hasta que me pases eso**, la corrección del autodiagnóstico queda como
+«implementada y validada localmente», no como probada.
 
 ## T-012 🔵 Comparar que la sincronización no tocó tu trabajo visual
 

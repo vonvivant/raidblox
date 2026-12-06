@@ -78,6 +78,17 @@ type Instancia = {
 }
 
 local CFG = MazmorrasConfig
+
+-- El MemoryStore de las reservas lleva sufijo en Studio, igual que todos los
+-- demás almacenes del proyecto. Hasta el 06/12 no lo llevaba, y lo único que
+-- lo protegía era el `or RunService:IsStudio()` de `esLocal`: una prueba desde
+-- Studio nunca llegaba a escribir. Pero esa condición es justo la que alguien
+-- va a querer sacar el día que haya que probar servidores reservados, y en ese
+-- momento Studio habría empezado a escribir en el espacio de nombres de
+-- producción sin que nada avisara. Una protección que se rompe al hacer
+-- exactamente la prueba para la que hay que romperla no es una protección.
+-- En producción el nombre no cambia, así que los datos reales no se tocan.
+local NOMBRE_MEMORIA = CFG.NombreMemoria .. (if RunService:IsStudio() then "_Studio" else "")
 local LARGO_SALA = 55
 
 local MazmorraManager = {}
@@ -834,7 +845,7 @@ local function entrar(lider: Player, clave: string)
 	end
 	local ok, err = pcall(function()
 		local codigo, servidorId = TeleportService:ReserveServer(def.PlaceId)
-		MemoryStoreService:GetHashMap(CFG.NombreMemoria)
+		MemoryStoreService:GetHashMap(NOMBRE_MEMORIA)
 			:SetAsync(
 				servidorId,
 				{ Mazmorra = clave, Miembros = ids, Lider = lider.UserId, Retorno = game.PlaceId },
@@ -910,7 +921,7 @@ local function prepararServidorReservado()
 	local nota: any = nil
 	for intento = 1, 5 do
 		local ok, valor = pcall(function(): any
-			return MemoryStoreService:GetHashMap(CFG.NombreMemoria):GetAsync(game.PrivateServerId)
+			return MemoryStoreService:GetHashMap(NOMBRE_MEMORIA):GetAsync(game.PrivateServerId)
 		end)
 		if ok and typeof(valor) == "table" then
 			nota = valor

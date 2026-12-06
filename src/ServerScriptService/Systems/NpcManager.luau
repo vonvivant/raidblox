@@ -67,7 +67,12 @@ end
 local npcs: { [string]: Npc } = {}
 local acciones: { [string]: Accion } = {}
 local accionesItem: { [string]: AccionItem } = {}
-local cotizaciones: { [string]: (Player) -> number } = {}
+-- El servicio va como segundo parámetro porque hay cotizaciones que dependen
+-- de él y no del jugador: los tres lotes del Cambista comparten una sola
+-- acción, así que una cotización por nombre de acción no podría devolver tres
+-- precios distintos. Luau acepta guardar acá una función de un solo
+-- parámetro, así que las cotizaciones que solo miran al jugador no cambian.
+local cotizaciones: { [string]: (Player, Servicio) -> number } = {}
 local viajesPagados: { [Player]: number } = {} -- oro cobrado por un viaje en curso
 local contador = 0
 local iniciado = false
@@ -457,7 +462,7 @@ function NpcManager.RegistrarAccionItem(nombre: string, accion: AccionItem)
 end
 
 -- Para servicios con `Cotiza`: cuánto le cuesta a ese jugador ahora.
-function NpcManager.RegistrarCotizacion(nombre: string, cotizar: (Player) -> number)
+function NpcManager.RegistrarCotizacion(nombre: string, cotizar: (Player, Servicio) -> number)
 	cotizaciones[nombre] = cotizar
 end
 
@@ -466,6 +471,19 @@ end
 -- siempre es un sistema cuyo `Init` falló: el `pcall` de `Main.server` lo
 -- contiene para que no se lleve puestos a los demás, así que el único síntoma
 -- queda del lado del jugador. Lo usa el autodiagnóstico del arranque.
+-- Cuántos NPC quedaron registrados y andando, sin importar cómo llegaron: los
+-- que el diseñador puso a mano en el mapa y los que crea la plaza de pruebas.
+-- Es de lectura y no toca nada. La usa el autodiagnóstico para distinguir "no
+-- hay NPC colocados a mano", que es lo esperado hoy, de "la adopción falló",
+-- que sería una falla de verdad.
+function NpcManager.Registrados(): number
+	local n = 0
+	for _ in npcs do
+		n += 1
+	end
+	return n
+end
+
 function NpcManager.SinRegistrar(): { string }
 	local faltan: { string } = {}
 	for id, arquetipo in NpcArquetiposConfig.Arquetipos do
@@ -573,7 +591,7 @@ local function registrarAccionesBase()
 	-- Cambista: honor por oro, en lotes fijos. Una sola vía.
 	NpcManager.RegistrarAccion("CambiarHonor", function(player: Player, _npc: Npc, elegido: Servicio): boolean
 		local lote = elegido.Lote or 0
-		local oro = math.floor(lote * NpcArquetiposConfig.Cambio.OroPorHonor)
+		local oro = NpcArquetiposConfig.OroDeLote(lote)
 		local datos = DataManager.GetData(player)
 		if lote < 1 or oro < 1 or not datos then
 			return false
@@ -592,6 +610,15 @@ local function registrarAccionesBase()
 		print(`[Npc] Cambio de {player.UserId}: {lote} de honor por {oro} de oro`)
 		avisar(player, `Cambiaste {lote} de honor por {oro} de oro.`, "Oro")
 		return true
+	end)
+
+	-- Lo que el Cambista promete y lo que entrega salen de la misma función, así
+	-- que no pueden diferir. Ojo: en la ventana el botón muestra la `Etiqueta`
+	-- ("10 honor", lo que el jugador paga) y no esta cotización, porque la
+	-- Etiqueta tiene prioridad en el cliente; el oro que va a recibir lo lee en
+	-- la descripción del servicio, que sale de la misma fórmula.
+	NpcManager.RegistrarCotizacion("CambiarHonor", function(_player: Player, elegido: Servicio): number
+		return NpcArquetiposConfig.OroDeLote(elegido.Lote or 0)
 	end)
 
 	-- Subastador: abre la Casa de Subastas.
@@ -634,7 +661,7 @@ local function abrir(player: Player, npc: Npc)
 	for _, s in servicios do
 		local cotizar = if s.Cotiza and s.Accion then cotizaciones[s.Accion] else nil
 		if cotizar then
-			costos[s.Id] = cotizar(player)
+			costos[s.Id] = cotizar(player, s)
 		end
 	end
 	datos.Costos = costos

@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Pruebas de la regla 7 de estaticas.py, sobre texto inventado.
+"""Pruebas de las reglas 7, 8 y 9 de estaticas.py, sobre texto inventado.
 
 Una regla estática que nunca se probó contra un caso que debería fallar no es
 una regla: es una función que devuelve una lista vacía. Esto la ejercita con
 documentos sintéticos, en los dos sentidos.
+
+Las tres reglas se probaron además mutando el repo real, para verificar que el
+cableado encuentra el error y no solo la función pura: un id inexistente en un
+documento, la cotización del Cambista sin registrar, y el MemoryStore de
+mazmorras sin sufijo. Las tres fallaron como debían.
 
 El caso que más importa es `herrero_no_es_un_nodo`. El chequeo 7a mira si el
 token existe en algún lugar del código, y `Herrero` existe: es un arquetipo de
@@ -161,11 +166,84 @@ if anidada != {"Hoja"}:
 if e.claves_de_ruta("local C = {}", ["NoExiste"]) is not None:
     fallas.append("una tabla que no existe tendría que dar None, no un conjunto vacío")
 
+# ------------------------------------------ regla 8: cotizaciones completas
+CONFIG_SERVICIOS = """
+Servicios = {
+	{ Id = "Reparar", Accion = "RepararTodo", Cotiza = true },
+	{ Id = "Gratis", Accion = "Saludar" },
+}
+"""
+if e.revisar_cotizaciones(CONFIG_SERVICIOS, {"RepararTodo"}):
+    fallas.append("un servicio con su cotización registrada no debería quejarse")
+
+q = e.revisar_cotizaciones(CONFIG_SERVICIOS, set())
+if not any("Reparar" in x and "RepararTodo" in x for x in q):
+    fallas.append(f"una cotización que falta tendría que ser rechazada: {q}")
+if len(q) != 1:
+    fallas.append(f"solo el servicio que cotiza debería quejarse, hubo {len(q)}: {q}")
+
+# El caso del Cambista: los servicios los arma una función, no son literales.
+CONFIG_ARMADO = """
+local function servicioCambio(id: string, lote: number): Servicio
+	return {
+		Id = id,
+		Accion = "CambiarHonor",
+		Cotiza = true,
+		Lote = lote,
+	}
+end
+"""
+if not e.revisar_cotizaciones(CONFIG_ARMADO, set()):
+    fallas.append("un servicio armado por una función también tiene que revisarse")
+if e.revisar_cotizaciones(CONFIG_ARMADO, {"CambiarHonor"}):
+    fallas.append("un servicio armado por una función, con su cotización, no debería quejarse")
+
+sin_accion = e.revisar_cotizaciones('{ Id = "Roto", Cotiza = true }', {"Lo", "Que", "Sea"})
+if not any("no dice qué acción" in x for x in sin_accion):
+    fallas.append(f"un Cotiza = true sin acción tendría que ser rechazado: {sin_accion}")
+
+# ---------------------------------- regla 9: almacenes conscientes de Studio
+# Las cuatro formas que usa el proyecto de verdad.
+BIEN = {
+    # El condicional escrito en la propia llamada (EditorPiedra, ParcelaManager).
+    "a.luau": 'DataStoreService:GetDataStore("Cosas" .. (if RunService:IsStudio() then "_Studio" else ""))',
+    # El condicional en la constante, no en la llamada (AdminManager). Es la
+    # forma que me hizo dar un falso hallazgo cuando lo revisé a mano.
+    "b.luau": """local NOMBRE_STORE = if RunService:IsStudio() then "Baneos_Studio" else "Baneos"
+DataStoreService:GetDataStore(NOMBRE_STORE)""",
+    # Un sufijo aparte, interpolado en el nombre (HermandadManager).
+    "c.luau": """local SUFIJO = if RunService:IsStudio() then "_Studio" else ""
+MemoryStoreService:GetSortedMap(`{CFG.Indice}{SUFIJO}_{gid}`)""",
+    # El perfil del jugador, que entra por ProfileStore (DataManager).
+    "d.luau": """local nombre = GameConfig.Datos.NombreStore .. (if RunService:IsStudio() then "_Studio" else "")
+ProfileStore.New(nombre, PLANTILLA)""",
+}
+q = e.revisar_almacenes(BIEN)
+if q:
+    fallas.append(f"las cuatro formas que usa el proyecto deberían pasar: {q}")
+
+MAL = {
+    "x.luau": 'DataStoreService:GetDataStore("Perfiles")',
+    "y.luau": "MemoryStoreService:GetHashMap(CFG.NombreMemoria)",
+    # Una constante que no mira a IsStudio no alcanza: hay que seguirla.
+    "z.luau": """local NOMBRE = CFG.Store
+DataStoreService:GetDataStore(NOMBRE)""",
+}
+q = e.revisar_almacenes(MAL)
+if len(q) != 3:
+    fallas.append(f"los tres almacenes sin sufijo tendrían que ser rechazados, hubo {len(q)}: {q}")
+if not any("x.luau:1" in x for x in q):
+    fallas.append(f"tendría que informar archivo y línea: {q}")
+
+# El código de terceros no se revisa: quien lo usa pasa el nombre ya resuelto.
+if e.revisar_almacenes({"src/ServerScriptService/Packages/ProfileStore.luau": 'GetDataStore("____PS")'}):
+    fallas.append("el código de Packages/ no debería revisarse")
+
 # ----------------------------------------------------------------- resultado
 if fallas:
-    print(f"✗ autoprueba de la regla 7: {len(fallas)} problemas")
+    print(f"✗ autoprueba de las reglas 7, 8 y 9: {len(fallas)} problemas")
     for f in fallas:
         print(f"    {f}")
     sys.exit(1)
-print("ok autoprueba de la regla 7 (22 casos)")
+print("ok autoprueba de las reglas 7, 8 y 9 (31 chequeos)")
 sys.exit(0)

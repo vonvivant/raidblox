@@ -83,12 +83,60 @@ end
 -- Etiquetas que algún sistema necesita encontrar en el mundo. Con el contenido
 -- de prueba activo, que una esté vacía casi siempre significa que el sistema que
 -- la crea no arrancó.
+--
+-- `NpcArquetipo` NO está en esta lista, y es a propósito. Ningún sistema la
+-- pone: es un contrato de lectura para encontrar los NPC que el diseñador
+-- coloca a mano en el mapa. Los que crea la plaza de pruebas se adoptan
+-- directo, sin pasar por la etiqueta, así que la cuenta era siempre cero y el
+-- aviso aparecía siempre, preguntando "¿arrancó el sistema que los crea?"
+-- cuando el sistema había arrancado y los NPC existían. Un aviso que aparece
+-- siempre enseña a ignorarlo, y el día que signifique algo ya nadie lo mira.
+-- Lo revisa `revisarNpcsColocados`, que sí puede distinguir los dos casos.
 local ETIQUETAS_ESPERADAS = {
 	"NodoRecoleccion",
 	"EstacionCrafteo",
-	"NpcArquetipo",
 	"PiedraTeleport",
 }
+
+-- Dos números que significan cosas distintas y que antes se confundían en uno:
+-- cuántos NPC hay colocados a mano en el mapa, y cuántos quedaron registrados
+-- y andando. Cero colocados es información, no un problema: el mapa definitivo
+-- todavía no tiene NPC puestos. Lo que sí es un problema es un modelo colocado
+-- que no llegó a registrarse, porque es un NPC que se ve y no atiende.
+local function revisarNpcsColocados(): { Problema }
+	local problemas: { Problema } = {}
+	local colocados = CollectionService:GetTagged("NpcArquetipo")
+	local sinAdoptar: { string } = {}
+	for _, modelo in colocados do
+		-- `registrar()` le pone el atributo NpcId al adoptarlo. Sin ese
+		-- atributo, el modelo tiene la etiqueta y nadie lo tomó.
+		if not modelo:GetAttribute("NpcId") then
+			table.insert(sinAdoptar, modelo:GetFullName())
+		end
+	end
+
+	local registrados = NpcManager.Registrados()
+	print(`[Autodiagnostico] NPC: {#colocados} colocado(s) en el mapa, {registrados} registrado(s) y andando.`)
+
+	if #sinAdoptar > 0 then
+		table.insert(problemas, {
+			Que = `{#sinAdoptar} NPC colocado(s) con la etiqueta NpcArquetipo no llegaron a registrarse: se ven y no atienden`,
+			Donde = `les falta el atributo Arquetipo o Faccion, o el valor no está en NpcArquetiposConfig: {table.concat(
+				sinAdoptar,
+				", "
+			)}`,
+		})
+	end
+	if #colocados == 0 and registrados == 0 then
+		-- Ni colocados ni creados: acá sí falló algo, porque la plaza de
+		-- pruebas debería haber creado los suyos.
+		table.insert(problemas, {
+			Que = "no hay ningún NPC: ni colocado en el mapa ni creado por la plaza de pruebas",
+			Donde = "¿arrancó NpcManager? ¿está activo el contenido de prueba?",
+		})
+	end
+	return problemas
+end
 
 local function revisarEtiquetas(): { Problema }
 	local problemas: { Problema } = {}
@@ -123,6 +171,7 @@ function Autodiagnostico.Correr(conMundo: boolean)
 	if conMundo then
 		table.insert(revisiones, revisarNodos)
 		table.insert(revisiones, revisarEtiquetas)
+		table.insert(revisiones, revisarNpcsColocados)
 	end
 	for _, revision in revisiones do
 		-- Una revisión que falle no puede tapar a las demás: el autodiagnóstico

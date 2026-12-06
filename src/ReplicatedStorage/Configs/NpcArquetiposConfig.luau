@@ -103,6 +103,42 @@ local ROSA = Color3.fromRGB(190, 100, 150)
 local NARANJA = Color3.fromRGB(200, 120, 50)
 local BORDO = Color3.fromRGB(140, 50, 60)
 
+-- La tasa de cambio del Cambista vive acá y en un solo lugar. De `oroDeLote`
+-- salen las tres cosas que el jugador y el servidor tienen que ver iguales: la
+-- descripción que lee en la ventana, la cotización que informa el servidor al
+-- abrirla, y el oro que entrega la operación. Antes las descripciones eran
+-- literales ("Recibís 5 de oro") y coincidían con la tasa por casualidad: el
+-- día que alguien tocara la constante, las tres habrían mentido sin que nada
+-- lo detectara. Un jugador al que el NPC le promete 5 y le da 3 no reporta
+-- "cambió la constante": reporta que el juego le robó.
+local ORO_POR_HONOR = 0.5
+
+-- `tasa` existe para que la fórmula se pueda probar a tasas distintas de la
+-- que hay hoy: una fórmula que solo se probó con 0.5 no demuestra nada sobre
+-- el día que valga otra cosa, que es justamente cuando importa. En producción
+-- se llama con un solo argumento.
+local function oroDeLote(lote: number, tasa: number?): number
+	return math.floor(lote * (tasa or ORO_POR_HONOR))
+end
+
+-- El `id` va escrito y no derivado del lote a propósito: viaja por la red, se
+-- usa como clave de los costos y aparece en los logs, así que tiene que poder
+-- buscarse en el repo. Lo que no se repite es la fórmula, que era la
+-- duplicación peligrosa: el lote repetido en la misma línea salta a la vista.
+-- `visible` es solo el formato del número para los textos (1000 -> "1.000").
+local function servicioCambio(id: string, lote: number, visible: string): Servicio
+	return {
+		Id = id,
+		Nombre = `Cambiar {visible} de honor`,
+		Descripcion = `Recibís {oroDeLote(lote)} de oro.`,
+		Costo = 0, -- no cuesta oro: cuesta honor, y lo dice la Etiqueta
+		Accion = "CambiarHonor",
+		Cotiza = true,
+		Etiqueta = `{visible} honor`,
+		Lote = lote,
+	}
+end
+
 local Arquetipos: { [string]: Arquetipo } = {
 	--------------------------------------------------------------------
 	-- 1. Alquimia, magia y consumibles
@@ -512,36 +548,9 @@ local Arquetipos: { [string]: Arquetipo } = {
 		Estado = "Listo",
 		Color = ORO,
 		Servicios = {
-			{
-				Id = "Cambiar10",
-				Nombre = "Cambiar 10 de honor",
-				Descripcion = "Recibís 5 de oro.",
-				Costo = 0,
-				Accion = "CambiarHonor",
-				Cotiza = true,
-				Etiqueta = "10 honor",
-				Lote = 10,
-			},
-			{
-				Id = "Cambiar100",
-				Nombre = "Cambiar 100 de honor",
-				Descripcion = "Recibís 50 de oro.",
-				Costo = 0,
-				Accion = "CambiarHonor",
-				Cotiza = true,
-				Etiqueta = "100 honor",
-				Lote = 100,
-			},
-			{
-				Id = "Cambiar1000",
-				Nombre = "Cambiar 1.000 de honor",
-				Descripcion = "Recibís 500 de oro.",
-				Costo = 0,
-				Accion = "CambiarHonor",
-				Cotiza = true,
-				Etiqueta = "1.000 honor",
-				Lote = 1000,
-			},
+			servicioCambio("Cambiar10", 10, "10"),
+			servicioCambio("Cambiar100", 100, "100"),
+			servicioCambio("Cambiar1000", 1000, "1.000"),
 		},
 		Parametros = {
 			Tasa = "NpcArquetiposConfig.Cambio.OroPorHonor",
@@ -1185,7 +1194,10 @@ return {
 	-- Cambista: oro que da por cada punto de honor. Es de una sola vía (no vende
 	-- honor) y está por debajo de lo que rinde gastar el honor en el Intendente
 	-- y revender, así que no abre ningún circuito de ganancia.
-	Cambio = { OroPorHonor = 0.5 },
+	-- `OroDeLote` es la fórmula; `OroPorHonor` queda para quien solo quiera la
+	-- tasa. Las dos salen de la misma constante, así que no pueden divergir.
+	Cambio = { OroPorHonor = ORO_POR_HONOR },
+	OroDeLote = oroDeLote,
 
 	DistanciaInteraccion = 14, -- studs: más lejos, el servidor rechaza
 
