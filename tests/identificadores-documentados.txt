@@ -30,13 +30,24 @@ PuntoLlegada = etiqueta planificada; convenciones-nombres.md la lista como no im
 ZonaSegura = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 ActivadorMision = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 Interactuable = etiqueta planificada para objetos sueltos con prompt (contratos-visuales.md)
-AsesinoConfig = archivo de las 30 habilidades del Asesino, todavía sin escribir (auditoria-asesino.md)
-AsesinoManager = manager de las mecánicas propias del Asesino, todavía sin escribir (auditoria-asesino.md)
+AsesinoManager = manager de las mecánicas propias del Asesino, llega en el hito 2 (asesino.md)
+AccionClase = remote genérico de acciones de clase (sigilo básico), llega en el hito 2 (asesino.md)
+CerraduraDesafio = remote del minijuego de UNLOCK, llega en el hito 4 (asesino.md)
+CerraduraRespuesta = remote del minijuego de UNLOCK, llega en el hito 4 (asesino.md)
+TrampasDetectadas = remote de UNTRAP, llega en el hito 4 (asesino.md)
+CerradurasManager = registro compartido de cerraduras, llega en el hito 4 (asesino.md)
+TrampasManager = registro compartido de trampas, llega en el hito 4 (asesino.md)
+Bloqueada = estado de una cerradura en CerradurasManager, llega en el hito 4
+Abriendose = estado de una cerradura en CerradurasManager, llega en el hito 4
+Desbloqueada = estado de una cerradura en CerradurasManager, llega en el hito 4
 
 [historicos]
 # Nombres que existieron y se cambiaron. El documento los nombra justamente
 # para contar el cambio, así que tienen que seguir sin existir en el código.
 MonedasRobux = nombre viejo de MonedasPremium; se nombra al documentar el renombre
+Punalada = habilidad vieja del Asesino; salió del catálogo el 07/12 y se nombra al documentar la migración (asesino.md §3.3)
+Ejecucion = habilidad vieja del Asesino; salió del catálogo el 07/12 y se nombra al documentar la migración (asesino.md §3.3)
+Sombras = habilidad vieja del Asesino; salió del catálogo el 07/12 y se nombra al documentar la migración (asesino.md §3.3)
 
 [contraejemplos]
 # Citados a propósito como ejemplo de lo que NO hay que hacer. Si alguno de
@@ -51,6 +62,8 @@ PunaladaTraicion = nombre inventado como ejemplo de id descriptivo en la auditor
 DanzaSombras = nombre inventado como ejemplo de id descriptivo en la auditoría del Asesino
 
 [prosa]
+PoisonService = nombre de servicio del documento maestro del Asesino; en RaidBlox no existe (asesino.md §3.13)
+DeathPreventionService = nombre de servicio del documento maestro del Asesino; en RaidBlox no existe (asesino.md §3.13)
 # Palabras que parecen identificadores y no lo son.
 PascalCase = el nombre de la convención de nombres, no un identificador
 Plantillas = carpeta de archivos .rbxmx, no un símbolo de código

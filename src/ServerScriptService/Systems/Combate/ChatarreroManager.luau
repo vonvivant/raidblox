@@ -894,50 +894,8 @@ end
 -- Barras de habilidades
 ------------------------------------------------------------------------
 
-local function alternarBarra(player: Player, id: string): Respuesta
-	local datos = DataManager.GetData(player)
-	local def = datos and ClassConfig.Clases[datos.Clase]
-	if not datos or not def or not def.Barras then
-		return NetworkBridge.Fail("NOT_ALLOWED")
-	end
-	local hab: ClassConfig.Habilidad? = nil
-	for _, h in def.Habilidades do
-		if h.Id == id then
-			hab = h
-		end
-	end
-	if not hab then
-		return NetworkBridge.Fail("NOT_FOUND")
-	end
-	-- Sin esto, se podría usar una ulti, sacarla y poner otra lista en su lugar.
-	if CombatManager.EnRecarga(player, id) then
-		avisar(player, "No podés mover una habilidad que está en recarga.", "Error")
-		return NetworkBridge.Fail("NOT_ALLOWED")
-	end
-	local barras = table.clone(DataManager.Barras(datos))
-	local puesto = table.find(barras, id)
-	if puesto then
-		table.remove(barras, puesto)
-	else
-		local enCategoria = 0
-		for _, otro in barras do
-			for _, h in def.Habilidades do
-				if h.Id == otro and h.Categoria == hab.Categoria then
-					enCategoria += 1
-				end
-			end
-		end
-		if enCategoria >= CFG.RanurasPorBarra then
-			avisar(player, "Esa barra ya tiene 4 habilidades: sacá una primero.", "Error")
-			return NetworkBridge.Fail("NOT_ALLOWED")
-		end
-		table.insert(barras, id)
-	end
-	DataManager.Mutar(player, "Cosmeticos", function(d)
-		d.Barras = barras
-	end)
-	return NetworkBridge.Ok(barras)
-end
+-- Poner y sacar habilidades de las barras se fue a BarrasManager: no es del
+-- Chatarrero, y guardaba una sola lista para todas las clases.
 
 ------------------------------------------------------------------------
 -- Desmantelar (cerca del Yunque Portátil propio)
@@ -1048,16 +1006,6 @@ function ChatarreroManager.Init()
 		return true
 	end
 
-	NetworkBridge.Server.OnInvoke("BarraAlternar", function(player: Player, id: unknown): Respuesta
-		local s = NetworkBridge.Guard.String(id, 40)
-		if not s then
-			return NetworkBridge.Fail("INVALID_ARGS")
-		end
-		if not conEspera(player, 0.2) then
-			return NetworkBridge.Fail("RATE_LIMITED")
-		end
-		return alternarBarra(player, s)
-	end)
 	NetworkBridge.Server.OnInvoke("ChatarreroDesmantelar", function(player: Player, ranura: unknown): Respuesta
 		local n = NetworkBridge.Guard.Integer(ranura, 1, 200)
 		if not n then

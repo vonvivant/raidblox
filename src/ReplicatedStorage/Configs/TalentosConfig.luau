@@ -225,36 +225,44 @@ Config.Arbol = {
 		},
 		{ Id = "AljabaLigera", Nombre = "Aljaba ligera", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
 	} :: { Talento },
+	-- Reapuntados el 07/12, cuando las 30 habilidades del documento maestro
+	-- reemplazaron a las cuatro de antes (ver docs/asesino.md, sección 4). El
+	-- progreso se guarda por id de talento, así que ningún jugador pierde
+	-- puntos. Reglas: ningún talento de recarga apunta a Cat II–IV (cooldown
+	-- exacto del documento) y los de Cat I quedan en 2 s o más con el árbol
+	-- lleno; una prueba lo verifica. Sombra larga es el único que cambia de
+	-- efecto: su sucesora, Vanish, tiene recarga exacta, así que pasó de
+	-- recarga a costo.
 	Asesino = {
-		{ Id = "HojaFina", Nombre = "Hoja fina", Habilidad = "Punalada", Nivel = 1, Por = { Danio = 0.03 } },
-		{ Id = "DosisJusta", Nombre = "Dosis justa", Habilidad = "Veneno", Nivel = 1, Por = { Costo = -0.05 } },
+		{ Id = "HojaFina", Nombre = "Hoja fina", Habilidad = "EstocadaRapida", Nivel = 1, Por = { Danio = 0.03 } },
+		{ Id = "DosisJusta", Nombre = "Dosis justa", Habilidad = "CorteVenenoso", Nivel = 1, Por = { Costo = -0.05 } },
 		{
 			Id = "PasoSilencioso",
 			Nombre = "Paso silencioso",
-			Habilidad = "Sombras",
+			Habilidad = "PasoSombra",
 			Nivel = 1,
 			Por = { Recarga = -0.04 },
 		},
 		{
 			Id = "GolpeDeGracia",
 			Nombre = "Golpe de gracia",
-			Habilidad = "Ejecucion",
+			Habilidad = "GolpePuntosVitales",
 			Nivel = 1,
 			Por = { Danio = 0.03 },
 		},
 		{
 			Id = "EntreCostillas",
 			Nombre = "Entre costillas",
-			Habilidad = "Punalada",
+			Habilidad = "EstocadaRapida",
 			Nivel = 2,
 			Por = { Danio = 0.04, Recarga = -0.03 },
 		},
-		{ Id = "VenenoLento", Nombre = "Veneno lento", Habilidad = "Veneno", Nivel = 2, Por = { Danio = 0.04 } },
-		{ Id = "SombraLarga", Nombre = "Sombra larga", Habilidad = "Sombras", Nivel = 2, Por = { Recarga = -0.05 } },
+		{ Id = "VenenoLento", Nombre = "Veneno lento", Habilidad = "CorteVenenoso", Nivel = 2, Por = { Danio = 0.04 } },
+		{ Id = "SombraLarga", Nombre = "Sombra larga", Habilidad = "Vanish", Nivel = 2, Por = { Costo = -0.05 } },
 		{
 			Id = "SentenciaFirme",
 			Nombre = "Sentencia firme",
-			Habilidad = "Ejecucion",
+			Habilidad = "EjecucionSombria",
 			Nivel = 3,
 			Por = { Danio = 0.05 },
 		},

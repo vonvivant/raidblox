@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pruebas de las reglas 7, 8 y 9 de estaticas.py, sobre texto inventado.
+"""Pruebas de las reglas 7 a 11 de estaticas.py, sobre texto inventado.
 
 Una regla estática que nunca se probó contra un caso que debería fallar no es
 una regla: es una función que devuelve una lista vacía. Esto la ejercita con
@@ -239,11 +239,56 @@ if not any("x.luau:1" in x for x in q):
 if e.revisar_almacenes({"src/ServerScriptService/Packages/ProfileStore.luau": 'GetDataStore("____PS")'}):
     fallas.append("el código de Packages/ no debería revisarse")
 
+# ---------------------------------- regla 10: especiales registrados
+CFG_ESPECIALES = """
+local Habilidades = {
+	{ Numero = 1, Id = "Lista", Especial = "Hecha" },
+	{ Numero = 2, Id = "Falta", Especial = "SinEscribir" },
+	{ Numero = 3, Id = "Espera", Especial = "TampocoEscrita" },
+}
+local PENDIENTES: { [string]: string } = {
+	Espera = "hito 4",
+}
+"""
+q = e.revisar_especiales({"X.luau": CFG_ESPECIALES}, {"Hecha"})
+if len(q) != 1 or "Falta" not in q[0]:
+    fallas.append(f"solo la disponible sin especial registrado tendría que fallar: {q}")
+if e.revisar_especiales({"X.luau": CFG_ESPECIALES}, {"Hecha", "SinEscribir"}):
+    fallas.append("con todo registrado no tendría que quejarse")
+if e.pendientes_de(CFG_ESPECIALES) != {"Espera"}:
+    fallas.append(f"no leyó bien la tabla PENDIENTES (la anotación de tipo tiene llaves): {e.pendientes_de(CFG_ESPECIALES)}")
+
+# ---------------------------------- regla 11: estado del Asesino
+CFG_ESTADO = """
+	{ Numero = 1, Id = "Uno" },
+	{ Numero = 2, Id = "Dos" },
+local PENDIENTES: { [string]: string } = {
+	Dos = "hito 3",
+}
+"""
+def doc_estado(uno: str, dos: str) -> str:
+    return (
+        "<!-- estado-asesino:inicio -->\n| N.º | Id | Estado | Nota |\n| --- | --- | --- | --- |\n"
+        f"| 1 | `Uno` | {uno} | x |\n| 2 | `Dos` | {dos} | x |\n<!-- estado-asesino:fin -->"
+    )
+
+if e.revisar_estado_asesino(CFG_ESTADO, doc_estado("Implementado sin verificar", "Pendiente")):
+    fallas.append("un estado coherente no tendría que quejarse")
+q = e.revisar_estado_asesino(CFG_ESTADO, doc_estado("Implementado sin verificar", "Probado"))
+if not any("todavía la rechaza" in x for x in q):
+    fallas.append(f"declarar probada una pendiente tendría que fallar: {q}")
+q = e.revisar_estado_asesino(CFG_ESTADO, doc_estado("Pendiente", "Pendiente"))
+if not any("ya la deja usar" in x for x in q):
+    fallas.append(f"dejar como pendiente una disponible tendría que fallar: {q}")
+q = e.revisar_estado_asesino(CFG_ESTADO, "sin marcas")
+if not q:
+    fallas.append("un documento sin la tabla tendría que fallar")
+
 # ----------------------------------------------------------------- resultado
 if fallas:
-    print(f"✗ autoprueba de las reglas 7, 8 y 9: {len(fallas)} problemas")
+    print(f"✗ autoprueba de las reglas 7 a 11: {len(fallas)} problemas")
     for f in fallas:
         print(f"    {f}")
     sys.exit(1)
-print("ok autoprueba de las reglas 7, 8 y 9 (31 chequeos)")
+print("ok autoprueba de las reglas 7 a 11 (39 chequeos)")
 sys.exit(0)

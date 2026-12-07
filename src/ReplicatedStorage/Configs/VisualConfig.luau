@@ -38,6 +38,8 @@ local VERDE = Color3.fromRGB(90, 230, 110)
 local VENENO = Color3.fromRGB(120, 220, 60)
 local ROJO = Color3.fromRGB(235, 50, 60)
 local AZUL = Color3.fromRGB(80, 150, 255)
+local DAGA = Color3.fromRGB(200, 200, 210)
+local SOMBRA = Color3.fromRGB(60, 50, 80)
 local TIERRA = Color3.fromRGB(150, 110, 70)
 local CIAN = Color3.fromRGB(80, 230, 230)
 local ROSA = Color3.fromRGB(255, 140, 200)
@@ -87,15 +89,47 @@ local VisualConfig: { [string]: Visual } = {
 		Impacto = { Estilo = "Veneno", Color = VENENO },
 	},
 	LluviaFlechas = { Anim = "Disparo", Area = { Estilo = "Lluvia", Color = BLANCO } },
-	-- Asesino
-	Punalada = {
-		Anim = "Estocada",
-		Arma = Color3.fromRGB(200, 200, 210),
-		Impacto = { Estilo = "Chispas", Color = ROJO },
+	-- Asesino: las 30 del documento maestro. Solo estilos que ya existen en
+	-- VisualesCombate: no hay ningún asset nuevo ni inventado. Cuando subas
+	-- animaciones propias, se ponen en AnimacionId y reemplazan a estas.
+	EstocadaRapida = { Anim = "Estocada", Arma = DAGA, Impacto = { Estilo = "Chispas", Color = ROJO } },
+	GolpeBajo = { Anim = "Tajo", Arma = DAGA, Impacto = { Estilo = "Chispas", Color = HIELO } },
+	PasoSombra = { Anim = "Guardia", Area = { Estilo = "Humo", Color = SOMBRA } },
+	CorteVenenoso = { Anim = "Estocada", Arma = VENENO, Impacto = { Estilo = "Veneno", Color = VENENO } },
+	PosturaEvasiva = { Anim = "Guardia", Impacto = { Estilo = "Escudo", Color = SOMBRA } },
+	ArrojadizaDaga = {
+		Anim = "Lanzar",
+		Proyectil = { Estilo = "Espina", Color = DAGA, Velocidad = 160 },
+		Impacto = { Estilo = "Chispas", Color = DAGA },
 	},
-	Veneno = { Anim = "Estocada", Arma = VENENO, Impacto = { Estilo = "Veneno", Color = VENENO } },
-	Sombras = { Anim = "Guardia", Area = { Estilo = "Humo", Color = Color3.fromRGB(60, 50, 80) } },
-	Ejecucion = { Anim = "Pesado", Arma = ROJO, Impacto = { Estilo = "Explosion", Color = ROJO } },
+	GolpePuntosVitales = { Anim = "Pesado", Arma = ROJO, Impacto = { Estilo = "Explosion", Color = ROJO } },
+	ReflejoVeloz = { Anim = "Guardia", Impacto = { Estilo = "Curacion", Color = BLANCO } },
+	DesbloqueoMaestro = { Anim = "Guardia" },
+	DesarmeTactico = { Anim = "Guardia", Area = { Estilo = "Onda", Color = ORO } },
+	ToxinaParalizante = { Anim = "Estocada", Arma = VENENO, Impacto = { Estilo = "Veneno", Color = VENENO } },
+	CorteTendon = { Anim = "Tajo", Arma = DAGA, Impacto = { Estilo = "Raices", Color = ROJO } },
+	BombaHumoTactica = { Anim = "Lanzar", Area = { Estilo = "Humo", Color = SOMBRA } },
+	DobleDagaGiratoria = { Anim = "Giro", Arma = DAGA, Area = { Estilo = "Torbellino", Color = DAGA } },
+	PozoAcidoCorrosivo = { Anim = "Lanzar", Area = { Estilo = "Aura", Color = VENENO } },
+	InstintoAsesino = { Anim = "Grito", Impacto = { Estilo = "Chispas", Color = ROJO } },
+	Vanish = { Anim = "Guardia", Area = { Estilo = "Humo", Color = SOMBRA } },
+	EjecucionSombria = { Anim = "Pesado", Arma = SOMBRA, Impacto = { Estilo = "Explosion", Color = SOMBRA } },
+	TormentaCuchillasVenenosas = {
+		Anim = "Lanzar",
+		Proyectil = { Estilo = "Espina", Color = VENENO, Velocidad = 150 },
+		Impacto = { Estilo = "Veneno", Color = VENENO },
+	},
+	MantoSombras = { Anim = "Guardia", Impacto = { Estilo = "Escudo", Color = SOMBRA } },
+	AsesinatoCadena = { Anim = "Estocada", Arma = SOMBRA, Impacto = { Estilo = "Chispas", Color = SOMBRA } },
+	SifonVidaOscuro = { Anim = "Grito", Impacto = { Estilo = "Curacion", Color = ROJO } },
+	CriptoAnalisis = { Anim = "Guardia", Area = { Estilo = "Onda", Color = ARCANO } },
+	SombraPersistente = { Anim = "Guardia", Area = { Estilo = "Humo", Color = SOMBRA } },
+	DanzaSombrasSuprema = { Anim = "Grito", Area = { Estilo = "Torbellino", Color = SOMBRA } },
+	AsesinatoEclipse = { Anim = "Pesado", Arma = SOMBRA, Impacto = { Estilo = "Explosion", Color = ARCANO } },
+	CampoEjecucionOculto = { Anim = "Pisoton", Area = { Estilo = "Aura", Color = SOMBRA } },
+	FestinMilVenenos = { Anim = "Grito", Area = { Estilo = "Onda", Color = VENENO } },
+	DominioSilencioAbsoluto = { Anim = "Pisoton", Area = { Estilo = "Onda", Color = ARCANO } },
+	LegadoAsesino = { Anim = "Guardia", Impacto = { Estilo = "Escudo", Color = SOMBRA } },
 	-- Healer
 	Castigo = {
 		Anim = "Lanzar",

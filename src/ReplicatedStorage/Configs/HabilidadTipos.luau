@@ -21,6 +21,11 @@ export type Efecto =
 		Factor: number,
 		Duracion: number,
 		Intervalo: number,
+		-- Venenos tipados (opcionales): el tipo de veneno, para que otras
+		-- habilidades lo encuentren (el Festín de los Mil Venenos lo detona), y
+		-- cuántas dosis del mismo veneno de la misma fuente se acumulan.
+		Veneno: string?,
+		MaxStacks: number?,
 	}
 	| { Tipo: "Aturdir", Duracion: number }
 	| { Tipo: "Provocar", Duracion: number }
@@ -45,6 +50,16 @@ export type Efecto =
 	| { Tipo: "PerderAgro", Duracion: number }
 	-- No se puede mover (sí atacar).
 	| { Tipo: "Inmovilizar", Duracion: number }
+	-- Camina `Porcentaje` % más lento (35 = al 65 % de su velocidad).
+	| { Tipo: "Ralentizar", Porcentaje: number, Duracion: number }
+	-- Los golpes directos del cegado fallan con alta probabilidad. No son
+	-- partículas: se resuelve donde se resuelven el fallo por nivel y la esquiva.
+	| { Tipo: "Cegar", Duracion: number }
+	-- Suma puntos porcentuales a una probabilidad (crítico o esquiva física),
+	-- con los topes de ClassConfig.
+	| { Tipo: "Bono", Stat: "Critico" | "Esquiva", Puntos: number, Duracion: number }
+	-- Quita las ralentizaciones (no toca aturdimientos ni inmovilizaciones).
+	| { Tipo: "LimpiarRalentizaciones" }
 
 -- A quién afecta la habilidad:
 --   Enemigo / Aliado: un objetivo seleccionado (Aliado acepta al propio jugador).
@@ -75,6 +90,32 @@ export type Habilidad = {
 	ObjetivoOpcional: boolean?, -- "Enemigo" que también se puede usar sin objetivo
 	Especial: string?, -- mecánica propia, registrada con CombatManager.RegistrarEspecial
 	Pendiente: string?, -- sistema que falta para el efecto original (hoy usa uno parecido)
+	-- Motivo por el que todavía no se puede usar. El servidor la rechaza con
+	-- este texto antes de cobrar nada: es la forma honesta de tener en el
+	-- catálogo una habilidad cuya mecánica no está escrita, en vez de dejarla
+	-- lanzar sin hacer nada o haciendo otra cosa.
+	Deshabilitada: string?,
+	-- Tipos de arma con los que se puede usar (ItemCatalog.TipoArma del arma
+	-- principal equipada). Sin esto, cualquier arma o ninguna.
+	RequiereArma: { string }?,
+	-- ¿Rompe la invisibilidad de quien la lanza? Por defecto, solo las
+	-- ofensivas. Paso Sombra o UNLOCK no rompen el sigilo aunque apunten a algo.
+	RompeSigilo: boolean?,
+	-- Multiplicador por la espalda propio de esta habilidad. Si está, reemplaza
+	-- la regla de la clase (crítico seguro): la espalda multiplica exactamente
+	-- esto y el crítico se tira normal. Ejecución Sombría usa 3.
+	MultiplicadorEspalda: number?,
+	-- Cobro diferido: el servidor valida el recurso al lanzarla pero no cobra
+	-- ni recarga hasta que la mecánica confirme el resultado
+	-- (CombatManager.CobrarDiferido). UNLOCK cobra al abrir, no al intentar.
+	CobroDiferido: boolean?,
+	-- Puntos de combo que da un golpe que pega al objetivo principal, y cuántos
+	-- más si fue por la espalda. Los administra la clase (AsesinoManager).
+	GeneraCombo: number?,
+	ComboEspalda: number?,
+	-- Finalizador: consume los combos del objetivo y multiplica el daño por
+	-- 1 + PorPunto * puntos, con crítico forzado.
+	ConsumeCombo: { PorPunto: number }?,
 }
 
 return {

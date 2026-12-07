@@ -223,11 +223,19 @@ end
 -- Habilidades equipadas en las barras (clases con barras). Sin elección
 -- guardada: las barras por defecto.
 function DataManager.Barras(datos: DatosJugador): { string }
-	-- El default sale de la clase del perfil. `CombatManager` no deja lanzar una
-	-- habilidad que no esté en esta lista, así que para una clase con barras
-	-- esto decide qué puede usar un jugador nuevo: mientras salió del
-	-- Chatarrero, cualquier otra clase con barras no podía lanzar nada propio.
-	return datos.Barras or ClassConfig.BarrasPorDefecto(datos.Clase)
+	-- Por clase: ver ClassConfig.BarrasDe. `CombatManager` no deja lanzar una
+	-- habilidad que no esté en esta lista, así que esto decide qué puede usar
+	-- un jugador.
+	return ClassConfig.BarrasDe(datos.Clase, datos.BarrasPorClase, datos.Barras)
+end
+
+-- Guarda las barras de una clase sin tocar las de las demás.
+function DataManager.SetBarras(player: Player, clase: string, lista: { string }): boolean
+	return DataManager.Mutar(player, "Cosmeticos", function(d)
+		local porClase = d.BarrasPorClase or {}
+		porClase[clase] = lista
+		d.BarrasPorClase = porClase
+	end)
 end
 
 -- Valor de una sección tal como se manda al cliente.
@@ -1271,6 +1279,12 @@ function DataManager.SetClase(player: Player, clase: Types.Clase): boolean
 		notificarCambio(player, perfil.Data, "Talentos")
 	end
 	notificarCambio(player, perfil.Data, "Clase")
+	-- Las barras viajan dentro de la sección Cosmeticos, y son de la clase: sin
+	-- esto, el cliente seguía mostrando las de la clase anterior hasta el
+	-- próximo cambio cosmético.
+	if antes ~= clase then
+		notificarCambio(player, perfil.Data, "Cosmeticos")
+	end
 	return true
 end
 

@@ -1,0 +1,449 @@
+# Asesino — matriz, integración y estado
+
+La clase Asesino según el documento maestro
+(`RAIDBLOX_PROMPT_MAESTRO_ASESINO.md`), integrada al motor real de RaidBlox.
+Este documento es la referencia: qué hace cada habilidad, con qué pieza del
+motor, en qué estado está, y qué decisiones de integración se tomaron y por
+qué.
+
+**Regla de los estados.** Ninguna habilidad figura como terminada por tener
+datos, un efecto visual o un placeholder. Los estados son los del documento:
+
+| Estado | Qué quiere decir |
+| --- | --- |
+| Pendiente | no empezó |
+| En desarrollo | hay código, pero no cumple todavía lo que pide el documento |
+| Implementado sin verificar | cumple en el código y pasa las pruebas automáticas; **no se probó en Studio** |
+| Probado | hay evidencia de una ejecución real en Studio |
+| Integrado y validado | probado con otras clases, en grupo, en mazmorra y en PvP |
+| Bloqueado | depende de una decisión o de algo que no existe |
+
+Hoy ninguna pasa de *Implementado sin verificar*, porque nada se ejecutó en
+Studio todavía. Las pruebas de Studio están en `tareas-studio.md`.
+
+---
+
+## 1. Decisiones de integración (las tuyas, del 07/12)
+
+| # | Decisión | Cómo quedó |
+| --- | --- | --- |
+| 1 | Clase persistida `Asesino` | se conserva; no hay `ASSASSIN` ni migración de clase |
+| 2 | Ids descriptivos con `Numero` 1–30 | ids en PascalCase desde el nombre, `Numero` en el orden del documento, nombres completos tal cual |
+| 3 | Las cuatro viejas no reemplazan a las nuevas | `Punalada`, `Veneno`, `Sombras` y `Ejecucion` salen del catálogo; los nueve talentos se reapuntan (sección 4) |
+| 4 | Sigilo básico propio, distinto de Vanish, sin habilidad 31 | acción de clase fuera del catálogo (sección 5) |
+| 5 | Cooldowns, calidades y duraciones del documento | exactos; los costos de maná son iniciales y configurables |
+| 6 | UNLOCK y UNTRAP reales, opcionales para las demás clases | registros de servidor; nada obligatorio pasa por una cerradura |
+| 7 | Loadouts de clases distintas no se mezclan | barras guardadas por clase; era un bug real (sección 3) |
+| 8 | Motor compartido, sin tocar el trabajo visual | extensiones al motor, no un motor paralelo; todo lo que se crea en el mundo es temporal de la partida |
+
+---
+
+## 2. Matriz de las 30 habilidades
+
+**Clasificación** (pedida por el prompt de adaptación):
+**S** ya soportada por el motor · **P** parcialmente soportada ·
+**E** requiere extensión del motor · **N** requiere mecánica nueva ·
+**B** bloqueada por una decisión de diseño.
+
+La columna **Mecanismo** dice con qué pieza se implementa. «Efecto» es un tipo
+de `HabilidadTipos.Efecto`; «especial» es una mecánica registrada con
+`CombatManager.RegistrarEspecial` desde `AsesinoManager`.
+
+| N.º | Id | Nombre | Calidad | Cat | CD | Clas. | Mecanismo | Estado |
+| ---: | --- | --- | --- | :-: | --- | :-: | --- | --- |
+| 1 | `EstocadaRapida` | Estocada Rápida | Común | I | 2,5 s | N | especial: golpe con daga + 1 punto de combo, espalda | ver §9 |
+| 2 | `GolpeBajo` | Golpe Bajo (Slow) | Común | I | 3 s | E | efecto nuevo `Ralentizar` (−35 %, 3 s) | ver §9 |
+| 3 | `PasoSombra` | Paso Sombra (Micro-Teleport) | Inusual | I | 3 s | N | especial: 6 studs detrás del objetivo, suelo y paredes validados | ver §9 |
+| 4 | `CorteVenenoso` | Corte Venenoso (DoT) | Inusual | I | 3 s | P | golpe + veneno tipado de 6 s | ver §9 |
+| 5 | `PosturaEvasiva` | Postura Evasiva | Común | I | 3 s | E | efecto nuevo `Bono` (+20 pp esquiva física, 4 s) | ver §9 |
+| 6 | `ArrojadizaDaga` | Arrojadiza de Daga | Común | I | 3 s | P | golpe a distancia con línea de visión + `Interrumpir` | ver §9 |
+| 7 | `GolpePuntosVitales` | Golpe en los Puntos Vitales | Inusual | I | 3 s | N | especial: consume los combos, crítico forzado | ver §9 |
+| 8 | `ReflejoVeloz` | Reflejo Veloz | Común | I | 3 s | E | limpieza filtrada: solo ralentizaciones | ver §9 |
+| 9 | `DesbloqueoMaestro` | UNLOCK (Desbloqueo Maestro de Mazmorra) | Rara | II | 120 s | N | registro de cerraduras + minijuego validado en servidor | ver §9 |
+| 10 | `DesarmeTactico` | UNTRAP (Desarme Táctico de Trampas) | Rara | II | 120 s | N | registro de trampas + detección + desarme con reserva | ver §9 |
+| 11 | `ToxinaParalizante` | Inyección de Toxina Paralizante | Rara | II | 120 s | P | `Aturdir` 3 s, rechazado contra jefes y élites | ver §9 |
+| 12 | `CorteTendon` | Corte de Tendón (Inmovilización) | Rara | II | 120 s | S | `Inmovilizar` 4 s (los jefes ya son inmunes) | ver §9 |
+| 13 | `BombaHumoTactica` | Bomba de Humo Táctica (Ceguera AoE) | Rara | II | 120 s | E | efecto nuevo `Cegar` en 8 studs: los golpes del cegado fallan | ver §9 |
+| 14 | `DobleDagaGiratoria` | Doble Daga Giratoria (AoE Menor) | Rara | II | 120 s | S | área centrada en uno mismo | ver §9 |
+| 15 | `PozoAcidoCorrosivo` | Pozo de Ácido Corrosivo | Rara | II | 120 s | N | zona temporal que debilita la defensa de quien está adentro | ver §9 |
+| 16 | `InstintoAsesino` | Instinto Asesino | Rara | II | 120 s | E | efecto nuevo `Bono` (+30 pp crítico, 8 s, tope 100 %) | ver §9 |
+| 17 | `Vanish` | VANISH (Invisibilidad de Combate) | Épica | III | 600 s | P | `Invisible` 6 s + amenaza real; jefes con regla propia | ver §9 |
+| 18 | `EjecucionSombria` | Ejecución Sombría (Daño Crítico Masivo) | Épica | III | 600 s | E | multiplicador de espalda por habilidad: x3 exacto | ver §9 |
+| 19 | `TormentaCuchillasVenenosas` | Tormenta de Cuchillas Venenosas | Épica | III | 600 s | P | cono + daño + veneno tipado | ver §9 |
+| 20 | `MantoSombras` | Manto de Sombras (Inmunidad Parcial) | Épica | III | 600 s | S | `Reduccion` 50 %, 8 s | ver §9 |
+| 21 | `AsesinatoCadena` | Asesinato en Cadena (Dash Letal) | Épica | III | 600 s | N | especial: hasta 3 objetivos distintos, saltos validados | ver §9 |
+| 22 | `SifonVidaOscuro` | Sifón de Vida Oscuro (Robo de Vida) | Épica | III | 600 s | E | robo de vida temporal del 50 % sobre daño real de Cat I | ver §9 |
+| 23 | `CriptoAnalisis` | Cripto-Análisis (Desarme de Élite) | Épica | III | 600 s | N | el mismo servicio de cerraduras, sin minijuego | ver §9 |
+| 24 | `SombraPersistente` | Sombra Persistente (Clon Distractor) | Épica | III | 600 s | N | señuelo temporal con `Provocar`, uno por Asesino | ver §9 |
+| 25 | `DanzaSombrasSuprema` | DANZA DE SOMBRAS SUPREMA (Transformación Letal) | Legendaria | IV | 1200 s | E | estado de 25 s: Cat I x2, críticos garantizados, inmunidad a control | ver §9 |
+| 26 | `AsesinatoEclipse` | ASESINATO ECLIPSE (El Fin del Objetivo) | Legendaria | IV | 1200 s | E | % de vida máxima con tope por jefe y por PvP | ver §9 |
+| 27 | `CampoEjecucionOculto` | CAMPO DE EJECUCIÓN OCULTO | Legendaria | IV | 1200 s | N | zona de 10 s: `Cegar` renovado + cortes periódicos | ver §9 |
+| 28 | `FestinMilVenenos` | El Festín de los Mil Venenos | Legendaria | IV | 1200 s | N | detona los venenos propios de la sala, sin recursión | ver §9 |
+| 29 | `DominioSilencioAbsoluto` | Dominio del Silencio Absoluto | Legendaria | IV | 1200 s | P | `Silenciar` 12 s + `Interrumpir`; rendimientos decrecientes y regla de jefe | ver §9 |
+| 30 | `LegadoAsesino` | El Legado del Asesino (Resurgimiento Umbrío) | Legendaria | IV | 1200 s | N | prevención de muerte antes de que el Humanoid muera | ver §9 |
+
+**Cuenta por categoría:** I = 8 · II = 8 · III = 8 · IV = 6. Una prueba lo exige.
+
+**Cuenta por clasificación:** S = 3 · P = 6 · E = 9 · N = 12 · B = 0. Ninguna
+quedó bloqueada: las cinco decisiones que el documento no fijaba las tomé y
+están en la sección 6, todas configurables.
+
+### Dependencias que cruzan varias habilidades
+
+- **Dagas**: 1, 3, 4, 6, 7, 11, 12, 14, 18, 19, 21, 26 exigen un arma de tipo
+  `Daga` o `DagaDoble`. El motor no tenía tipo de arma; ver sección 3.
+- **Golpe con resultado**: 1, 7, 18, 21, 26 necesitan saber si el golpe pegó,
+  si fue crítico y si fue por la espalda, para dar combos o curar. El motor
+  aplicaba el daño y no devolvía nada; ver sección 3.
+- **Venenos tipados**: 4 y 19 los aplican, 28 los detona. Los daños en el tiempo
+  del motor no sabían de qué habilidad venían.
+- **Zonas temporales**: 15 y 27 comparten un único ciclo de zonas, no un bucle
+  por zona.
+
+---
+
+## 3. Incompatibilidades de integración, y cómo se resolvieron
+
+### 3.1 Barras: un bug real que esta clase iba a disparar al primer cambio
+
+`ChatarreroManager` guardaba las barras en `datos.Barras`, **una sola lista para
+todas las clases**. Un jugador que había acomodado sus barras de Chatarrero y se
+cambiaba a Asesino conservaba esa lista, y como `CombatManager` no deja lanzar
+una habilidad que no esté en las barras, **no habría podido lanzar nada**. La
+generalización del 06/12 cubrió el default, no este caso: el default solo se usa
+cuando la lista está vacía.
+
+Ahora las barras se guardan **por clase** (`BarrasPorClase[clase]`), y el
+handler de `BarraAlternar` salió de `ChatarreroManager` a un módulo compartido.
+La lista vieja se sigue leyendo como respaldo **solo si todas sus habilidades
+son de la clase actual**, así que un perfil que ya existía conserva su loadout
+de Chatarrero y no le contamina el de Asesino. Es un campo opcional nuevo: no
+hace falta subir la versión del esquema ni migrar datos.
+
+### 3.2 Talentos: se reapuntan sin tocar el progreso
+
+El progreso de talentos se guarda **por id de talento**
+(`Talentos[HojaFina] = 3`), no por habilidad. Entonces reapuntar el campo
+`Habilidad` de cada talento en la config conserva los puntos de todos los
+Asesinos sin escribir un solo perfil. Ver sección 4.
+
+### 3.3 Las cuatro habilidades viejas no dejan nada colgado
+
+Verificado antes de sacarlas: ninguna tenía recarga de 60 s o más (la mayor era
+20 s), así que no hay recargas largas guardadas con esos ids; el Asesino no
+tenía barras, así que no hay loadouts con esos ids; y los talentos ya se
+resuelven con 3.2. Las entradas de `VisualConfig` se reemplazan por las de las
+treinta.
+
+### 3.4 Invisibilidad y jefes: un cambio compartido, a propósito
+
+Hoy la IA **saca de la tabla de amenaza a cualquier invisible, jefes incluidos**,
+y un jefe que se queda sin nadie **se reinicia entero**. Con un Asesino solo,
+volverse invisible frente a un jefe le devolvía toda la vida. El documento lo
+prohíbe («Vanish no debe resetear la pelea», «no reiniciar la salud de Raid
+Bosses»).
+
+El cambio va en el motor compartido, porque el documento también pide no tener
+invisibilidades incompatibles entre clases: **los jefes ya no pierden a un
+invisible**, y Vanish les baja la amenaza a la mitad en vez de borrarla. Afecta
+también a la Bomba de Humo del Chatarrero, que es la otra invisibilidad del
+juego, y está bien que la afecte: era el mismo agujero.
+
+### 3.5 Detección: hoy el invisible es indetectable
+
+El documento pide que la detección no sea automática pero tampoco imposible. Hoy
+es imposible. Se agrega percepción a la IA: un NPC detecta a un oculto que está
+**adelante suyo, dentro de su radio y con línea de visión**. Por la espalda no
+detecta nunca, que es lo que hace posible el Backstab. Los jefes tienen radio y
+ángulo más grandes. Vale para cualquier invisible, de cualquier clase.
+
+### 3.6 Backstab: horizontal y por habilidad
+
+`porLaEspalda` medía en 3D con umbral fijo −0,3. Ahora mide **en el plano
+horizontal** (saltar encima de alguien no es estar detrás) con el umbral del
+documento, −0,5, configurable. Y una habilidad puede declarar su propio
+multiplicador de espalda: Ejecución Sombría usa **x3 exacto** en vez del crítico
+forzado general.
+
+### 3.7 Dagas: el motor no tenía tipo de arma
+
+`ItemCatalog` tenía `SlotEquipo = "ArmaPrincipal"` y nada más. Se agrega
+`TipoArma` a las armas, dos dagas al catálogo y el chequeo en el servidor antes
+de lanzar. Para no dejar sin habilidades a un Asesino que ya existe y tiene una
+espada, **el servidor le da una daga inicial** a todo Asesino que no tenga
+ninguna, al elegir la clase o al entrar. Es idempotente: mira si ya tiene una.
+
+### 3.8 Cooldowns exactos frente a talentos y consumibles
+
+El documento dice «cooldown exacto» para las categorías II, III y IV. Los
+talentos modifican recargas, así que **ningún talento de recarga apunta a una
+habilidad de Cat II a IV**, y los de Cat I quedan en 2 s o más con el árbol
+lleno. Una prueba lo verifica.
+
+Queda un modificador que no decidí yo: los **consumibles de prisa** acortan la
+recarga de cualquier habilidad de cualquier clase, hasta 90 %. Es un sistema
+compartido y el Chatarrero lo tiene igual. **Si querés que las Cat II a IV del
+Asesino sean inmunes a la prisa, decímelo**: es una línea, pero vuelve especial a
+una clase.
+
+### 3.9 Ceguera: la del Chatarrero es un aturdimiento
+
+La Bomba de Humo del Chatarrero «ciega» aplicando `Aturdir`. El documento dice
+explícitamente que la ceguera del Asesino no son partículas y que tiene que
+penalizar los ataques. Se agrega un efecto real, `Cegar`: los golpes directos
+de un cegado fallan con alta probabilidad, en el mismo punto donde hoy se
+resuelven el fallo por nivel y la esquiva. **No toqué al Chatarrero**: queda
+anotado como deuda, porque cambiar su habilidad es una decisión tuya.
+
+### 3.10 La acción contextual invoca la misma habilidad
+
+Forzar una cerradura con el prompt y lanzar UNLOCK desde la barra son **el mismo
+camino**: `CombatManager.IntentarPorId`, con las mismas validaciones de clase,
+barra, recarga y maná. Si no está equipada, el prompt lo dice. No hay una ruta
+oculta que se saltee la barra o la recarga.
+
+### 3.11 Recarga de UNLOCK: se cobra al abrir, no al intentar
+
+El flujo del documento aplica el cooldown en el paso 15, **después** de abrir.
+El motor cobraba siempre al lanzar. Se agrega `CobroDiferido`: la habilidad
+valida maná al empezar y cobra maná y recarga solo cuando el servidor confirma
+la apertura. Un intento fallido no cobra, pero bloquea un nuevo intento por
+unos segundos, para que fallar no sea gratis.
+
+### 3.12 Remotes: cuatro, no doce
+
+El documento sugiere doce remotes `Assassin*`. El proyecto tiene un registro
+central de remotes con una regla estática que exige un solo handler por remote.
+Se usan los que ya existen (`UsarHabilidad`, `BarraAlternar`) y se agregan
+cuatro genéricos: `AccionClase` (el sigilo básico, reutilizable por otras
+clases), `CerraduraDesafio`, `CerraduraRespuesta` y `TrampasDetectadas`.
+
+### 3.13 Lo que el documento nombra y el juego no tiene
+
+El documento habla de quince clases y de servicios como `PoisonService` o
+`DeathPreventionService`. RaidBlox tiene nueve clases, y esos servicios no
+existen con esos nombres. Equivalencias:
+
+| El documento dice | En RaidBlox |
+| --- | --- |
+| ClassService | `ClassConfig` + `DataManager` |
+| CombatService, DamageService, CooldownService, StatusEffectService | `CombatManager` |
+| SkillLoadoutService | `BarrasManager` (nuevo, compartido) |
+| ThreatService, EnemyAIService | `EnemyManager` |
+| PoisonService, CrowdControlService | `CombatManager` (venenos tipados y control, extendidos) |
+| DeathPreventionService | `CombatManager.RegistrarPrevencionMuerte` (nuevo) |
+| LootService | `LootManager` |
+| PartyService | `GrupoManager` |
+| DungeonService | `MazmorraManager` |
+| LockService, TrapService | `CerradurasManager`, `TrampasManager` (nuevos, compartidos) |
+| AsesinoData, AssassinBalanceConfig | `AsesinoConfig` (catálogo y balance juntos, como el Chatarrero) |
+| AsesinoServer, Assassin*Service | `AsesinoManager` |
+
+El Chamán y el Summoner que el documento menciona **no existen**. Los registros
+de trampas y la detección quedan preparados para ellos, pero no hay nada que
+integrar todavía.
+
+---
+
+## 4. Los nueve talentos, reapuntados
+
+| Talento | Nivel | Antes | Ahora | Por qué |
+| --- | :-: | --- | --- | --- |
+| Hoja fina | 1 | Punalada | Estocada Rápida (1) | sucesora del ataque básico |
+| Dosis justa | 1 | Veneno | Corte Venenoso (4) | el mismo veneno de 6 s |
+| Paso silencioso | 1 | Sombras | Paso Sombra (3) | recarga en Cat I: 3 s → 2,52 s con 4 rangos |
+| Golpe de gracia | 1 | Ejecucion | Golpe en los Puntos Vitales (7) | el golpe de gracia del combo |
+| Entre costillas | 2 | Punalada | Estocada Rápida (1) | recarga en Cat I: 2,5 s → 2,2 s con 4 rangos |
+| Veneno lento | 2 | Veneno | Corte Venenoso (4) | el mismo veneno |
+| Sombra larga | 2 | Sombras | Vanish (17) | **cambia de recarga a costo**, ver abajo |
+| Sentencia firme | 3 | Ejecucion | Ejecución Sombría (18) | la ejecución por la espalda |
+| Manos limpias | 3 | * | * | sin cambios |
+
+**El único talento que cambia de efecto es Sombra larga.** Su habilidad era
+Sombras —invisibilidad de 6 s en combate—, cuya sucesora directa es Vanish. Pero
+Vanish tiene recarga exacta de 600 s, y un talento de recarga la rompería. Pasó
+de −5 % de recarga por rango a −5 % de costo por rango. Los puntos gastados se
+conservan; lo que compran es distinto, y por eso está escrito acá.
+
+---
+
+## 5. Sigilo básico: diseño antes de implementarlo
+
+Pediste documentarlo antes de escribirlo. Es una **acción de clase, no una
+habilidad del catálogo**: no ocupa barra, no tiene número, y las treinta siguen
+siendo treinta.
+
+**Cómo se activa.** Tecla `B` en teclado, botón del stick izquierdo en gamepad
+(`ButtonL3`) y un botón en el HUD para móvil. Viaja por el remote genérico
+`AccionClase`; el servidor decide.
+
+**Cuándo se puede.**
+
+- Solo Asesinos, vivos, sin aturdir y sin castear.
+- **Fuera de combate**: seis segundos sin pegar ni recibir daño, el mismo umbral
+  que ya usa la regeneración. Esta es la diferencia de fondo con Vanish, que se
+  usa en medio de la pelea.
+- Ocho segundos después de haber salido del sigilo, para que entrar y salir no
+  sea gratis.
+
+**Mientras dura.**
+
+- Oculto para el servidor: los enemigos no lo eligen como objetivo y no lo
+  detectan salvo por la percepción de 3.5.
+- Camina al 70 % de su velocidad.
+- **Hasta 60 segundos**, para que no haya sigilo permanente por descuido.
+- Puede usar habilidades que no son ataques sin romperlo: Paso Sombra (para
+  ponerse detrás), Reflejo Veloz, UNLOCK, UNTRAP.
+
+**Qué lo rompe.** Un ataque (que recibe el multiplicador de apertura), recibir
+daño, ser detectado, apretar la tecla otra vez, que se termine el tiempo, morir
+y cambiar de clase.
+
+**La recompensa.** El primer golpe desde el sigilo multiplica por 1,5 (apertura),
+y se suma al Backstab si además está detrás. Es lo que hace que valga la pena
+acercarse despacio.
+
+**En qué se diferencia de Vanish:**
+
+| | Sigilo básico | Vanish (17) |
+| --- | --- | --- |
+| Cuándo | solo fuera de combate | en combate |
+| Duración | hasta 60 s | 6 s |
+| Velocidad | 70 % | normal |
+| Amenaza | no la toca (no hay pelea) | la borra en NPC comunes, la baja a la mitad en jefes |
+| Costo | ninguno, espera de 8 s | maná, recarga de 600 s |
+| Ocupa barra | no | sí, Cat III |
+
+---
+
+## 6. Decisiones que el documento no fijaba
+
+Las tomé para que nada quede bloqueado. Todas viven en `AsesinoConfig.Balance` y
+se cambian sin tocar código.
+
+| Qué faltaba | Lo que puse | Por qué |
+| --- | --- | --- |
+| **Postura Evasiva: recarga de 3 s y duración de 4 s** | tras terminar, 6 s de «agotamiento» sin poder volver a ganarla | con recarga más corta que la duración la esquiva sería permanente, y el documento lo prohíbe; así queda 40 % del tiempo |
+| Duración de la protección del Legado | 30 s después de lanzarla | el documento dice «mientras la protección está activa» sin decir cuánto |
+| Tope de Eclipse contra jefes | 4 % de su vida máxima | el documento pide límites, sin número |
+| Tope de Eclipse contra jugadores | 20 % de su vida máxima | idem, en PvP |
+| «Velocidad de ataque x2» en Danza | recargas de Cat I y bloqueo global a la mitad | el motor no tiene ataque automático: el ataque son las habilidades de Cat I |
+| «Ataques básicos» en Sifón | habilidades de daño de Cat I | idem |
+| «Daño de sombras» en Eclipse | escuela mágica | el motor tiene dos escuelas; la mágica no se esquiva, como corresponde |
+| «+30 % de crítico» | +30 puntos porcentuales | el documento aclara «puntos porcentuales» para la esquiva; uso el mismo criterio |
+| Duración de la ceguera del humo | 4 s | «configurable», sin valor |
+| Radio de la Tormenta, del Campo y del Silencio | 15, 14 y 30 studs | el documento dice «cono», «cúpula» y «área enorme» |
+| Costos de maná | entre 0 y 50, ver catálogo | el documento dice que no estaban fijados |
+
+---
+
+## 7. Matrices adicionales
+
+### Estados del sigilo
+
+| Estado del documento | En el servidor |
+| --- | --- |
+| Visible | `InvisibleHasta = 0` |
+| EnteringStealth | el pedido de `AccionClase` validado; instantáneo |
+| Stealthed | `InvisibleHasta > ahora`, `Sigilo = "Basico"` o `"Vanish"` |
+| Revealed | detectado por un NPC: se termina y se anuncia «¡Detectado!» |
+| StealthBroken | atacó o recibió daño |
+| ExitingStealth | apretó la tecla o se terminó el tiempo |
+
+### Puntos de combo
+
+| Regla | Cómo |
+| --- | --- |
+| Máximo | 5, configurable |
+| Dueño y objetivo | por jugador, atados a un objetivo; cambiar de objetivo los descarta |
+| Generación | Estocada Rápida +1, +1 más si fue por la espalda; solo si el golpe pegó |
+| Consumo | Golpe en los Puntos Vitales consume todos en el mismo paso en que pega |
+| Expiración | 10 s sin generar |
+| Muerte del objetivo | se descartan |
+| Cliente | solo los ve, en atributos del jugador; no los puede pedir ni mandar |
+
+### Cerraduras
+
+| Campo | Para qué |
+| --- | --- |
+| Id, Instancia | único, y atado a la instancia de mazmorra |
+| Tipo | `Puerta` o `Cofre` |
+| Dificultad | Común a Legendaria: más clavijas, ventana más chica, indicador más rápido |
+| Estado | `Bloqueada` → `Abriendose` (reservada por un jugador) → `Desbloqueada` |
+| ProtegidaPorJefe | no se abre hasta que el jefe muera |
+
+### Cofres
+
+| Regla | Cómo |
+| --- | --- |
+| Abrir y cobrar son dos pasos | UNLOCK solo desbloquea; el cofre se reclama aparte |
+| Una vez por jugador | id de reclamo `cofre:{instancia}:{cerradura}:{usuario}` |
+| Solo el grupo de la instancia | quien no está en la instancia no puede reclamar |
+| El botín | `LootManager`, nunca el cliente |
+
+### Trampas
+
+| Regla | Cómo |
+| --- | --- |
+| Ocultas de verdad | una trampa oculta **no tiene ninguna pieza en el Workspace**: existe solo en el registro del servidor, así un cliente modificado no puede leer dónde está |
+| Detección acotada | 15 studs, misma instancia, armadas, con chance según dificultad y nivel |
+| Desarme | solo las que detectó quien desarma; reserva; resultado del servidor |
+| Si falla | según la trampa: queda armada, se activa o da alarma |
+| De jugadores | la trampa del Chatarrero se registra como trampa de jugador; UNTRAP no desarma las de aliados |
+
+### Prevención de muerte
+
+| Regla | Cómo |
+| --- | --- |
+| Antes de morir | se intercepta en `aplicarDanio`, antes de poner la vida en cero |
+| Una vez | la protección se consume en el mismo paso, sin ceder el hilo |
+| Fuera del combate | resetear el personaje o caerse del mapa no se interceptan, a propósito |
+
+---
+
+## 8. Lo que este documento todavía no puede afirmar
+
+Que algo de esto funcione en Studio. Todo lo que figura como *Implementado sin
+verificar* pasó las pruebas automáticas y nada más. La sección 9 se va
+completando hito por hito.
+
+## 9. Estado por habilidad
+
+Se actualiza en cada hito. **Una regla estática compara esta tabla con
+`AsesinoConfig.Pendientes`**: si una habilidad sigue rechazada por el servidor,
+acá no puede figurar como implementada, y al revés.
+
+<!-- estado-asesino:inicio -->
+| N.º | Id | Estado | Nota |
+| ---: | --- | --- | --- |
+| 1 | `EstocadaRapida` | Pendiente | llega en el hito 2 |
+| 2 | `GolpeBajo` | Pendiente | llega en el hito 3 |
+| 3 | `PasoSombra` | Pendiente | llega en el hito 2 |
+| 4 | `CorteVenenoso` | Pendiente | llega en el hito 3 |
+| 5 | `PosturaEvasiva` | Pendiente | llega en el hito 3 |
+| 6 | `ArrojadizaDaga` | Pendiente | llega en el hito 2 |
+| 7 | `GolpePuntosVitales` | Pendiente | llega en el hito 2 |
+| 8 | `ReflejoVeloz` | Pendiente | llega en el hito 3 |
+| 9 | `DesbloqueoMaestro` | Pendiente | llega en el hito 4 |
+| 10 | `DesarmeTactico` | Pendiente | llega en el hito 4 |
+| 11 | `ToxinaParalizante` | Pendiente | llega en el hito 3 |
+| 12 | `CorteTendon` | Pendiente | llega en el hito 2 |
+| 13 | `BombaHumoTactica` | Pendiente | llega en el hito 3 |
+| 14 | `DobleDagaGiratoria` | Pendiente | llega en el hito 2 |
+| 15 | `PozoAcidoCorrosivo` | Pendiente | llega en el hito 3 |
+| 16 | `InstintoAsesino` | Pendiente | llega en el hito 3 |
+| 17 | `Vanish` | Pendiente | llega en el hito 3 |
+| 18 | `EjecucionSombria` | Pendiente | llega en el hito 2 |
+| 19 | `TormentaCuchillasVenenosas` | Pendiente | llega en el hito 3 |
+| 20 | `MantoSombras` | Implementado sin verificar | `Reduccion` 50 % durante 8 s, efecto que ya existía en el motor |
+| 21 | `AsesinatoCadena` | Pendiente | llega en el hito 5 |
+| 22 | `SifonVidaOscuro` | Pendiente | llega en el hito 5 |
+| 23 | `CriptoAnalisis` | Pendiente | llega en el hito 4 |
+| 24 | `SombraPersistente` | Pendiente | llega en el hito 5 |
+| 25 | `DanzaSombrasSuprema` | Pendiente | llega en el hito 5 |
+| 26 | `AsesinatoEclipse` | Pendiente | llega en el hito 5 |
+| 27 | `CampoEjecucionOculto` | Pendiente | llega en el hito 5 |
+| 28 | `FestinMilVenenos` | Pendiente | llega en el hito 5 |
+| 29 | `DominioSilencioAbsoluto` | Pendiente | llega en el hito 5 |
+| 30 | `LegadoAsesino` | Pendiente | llega en el hito 5 |
+<!-- estado-asesino:fin -->

@@ -170,7 +170,10 @@ export type DatosJugador = {
 	Transmog: { [string]: string }?, -- slot de equipo -> apariencia que se muestra
 	-- Chatarrero: ids de las habilidades equipadas en sus barras (hasta 16) y
 	-- recargas largas en curso (id -> hora del servidor en que quedan listas).
-	Barras: { string }?,
+	Barras: { string }?, -- legado: una sola lista para todas las clases; ver BarrasPorClase
+	-- Las habilidades equipadas en las barras, por clase. Campo opcional: no
+	-- hace falta subir la versión del esquema.
+	BarrasPorClase: { [string]: { string } }?,
 	CooldownsLargos: { [string]: number }?,
 	CodigosCanjeados: { [string]: number }?, -- código -> os.time()
 	Vault: Vault?, -- bóveda global (se crea al usarla por primera vez)

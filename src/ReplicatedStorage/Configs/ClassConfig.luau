@@ -1,6 +1,7 @@
 --!strict
 -- ClassConfig: las clases jugables, sus estadísticas por nivel y sus habilidades
--- (8 clases con 4 habilidades y el Chatarrero con 30, ver ChatarreroConfig).
+-- (7 clases con 4 habilidades; el Chatarrero y el Asesino con 30, ver
+-- ChatarreroConfig y AsesinoConfig).
 -- El servidor calcula todo a partir de esta tabla; el cliente la lee solo para
 -- mostrar nombres, costos y tiempos de recarga.
 --
@@ -8,10 +9,12 @@
 --   stat(nivel)     = Base + PorNivel * (nivel - 1)
 --   daño            = (Base + Escala * Factor) * multiplicadores
 --   mitigación      = Defensa / (Defensa + 100)
---   crítico         = x1.5 (el Asesino por la espalda: crítico seguro x2.25)
+--   crítico         = x1.5 (el Asesino por la espalda: crítico seguro x2.25,
+--                     salvo las habilidades con MultiplicadorEspalda propio)
 
 local HabilidadTipos = require(script.Parent.HabilidadTipos)
 local ChatarreroConfig = require(script.Parent.ChatarreroConfig)
+local AsesinoConfig = require(script.Parent.AsesinoConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -322,68 +325,18 @@ local Clases: { [string]: DefinicionClase } = {
 
 	Asesino = {
 		Nombre = "Asesino",
-		Rol = "Daño cuerpo a cuerpo (sigilo)",
-		Descripcion = "Se vuelve invisible y hace críticos devastadores por la espalda.",
+		Rol = "Daño de sigilo y utilidad de mazmorra",
+		Descripcion = "Letal en ventanas cortas: sigilo, golpes por la espalda, combos y venenos. Abre cerraduras y desarma trampas. 30 habilidades en 4 barras.",
 		Base = stats(90, 70, 3, 17, 3, 6, 0.2),
 		PorNivel = stats(9, 5, 0.2, 2.6, 0.3, 0.8, 0),
 		MultiplicadorAmenaza = 1,
 		MultiplicadorEspalda = 1.5,
-		Habilidades = {
-			{
-				Id = "Punalada",
-				Nombre = "Puñalada",
-				Descripcion = "Ataque básico rápido.",
-				CostoMana = 0,
-				Cooldown = 1.2,
-				Rango = 6,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 12, Escala = "Ataque", Factor = 1.0 } },
-			},
-			{
-				Id = "Veneno",
-				Nombre = "Hoja Envenenada",
-				Descripcion = "Envenena al objetivo durante 6 s.",
-				CostoMana = 12,
-				Cooldown = 8,
-				Rango = 6,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = {
-					{
-						Tipo = "DanioTiempo",
-						Escuela = "Fisico",
-						Base = 6,
-						Escala = "Ataque",
-						Factor = 0.35,
-						Duracion = 6,
-						Intervalo = 1,
-					},
-				},
-			},
-			{
-				Id = "Sombras",
-				Nombre = "Sombras",
-				Descripcion = "Invisible durante 6 s: los enemigos te pierden. Atacar te revela.",
-				CostoMana = 20,
-				Cooldown = 20,
-				Rango = 0,
-				TiempoCasteo = 0,
-				Objetivo = "Propio",
-				Efectos = { { Tipo = "Invisible", Duracion = 6 } },
-			},
-			{
-				Id = "Ejecucion",
-				Nombre = "Ejecución",
-				Descripcion = "Golpe letal. Por la espalda es un crítico seguro.",
-				CostoMana = 25,
-				Cooldown = 12,
-				Rango = 6,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 35, Escala = "Ataque", Factor = 2.0 } },
-			},
-		},
+		Barras = 4,
+		-- Sus 30 habilidades viven en AsesinoConfig, como las del Chatarrero.
+		-- Las cuatro de antes (Punalada, Veneno, Sombras, Ejecucion) salieron:
+		-- ver docs/asesino.md, sección 3.3.
+		Categorias = AsesinoConfig.Categorias,
+		Habilidades = AsesinoConfig.Habilidades,
 	},
 
 	Healer = {
@@ -647,6 +600,73 @@ function ClassConfig.BarrasPorDefecto(claseId: string?): { string }
 		end
 	end
 	return lista
+end
+
+-- Cuántas habilidades de cada categoría entran en una barra.
+ClassConfig.RanurasPorBarra = 4
+
+-- ¿Todas las habilidades de esta lista son de esta clase?
+local function idsDeClase(claseId: string): { [string]: number }
+	local def = Clases[claseId]
+	local ids: { [string]: number } = {}
+	if def then
+		for _, h in def.Habilidades do
+			ids[h.Id] = h.Categoria or 1
+		end
+	end
+	return ids
+end
+
+-- Quita de una lista guardada lo que no es de la clase, lo repetido y lo que
+-- se pasa de cuatro por categoría. Un perfil viejo, una habilidad que salió
+-- del juego o un dato manipulado no pueden dejar una barra inválida.
+local function sanear(claseId: string, lista: { string }): { string }
+	local ids = idsDeClase(claseId)
+	local salida: { string } = {}
+	local vistos: { [string]: boolean } = {}
+	local porCategoria: { [number]: number } = {}
+	for _, id in lista do
+		local cat = if typeof(id) == "string" then ids[id] else nil
+		if cat and not vistos[id] and (porCategoria[cat] or 0) < ClassConfig.RanurasPorBarra then
+			vistos[id] = true
+			porCategoria[cat] = (porCategoria[cat] or 0) + 1
+			table.insert(salida, id)
+		end
+	end
+	return salida
+end
+
+-- Las barras de un jugador, a partir de lo que guarda su perfil.
+--
+-- Se guardan **por clase** (`porClase[clase]`). Antes había una sola lista para
+-- todas las clases (`legado`), y un jugador que había acomodado sus barras de
+-- Chatarrero y se cambiaba a otra clase con barras conservaba esa lista: como
+-- el servidor no deja lanzar lo que no está en las barras, no podía lanzar
+-- nada. La lista vieja todavía se lee, pero **solo si todas sus habilidades son
+-- de la clase actual**: así un perfil que ya existía conserva su loadout de
+-- Chatarrero y no contamina el de ninguna otra clase.
+function ClassConfig.BarrasDe(claseId: string?, porClase: { [string]: { string } }?, legado: { string }?): { string }
+	if not claseId or not Clases[claseId] then
+		return {}
+	end
+	local guardadas = if porClase then porClase[claseId] else nil
+	if typeof(guardadas) == "table" then
+		return sanear(claseId, guardadas)
+	end
+	if typeof(legado) == "table" and #legado > 0 then
+		local ids = idsDeClase(claseId)
+		local todas = true
+		for _, id in legado do
+			if typeof(id) ~= "string" or not ids[id] then
+				todas = false
+				break
+			end
+		end
+		if todas then
+			return sanear(claseId, legado)
+		end
+	end
+	return ClassConfig.BarrasPorDefecto(claseId)
 end
 
 -- Las barras de la clase, o una lista vacía si no usa barras.

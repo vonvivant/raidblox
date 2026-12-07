@@ -68,6 +68,21 @@ podía ver porque no es una cuestión de números sino de quién le avisa a qui�
    para probar servidores reservados. Revisar treinta y ocho archivos a mano
    no es algo que vaya a pasar seguido; esto sí.
 
+10. Toda habilidad disponible que nombra una mecánica especial
+    (`Especial = "X"`) tiene esa mecánica registrada en el servidor. Una
+    habilidad con un especial que nadie registró cobra maná y recarga y no hace
+    nada: el motor saltea el especial que no encuentra. Las habilidades que
+    figuran en una tabla `PENDIENTES` del mismo archivo están exentas, porque
+    el servidor las rechaza antes de cobrar; sacar una de ahí obliga a que su
+    mecánica exista. Es lo que el documento del Asesino llama "handler
+    disponible".
+
+11. La tabla de estado de `docs/asesino.md` no contradice al servidor. Una
+    habilidad que `AsesinoConfig` todavía rechaza no puede figurar como
+    implementada, y una que el servidor ya deja usar no puede seguir como
+    pendiente. Sin esto, el documento puede decir "listo" de algo que no anda,
+    que es justo lo que el documento maestro prohíbe.
+
 Corre con: python3 tests/estaticas.py
 """
 
@@ -620,6 +635,127 @@ def regla_almacenes_studio() -> list[str]:
     return revisar_almacenes(archivos)
 
 
+# ----------------------------------------------------------------------
+# Regla 10: toda mecánica especial de una habilidad disponible existe
+# ----------------------------------------------------------------------
+
+REGISTRA_ESPECIAL = re.compile(r'(?:RegistrarEspecial|\bR)\(\s*"(\w+)"')
+PENDIENTE_EN_TABLA = re.compile(r'(?m)^\s*(\w+)\s*=\s*"hito \d+"')
+
+
+def pendientes_de(texto: str) -> set[str]:
+    """Las claves de la tabla `PENDIENTES` de un config, si tiene una.
+
+    Busca el `= {` después del nombre y balancea llaves desde ahí: la línea
+    tiene una anotación de tipo (`{ [string]: string }`) cuya `}` aparece antes
+    que la de la tabla. La primera versión de esta función cortaba ahí y
+    devolvía la tabla vacía, con lo que daba por disponibles a las 29
+    pendientes. Lo encontró la propia regla 11 al correr por primera vez.
+    """
+    inicio = texto.find("local PENDIENTES")
+    if inicio < 0:
+        return set()
+    abre = texto.find("= {", inicio)
+    if abre < 0:
+        return set()
+    i = abre + 2
+    prof = 0
+    for j in range(i, len(texto)):
+        if texto[j] == "{":
+            prof += 1
+        elif texto[j] == "}":
+            prof -= 1
+            if prof == 0:
+                return set(PENDIENTE_EN_TABLA.findall(texto[i : j + 1]))
+    return set()
+
+
+def especiales_de(texto: str) -> list[tuple[str, str]]:
+    """(id, especial) de cada habilidad que nombra una mecánica especial."""
+    pares: list[tuple[str, str]] = []
+    for m in re.finditer(r'Especial\s*=\s*"(\w+)"', texto):
+        bloque = _bloque_que_contiene(texto, m.start())
+        ident = re.search(r'\bId\s*=\s*"(\w+)"', bloque)
+        if ident:
+            pares.append((ident.group(1), m.group(1)))
+    return pares
+
+
+def revisar_especiales(configs: dict[str, str], registrados: set[str]) -> list[str]:
+    fallas: list[str] = []
+    for nombre in sorted(configs):
+        texto = configs[nombre]
+        exentas = pendientes_de(texto)
+        for ident, especial in especiales_de(texto):
+            if ident in exentas or especial in registrados:
+                continue
+            fallas.append(
+                f"{nombre}: la habilidad {ident} usa la mecánica especial {especial!r} y"
+                " nadie la registra con CombatManager.RegistrarEspecial. Cobraría maná y"
+                " recarga sin hacer nada"
+            )
+    return fallas
+
+
+def regla_especiales_registrados() -> list[str]:
+    configs = {
+        f.name: f.read_text(encoding="utf-8") for f in sorted(CONFIGS.glob("*.luau"))
+    }
+    registrados: set[str] = set()
+    for archivo in sorted(SERVIDOR.rglob("*.luau")):
+        registrados |= set(REGISTRA_ESPECIAL.findall(archivo.read_text(encoding="utf-8")))
+    return revisar_especiales(configs, registrados)
+
+
+# ----------------------------------------------------------------------
+# Regla 11: el estado documentado del Asesino coincide con el servidor
+# ----------------------------------------------------------------------
+
+DOC_ASESINO = RAIZ / "docs" / "asesino.md"
+ASESINO = CONFIGS / "AsesinoConfig.luau"
+ESTADOS_PENDIENTES = {"Pendiente", "En desarrollo", "Bloqueado"}
+ESTADOS_DISPONIBLES = {"Implementado sin verificar", "Probado", "Integrado y validado"}
+FILA_ESTADO = re.compile(r"^\|\s*\d+\s*\|\s*`(\w+)`\s*\|\s*([^|]+?)\s*\|")
+
+
+def revisar_estado_asesino(config: str, doc: str) -> list[str]:
+    ids = re.findall(r'Numero = \d+,\s*Id = "(\w+)"', config)
+    pendientes = pendientes_de(config)
+    if "<!-- estado-asesino:inicio -->" not in doc:
+        return ["docs/asesino.md no tiene la tabla de estado entre sus marcas"]
+    tramo = doc.split("<!-- estado-asesino:inicio -->", 1)[1].split("<!-- estado-asesino:fin -->", 1)[0]
+    documentado: dict[str, str] = {}
+    for linea in tramo.splitlines():
+        m = FILA_ESTADO.match(linea.strip())
+        if m:
+            documentado[m.group(1)] = m.group(2)
+    fallas: list[str] = []
+    for ident in ids:
+        estado = documentado.get(ident)
+        if estado is None:
+            fallas.append(f"docs/asesino.md no dice en qué estado está {ident}")
+        elif ident in pendientes and estado not in ESTADOS_PENDIENTES:
+            fallas.append(
+                f"docs/asesino.md dice que {ident} está {estado!r}, pero el servidor"
+                " todavía la rechaza (está en AsesinoConfig.Pendientes)"
+            )
+        elif ident not in pendientes and estado not in ESTADOS_DISPONIBLES:
+            fallas.append(
+                f"docs/asesino.md dice que {ident} está {estado!r}, pero el servidor ya"
+                " la deja usar: actualizá el estado"
+            )
+    for ident in documentado:
+        if ident not in ids:
+            fallas.append(f"docs/asesino.md da estado a {ident}, que no está en el catálogo")
+    return fallas
+
+
+def regla_estado_asesino() -> list[str]:
+    return revisar_estado_asesino(
+        ASESINO.read_text(encoding="utf-8"), DOC_ASESINO.read_text(encoding="utf-8")
+    )
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -631,6 +767,8 @@ def main() -> int:
         ("identificadores documentados existen", regla_identificadores_documentados),
         ("cotizaciones completas", regla_cotizaciones_completas),
         ("almacenes conscientes de Studio", regla_almacenes_studio),
+        ("mecánicas especiales registradas", regla_especiales_registrados),
+        ("estado del Asesino coherente", regla_estado_asesino),
     )
     total = 0
     for nombre, regla in reglas:

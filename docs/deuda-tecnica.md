@@ -104,6 +104,31 @@ Anotada antes de ejecutar nada, para que el precio de cada decisión esté a la 
   No rompe nada —el software no lee `Instance.Name`— pero confunde a quien lee el Explorador. Lo detecta la
   herramienta de validación de la etapa C.
 
+### Barras compartidas entre clases (07/12) — corregido
+
+La generalización del mismo día cubrió el default, pero no el caso que importa:
+las barras **guardadas** eran una sola lista para todas las clases. Cambiar de
+Chatarrero a Asesino dejaba equipadas habilidades del Chatarrero, y el servidor
+no deja lanzar lo que no está en las barras. Ahora se guardan por clase
+(`BarrasPorClase`); detalle en [asesino.md](asesino.md) §3.1.
+
+**Lo que esto enseña sobre la corrección de ayer:** arreglé el valor por
+defecto porque era lo que vi, y di el problema por resuelto. El caso que
+importaba era el dato guardado, que es el que tiene cualquier jugador que ya
+jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
+
+### Pendientes del Asesino que no dependen de mí
+
+- **Consumibles de prisa frente a recargas exactas.** Acortan la recarga de
+  cualquier habilidad de cualquier clase, hasta 90 %, también las Cat II–IV del
+  Asesino que el documento fija exactas. Es un sistema compartido; hacer inmune
+  a una sola clase es una decisión tuya.
+- **La ceguera del Chatarrero es un aturdimiento.** Ahora existe `Cegar`, que es
+  ceguera de verdad. Cambiar la Bomba de Humo del Chatarrero es una decisión de
+  diseño sobre otra clase.
+- **`BandoManager` todavía habla de "Violeta"** en los mensajes de PvP. Es la
+  migración de facciones de la etapa E, fuera de este pedido.
+
 ### Barras por defecto atadas al Chatarrero (07/12) — corregido
 
 La regla de las barras por defecto vivía en `ChatarreroConfig` y la leían

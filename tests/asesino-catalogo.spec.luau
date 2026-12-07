@@ -1,0 +1,205 @@
+--!nocheck
+-- El catálogo del Asesino contra el documento maestro.
+--
+-- El documento dice "conservar los nombres, calidades, categorías,
+-- porcentajes, distancias y duraciones originales". Esta prueba los tiene
+-- escritos a mano, copiados del documento, y los compara uno por uno con
+-- AsesinoConfig. Si alguien cambia un nombre, una calidad o una duración en la
+-- config, esto falla: la config no puede alejarse del documento sin que se
+-- note.
+
+local A = cargar("ReplicatedStorage/Configs/AsesinoConfig")
+local ClassConfig = cargar("ReplicatedStorage/Configs/ClassConfig")
+
+-- { Numero, Id, Nombre exacto, Calidad, Categoria } del documento, en orden.
+local DOCUMENTO = {
+	{ 1, "EstocadaRapida", "Estocada Rápida", "Comun", 1 },
+	{ 2, "GolpeBajo", "Golpe Bajo (Slow)", "Comun", 1 },
+	{ 3, "PasoSombra", "Paso Sombra (Micro-Teleport)", "Inusual", 1 },
+	{ 4, "CorteVenenoso", "Corte Venenoso (DoT)", "Inusual", 1 },
+	{ 5, "PosturaEvasiva", "Postura Evasiva", "Comun", 1 },
+	{ 6, "ArrojadizaDaga", "Arrojadiza de Daga", "Comun", 1 },
+	{ 7, "GolpePuntosVitales", "Golpe en los Puntos Vitales", "Inusual", 1 },
+	{ 8, "ReflejoVeloz", "Reflejo Veloz", "Comun", 1 },
+	{ 9, "DesbloqueoMaestro", "UNLOCK (Desbloqueo Maestro de Mazmorra)", "Rara", 2 },
+	{ 10, "DesarmeTactico", "UNTRAP (Desarme Táctico de Trampas)", "Rara", 2 },
+	{ 11, "ToxinaParalizante", "Inyección de Toxina Paralizante", "Rara", 2 },
+	{ 12, "CorteTendon", "Corte de Tendón (Inmovilización)", "Rara", 2 },
+	{ 13, "BombaHumoTactica", "Bomba de Humo Táctica (Ceguera AoE)", "Rara", 2 },
+	{ 14, "DobleDagaGiratoria", "Doble Daga Giratoria (AoE Menor)", "Rara", 2 },
+	{ 15, "PozoAcidoCorrosivo", "Pozo de Ácido Corrosivo", "Rara", 2 },
+	{ 16, "InstintoAsesino", "Instinto Asesino", "Rara", 2 },
+	{ 17, "Vanish", "VANISH (Invisibilidad de Combate)", "Epica", 3 },
+	{ 18, "EjecucionSombria", "Ejecución Sombría (Daño Crítico Masivo)", "Epica", 3 },
+	{ 19, "TormentaCuchillasVenenosas", "Tormenta de Cuchillas Venenosas", "Epica", 3 },
+	{ 20, "MantoSombras", "Manto de Sombras (Inmunidad Parcial)", "Epica", 3 },
+	{ 21, "AsesinatoCadena", "Asesinato en Cadena (Dash Letal)", "Epica", 3 },
+	{ 22, "SifonVidaOscuro", "Sifón de Vida Oscuro (Robo de Vida)", "Epica", 3 },
+	{ 23, "CriptoAnalisis", "Cripto-Análisis (Desarme de Élite)", "Epica", 3 },
+	{ 24, "SombraPersistente", "Sombra Persistente (Clon Distractor)", "Epica", 3 },
+	{ 25, "DanzaSombrasSuprema", "DANZA DE SOMBRAS SUPREMA (Transformación Letal)", "Legendaria", 4 },
+	{ 26, "AsesinatoEclipse", "ASESINATO ECLIPSE (El Fin del Objetivo)", "Legendaria", 4 },
+	{ 27, "CampoEjecucionOculto", "CAMPO DE EJECUCIÓN OCULTO", "Legendaria", 4 },
+	{ 28, "FestinMilVenenos", "El Festín de los Mil Venenos", "Legendaria", 4 },
+	{ 29, "DominioSilencioAbsoluto", "Dominio del Silencio Absoluto", "Legendaria", 4 },
+	{ 30, "LegadoAsesino", "El Legado del Asesino (Resurgimiento Umbrío)", "Legendaria", 4 },
+}
+
+local function buscar(id: string)
+	for _, h in A.Habilidades do
+		if h.Id == id then
+			return h
+		end
+	end
+	return nil
+end
+
+local function efecto(h, tipo: string)
+	for _, e in h.Efectos do
+		if e.Tipo == tipo then
+			return e
+		end
+	end
+	return nil
+end
+
+prueba("asesino: exactamente 30, en el orden y con los nombres del documento", function()
+	exigir(#A.Habilidades == 30, `hay {#A.Habilidades} habilidades, tienen que ser 30`)
+	for i, fila in DOCUMENTO do
+		local h = A.Habilidades[i]
+		exigir(h ~= nil, `falta la habilidad {i}`)
+		exigir(h.Numero == fila[1], `la posición {i} tiene Numero {h.Numero}, tendría que ser {fila[1]}`)
+		exigir(h.Id == fila[2], `la habilidad {i} es {h.Id}, tendría que ser {fila[2]}`)
+		exigir(h.Nombre == fila[3], `{h.Id} se llama "{h.Nombre}" y el documento dice "{fila[3]}"`)
+		exigir(h.Calidad == fila[4], `{h.Id} es {h.Calidad} y el documento dice {fila[4]}`)
+		exigir(h.Categoria == fila[5], `{h.Id} está en la categoría {h.Categoria} y el documento dice {fila[5]}`)
+	end
+end)
+
+prueba("asesino: ocho, ocho, ocho y seis por categoría", function()
+	local cuenta = { 0, 0, 0, 0 }
+	for _, h in A.Habilidades do
+		cuenta[h.Categoria] += 1
+	end
+	exigir(
+		cuenta[1] == 8 and cuenta[2] == 8 and cuenta[3] == 8 and cuenta[4] == 6,
+		`hay {cuenta[1]}/{cuenta[2]}/{cuenta[3]}/{cuenta[4]}, el documento pide 8/8/8/6`
+	)
+end)
+
+prueba("asesino: las recargas del documento (Cat I 2-3 s, II 120, III 600, IV 1200)", function()
+	local exacta = { [2] = 120, [3] = 600, [4] = 1200 }
+	for _, h in A.Habilidades do
+		if h.Categoria == 1 then
+			exigir(h.Cooldown >= 2 and h.Cooldown <= 3, `{h.Id} recarga en {h.Cooldown} s y la Cat I es de 2 a 3 s`)
+		else
+			exigir(
+				h.Cooldown == exacta[h.Categoria],
+				`{h.Id} recarga en {h.Cooldown} s y el documento dice exactamente {exacta[h.Categoria]} s`
+			)
+		end
+	end
+end)
+
+prueba("asesino: las duraciones, porcentajes y distancias del documento", function()
+	local slow = efecto(buscar("GolpeBajo"), "Ralentizar")
+	exigir(slow and slow.Porcentaje == 35 and slow.Duracion == 3, "Golpe Bajo: -35 % durante 3 s")
+	local veneno = efecto(buscar("CorteVenenoso"), "DanioTiempo")
+	exigir(veneno and veneno.Duracion == 6 and veneno.Veneno ~= nil, "Corte Venenoso: veneno tipado de 6 s")
+	local esquiva = efecto(buscar("PosturaEvasiva"), "Bono")
+	exigir(
+		esquiva and esquiva.Stat == "Esquiva" and esquiva.Puntos == 20 and esquiva.Duracion == 4,
+		"Postura Evasiva: +20 pp de esquiva durante 4 s"
+	)
+	exigir(efecto(buscar("ArrojadizaDaga"), "Interrumpir") ~= nil, "Arrojadiza de Daga interrumpe")
+	local paralisis = efecto(buscar("ToxinaParalizante"), "Aturdir")
+	exigir(paralisis and paralisis.Duracion == 3, "Toxina Paralizante: 3 s")
+	local raiz = efecto(buscar("CorteTendon"), "Inmovilizar")
+	exigir(raiz and raiz.Duracion == 4, "Corte de Tendón: 4 s")
+	local humo = buscar("BombaHumoTactica")
+	exigir(humo.Radio == 8 and efecto(humo, "Cegar") ~= nil, "Bomba de Humo: ceguera en 8 studs")
+	local instinto = efecto(buscar("InstintoAsesino"), "Bono")
+	exigir(
+		instinto and instinto.Stat == "Critico" and instinto.Puntos == 30 and instinto.Duracion == 8,
+		"Instinto Asesino: +30 % de crítico durante 8 s"
+	)
+	local vanish = efecto(buscar("Vanish"), "Invisible")
+	exigir(vanish and vanish.Duracion == 6, "Vanish: 6 s")
+	exigir(buscar("EjecucionSombria").MultiplicadorEspalda == 3, "Ejecución Sombría: x3 por la espalda")
+	local manto = efecto(buscar("MantoSombras"), "Reduccion")
+	exigir(manto and manto.Porcentaje == 50 and manto.Duracion == 8, "Manto de Sombras: 50 % durante 8 s")
+	local silencio = efecto(buscar("DominioSilencioAbsoluto"), "Silenciar")
+	exigir(silencio and silencio.Duracion == 12, "Silencio Absoluto: 12 s")
+	exigir(efecto(buscar("DominioSilencioAbsoluto"), "Interrumpir") ~= nil, "Silencio Absoluto también interrumpe")
+	exigir(A.Balance.PasoSombra.Distancia == 6, "Paso Sombra: 6 studs detrás")
+	exigir(A.Balance.Desarme.Radio == 15, "UNTRAP: radio de 15 studs")
+	exigir(A.Balance.Cadena.Objetivos == 3, "Asesinato en Cadena: hasta tres enemigos")
+	exigir(A.Balance.Sifon.Fraccion == 0.5, "Sifón: 50 %")
+	exigir(A.Balance.Legado.VidaRecuperada == 0.5, "Legado: recupera 50 %")
+	exigir(A.Balance.Combos.Maximo == 5, "combos: máximo 5")
+	exigir(A.Balance.Combos.Expiracion == 10, "combos: 10 s sin generar")
+	exigir(A.Balance.UmbralEspalda == -0.5, "espalda: producto punto menor que -0.5")
+end)
+
+prueba("asesino: ningún id choca con el de otra clase", function()
+	local vistos: { [string]: string } = {}
+	for claseId, def in ClassConfig.Clases do
+		for _, h in def.Habilidades do
+			exigir(vistos[h.Id] == nil, `{h.Id} está en {claseId} y en {tostring(vistos[h.Id])}`)
+			vistos[h.Id] = claseId
+		end
+	end
+end)
+
+prueba("asesino: la clase usa este catálogo, con cuatro barras y sus categorías", function()
+	local def = ClassConfig.Clases.Asesino
+	exigir(def.Habilidades == A.Habilidades, "ClassConfig.Asesino no usa AsesinoConfig.Habilidades")
+	exigir(def.Barras == 4, "el Asesino tiene que tener 4 barras")
+	exigir(#ClassConfig.Categorias("Asesino") == 4, "el Asesino tiene que tener 4 categorías")
+	exigir(def.MultiplicadorEspalda ~= nil, "el Asesino conserva su multiplicador de espalda de clase")
+end)
+
+prueba("asesino: las cuatro habilidades viejas salieron del catálogo", function()
+	for _, viejo in { "Punalada", "Veneno", "Sombras", "Ejecucion" } do
+		exigir(buscar(viejo) == nil, `{viejo} sigue en el catálogo del Asesino`)
+	end
+end)
+
+prueba("asesino: los costos de maná son números razonables y configurables", function()
+	for _, h in A.Habilidades do
+		exigir(
+			type(h.CostoMana) == "number" and h.CostoMana >= 0 and h.CostoMana <= 60,
+			`{h.Id} cuesta {tostring(h.CostoMana)}`
+		)
+	end
+end)
+
+prueba("asesino: las pendientes son ids del catálogo y se rechazan con motivo", function()
+	for id in A.Pendientes do
+		local h = buscar(id)
+		exigir(h ~= nil, `Pendientes nombra a {id}, que no está en el catálogo`)
+		exigir(
+			type(h.Deshabilitada) == "string" and #h.Deshabilitada > 0,
+			`{id} está pendiente pero el servidor no la rechazaría`
+		)
+	end
+	for _, h in A.Habilidades do
+		if not A.Pendientes[h.Id] then
+			exigir(h.Deshabilitada == nil, `{h.Id} no está pendiente pero quedó deshabilitada`)
+		end
+	end
+end)
+
+prueba("asesino: las de daga piden daga, y las de utilidad no rompen el sigilo", function()
+	for _, h in A.Habilidades do
+		if h.RequiereArma then
+			for _, tipo in h.RequiereArma do
+				exigir(tipo == "Daga" or tipo == "DagaDoble", `{h.Id} pide un arma {tipo}`)
+			end
+		end
+	end
+	for _, id in { "PasoSombra", "DesbloqueoMaestro", "DesarmeTactico", "ReflejoVeloz", "Vanish" } do
+		exigir(buscar(id).RompeSigilo == false, `{id} no debería romper el sigilo`)
+	end
+	exigir(buscar("DesbloqueoMaestro").CobroDiferido == true, "UNLOCK cobra al abrir, no al intentar")
+end)

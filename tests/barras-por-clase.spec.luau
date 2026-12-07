@@ -115,3 +115,81 @@ prueba("calidades: están en el vocabulario común y las cinco tienen color", fu
 		end
 	end
 end)
+
+-- Barras guardadas por clase (07/12). Antes había una sola lista para todas
+-- las clases: un jugador que acomodaba sus barras de Chatarrero y se cambiaba
+-- a Asesino conservaba esa lista, y como el servidor no deja lanzar lo que no
+-- está en las barras, no podía lanzar nada.
+
+local function primeras(clase: string, n: number): { string }
+	local lista = {}
+	for i = 1, n do
+		table.insert(lista, ClassConfig.Clases[clase].Habilidades[i].Id)
+	end
+	return lista
+end
+
+prueba("barras por clase: las del Chatarrero no se le pegan al Asesino", function()
+	local delChatarrero = ClassConfig.BarrasPorDefecto("Chatarrero")
+	local asesino = ClassConfig.BarrasDe("Asesino", nil, delChatarrero)
+	for _, id in asesino do
+		local esDelAsesino = false
+		for _, h in ClassConfig.Clases.Asesino.Habilidades do
+			if h.Id == id then
+				esDelAsesino = true
+			end
+		end
+		exigir(esDelAsesino, `al cambiar a Asesino quedó equipada {id}, que es del Chatarrero`)
+	end
+	exigir(#asesino == 16, `el Asesino tendría que arrancar con sus 16 por defecto, tiene {#asesino}`)
+end)
+
+prueba("barras por clase: un perfil viejo del Chatarrero conserva su loadout", function()
+	local elegidas = primeras("Chatarrero", 3)
+	local leidas = ClassConfig.BarrasDe("Chatarrero", nil, elegidas)
+	exigir(#leidas == 3 and leidas[1] == elegidas[1], "la lista vieja del Chatarrero tendría que seguir valiendo")
+end)
+
+prueba("barras por clase: guardar las de una clase no toca las de otra", function()
+	local porClase = {
+		Asesino = { "EstocadaRapida" },
+		Chatarrero = primeras("Chatarrero", 2),
+	}
+	local a = ClassConfig.BarrasDe("Asesino", porClase, nil)
+	local c = ClassConfig.BarrasDe("Chatarrero", porClase, nil)
+	exigir(#a == 1 and a[1] == "EstocadaRapida", "las del Asesino tendrían que ser las suyas")
+	exigir(#c == 2, "las del Chatarrero tendrían que ser las suyas")
+end)
+
+prueba("barras por clase: lo guardado gana a la lista vieja, aunque esté vacío", function()
+	local vacias = ClassConfig.BarrasDe("Chatarrero", { Chatarrero = {} }, primeras("Chatarrero", 4))
+	exigir(#vacias == 0, "si el jugador sacó todo, se respeta: no se le vuelve a llenar")
+end)
+
+prueba("barras por clase: una lista vieja mezclada no vale para nadie", function()
+	local mezcla = { "EstocadaRapida", ClassConfig.Clases.Chatarrero.Habilidades[1].Id }
+	local a = ClassConfig.BarrasDe("Asesino", nil, mezcla)
+	exigir(#a == 16, "una lista vieja con habilidades de dos clases tendría que ignorarse")
+end)
+
+prueba("barras por clase: se sanea lo inválido, lo repetido y lo que sobra", function()
+	local sucias = {
+		"EstocadaRapida",
+		"EstocadaRapida", -- repetida
+		"NoExiste", -- inventada
+		42, -- ni siquiera es texto
+		"GolpeBajo",
+		"PasoSombra",
+		"CorteVenenoso",
+		"PosturaEvasiva", -- la quinta de la categoría I
+	}
+	local limpias = ClassConfig.BarrasDe("Asesino", { Asesino = sucias }, nil)
+	exigir(#limpias == 4, `tendrían que quedar 4 (una por id, máximo 4 por categoría), quedaron {#limpias}`)
+	exigir(table.find(limpias, "NoExiste") == nil, "un id inventado no puede quedar equipado")
+	exigir(table.find(limpias, "PosturaEvasiva") == nil, "la quinta de una categoría no entra")
+end)
+
+prueba("barras por clase: sin clase o con una que no existe, ninguna", function()
+	exigir(#ClassConfig.BarrasDe(nil, nil, nil) == 0, "sin clase, sin barras")
+	exigir(#ClassConfig.BarrasDe("SinClase", nil, { "EstocadaRapida" }) == 0, "SinClase no tiene barras")
+end)

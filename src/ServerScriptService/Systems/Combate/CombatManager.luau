@@ -1267,6 +1267,13 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	if not hab then
 		return
 	end
+	-- Una habilidad del catálogo cuya mecánica todavía no está escrita: se
+	-- rechaza con su motivo antes de cobrar nada.
+	local deshabilitada = hab.Deshabilitada
+	if deshabilitada then
+		avisar(player, deshabilitada)
+		return
+	end
 	-- Clases con barras: solo se usan las habilidades equipadas.
 	if def.Barras and datos and not table.find(DataManager.Barras(datos), hab.Id) then
 		avisar(player, "Esa habilidad no está en tus barras.")

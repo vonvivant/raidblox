@@ -11,6 +11,50 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-07 · Asesino, hito 1: matriz, catálogo de 30 y barras por clase
+
+Llegó el documento maestro con las 30 habilidades. Primero la matriz, después
+el catálogo. **Ninguna habilidad está probada en Studio**; 29 de las 30 todavía
+las rechaza el servidor, con motivo, porque su mecánica no está escrita.
+
+- **`docs/asesino.md`**: la matriz de las 30 (3 soportadas por el motor, 6
+  parciales, 9 que piden extensión, 12 que piden mecánica nueva, ninguna
+  bloqueada), las trece incompatibilidades de integración y cómo se
+  resolvieron, el diseño del sigilo básico antes de escribirlo, y las once
+  decisiones que el documento no fijaba.
+- **Un bug real, el de tu punto 7.** Las barras se guardaban en una sola lista
+  para todas las clases. Un jugador que había acomodado sus barras de
+  Chatarrero y se cambiaba a Asesino conservaba esa lista, y como el servidor
+  no deja lanzar lo que no está en las barras, **no habría podido lanzar
+  nada**. La generalización de ayer solo había cubierto el default. Ahora se
+  guardan por clase; la lista vieja se sigue leyendo solo si todas sus
+  habilidades son de la clase actual. Campo opcional: sin migración ni cambio
+  de versión. De paso, al cambiar de clase el cliente no recibía las barras
+  nuevas hasta el próximo cambio cosmético.
+- **`BarraAlternar` salió de `ChatarreroManager`** a `BarrasManager`, que es de
+  todas las clases.
+- **El catálogo, en `AsesinoConfig`**: las 30 en el orden del documento, con
+  `Numero`, nombres completos, calidades, categorías, recargas y duraciones
+  exactas. Una prueba los compara uno por uno con el documento copiado a mano.
+  Costos de maná iniciales y configurables.
+- **Los nueve talentos, reapuntados sin perder progreso**: se guardan por id de
+  talento, así que alcanza con cambiar la config. Ninguno de recarga toca Cat II
+  a IV, y con el árbol lleno la Cat I queda en 2 s o más (verificado). **Sombra
+  larga cambia de efecto**: su sucesora, Vanish, tiene recarga exacta, así que
+  pasó de recarga a costo.
+- **`Deshabilitada`**: una habilidad del catálogo sin mecánica escrita se
+  rechaza con su motivo antes de cobrar, en vez de lanzarse sin hacer nada.
+  Manto de Sombras es la única disponible: el motor ya tenía `Reduccion`.
+- **Reglas 10 y 11.** La 10 exige que toda habilidad disponible con mecánica
+  especial la tenga registrada (si no, cobra y no hace nada). La 11 compara la
+  tabla de estado del documento con lo que el servidor rechaza: el documento ya
+  no puede decir "implementada" de algo que no anda. Sacar una habilidad de
+  pendientes dispara las dos a la vez.
+- **La regla 11 encontró un bug en sí misma al nacer**: su lector de la tabla
+  de pendientes cortaba en la `}` de la anotación de tipo y daba por
+  disponibles a las 29. Es la tercera vez que una herramienta nueva informa
+  "todo bien" porque no está mirando.
+
 ### 2026-12-07 · Asesino: auditoría del motor y generalización de barras
 
 Primera parte del hito 1 de la clase Asesino. **Falta el insumo principal**: el

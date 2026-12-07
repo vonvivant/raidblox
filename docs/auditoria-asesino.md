@@ -1,5 +1,13 @@
 # Auditoría funcional antes de implementar el Asesino
 
+> **Superada el 07/12 por [asesino.md](asesino.md)**, cuando llegó el documento
+> maestro con las 30 habilidades. Esta auditoría es la que se hizo sin él, y se
+> conserva porque explica de dónde salió cada decisión. Dos cosas que dice acá
+> ya no valen: la recomendación de conservar las cuatro habilidades viejas
+> (decidiste lo contrario) y la de ids descriptivos (decidiste que sí, con
+> `Numero`). La matriz, el estado y las decisiones vigentes están en
+> asesino.md.
+
 Pedida por el punto 3 del prompt maestro: clasificar cada habilidad antes de
 escribir código, y separar la implementación real de la existencia de datos.
 
