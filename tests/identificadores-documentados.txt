@@ -30,6 +30,8 @@ PuntoLlegada = etiqueta planificada; convenciones-nombres.md la lista como no im
 ZonaSegura = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 ActivadorMision = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 Interactuable = etiqueta planificada para objetos sueltos con prompt (contratos-visuales.md)
+AsesinoConfig = archivo de las 30 habilidades del Asesino, todavía sin escribir (auditoria-asesino.md)
+AsesinoManager = manager de las mecánicas propias del Asesino, todavía sin escribir (auditoria-asesino.md)
 
 [historicos]
 # Nombres que existieron y se cambiaron. El documento los nombra justamente
@@ -44,6 +46,9 @@ VetaDelCerroNorte = contraejemplo de nombre que describe el dónde en vez del qu
 HerreroQueNoExiste = arquetipo inválido a propósito en el paso 3 de T-014, para que el autodiagnóstico avise
 PruebaNodo2 = objeto de prueba de T-011, nombrado a propósito fuera de convención
 PruebaNodo3 = objeto de prueba de T-011, nombrado a propósito fuera de convención
+
+PunaladaTraicion = nombre inventado como ejemplo de id descriptivo en la auditoría del Asesino
+DanzaSombras = nombre inventado como ejemplo de id descriptivo en la auditoría del Asesino
 
 [prosa]
 # Palabras que parecen identificadores y no lo son.

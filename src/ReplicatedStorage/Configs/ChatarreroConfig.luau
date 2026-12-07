@@ -529,22 +529,14 @@ local Habilidades: { Habilidad } = {
 }
 
 -- Barras iniciales: las primeras 4 habilidades de cada categoría.
-local function barrasPorDefecto(): { string }
-	local lista: { string } = {}
-	local cuenta: { [number]: number } = {}
-	for _, h in Habilidades do
-		local cat = h.Categoria or 1
-		if (cuenta[cat] or 0) < 4 then
-			cuenta[cat] = (cuenta[cat] or 0) + 1
-			table.insert(lista, h.Id)
-		end
-	end
-	return lista
-end
+-- `BarrasPorDefecto` se fue a `ClassConfig.BarrasPorDefecto(clase)`: la regla
+-- —las primeras cuatro de cada categoría— no tiene nada de esta clase y se
+-- deriva de cualquier lista de habilidades. Mientras vivió acá, el perfil de
+-- cualquier clase sin barras guardadas recibía las habilidades del Chatarrero.
+-- `Calidades` se fue a `HabilidadTipos`, por el mismo motivo.
 
 return {
 	Habilidades = Habilidades,
-	BarrasPorDefecto = barrasPorDefecto(),
 	RanurasPorBarra = 4,
 
 	Categorias = {
@@ -553,14 +545,6 @@ return {
 		{ Nombre = "III · Mid Ultis", Recarga = "10 min" },
 		{ Nombre = "IV · Ultis Masivas", Recarga = "20 min" },
 	},
-
-	Calidades = {
-		Comun = { Nombre = "Común", Color = Color3.fromRGB(200, 200, 205) },
-		Inusual = { Nombre = "Inusual", Color = Color3.fromRGB(90, 210, 110) },
-		Rara = { Nombre = "Rara", Color = Color3.fromRGB(80, 150, 255) },
-		Epica = { Nombre = "Épica", Color = Color3.fromRGB(180, 90, 255) },
-		Legendaria = { Nombre = "Legendaria", Color = Color3.fromRGB(255, 170, 40) },
-	} :: { [string]: { Nombre: string, Color: Color3 } },
 
 	Spoil = {
 		Probabilidad = 0.4, -- éxito al morir un monstruo común (con Marca: el doble). Jefes y élites: siempre.

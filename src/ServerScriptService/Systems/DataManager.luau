@@ -24,7 +24,7 @@ local GuerraConfig = require(ReplicatedStorage.Configs.GuerraConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Workspace = game:GetService("Workspace")
 local Signal = require(ReplicatedStorage.Modules.Signal)
-local ChatarreroConfig = require(ReplicatedStorage.Configs.ChatarreroConfig)
+local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 
 type DatosJugador = Types.DatosJugador
 type ItemInstancia = Types.ItemInstancia
@@ -223,7 +223,11 @@ end
 -- Habilidades equipadas en las barras (clases con barras). Sin elección
 -- guardada: las barras por defecto.
 function DataManager.Barras(datos: DatosJugador): { string }
-	return datos.Barras or ChatarreroConfig.BarrasPorDefecto
+	-- El default sale de la clase del perfil. `CombatManager` no deja lanzar una
+	-- habilidad que no esté en esta lista, así que para una clase con barras
+	-- esto decide qué puede usar un jugador nuevo: mientras salió del
+	-- Chatarrero, cualquier otra clase con barras no podía lanzar nada propio.
+	return datos.Barras or ClassConfig.BarrasPorDefecto(datos.Clase)
 end
 
 -- Valor de una sección tal como se manda al cliente.

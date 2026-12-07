@@ -104,6 +104,26 @@ Anotada antes de ejecutar nada, para que el precio de cada decisión esté a la 
   No rompe nada —el software no lee `Instance.Name`— pero confunde a quien lee el Explorador. Lo detecta la
   herramienta de validación de la etapa C.
 
+### Barras por defecto atadas al Chatarrero (07/12) — corregido
+
+La regla de las barras por defecto vivía en `ChatarreroConfig` y la leían
+`DataManager` y `CombatClient` para **cualquier** clase. Hoy no se notaba porque
+el Chatarrero es la única clase con barras, pero `CombatManager` no deja lanzar
+una habilidad que no esté en las barras del jugador: el día que una segunda
+clase tuviera 30 habilidades, un jugador nuevo de esa clase habría recibido los
+ids del Chatarrero y no habría podido lanzar **nada propio**. Era un bug latente
+que el pedido de la clase Asesino iba a activar.
+
+Corregido: `ClassConfig.BarrasPorDefecto(clase)` deriva la lista de las
+habilidades de la clase, y `Calidades` pasó a `HabilidadTipos`. Seis pruebas
+nuevas recorren todas las clases y fallan si se restaura el comportamiento
+viejo. Detalle en [auditoria-asesino.md](auditoria-asesino.md).
+
+**La lección, que no es la primera vez:** un valor por defecto tomado de un caso
+particular funciona mientras ese caso sea el único. Es la misma forma del
+`ArbolRoble` y del MemoryStore sin sufijo: algo correcto por coincidencia, que
+deja de serlo en silencio cuando aparece el segundo caso.
+
 ### La regla 7 y lo que encontró al nacer (05/12)
 
 La regla que verifica los identificadores citados en la documentación

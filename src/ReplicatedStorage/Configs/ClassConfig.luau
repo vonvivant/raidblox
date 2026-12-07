@@ -41,6 +41,9 @@ export type DefinicionClase = {
 	-- Clases con más de 4 habilidades: cantidad de barras de 4 botones. El
 	-- jugador equipa 4 habilidades de cada categoría (Habilidad.Categoria).
 	Barras: number?,
+	-- Nombre y recarga típica de cada barra, para la interfaz. Una clase con
+	-- `Barras` las define; sin esto la interfaz numera las barras y nada más.
+	Categorias: { { Nombre: string, Recarga: string } }?,
 	Habilidades: { Habilidad },
 }
 
@@ -577,6 +580,7 @@ Clases.Chatarrero = {
 	Recurso = "Stamina",
 	ColorRecurso = Color3.fromRGB(230, 190, 50),
 	Barras = 4,
+	Categorias = ChatarreroConfig.Categorias,
 	Habilidades = ChatarreroConfig.Habilidades,
 }
 
@@ -618,5 +622,37 @@ local ClassConfig = {
 	FalloPorNivel = 0.04,
 	FalloMaximo = 0.25,
 }
+
+-- Las habilidades que trae equipadas quien nunca tocó sus barras: las primeras
+-- cuatro de cada categoría. Se deriva de la lista de la clase, así que una
+-- clase nueva con 30 habilidades funciona sin agregar datos.
+--
+-- Esto importa más de lo que parece: `CombatManager` no deja lanzar una
+-- habilidad que no esté en las barras, así que para una clase con `Barras`
+-- este default decide qué puede usar un jugador nuevo. Mientras la regla vivió
+-- en `ChatarreroConfig`, cualquier clase con barras y sin barras guardadas
+-- recibía los ids del Chatarrero y no podía lanzar nada propio.
+function ClassConfig.BarrasPorDefecto(claseId: string?): { string }
+	local def = if claseId then Clases[claseId] else nil
+	if not def then
+		return {}
+	end
+	local lista: { string } = {}
+	local cuenta: { [number]: number } = {}
+	for _, h in def.Habilidades do
+		local cat = h.Categoria or 1
+		if (cuenta[cat] or 0) < 4 then
+			cuenta[cat] = (cuenta[cat] or 0) + 1
+			table.insert(lista, h.Id)
+		end
+	end
+	return lista
+end
+
+-- Las barras de la clase, o una lista vacía si no usa barras.
+function ClassConfig.Categorias(claseId: string?): { { Nombre: string, Recarga: string } }
+	local def = if claseId then Clases[claseId] else nil
+	return (if def then def.Categorias else nil) or {}
+end
 
 return ClassConfig

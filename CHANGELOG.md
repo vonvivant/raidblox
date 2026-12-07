@@ -11,6 +11,53 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-07 · Asesino: auditoría del motor y generalización de barras
+
+Primera parte del hito 1 de la clase Asesino. **Falta el insumo principal**: el
+prompt dice que el documento adjunto define las 30 habilidades, pero solo llegó
+la adaptación, y el catálogo no está en los documentos del proyecto. Sin esa
+lista no se puede hacer la matriz del punto 3. Lo que no dependía de él está
+hecho.
+
+- **`docs/auditoria-asesino.md`**: el inventario de lo que el motor ya sabe
+  hacer (17 tipos de efecto, más los ganchos `Especial` y `Pendiente`), el plan
+  de migración de las cuatro habilidades actuales, la comprobación de ids y la
+  matriz lista para llenar.
+- **El dato que más ahorra trabajo: el Chatarrero es el precedente.** Ya es una
+  clase de 30 habilidades en producción, con recurso propio, cuatro barras con
+  categorías, calidades, manager propio y persistencia de equipadas. El Asesino
+  no necesita un motor nuevo.
+- **Generalización de barras (punto 2), con un bug latente de regalo.** La regla
+  de las barras por defecto vivía en `ChatarreroConfig` y la leían el servidor y
+  la interfaz para **cualquier** clase. Como `CombatManager` no deja lanzar una
+  habilidad que no esté en las barras, el día que el Asesino tuviera 30
+  habilidades un jugador nuevo de esa clase habría recibido ids del Chatarrero y
+  **no habría podido lanzar nada propio, ni el ataque básico**. Ahora la regla se
+  deriva de la lista de la clase, así que una clase nueva con 30 funciona sin
+  agregar un dato. `Calidades` se fue a `HabilidadTipos`, donde corresponde: no
+  tienen nada del Chatarrero. Seis pruebas nuevas recorren todas las clases;
+  verificado que fallan si se restaura el comportamiento viejo.
+- **El sigilo del Asesino está en riesgo y lo confirmé.** Vive entero dentro de
+  `Sombras` (un efecto `Invisible`), es autoritativo en el servidor y los
+  enemigos ignoran al invisible al elegir objetivo. Si el catálogo nuevo
+  reemplaza las cuatro habilidades y ninguna lleva ese efecto, el Asesino pierde
+  su mecánica de identidad **sin que falle ninguna prueba**. Propuse cerrarlo con
+  una que lo exija.
+- **Los talentos obligan a migrar, no a reemplazar.** Los nueve talentos del
+  Asesino referencian las cuatro habilidades por id, así que cambiarlos deja el
+  árbol apuntando a habilidades que no existen. Recomendación: que las cuatro
+  sobrevivan con su id como las primeras del catálogo nuevo.
+- **UNLOCK y UNTRAP no tienen sobre qué operar:** en `MazmorrasConfig` no hay
+  cofres ni cerraduras ni trampas. No son dos habilidades: son dos habilidades
+  más el registro de objetos del mundo, con estado, concurrencia y persistencia.
+  Y como hoy las mazmorras no tienen puertas cerradas, si los mecanismos
+  obligatorios pasaran a exigir UNLOCK, las otras ocho clases no podrían
+  terminarlas.
+- **Sobre los ids `ASSASSIN_001` a `ASSASSIN_030`:** el prefijo está libre, así
+  que se puede. Pero el Chatarrero usa ids descriptivos, no hay un solo id
+  numerado en el proyecto, y `convenciones-nombres.md` pide descriptivos. Dejé
+  la recomendación y la decisión.
+
 ### 2026-12-06 · Etapa F, hito 1: la apariencia de los NPC se puede reemplazar
 
 Primer paso de la integración de modelos. Al investigar resultó que el hito

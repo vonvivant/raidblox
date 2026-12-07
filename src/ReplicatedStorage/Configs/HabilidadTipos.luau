@@ -1,7 +1,11 @@
 --!strict
--- HabilidadTipos: tipos de las habilidades y sus efectos. Están en un módulo
--- aparte para que ClassConfig y las clases con archivo propio (Chatarrero)
--- los compartan sin requerirse entre sí.
+-- HabilidadTipos: el vocabulario común de las habilidades. Tipos, efectos y la
+-- tabla de calidades. Está en un módulo aparte para que ClassConfig y las
+-- clases con archivo propio (Chatarrero) lo compartan sin requerirse entre sí.
+--
+-- Las calidades vivían en ChatarreroConfig, y la interfaz las leía de ahí
+-- aunque no tienen nada de ese Chatarrero: son el nombre y el color de una
+-- calidad, iguales para cualquier clase que use habilidades con calidad.
 
 export type Stat = "Ataque" | "Poder" | "Defensa"
 
@@ -73,4 +77,12 @@ export type Habilidad = {
 	Pendiente: string?, -- sistema que falta para el efecto original (hoy usa uno parecido)
 }
 
-return nil
+return {
+	Calidades = {
+		Comun = { Nombre = "Común", Color = Color3.fromRGB(200, 200, 205) },
+		Inusual = { Nombre = "Inusual", Color = Color3.fromRGB(90, 210, 110) },
+		Rara = { Nombre = "Rara", Color = Color3.fromRGB(80, 150, 255) },
+		Epica = { Nombre = "Épica", Color = Color3.fromRGB(180, 90, 255) },
+		Legendaria = { Nombre = "Legendaria", Color = Color3.fromRGB(255, 170, 40) },
+	} :: { [string]: { Nombre: string, Color: Color3 } },
+}

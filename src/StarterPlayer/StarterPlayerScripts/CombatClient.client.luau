@@ -32,7 +32,7 @@ local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local EstadoCliente = require(ReplicatedStorage.Modules.EstadoCliente)
 local Hud = require(ReplicatedStorage.Modules.Hud)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
-local ChatarreroConfig = require(ReplicatedStorage.Configs.ChatarreroConfig)
+local HabilidadTipos = require(ReplicatedStorage.Configs.HabilidadTipos)
 local CollectionService = game:GetService("CollectionService")
 
 local jugador = Players.LocalPlayer
@@ -56,9 +56,26 @@ local function ahora(): number
 	return Workspace:GetServerTimeNow()
 end
 
-local function claseActual(): ClassConfig.DefinicionClase?
+local function claseIdActual(): string?
 	local clase = jugador:GetAttribute("Clase")
-	return if typeof(clase) == "string" then ClassConfig.Clases[clase] else nil
+	return if typeof(clase) == "string" then clase else nil
+end
+
+local function claseActual(): ClassConfig.DefinicionClase?
+	local clase = claseIdActual()
+	return if clase then ClassConfig.Clases[clase] else nil
+end
+
+-- Las habilidades equipadas, o las que trae la clase por defecto. El default
+-- sale de la clase y no del Chatarrero: antes cualquier clase con barras y sin
+-- barras guardadas dibujaba las del Chatarrero, y el servidor además no la
+-- dejaba lanzar ninguna propia.
+local function barrasActuales(): { string }
+	local equipadas = EstadoCliente.Get("Barras")
+	if typeof(equipadas) == "table" then
+		return equipadas :: { string }
+	end
+	return ClassConfig.BarrasPorDefecto(claseIdActual())
 end
 
 local function combatienteVivo(modelo: Model?): boolean
@@ -867,8 +884,7 @@ local function armarBarra()
 		s.Parent = barraAccion
 	end
 	if def and conBarras then
-		local equipadas = EstadoCliente.Get("Barras")
-		local lista: { string } = if typeof(equipadas) == "table" then equipadas else ChatarreroConfig.BarrasPorDefecto
+		local lista: { string } = barrasActuales()
 		for b = 1, def.Barras or 4 do
 			local pos = 0
 			-- En el orden del catálogo de la clase.
@@ -876,7 +892,7 @@ local function armarBarra()
 				if hab.Categoria == b and table.find(lista, hab.Id) and pos < 4 then
 					pos += 1
 					orden += 1
-					local calidad = if hab.Calidad then ChatarreroConfig.Calidades[hab.Calidad] else nil
+					local calidad = if hab.Calidad then HabilidadTipos.Calidades[hab.Calidad] else nil
 					local r = crearRanura(
 						orden,
 						"Habilidad",
@@ -944,8 +960,7 @@ local function dibujarHabilidades()
 	if not def or not def.Barras then
 		return
 	end
-	local equipadas = EstadoCliente.Get("Barras")
-	local lista: { string } = if typeof(equipadas) == "table" then equipadas else ChatarreroConfig.BarrasPorDefecto
+	local lista: { string } = barrasActuales()
 	local recurso = def.Recurso or "Maná"
 	local orden = 0
 	for b = 1, def.Barras do
@@ -956,7 +971,7 @@ local function dibujarHabilidades()
 			end
 		end
 		orden += 1
-		local cat = ChatarreroConfig.Categorias[b]
+		local cat = ClassConfig.Categorias(claseIdActual())[b]
 		local titulo = UIKit.Texto(
 			listaHab,
 			`Barra {if cat then cat.Nombre else tostring(b)}  ·  recarga {if cat then cat.Recarga else "?"}  ·  {puestas}/4  ·  teclas {table.concat(
@@ -981,7 +996,7 @@ local function dibujarHabilidades()
 			fila.LayoutOrder = orden
 			UIKit.Esquinas(fila, 8)
 			fila.Parent = listaHab
-			local calidad = if hab.Calidad then ChatarreroConfig.Calidades[hab.Calidad] else nil
+			local calidad = if hab.Calidad then HabilidadTipos.Calidades[hab.Calidad] else nil
 			local nombre = UIKit.Texto(
 				fila,
 				`{hab.Numero or ""}. {hab.Nombre}{if calidad then `  ({calidad.Nombre})` else ""}`,
