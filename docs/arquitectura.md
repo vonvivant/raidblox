@@ -32,6 +32,7 @@ src/
 │   │   ├── ChatarreroConfig.luau     Las 30 habilidades del Chatarrero, Spoil y construcciones
 │   │   ├── AsesinoConfig.luau        Las 30 habilidades del Asesino y su balance
 │   │   ├── MecanismosConfig.luau     Cerraduras, cofres y trampas: minijuego, detección, fallos
+│   │   ├── AccionesClaseConfig.luau  Acciones de clase fuera de las barras (teclado, móvil y menú radial)
 │   │   ├── NpcArquetiposConfig.luau  Los 39 arquetipos de NPC y sus facciones
 │   │   ├── ConsumiblesConfig.luau    Consumibles con efecto y mejoras temporales
 │   │   ├── ForjaConfig.luau          Durabilidad, reparación, desencantar, reforjar y gemas (reglas puras)
@@ -195,7 +196,10 @@ src/
         ├── MazmorraUI.client.luau        Estado de la mazmorra
         ├── GuerraUI.client.luau          Guerra de Arquitectos
         ├── TiendaUI.client.luau          Tienda, pase de batalla, colección y códigos
-        ├── MonturaChatUI.client.luau     Montura y etiqueta VIP del chat
+        ├── MonturaChatUI.client.luau     Montura (G y botón) y etiqueta VIP del chat
+        ├── AccionesRadialUI.client.luau  L3 del gamepad: montura corta, menú radial de acciones de clase
+        ├── AsesinoUI.client.luau         Combos, sigilo y trampas detectadas del Asesino
+        ├── GanzuaUI.client.luau          Minijuego de cerraduras y trampas
         ├── AdminUI.client.luau           Panel de administración
         ├── TiendaPruebaUI.client.luau    Mercader de prueba
         └── EditorPiedraUI.client.luau    Ventana del Cantero

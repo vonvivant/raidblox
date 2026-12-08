@@ -87,9 +87,13 @@ prueba("arenas: el honor tiene tope diario y la racha no lo rompe", function()
 	exigir(A.Honor(true, 5, A.TopeHonorDiario) == 0, "en el tope ya no paga")
 	exigir(A.Honor(false, 0, A.TopeHonorDiario + 999) == 0, "nunca paga de más")
 
-	local dia = A.DiaDe(os.time())
-	exigir(A.DiaDe(os.time() + 86400) == dia + 1, "el día avanza de a uno")
-	exigir(A.DiaDe(os.time() + 60) == dia, "un minuto después sigue siendo el mismo día")
+	-- Un instante fijo, una hora después del corte: con os.time() la prueba
+	-- fallaba si se corría en el minuto anterior al reinicio (pasó el 08/12).
+	local t0 = 86400 * 20000 + A.HoraReinicio * 3600 + 3600
+	local dia = A.DiaDe(t0)
+	exigir(A.DiaDe(t0 + 86400) == dia + 1, "el día avanza de a uno")
+	exigir(A.DiaDe(t0 + 60) == dia, "un minuto después sigue siendo el mismo día")
+	exigir(A.DiaDe(t0 - 3600) == dia and A.DiaDe(t0 - 3601) == dia - 1, "el día cambia justo en el corte")
 end)
 
 prueba("arenas: la partida y el mapa tienen números sanos", function()

@@ -11,6 +11,27 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-08 · Cierre del hito 6: menú radial de L3 y jefes de mazmorra resistentes al aturdimiento
+
+Las dos decisiones del propietario, y nada más.
+
+- **Gamepad, L3**: pulsación corta = montar/desmontar; mantener 0,5 s = menú
+  radial de acciones de clase (Asesino: Sigilo, y Desarmar trampa solo con una
+  detectada), elegidas con el stick derecho y ejecutadas al soltar; al centro,
+  cancela. Una pulsación larga nunca monta. Lógica pura en `RadialL3`; lista
+  modular en `AccionesClaseConfig` (también da las teclas B y N); la montura
+  pasa por `MonturaCliente` desde la tecla y desde L3. Reusa `AccionClase` y
+  sus validaciones. Teclado y móvil sin cambios.
+- **Jefes de mazmorra**: `ReduccionAturdir = 0.5`, como los Raid Bosses, por
+  `CombatManager.AplicarRango`. **Cambio de balance deliberado que afecta a
+  todas las clases.** Rangos, inmunidades y rendimientos decrecientes, iguales;
+  comunes, élites y jugadores, sin cambio.
+- Regla estática 13 (cada acción configurada tiene manejador en el servidor; L3
+  es de un solo script) y tres contratos más en la regla 12.
+- Prueba de arenas que dependía del reloj (fallaba en el minuto anterior al
+  reinicio diario): ahora usa un instante fijo.
+- 292 pruebas, 13 reglas estáticas, 52 chequeos de autoprueba.
+
 ### 2026-12-08 · Asesino, hito 6: consolidación técnica y preparación de QA
 
 Sin habilidades nuevas ni cambios de especificación. El Asesino queda completo

@@ -806,12 +806,20 @@ function CombatManager.Aturdir(c: Combatiente, duracion: number)
 	local t = ahora()
 	-- Rendimientos decrecientes: tras un aturdimiento hay una ventana de inmunidad,
 	-- así nadie (ni un jefe) puede quedar aturdido para siempre.
-	if t < c.InmuneAturdirHasta and t >= c.AturdidoHasta then
+	local hasta, inmune = EfectosCombate.Aturdimiento(
+		duracion,
+		c.ReduccionAturdir,
+		t,
+		c.AturdidoHasta,
+		c.InmuneAturdirHasta,
+		ClassConfig.InmunidadAturdir
+	)
+	if not hasta or not inmune then
 		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
 		return
 	end
-	c.AturdidoHasta = math.max(c.AturdidoHasta, t + duracion * c.ReduccionAturdir)
-	c.InmuneAturdirHasta = c.AturdidoHasta + ClassConfig.InmunidadAturdir
+	c.AturdidoHasta = hasta
+	c.InmuneAturdirHasta = inmune
 	c.Estado = "Stunned"
 	c.Casteo = nil -- el aturdimiento interrumpe el casteo
 	emitir(c.Raiz.Position, "Estado", c.Modelo, "Aturdido")
@@ -2301,6 +2309,14 @@ end
 -- Rango por metadatos (atributo `Rango` del modelo; ver EfectosCombate.RangoDe).
 function CombatManager.Rango(c: Combatiente): EfectosCombate.Rango
 	return jerarquiaDe(c)
+end
+
+-- Marca el rango de un NPC (metadato explícito) y la resistencia al
+-- aturdimiento que le corresponde. Lo llaman quienes crean jefes
+-- (MazmorraManager, RaidBloxManager): un solo lugar, la misma regla.
+function CombatManager.AplicarRango(c: Combatiente, rango: EfectosCombate.Rango)
+	c.Modelo:SetAttribute("Rango", rango)
+	c.ReduccionAturdir = EfectosCombate.ResistenciaAturdir(rango, ClassConfig.ReduccionAturdirJefe)
 end
 
 -- Jefe de mazmorra o Raid Boss. Es la única fuente de verdad de «es jefe»

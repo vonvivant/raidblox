@@ -289,3 +289,32 @@ prueba("hito 6: una fase protegida rechaza daño y controles, no curas", functio
 		exigir(not E.EsHostil(t), `{t} no es hostil`)
 	end
 end)
+
+------------------------------------------------------------------------
+-- 08/12: jefes de mazmorra con resistencia al aturdimiento
+------------------------------------------------------------------------
+
+prueba("aturdimiento: jefes y Raid Bosses resisten la mitad; comunes, élites y jugadores no", function()
+	local r = ClassConfig.ReduccionAturdirJefe
+	exigir(r == 0.5, "0,5, como los Raid Bosses")
+	exigir(E.ResistenciaAturdir("Jefe", r) == 0.5, "jefe de mazmorra")
+	exigir(E.ResistenciaAturdir("RaidBoss", r) == 0.5, "Raid Boss, igual que antes")
+	exigir(
+		E.ResistenciaAturdir("Elite", r) == 1 and E.ResistenciaAturdir("Comun", r) == 1,
+		"élites y comunes sin cambio"
+	)
+	local I = ClassConfig.InmunidadAturdir
+	local hasta = E.Aturdimiento(4, 1, 10, 0, 0, I)
+	exigir(hasta == 14, "común o jugador: 4 s completos")
+	hasta = E.Aturdimiento(4, E.ResistenciaAturdir("Jefe", r), 10, 0, 0, I)
+	exigir(hasta == 12, "jefe de mazmorra: 2 s")
+end)
+
+prueba("aturdimiento: los rendimientos decrecientes siguen igual", function()
+	local I = ClassConfig.InmunidadAturdir
+	local hasta, inmune = E.Aturdimiento(2, 0.5, 10, 0, 0, I)
+	exigir(hasta == 11 and inmune == 11 + I, "1 s y la ventana de inmunidad")
+	exigir(E.Aturdimiento(2, 0.5, 11.5, hasta, inmune, I) == nil, "en la ventana: no entra")
+	exigir(E.Aturdimiento(2, 0.5, 10.5, hasta, inmune, I) == 11.5, "todavía aturdido: se extiende")
+	exigir(E.Aturdimiento(2, 0.5, inmune, hasta, inmune, I) == inmune + 1, "pasada la ventana, de nuevo")
+end)

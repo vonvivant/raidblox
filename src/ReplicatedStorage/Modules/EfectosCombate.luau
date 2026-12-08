@@ -298,6 +298,31 @@ function EfectosCombate.EsJefe(rango: Rango): boolean
 	return rango == "Jefe" or rango == "RaidBoss"
 end
 
+-- Resistencia numérica al aturdimiento por rango (multiplica la duración).
+-- Desde el 08/12 los jefes de mazmorra resisten como los Raid Bosses: cambio
+-- de balance deliberado, para todas las clases. Comunes y élites, 1.
+function EfectosCombate.ResistenciaAturdir(rango: Rango, reduccionJefe: number): number
+	return if EfectosCombate.EsJefe(rango) then math.clamp(reduccionJefe, 0, 1) else 1
+end
+
+-- Un aturdimiento: con la resistencia y los rendimientos decrecientes de
+-- siempre (tras uno, `inmunidad` segundos inmune, salvo que siga aturdido).
+-- Devuelve (aturdido hasta, inmune hasta) o nil si no entra.
+function EfectosCombate.Aturdimiento(
+	duracion: number,
+	reduccion: number,
+	ahora: number,
+	aturdidoHasta: number,
+	inmuneHasta: number,
+	inmunidad: number
+): (number?, number?)
+	if ahora < inmuneHasta and ahora >= aturdidoHasta then
+		return nil, nil
+	end
+	local hasta = math.max(aturdidoHasta, ahora + duracion * reduccion)
+	return hasta, hasta + inmunidad
+end
+
 -- Controles a los que un jefe es inmune (los jefes no se dejan mover).
 local INMUNES_JEFE: { [string]: boolean } = { Inmovilizar = true, Empujar = true }
 

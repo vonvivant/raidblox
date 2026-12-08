@@ -1,5 +1,7 @@
 --!strict
 -- MonturaChatUI: montura (tecla G o botón) y etiqueta [VIP] en el chat.
+-- En gamepad, L3 lo maneja AccionesRadialUI: pulsación corta = montura,
+-- mantener = menú de acciones de clase.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,9 +10,9 @@ local ContextActionService = game:GetService("ContextActionService")
 local UserInputService = game:GetService("UserInputService")
 
 local MonetizacionConfig = require(ReplicatedStorage.Configs.MonetizacionConfig)
-local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local MenuLateral = require(ReplicatedStorage.Modules.MenuLateral)
+local MonturaCliente = require(ReplicatedStorage.Modules.MonturaCliente)
 
 local jugador = Players.LocalPlayer
 
@@ -29,16 +31,11 @@ UIKit.Esquinas(boton, 6)
 MenuLateral.Agregar(boton, 7)
 
 local function preferida(): string
-	-- El servidor publica la mejor montura disponible (pase, compradas, alquiler).
-	local mejor = jugador:GetAttribute("MonturaMejor")
-	if typeof(mejor) == "string" and MonetizacionConfig.Monturas[mejor] then
-		return mejor
-	end
-	return if jugador:GetAttribute("Pase_MonturaDragon") == true then "Dragon" else "Caballo"
+	return MonturaCliente.Preferida(jugador)
 end
 
 local function alternar()
-	NetworkBridge.Client.Invoke("MonturaAlternar", preferida())
+	MonturaCliente.Alternar(jugador)
 end
 
 local function refrescar()
@@ -63,7 +60,7 @@ ContextActionService:BindAction("MonturaRaidBlox", function(_, estado: Enum.User
 		alternar()
 	end
 	return Enum.ContextActionResult.Pass
-end, false, Enum.KeyCode.G, Enum.KeyCode.ButtonL3)
+end, false, Enum.KeyCode.G)
 
 ------------------------------------------------------------------------
 -- [VIP] dorado en el chat

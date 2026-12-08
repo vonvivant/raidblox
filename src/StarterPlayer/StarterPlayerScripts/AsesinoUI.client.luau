@@ -1,7 +1,8 @@
 --!strict
 -- AsesinoUI: lo que el Asesino necesita ver y apretar además de sus barras.
 --
---   * El sigilo básico: tecla B y un botón táctil en móvil (lo crea ContextActionService). Solo existe si la
+--   * El sigilo básico: tecla B, un botón táctil en móvil y el menú radial
+--     de L3 en gamepad (AccionesRadialUI) (lo crea ContextActionService). Solo existe si la
 --     clase es Asesino.
 --   * Los puntos de combo y el estado del sigilo, leídos de atributos que
 --     escribe el servidor. Esta interfaz no crea puntos ni pide nada: muestra.
@@ -18,8 +19,19 @@ local Workspace = game:GetService("Workspace")
 
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
+local AccionesClaseConfig = require(ReplicatedStorage.Configs.AccionesClaseConfig)
 
 local jugador = Players.LocalPlayer
+
+-- Las teclas salen de la misma lista que usa el menú radial de L3.
+local function tecla(id: string): Enum.KeyCode
+	for _, a in AccionesClaseConfig.PorClase.Asesino do
+		if a.Id == id and a.Tecla then
+			return a.Tecla
+		end
+	end
+	error(`AsesinoUI: la acción {id} no tiene tecla en AccionesClaseConfig`)
+end
 local ACCION = "SigiloAsesino"
 local MAX_PIPS = 5
 
@@ -102,9 +114,9 @@ local function actualizarClase()
 	local esAsesino = jugador:GetAttribute("Clase") == "Asesino"
 	gui.Enabled = esAsesino
 	if esAsesino and not enlazada then
-		-- Sin botón de gamepad: L3 es la montura y no queda ninguno libre (ver
-		-- docs/deuda-tecnica.md, hito 6). En táctil, el botón de pantalla.
-		ContextActionService:BindAction(ACCION, alternar, true, Enum.KeyCode.B)
+		-- Teclado: B. Táctil: el botón en pantalla. Gamepad: mantener L3
+		-- (menú radial, AccionesRadialUI).
+		ContextActionService:BindAction(ACCION, alternar, true, tecla("Sigilo"))
 		ContextActionService:SetTitle(ACCION, "Sigilo")
 		ContextActionService:SetPosition(ACCION, UDim2.new(1, -170, 1, -150))
 		enlazada = true
@@ -139,9 +151,12 @@ end
 local desarmeEnlazado = false
 local function actualizarDesarme()
 	local hay = next(marcas) ~= nil and jugador:GetAttribute("Clase") == "Asesino"
+	-- Atributo LOCAL (un cliente no replica atributos): solo le dice al menú
+	-- radial si tiene sentido ofrecer «Desarmar». El servidor no lo lee.
+	jugador:SetAttribute("TrampasDetectadas", hay)
 	if hay and not desarmeEnlazado then
-		-- N: G es la montura y X del gamepad es la habilidad 1 (hito 6).
-		ContextActionService:BindAction(ACCION_DESARMAR, desarmar, true, Enum.KeyCode.N)
+		-- Teclado: N (G es la montura). Gamepad: menú radial de L3.
+		ContextActionService:BindAction(ACCION_DESARMAR, desarmar, true, tecla("Desarmar"))
 		ContextActionService:SetTitle(ACCION_DESARMAR, "Desarmar")
 		desarmeEnlazado = true
 	elseif not hay and desarmeEnlazado then

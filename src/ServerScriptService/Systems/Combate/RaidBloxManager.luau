@@ -274,10 +274,10 @@ aparecer = function(id: string, def: RaidBloxConfig.DefinicionRaidBlox, invocado
 		return
 	end
 	npc.Modelo:SetAttribute("RaidBlox", true)
-	npc.Modelo:SetAttribute("Rango", "RaidBoss") -- metadato explícito: quién es jefe
+	-- Metadato explícito de rango y su resistencia al aturdimiento (0,5).
+	CombatManager.AplicarRango(npc.Combatiente, "RaidBoss")
 	npc.Modelo:SetAttribute("Elite", true) -- minimapa y reglas de jefe (Chatarrero)
 	npc.Modelo:SetAttribute("TrueSight", def.TrueSight ~= false) -- ve a los ocultos, incluso en Vanish
-	npc.Combatiente.ReduccionAturdir = 0.5 -- los jefes resisten la mitad de los aturdimientos
 	npc.Combatiente.Humanoid.MaxHealth = vidaMaxima(def, 1)
 	npc.Combatiente.Humanoid.Health = vidaMaxima(def, 1)
 

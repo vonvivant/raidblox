@@ -28,6 +28,9 @@ flowchart TB
   (N para desarmar). **Minijuego de cerraduras y trampas (`GanzuaUI`):** barra
   con un indicador y ventanas; Espacio, clic o A. Solo dibuja y mide: el
   resultado lo decide el servidor. Ver [asesino.md](asesino.md).
+- **Menú radial de L3 (`AccionesRadialUI`, gamepad):** pulsación corta =
+  montura; mantener 0,5 s = acciones de la clase, elegidas con el stick
+  derecho y ejecutadas al soltar (al centro, cancela). Ver [combate.md](combate.md).
 - **Escala:** todo el HUD está diseñado en píxeles para 1280×720 y lleva un
   `UIScale` = tamaño de pantalla × ajuste del jugador.
 

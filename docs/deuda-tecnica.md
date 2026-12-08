@@ -166,15 +166,23 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
   los módulos puros encadenados, no los managers.
 - **Pruebas multijugador**: ninguna se corrió (sección F de qa-asesino.md).
 
-**Requiere tu decisión**:
+**Decisiones del propietario — resueltas el 08/12**:
 
-- **Sigilo en gamepad.** No queda ningún botón libre (A salto, B/X/Y/↑
-  habilidades, L1 parry, R1 mapa, L2/R2 objetivo, L3 montura, R3 mira, cruceta
-  pociones y mochila). Hoy el sigilo en gamepad no tiene botón; se puede
-  liberar uno o usar un menú radial.
-- **Aturdimiento de los jefes de mazmorra.** Siguen aturdiéndose la duración
-  completa (los Raid Bosses, la mitad). Darles `ReduccionAturdir = 0.5` es un
-  cambio de balance para todas las clases: no lo hice sin tu visto bueno.
+- ~~**Sigilo en gamepad.**~~ Menú radial contextual en L3: pulsación corta =
+  montura, mantener 0,5 s = acciones de clase (`AccionesRadialUI`, lógica en
+  `RadialL3`, lista en `AccionesClaseConfig`). Teclado y móvil no cambian.
+- ~~**Aturdimiento de los jefes de mazmorra.**~~ `ReduccionAturdir = 0.5`, como
+  los Raid Bosses, por `CombatManager.AplicarRango`. **Cambio de balance
+  deliberado que afecta a todas las clases**: sus aturdimientos contra el jefe
+  de la Cripta duran la mitad. Comunes, élites y jugadores sin cambio; los
+  rendimientos decrecientes, iguales.
+
+**Pendiente de esas dos decisiones** (sin validar, como todo lo demás):
+
+- El menú radial no se probó con un gamepad real (Studio: emulador de
+  controles o un control conectado). Está en `qa-asesino.md`, sección G.
+- `selene` corrió con la biblioteca mínima de Roblox: este entorno no tiene
+  red para bajar la completa (lo avisa `verificar.sh`). Con red, cubre más.
 
 ### Asesino, hito 5: lo que queda con filo (08/12)
 

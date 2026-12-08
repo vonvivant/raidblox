@@ -450,7 +450,9 @@ local function iniciarJefe(inst: Instancia)
 	inst.Jefe = npc
 	npc.Modelo:SetAttribute("Elite", true)
 	npc.Modelo:SetAttribute("JefeMazmorra", true)
-	npc.Modelo:SetAttribute("Rango", "Jefe") -- metadato explícito: quién es jefe
+	-- Metadato explícito de rango y resistencia al aturdimiento de jefe (0,5,
+	-- como los Raid Bosses; decisión de balance del 08/12).
+	CombatManager.AplicarRango(npc.Combatiente, "Jefe")
 	npc.Modelo:SetAttribute("Instancia", claveMecanismos(inst))
 	local ahora = os.clock()
 	for i, m in d.Mecanicas do
