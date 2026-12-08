@@ -11,6 +11,34 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-07 · Asesino, hito 4: cerraduras, cofres y trampas
+
+Habilitadas (implementadas sin verificar en Studio): UNLOCK (Desbloqueo
+Maestro), UNTRAP (Desarme Táctico) y Cripto-Análisis.
+
+- Registros compartidos: `CerradurasManager` (puertas, cofres y mecanismos) y
+  `TrampasManager`, con las reglas en el módulo puro `Mecanismos`
+  (reservas, confirmación, reclamos una vez por jugador, fallos con espera y
+  tope, desarme, disparo único) y `MecanismosComun` (instancias, fallos,
+  receptores).
+- Minijuego de precisión: módulo puro `Ganzua` y `DesafiosGanzua` (desafíos
+  de un solo uso; el cliente manda instantes, nunca un «acerté»). Remotes
+  `CerraduraDesafio`, `CerraduraRespuesta`, `TrampasDetectadas`.
+- Motor: `CobroDiferido` (UNLOCK cobra maná y recarga al confirmar),
+  `CobrarDiferido`, `IntentarPorId` (los prompts lanzan la habilidad real),
+  `DanioEntorno`.
+- `MazmorraManager`: la Cripta del Guardián trae dos cofres, un arca
+  legendaria sellada por el jefe y dos trampas ocultas, todo opcional. Las
+  cerraduras requeridas sin vía sin Asesino se rechazan (`Mecanismos.Validar`).
+- Los cofres no entregan al abrirse: se reclaman y el botín lo da `LootManager`.
+- La Trampa de Oso del Chatarrero se registra como trampa de jugador: un
+  Asesino enemigo la puede desarmar. La Bomba de Humo del Chatarrero no cambió.
+- `TrueSight`: los Raid Bosses ven a los ocultos, incluso en Vanish
+  (`ClassConfig.DeteccionSigilo.TrueSight`, apagable por jefe).
+- Cliente: `GanzuaUI` (minijuego) y marcas locales de trampas en `AsesinoUI`
+  (tecla G para desarmar). Apariencia provisional.
+- 254 pruebas (concurrencia, recompensas, permisos, regresiones).
+
 ### 2026-12-07 · Asesino, hito 3: control, venenos, Pozo y Vanish
 
 Habilitadas (implementadas sin verificar en Studio): Golpe Bajo, Corte

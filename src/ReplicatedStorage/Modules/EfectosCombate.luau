@@ -51,4 +51,33 @@ function EfectosCombate.SumarDosis(dosisActuales: number, maximo: number): numbe
 	return math.clamp(dosisActuales + 1, 1, math.max(1, maximo))
 end
 
+export type PerfilDeteccion = {
+	Jefe: boolean,
+	Elite: boolean,
+	Alerta: boolean, -- ya está peleando
+	TrueSight: boolean,
+}
+
+-- Radio y medio ángulo con los que un NPC detecta a un oculto, o nil si no
+-- puede verlo. Lo indetectable (Vanish) solo lo ve un TrueSight. `D` es
+-- ClassConfig.DeteccionSigilo.
+function EfectosCombate.ParametrosDeteccion(D: any, perfil: PerfilDeteccion, indetectable: boolean): (number?, number?)
+	if perfil.TrueSight then
+		local ts = D.TrueSight
+		local radio = math.max(ts.Radio, D.RadioJefe)
+		if perfil.Alerta then
+			radio *= D.FactorAlerta
+		end
+		return radio, math.max(ts.MedioAngulo, D.MedioAnguloJefe)
+	end
+	if indetectable then
+		return nil, nil
+	end
+	local radio = if perfil.Jefe then D.RadioJefe elseif perfil.Elite then D.RadioElite else D.Radio
+	if perfil.Alerta then
+		radio *= D.FactorAlerta
+	end
+	return radio, if perfil.Jefe then D.MedioAnguloJefe else D.MedioAngulo
+end
+
 return EfectosCombate

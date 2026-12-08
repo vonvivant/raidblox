@@ -59,21 +59,21 @@ de `HabilidadTipos.Efecto`; «especial» es una mecánica registrada con
 | 6 | `ArrojadizaDaga` | Arrojadiza de Daga | Común | I | 3 s | P | golpe a distancia con línea de visión + `Interrumpir` | ver §9 |
 | 7 | `GolpePuntosVitales` | Golpe en los Puntos Vitales | Inusual | I | 3 s | N | especial: consume los combos, crítico forzado | ver §9 |
 | 8 | `ReflejoVeloz` | Reflejo Veloz | Común | I | 3 s | E | limpieza filtrada: solo ralentizaciones | ver §9 |
-| 9 | `DesbloqueoMaestro` | UNLOCK (Desbloqueo Maestro de Mazmorra) | Rara | II | 120 s | N | registro de cerraduras + minijuego validado en servidor | ver §9 |
-| 10 | `DesarmeTactico` | UNTRAP (Desarme Táctico de Trampas) | Rara | II | 120 s | N | registro de trampas + detección + desarme con reserva | ver §9 |
+| 9 | `DesbloqueoMaestro` | UNLOCK (Desbloqueo Maestro de Mazmorra) | Rara | II | 120 s | N | `CerradurasManager` + `DesafiosGanzua` (minijuego validado en servidor) + `CobroDiferido` | ver §9 |
+| 10 | `DesarmeTactico` | UNTRAP (Desarme Táctico de Trampas) | Rara | II | 120 s | N | `TrampasManager`: detección, ventana de 30 s, desarme con reserva y el mismo minijuego | ver §9 |
 | 11 | `ToxinaParalizante` | Inyección de Toxina Paralizante | Rara | II | 120 s | P | `Aturdir` 3 s, rechazado contra jefes y élites | ver §9 |
 | 12 | `CorteTendon` | Corte de Tendón (Inmovilización) | Rara | II | 120 s | S | `Inmovilizar` 4 s (los jefes ya son inmunes) | ver §9 |
 | 13 | `BombaHumoTactica` | Bomba de Humo Táctica (Ceguera AoE) | Rara | II | 120 s | E | efecto nuevo `Cegar` en 8 studs: los golpes del cegado fallan | ver §9 |
 | 14 | `DobleDagaGiratoria` | Doble Daga Giratoria (AoE Menor) | Rara | II | 120 s | S | área centrada en uno mismo | ver §9 |
 | 15 | `PozoAcidoCorrosivo` | Pozo de Ácido Corrosivo | Rara | II | 120 s | N | zona temporal que debilita la defensa de quien está adentro | ver §9 |
 | 16 | `InstintoAsesino` | Instinto Asesino | Rara | II | 120 s | E | efecto nuevo `Bono` (+30 pp crítico, 8 s, tope 100 %) | ver §9 |
-| 17 | `Vanish` | VANISH (Invisibilidad de Combate) | Épica | III | 600 s | P | `Invisible` 6 s + amenaza real; jefes con regla propia | ver §9 |
+| 17 | `Vanish` | VANISH (Invisibilidad de Combate) | Épica | III | 600 s | P | `Invisible` 6 s con opciones (modo, amenaza de jefes, indetectable); los Raid Bosses con `TrueSight` lo ven | ver §9 |
 | 18 | `EjecucionSombria` | Ejecución Sombría (Daño Crítico Masivo) | Épica | III | 600 s | E | multiplicador de espalda por habilidad: x3 exacto | ver §9 |
 | 19 | `TormentaCuchillasVenenosas` | Tormenta de Cuchillas Venenosas | Épica | III | 600 s | P | cono + daño + veneno tipado | ver §9 |
 | 20 | `MantoSombras` | Manto de Sombras (Inmunidad Parcial) | Épica | III | 600 s | S | `Reduccion` 50 %, 8 s | ver §9 |
 | 21 | `AsesinatoCadena` | Asesinato en Cadena (Dash Letal) | Épica | III | 600 s | N | especial: hasta 3 objetivos distintos, saltos validados | ver §9 |
 | 22 | `SifonVidaOscuro` | Sifón de Vida Oscuro (Robo de Vida) | Épica | III | 600 s | E | robo de vida temporal del 50 % sobre daño real de Cat I | ver §9 |
-| 23 | `CriptoAnalisis` | Cripto-Análisis (Desarme de Élite) | Épica | III | 600 s | N | el mismo servicio de cerraduras, sin minijuego | ver §9 |
+| 23 | `CriptoAnalisis` | Cripto-Análisis (Desarme de Élite) | Épica | III | 600 s | N | `CerradurasManager.Descifrar`: mismo registro y autorizaciones, sin minijuego | ver §9 |
 | 24 | `SombraPersistente` | Sombra Persistente (Clon Distractor) | Épica | III | 600 s | N | señuelo temporal con `Provocar`, uno por Asesino | ver §9 |
 | 25 | `DanzaSombrasSuprema` | DANZA DE SOMBRAS SUPREMA (Transformación Letal) | Legendaria | IV | 1200 s | E | estado de 25 s: Cat I x2, críticos garantizados, inmunidad a control | ver §9 |
 | 26 | `AsesinatoEclipse` | ASESINATO ECLIPSE (El Fin del Objetivo) | Legendaria | IV | 1200 s | E | % de vida máxima con tope por jefe y por PvP | ver §9 |
@@ -339,7 +339,7 @@ se cambian sin tocar código.
 | Ceguera contra golpes mágicos | no los afecta: falla el 75 % de los golpes **físicos** directos | apuntar un hechizo no depende de ver el filo; los periódicos tampoco fallan |
 | Ceguera y ralentización sobre jefes | ceguera a la mitad (como el aturdimiento); ralentización completa | el documento solo exime a los jefes de la parálisis y la inmovilización |
 | Vanish y el daño recibido | no lo rompe; lo rompe atacar | un veneno lo cortaría en el primer tick y la habilidad no serviría de escape |
-| Vanish y la detección | indetectable sus 6 s | se usa en plena pelea, delante del enemigo: con detección por cono sería inútil |
+| Vanish y la detección | indetectable sus 6 s, **salvo para los Raid Bosses con `TrueSight`** (radio 18, 120° a cada lado; configurable en `ClassConfig.DeteccionSigilo.TrueSight`, apagable por jefe en `RaidBloxConfig`) | se usa en plena pelea: con detección por cono sería inútil; los Raid Bosses son la excepción pedida (07/12) |
 
 ---
 
@@ -392,9 +392,9 @@ se cambian sin tocar código.
 | Regla | Cómo |
 | --- | --- |
 | Ocultas de verdad | una trampa oculta **no tiene ninguna pieza en el Workspace**: existe solo en el registro del servidor, así un cliente modificado no puede leer dónde está |
-| Detección acotada | 15 studs, misma instancia, armadas, con chance según dificultad y nivel |
+| Detección acotada | 15 studs, misma instancia, armadas, con chance según dificultad (`MecanismosConfig.Deteccion`); lo detectado lo ven el detector y su grupo en la misma instancia (GrupoManager) |
 | Desarme | solo las que detectó quien desarma; reserva; resultado del servidor |
-| Si falla | según la trampa: queda armada, se activa o da alarma |
+| Si falla | según la trampa: queda armada o se activa sobre quien desarmaba (la «alarma» no está implementada: deuda) |
 | De jugadores | la trampa del Chatarrero se registra como trampa de jugador; UNTRAP no desarma las de aliados |
 
 ### Prevención de muerte
@@ -466,6 +466,84 @@ sirve a cualquier clase:
 9. Tormenta de Cuchillas → daño y veneno solo a los que están delante, en el cono.
 10. Dejar que expire el sigilo durante el "¡!" de un común → el golpe no llega.
 
+## 7quater. Hito 4: cerraduras, cofres y trampas
+
+### Piezas
+
+| Pieza | Dónde | Qué hace |
+| --- | --- | --- |
+| Reglas | `Modules/Mecanismos` (puro) | Estados, reservas, confirmación, reclamos, fallos, desarme, disparo. Revisan y cambian en el mismo paso: dos jugadores no ganan la misma carrera. |
+| Minijuego | `Modules/Ganzua` (puro) + `DesafiosGanzua` | Desafío de un solo uso guardado en el servidor; el cliente manda solo instantes y el servidor recalcula dónde estaba el indicador. |
+| Configuración | `MecanismosConfig` | Parámetros por dificultad, métodos (ganzúa hasta épica, Cripto épica y legendaria), detección, fallos, tolerancias, daño de trampas. |
+| Instancias | `MecanismosComun` | Miembros por instancia (la misma tabla de `MazmorraManager`), contador de fallos compartido, receptores de lo detectado (detector + grupo en la instancia). |
+| Cerraduras y cofres | `CerradurasManager` | Registro, pieza temporal con ProximityPrompt, UNLOCK, Cripto, alternativas sin Asesino, reclamo del botín con `LootManager`. |
+| Trampas | `TrampasManager` | Ocultas sin pieza; disparo por proximidad; detección; desarme; registro de la Trampa de Oso del Chatarrero como trampa de jugador. |
+| Motor | `CombatManager` | `CobroDiferido`, `CobrarDiferido`, `IntentarPorId` (la habilidad real desde un prompt), `DanioEntorno`. |
+| Mazmorra | `MazmorraManager` | Abre/cierra la instancia en los registros, coloca los mecanismos de `MazmorrasConfig`, avisa al morir el jefe y al despejar una sala. |
+| Cliente | `GanzuaUI`, `AsesinoUI` | Minijuego; marcas locales de las trampas detectadas y la tecla G para desarmar. |
+
+### UNLOCK paso a paso
+
+1. El jugador lanza UNLOCK desde la barra o desde el prompt del cofre (el prompt
+   llama a `IntentarPorId`: barras, arma, recarga y maná valen igual).
+2. `Puede` (especial `Desbloqueo`): ¿hay una cerradura de su instancia a 10
+   studs que pueda forzar con ganzúa? Si no, se rechaza sin nada que cobrar.
+3. `Hacer`: reserva la cerradura (`Abriendose`, con vencimiento) y emite un
+   desafío. **No cobra** (`CobroDiferido`).
+4. El cliente resuelve y manda los instantes. El servidor consume el desafío,
+   lo valida (cantidad exacta, orden, separación mínima, nada en el futuro,
+   dentro de cada ventana) y vuelve a comprobar vida, distancia y pertenencia.
+5. Acierto: `CobrarDiferido` (maná y recarga de 120 s) y `Confirmar` en el mismo
+   paso → `Desbloqueada`. Falla: se libera la reserva y se cuenta un fallo
+   (4 s de espera; con 5 fallos en 60 s, bloqueado hasta salir de la ventana).
+6. Abrir un cofre **no entrega nada**: aparece «Reclamar».
+
+### Reclamar un cofre
+
+Una vez por jugador de la instancia, a 10 studs. La marca se pone antes de
+generar el botín, así un segundo reclamo ya la encuentra; el botín es personal
+(`LootManager.Soltar`), con su propia protección contra recoger dos veces.
+
+### Trampas
+
+Las de mazmorra no tienen pieza: un cliente no puede leer dónde están. El
+servidor revisa cinco veces por segundo si alguien de la instancia pisó una
+(daño del entorno, una fracción de la vida máxima que no puede matar de un
+golpe; se dispara una sola vez, incluso si alguien la estaba desarmando).
+UNTRAP detecta en 15 studs y abre 30 s para desarmar con G: el servidor elige
+la detectada más cercana a 8 studs, la reserva y emite el mismo minijuego.
+
+### Vía sin Asesino
+
+`Mecanismos.Validar` rechaza una cerradura **requerida** sin `Alternativa`
+(«Jefe», «Sala», «Llave») salvo que la instancia declare `ExigeClase`. Una
+prueba la pasa sobre todas las mazmorras de `MazmorrasConfig`. En la Cripta del
+Guardián todo es opcional: las puertas de las salas se siguen abriendo al
+despejarlas, las trampas solo lastiman y los cofres se pueden dejar.
+
+### Decisiones
+
+| Qué | Lo que puse | Por qué |
+| --- | --- | --- |
+| Qué abre cada método | ganzúa: común a épica; Cripto: épica y legendaria | el documento dice «mecanismos complejos (épico o legendario)» para Cripto |
+| Desarmar sin remote nuevo | acción de clase `Desarmar`; el servidor elige la trampa | el cliente no manda ids; los cuatro remotes de 3.12 alcanzan |
+| Quién ve lo detectado | el detector y su grupo dentro de la instancia | sirve al grupo y no sale de los autorizados |
+| Cripto sobre trampas | no | el documento la describe sobre cofres y mecanismos |
+| Límite del minijuego | un cliente modificado puede calcular instantes perfectos | la barra es determinista porque hay que dibujarla; lo que no puede es apurar la espera, reusar, ni saltarse costo, recarga y distancia |
+
+### Guion de prueba en Studio (sin evidencia todavía)
+
+1. Entrar a la Cripta en modo local con un Asesino que tenga UNLOCK, UNTRAP y Cripto en las barras.
+2. Prompt del Cofre de la Antesala con otra clase → «Un Asesino podría abrirlo», sin nada más.
+3. Con el Asesino: prompt → minijuego. Fallar a propósito → sin cobro de maná ni recarga; reintentar antes de 4 s → rechazo.
+4. Acertar → maná y recarga de 120 s cobrados recién ahí; el cofre muestra «Reclamar».
+5. Reclamar → bolsas personales; reclamar de nuevo → «Ya tomaste tu parte». Otro miembro del grupo reclama la suya.
+6. Dos Asesinos sobre el mismo cofre a la vez → el segundo recibe «Otro jugador la está forzando».
+7. UNTRAP en la Antesala → círculo rojo local; un amigo del grupo también lo ve; alguien fuera del grupo, no. G a menos de 8 studs → minijuego; acertar la desarma.
+8. Caminar sobre una trampa no detectada → daño y «¡Trampa!»; ya no vuelve a saltar.
+9. Arca del Guardián con el jefe vivo → «Un poder la sella…»; muerto → Cripto la abre al instante; UNLOCK la rechaza (legendaria).
+10. Un Raid Boss con TrueSight ve al Asesino en Vanish de frente y cerca; un común, no.
+
 ## 8. Lo que este documento todavía no puede afirmar
 
 Que algo de esto funcione en Studio. Todo lo que figura como *Implementado sin
@@ -489,8 +567,8 @@ acá no puede figurar como implementada, y al revés.
 | 6 | `ArrojadizaDaga` | Implementado sin verificar | daño ligero + interrupción, alcance y paredes registradas validados en servidor; el proyectil es visual y el impacto se resuelve al lanzar |
 | 7 | `GolpePuntosVitales` | Implementado sin verificar | exige combos sobre el objetivo; +40 % por punto y crítico forzado; consume solo si pega |
 | 8 | `ReflejoVeloz` | Implementado sin verificar | quita solo ralentizaciones: ni inmovilización, ni aturdimiento, ni el sigilo |
-| 9 | `DesbloqueoMaestro` | Pendiente | llega en el hito 4 |
-| 10 | `DesarmeTactico` | Pendiente | llega en el hito 4 |
+| 9 | `DesbloqueoMaestro` | Implementado sin verificar | minijuego de precisión validado por el servidor (desafío de un solo uso, solo instantes); reserva la cerradura; cobra maná y recarga al confirmar; fallos con espera y tope; hasta épica |
+| 10 | `DesarmeTactico` | Implementado sin verificar | detecta trampas a 15 studs (chance por dificultad) y abre 30 s para desarmar con el minijuego (tecla G); posiciones solo al detector y su grupo; las de aliados no se tocan |
 | 11 | `ToxinaParalizante` | Implementado sin verificar | aturde 3 s (con los rendimientos decrecientes del motor); jefes y élites la rechazan sin cobrar |
 | 12 | `CorteTendon` | Implementado sin verificar | inmoviliza 4 s con el sistema de factores de velocidad; los jefes son inmunes |
 | 13 | `BombaHumoTactica` | Implementado sin verificar | ceguera 4 s en 8 studs: golpes físicos directos fallan 75 %; jefes la mitad |
@@ -503,7 +581,7 @@ acá no puede figurar como implementada, y al revés.
 | 20 | `MantoSombras` | Implementado sin verificar | `Reduccion` 50 % durante 8 s, efecto que ya existía en el motor |
 | 21 | `AsesinatoCadena` | Pendiente | llega en el hito 5 |
 | 22 | `SifonVidaOscuro` | Pendiente | llega en el hito 5 |
-| 23 | `CriptoAnalisis` | Pendiente | llega en el hito 4 |
+| 23 | `CriptoAnalisis` | Implementado sin verificar | abre al instante cerraduras épicas y legendarias con el mismo registro y autorizaciones de UNLOCK; el jefe vivo la sella |
 | 24 | `SombraPersistente` | Pendiente | llega en el hito 5 |
 | 25 | `DanzaSombrasSuprema` | Pendiente | llega en el hito 5 |
 | 26 | `AsesinatoEclipse` | Pendiente | llega en el hito 5 |

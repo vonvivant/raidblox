@@ -113,6 +113,96 @@ local function actualizarClase()
 	end
 end
 
+------------------------------------------------------------------------
+-- Trampas detectadas (UNTRAP)
+------------------------------------------------------------------------
+
+-- Las marcas son piezas LOCALES: las crea este cliente con lo que le mandó el
+-- servidor (solo a quien detectó y a su grupo). No se replican a nadie.
+local ACCION_DESARMAR = "DesarmarTrampa"
+local carpetaMarcas = Instance.new("Folder")
+carpetaMarcas.Name = "TrampasDetectadas"
+carpetaMarcas.Parent = Workspace.CurrentCamera
+
+type Marca = { Pieza: Part, Hasta: number }
+local marcas: { [string]: Marca } = {}
+
+local function desarmar(_n: string, estado: Enum.UserInputState): Enum.ContextActionResult
+	if estado == Enum.UserInputState.Begin and UserInputService:GetFocusedTextBox() == nil then
+		NetworkBridge.Client.Fire("AccionClase", "Desarmar")
+		return Enum.ContextActionResult.Sink
+	end
+	return Enum.ContextActionResult.Pass
+end
+
+local desarmeEnlazado = false
+local function actualizarDesarme()
+	local hay = next(marcas) ~= nil and jugador:GetAttribute("Clase") == "Asesino"
+	if hay and not desarmeEnlazado then
+		ContextActionService:BindAction(ACCION_DESARMAR, desarmar, true, Enum.KeyCode.G, Enum.KeyCode.ButtonX)
+		ContextActionService:SetTitle(ACCION_DESARMAR, "Desarmar")
+		desarmeEnlazado = true
+	elseif not hay and desarmeEnlazado then
+		ContextActionService:UnbindAction(ACCION_DESARMAR)
+		desarmeEnlazado = false
+	end
+end
+
+NetworkBridge.Client.OnEvent("TrampasDetectadas", function(lista: any)
+	if typeof(lista) ~= "table" then
+		return
+	end
+	local vigentes: { [string]: boolean } = {}
+	for _, tr in lista do
+		if typeof(tr) ~= "table" or typeof(tr.Id) ~= "string" or typeof(tr.Posicion) ~= "Vector3" then
+			continue
+		end
+		vigentes[tr.Id] = true
+		local m = marcas[tr.Id]
+		if not m then
+			local pieza = Instance.new("Part")
+			pieza.Shape = Enum.PartType.Cylinder
+			pieza.Anchored = true
+			pieza.CanCollide = false
+			pieza.CanQuery = false
+			pieza.CanTouch = false
+			pieza.Material = Enum.Material.Neon
+			pieza.Color = Color3.fromRGB(230, 60, 50)
+			pieza.Transparency = 0.5
+			local radio = tonumber(tr.Radio) or 4
+			pieza.Size = Vector3.new(0.2, radio * 2, radio * 2)
+			pieza.CFrame = CFrame.new(tr.Posicion + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+			pieza.Parent = carpetaMarcas
+			m = { Pieza = pieza, Hasta = 0 }
+			marcas[tr.Id] = m
+		end
+		(m :: Marca).Hasta = tonumber(tr.Hasta) or 0
+	end
+	for id, m in marcas do
+		if not vigentes[id] then
+			m.Pieza:Destroy()
+			marcas[id] = nil
+		end
+	end
+	actualizarDesarme()
+end)
+
+local function vencerMarcas()
+	local t = Workspace:GetServerTimeNow()
+	local cambio = false
+	for id, m in marcas do
+		if t > m.Hasta then
+			m.Pieza:Destroy()
+			marcas[id] = nil
+			cambio = true
+		end
+	end
+	if cambio then
+		actualizarDesarme()
+	end
+end
+
+jugador:GetAttributeChangedSignal("Clase"):Connect(actualizarDesarme)
 jugador:GetAttributeChangedSignal("Clase"):Connect(actualizarClase)
 jugador:GetAttributeChangedSignal("Combos"):Connect(pintarCombos)
 jugador:GetAttributeChangedSignal("Sigilo"):Connect(pintarSigilo)
@@ -124,14 +214,16 @@ pintarSigilo()
 -- entero de segundos, y no hace falta hacerlo en cada cuadro.
 local acumulado = 0
 RunService.Heartbeat:Connect(function(dt: number)
-	if not gui.Enabled then
-		return
-	end
 	acumulado += dt
 	if acumulado < 0.25 then
 		return
 	end
 	acumulado = 0
+	-- Las marcas de trampas las ve también el grupo, sea de la clase que sea.
+	vencerMarcas()
+	if not gui.Enabled then
+		return
+	end
 	pintarSigilo()
 	pintarCombos()
 end)

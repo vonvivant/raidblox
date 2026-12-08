@@ -30,14 +30,6 @@ PuntoLlegada = etiqueta planificada; convenciones-nombres.md la lista como no im
 ZonaSegura = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 ActivadorMision = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 Interactuable = etiqueta planificada para objetos sueltos con prompt (contratos-visuales.md)
-CerraduraDesafio = remote del minijuego de UNLOCK, llega en el hito 4 (asesino.md)
-CerraduraRespuesta = remote del minijuego de UNLOCK, llega en el hito 4 (asesino.md)
-TrampasDetectadas = remote de UNTRAP, llega en el hito 4 (asesino.md)
-CerradurasManager = registro compartido de cerraduras, llega en el hito 4 (asesino.md)
-TrampasManager = registro compartido de trampas, llega en el hito 4 (asesino.md)
-Bloqueada = estado de una cerradura en CerradurasManager, llega en el hito 4
-Abriendose = estado de una cerradura en CerradurasManager, llega en el hito 4
-Desbloqueada = estado de una cerradura en CerradurasManager, llega en el hito 4
 
 [historicos]
 # Nombres que existieron y se cambiaron. El documento los nombra justamente

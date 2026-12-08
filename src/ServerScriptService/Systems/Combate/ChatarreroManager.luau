@@ -38,6 +38,7 @@ local BandoManager = require(script.Parent.Parent.BandoManager)
 local EquipoVisible = require(script.Parent.Parent.EquipoVisible)
 local CraftingManager = require(script.Parent.Parent.Economia.CraftingManager)
 local CombatManager = require(script.Parent.CombatManager)
+local TrampasManager = require(script.Parent.Parent.Mecanismos.TrampasManager)
 local EnemyManager = require(script.Parent.EnemyManager)
 local LootManager = require(script.Parent.LootManager)
 
@@ -537,6 +538,10 @@ local function registrar()
 			trampa.Name = "TrampaOso"
 			trampa.Parent = carpeta()
 			Debris:AddItem(trampa, CFG.Trampa.Duracion)
+			-- Registrada como trampa de jugador: un Asesino ENEMIGO la puede
+			-- detectar y desarmar (TrampasManager destruye la pieza y este bucle
+			-- termina solo). Las de aliados no se tocan. Nada más cambia.
+			TrampasManager.RegistrarJugador(c, trampa, CFG.Trampa.Radio)
 			local centro = trampa.Position
 			local vence = ahora() + CFG.Trampa.Duracion
 			task.spawn(function()

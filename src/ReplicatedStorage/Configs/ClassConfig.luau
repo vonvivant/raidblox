@@ -590,6 +590,10 @@ local ClassConfig = {
 		MedioAngulo = 60, -- grados a cada lado del frente: 120° de visión
 		MedioAnguloJefe = 90, -- los jefes ven 180°
 		FactorAlerta = 1.5, -- un NPC que ya está peleando ve más lejos
+		-- TrueSight: la percepción especial de los Raid Bosses (atributo
+		-- `TrueSight` del modelo; RaidBloxConfig puede apagarlo por jefe). Ve
+		-- también lo indetectable (Vanish), con este radio y este ángulo.
+		TrueSight = { Radio = 18, MedioAngulo = 120 },
 	},
 	-- Ceguera: probabilidad de que falle un golpe directo de alguien cegado.
 	FalloCeguera = 0.75,

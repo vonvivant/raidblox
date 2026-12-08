@@ -29,6 +29,8 @@ local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local CombatManager = require(script.Parent.CombatManager)
 local AccionesClase = require(script.Parent.AccionesClase)
 local ZonasCombate = require(script.Parent.ZonasCombate)
+local CerradurasManager = require(script.Parent.Parent.Mecanismos.CerradurasManager)
+local TrampasManager = require(script.Parent.Parent.Mecanismos.TrampasManager)
 
 type Combatiente = CombatManager.Combatiente
 type Habilidad = ClassConfig.Habilidad
@@ -354,6 +356,38 @@ local function registrarEspeciales()
 		Hacer = function(_c, _hab, _objetivo) end,
 	})
 
+	-- UNLOCK: cobro diferido. `Puede` comprueba que haya una cerradura que
+	-- forzar (si no, ni empieza); `Hacer` la reserva y le pide el minijuego.
+	-- Maná y recarga se cobran al confirmar la apertura (CerradurasManager).
+	R("Desbloqueo", {
+		Puede = function(c, _hab, _objetivo): string?
+			local player = c.Player
+			return if player then CerradurasManager.MotivoNoForzar(player, "Ganzua") else "Solo jugadores."
+		end,
+		Hacer = function(c, _hab, _objetivo)
+			CerradurasManager.Forzar(c)
+		end,
+	})
+
+	-- Cripto-Análisis: abre al instante lo épico y lo legendario, con el mismo
+	-- registro y las mismas autorizaciones que UNLOCK. Cobra como siempre.
+	R("Cripto", {
+		Puede = function(c, _hab, _objetivo): string?
+			local player = c.Player
+			return if player then CerradurasManager.MotivoNoForzar(player, "Cripto") else "Solo jugadores."
+		end,
+		Hacer = function(c, _hab, _objetivo)
+			CerradurasManager.Descifrar(c)
+		end,
+	})
+
+	-- UNTRAP: detecta y abre la ventana para desarmar (acción "Desarmar").
+	R("Desarme", {
+		Hacer = function(c, _hab, _objetivo)
+			TrampasManager.Detectar(c)
+		end,
+	})
+
 	-- Pozo de Ácido: una zona del motor compartido de zonas. En cada pulso,
 	-- los enemigos adentro renuevan un -30 % de defensa que dura apenas más
 	-- que el intervalo: al salir, lo pierden enseguida.
@@ -401,6 +435,7 @@ function AsesinoManager.Init()
 	CombatManager.RegistrarModificadorGolpe(modificarGolpe)
 	CombatManager.GolpeResuelto:Connect(alResolverGolpe)
 	AccionesClase.Registrar("Asesino", "Sigilo", alternarSigilo)
+	AccionesClase.Registrar("Asesino", "Desarmar", TrampasManager.Desarmar)
 
 	CombatManager.SigiloTerminado:Connect(function(c: Combatiente, _motivo: string)
 		local player = c.Player

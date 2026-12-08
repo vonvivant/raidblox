@@ -259,3 +259,46 @@ prueba("asesino: hito 3 habilitado con su contrato", function()
 	local cv = efecto(buscar("CorteVenenoso"), "DanioTiempo")
 	exigir(cv.MaxStacks == 3, "Corte Venenoso: hasta 3 dosis")
 end)
+
+prueba("asesino: hito 4 habilitado, con categorías, calidades y recargas del documento", function()
+	local esperado = {
+		DesbloqueoMaestro = { "Rara", 2, 120, "Desbloqueo" },
+		DesarmeTactico = { "Rara", 2, 120, "Desarme" },
+		CriptoAnalisis = { "Epica", 3, 600, "Cripto" },
+	}
+	for id, e in esperado do
+		local h = buscar(id)
+		exigir(A.Pendientes[id] == nil, `{id} es del hito 4 y sigue pendiente`)
+		exigir(
+			h.Calidad == e[1] and h.Categoria == e[2] and h.Cooldown == e[3],
+			`{id}: calidad, categoría o recarga cambiadas`
+		)
+		exigir(h.Especial == e[4], `{id}: especial {e[4]}`)
+		exigir(h.RompeSigilo == false, `{id}: no rompe el sigilo`)
+	end
+	exigir(buscar("DesbloqueoMaestro").CobroDiferido == true, "UNLOCK cobra al confirmar")
+	exigir(not buscar("CriptoAnalisis").CobroDiferido, "Cripto cobra al lanzar")
+	exigir(not buscar("DesarmeTactico").CobroDiferido, "UNTRAP cobra al lanzar")
+end)
+
+prueba("regresión: la Bomba de Humo del Chatarrero no cambió", function()
+	local Ch = cargar("ReplicatedStorage/Configs/ChatarreroConfig")
+	local humo
+	for _, h in Ch.Habilidades do
+		if h.Id == "BombaHumo" then
+			humo = h
+		end
+	end
+	exigir(humo ~= nil, "existe")
+	exigir(humo.Cooldown == 120 and humo.Radio == 12 and humo.Especial == "Humo", "recarga, radio y especial")
+	exigir(
+		#humo.Efectos == 1 and humo.Efectos[1].Tipo == "Invisible" and humo.Efectos[1].Duracion == 6,
+		"sigilo de 6 s"
+	)
+	exigir(
+		humo.Efectos[1].Modo == nil and humo.Efectos[1].Indetectable == nil,
+		"invisibilidad genérica, sin opciones de Vanish"
+	)
+	exigir(Ch.Humo.Ceguera == 2, "su ceguera (un aturdimiento) sigue en 2 s")
+	exigir(Ch.Trampa.Radio == 4 and Ch.Trampa.Duracion == 60, "la Trampa de Oso conserva radio y duración")
+end)

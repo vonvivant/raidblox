@@ -662,11 +662,8 @@ local Habilidades: { Habilidad } = {
 -- docs/asesino.md, para que el documento no pueda decir "implementada" de una
 -- que el servidor todavía rechaza.
 local PENDIENTES: { [string]: string } = {
-	DesbloqueoMaestro = "hito 4",
-	DesarmeTactico = "hito 4",
 	AsesinatoCadena = "hito 5",
 	SifonVidaOscuro = "hito 5",
-	CriptoAnalisis = "hito 4",
 	SombraPersistente = "hito 5",
 	DanzaSombrasSuprema = "hito 5",
 	AsesinatoEclipse = "hito 5",

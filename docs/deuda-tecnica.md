@@ -126,6 +126,31 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
+### Asesino, hito 4: lo que queda con filo (07/12)
+
+- **Minijuego determinista**: la barra se dibuja en el cliente, así que un
+  cliente modificado puede calcular instantes perfectos. El servidor impide
+  apurar la espera, reusar desafíos, pulsar más rápido que una persona y
+  saltarse costo, recarga y distancia; no impide un bot paciente. Si hiciera
+  falta, se puede revelar cada ventana recién al acertar la anterior.
+- **Integración sin pruebas automáticas**: `CerradurasManager`,
+  `TrampasManager`, `DesafiosGanzua` y la integración en `MazmorraManager`
+  dependen de instancias de Roblox. Las reglas que deciden (Mecanismos, Ganzua)
+  tienen pruebas de concurrencia, recompensas y permisos; el resto lo cubren el
+  chequeo de tipos estricto y el guion de Studio (asesino.md, 7quater).
+- **Trampas: «alarma» no implementada**. Fallar un desarme deja la trampa
+  armada o la activa; no atrae enemigos.
+- **Cripto-Análisis no desarma trampas**, por decisión documentada.
+- **Mecanismos de prueba solo en la Cripta**: no hay cerraduras ni trampas en
+  el mundo abierto; las de jugador (Chatarrero) son las únicas fuera de una
+  mazmorra.
+- **Bomba de Humo del Chatarrero**: sigue aturdiendo («ceguera» de 2 s) en vez
+  de usar el efecto `Cegar`. Se mantuvo sin cambios por pedido (07/12); queda
+  para revisar.
+- **Trampa de Oso y bandos**: un Asesino puede desarmar la de un Chatarrero
+  enemigo (BandoManager.SonHostiles). Si se quisiera excluir el PvP, se apaga en
+  `TrampasManager.Detectar`.
+
 ### Asesino, hito 3: lo que queda con filo (07/12)
 
 - Las cuentas puras (ralentización, bonos, topes, dosis, controles sobre
@@ -136,8 +161,7 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
   se entera de quién fue hasta que recibe un golpe.
 - El agotamiento de la Postura Evasiva solo se ve en el mensaje de rechazo; no
   aparece en la lista de efectos.
-- La Bomba de Humo del Chatarrero sigue aturdiendo en vez de cegar (decisión
-  tuya pendiente; el efecto `Cegar` ya existe).
+- La Bomba de Humo del Chatarrero: ver hito 4 (se mantuvo sin cambios).
 
 ### Pendientes del Asesino que no dependen de mí
 

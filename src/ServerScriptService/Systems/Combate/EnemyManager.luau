@@ -19,6 +19,7 @@ local Workspace = game:GetService("Workspace")
 local EnemigosConfig = require(ReplicatedStorage.Configs.EnemigosConfig)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local Geometria = require(ReplicatedStorage.Modules.Geometria)
+local EfectosCombate = require(ReplicatedStorage.Modules.EfectosCombate)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Signal = require(ReplicatedStorage.Modules.Signal)
 local Buzon = require(script.Parent.Parent.Buzon)
@@ -203,18 +204,22 @@ paramsVision.RespectCanCollide = true
 
 local function detectarOcultos(npc: Npc)
 	local c = npc.Combatiente
-	local D = ClassConfig.DeteccionSigilo
-	local jefe = esJefe(npc)
-	local radio = if jefe then D.RadioJefe elseif npc.Modelo:GetAttribute("Elite") == true then D.RadioElite else D.Radio
-	if next(npc.Amenaza) ~= nil then
-		radio *= D.FactorAlerta
-	end
-	local medio = if jefe then D.MedioAnguloJefe else D.MedioAngulo
+	local perfil: EfectosCombate.PerfilDeteccion = {
+		Jefe = esJefe(npc),
+		Elite = npc.Modelo:GetAttribute("Elite") == true,
+		Alerta = next(npc.Amenaza) ~= nil,
+		TrueSight = npc.Modelo:GetAttribute("TrueSight") == true,
+	}
 	local ojo = c.Raiz.Position
 	local frente = c.Raiz.CFrame.LookVector
 	for _, jugador in CombatManager.Jugadores() do
-		if not CombatManager.EsInvisible(jugador) or jugador.SigiloIndetectable then
+		if not CombatManager.EsInvisible(jugador) then
 			continue
+		end
+		local radio, medio =
+			EfectosCombate.ParametrosDeteccion(ClassConfig.DeteccionSigilo, perfil, jugador.SigiloIndetectable)
+		if not radio or not medio then
+			continue -- indetectable para este NPC (Vanish, sin TrueSight)
 		end
 		local pos = jugador.Raiz.Position
 		if (pos - ojo).Magnitude > radio or not Geometria.EnVision(ojo, frente, pos, medio) then

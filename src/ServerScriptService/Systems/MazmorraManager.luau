@@ -42,6 +42,9 @@ local PaseBatallaManager = require(script.Parent.Monetizacion.PaseBatallaManager
 local PaseBatallaConfig = require(ReplicatedStorage.Configs.PaseBatallaConfig)
 local CombatManager = require(script.Parent.Combate.CombatManager)
 local EnemyManager = require(script.Parent.Combate.EnemyManager)
+local MecanismosComun = require(script.Parent.Mecanismos.MecanismosComun)
+local CerradurasManager = require(script.Parent.Mecanismos.CerradurasManager)
+local TrampasManager = require(script.Parent.Mecanismos.TrampasManager)
 
 type Npc = EnemyManager.Npc
 type Mazmorra = MazmorrasConfig.Mazmorra
@@ -256,6 +259,65 @@ local function construir(inst: Instancia)
 end
 
 ------------------------------------------------------------------------
+-- Mecanismos: cofres y trampas (CerradurasManager, TrampasManager)
+------------------------------------------------------------------------
+
+-- La clave de la instancia en los registros de mecanismos.
+local function claveMecanismos(inst: Instancia): string
+	return `mazmorra:{inst.Id}`
+end
+
+-- Coloca los mecanismos de la config. Las piezas son temporales, de la carpeta
+-- de la instancia (se destruyen con ella); las trampas ocultas no tienen
+-- pieza. Un mecanismo inválido se avisa y se saltea: no tumba la mazmorra.
+local function colocarMecanismos(inst: Instancia)
+	local mec = inst.Def.Mecanismos
+	if not mec then
+		return
+	end
+	local clave = claveMecanismos(inst)
+	local cerraduras: { MazmorrasConfig.CerraduraMazmorra } = mec.Cerraduras or {}
+	for _, def in cerraduras do
+		local centro = centroSala(inst, def.Sala)
+		local esJefe = def.Sala > #inst.Def.Salas
+		local pos = if esJefe then centro + Vector3.new(0, 1.25, 32) else centro + Vector3.new(15, 1.25, 12)
+		local pieza = bloque(
+			inst.Carpeta,
+			if def.Tipo == "Cofre" then "Cofre" else def.Tipo,
+			Vector3.new(3, 2.5, 2),
+			pos,
+			Color3.fromRGB(120, 80, 45),
+			Enum.Material.Wood
+		)
+		local ok, motivo = CerradurasManager.Registrar({
+			Id = `{clave}:{def.Id}`,
+			Instancia = clave,
+			Tipo = def.Tipo,
+			Dificultad = def.Dificultad,
+			ProtegidaPorJefe = def.ProtegidaPorJefe,
+			Requerida = def.Requerida,
+			Alternativa = def.Alternativa,
+			ExigeClase = def.ExigeClase,
+		}, { Posicion = pos, Pieza = pieza, Botin = def.Botin, Sala = def.Sala, Nombre = def.Nombre })
+		if not ok then
+			warn(`[Mazmorra] Mecanismo inválido en {inst.Clave}: {motivo}`)
+			pieza:Destroy()
+		end
+	end
+	local trampas: { MazmorrasConfig.TrampaMazmorra } = mec.Trampas or {}
+	for i, def in trampas do
+		local centro = centroSala(inst, def.Sala)
+		local pos = centro
+			+ Vector3.new(math.clamp(def.Lado, -1, 1) * 18, 0, (math.clamp(def.Avance, 0, 1) - 0.5) * LARGO_SALA)
+		local ok, motivo =
+			TrampasManager.RegistrarMazmorra(`{clave}:trampa:{i}`, clave, def.Dificultad, pos, def.AlFallar)
+		if not ok then
+			warn(`[Mazmorra] Trampa inválida en {inst.Clave}: {motivo}`)
+		end
+	end
+end
+
+------------------------------------------------------------------------
 -- Estado para los clientes
 ------------------------------------------------------------------------
 
@@ -394,6 +456,8 @@ local function iniciarJefe(inst: Instancia)
 	npc.AlMorir = function(n2: Npc)
 		soloMiembros(inst, n2)
 		EnemyManager.Recompensar(n2, d.Xp, d.Oro, d.Botin, d.Nombre, inst.Clave)
+		-- Sin el jefe, lo que sellaba queda forzable (y lo que se abría con él, abierto).
+		CerradurasManager.AlternativaCumplida(claveMecanismos(inst), "Jefe")
 		victoria(inst)
 	end
 	avisarTodos(inst, `¡{d.Nombre} despertó!`, "Error")
@@ -430,6 +494,7 @@ revisarSala = function(inst: Instancia)
 	if puerta then
 		puerta:Destroy()
 	end
+	CerradurasManager.AlternativaCumplida(claveMecanismos(inst), "Sala", inst.Sala)
 	inst.Sala += 1
 	avisarTodos(
 		inst,
@@ -563,6 +628,7 @@ local function limpiar(inst: Instancia)
 	-- corriendo para siempre y atacaban al próximo grupo que reusara el Lugar.
 	inst.Cerrada = true
 	quitarEnemigos(inst)
+	MecanismosComun.CerrarInstancia(claveMecanismos(inst))
 	inst.Carpeta:Destroy()
 	instancias[inst.Id] = nil
 end
@@ -755,6 +821,8 @@ local function nuevaInstancia(clave: string, def: Mazmorra, esLocal: boolean, re
 	}
 	instancias[inst.Id] = inst
 	construir(inst)
+	MecanismosComun.AbrirInstancia(claveMecanismos(inst), inst.Jugadores)
+	colocarMecanismos(inst)
 	return inst
 end
 

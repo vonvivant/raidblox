@@ -1436,6 +1436,28 @@ local function resolverApuntado(
 	return true, elegido or c, nil, nil, nil
 end
 
+-- Costo real de una habilidad: los talentos pueden abaratarla.
+local function costoDe(c: Combatiente, hab: Habilidad): number
+	return math.max(0, math.floor(hab.CostoMana * mods(c, hab.Id).Costo))
+end
+
+-- Cobra maná y recarga. Talentos y consumibles (prisa) acortan la recarga; las
+-- largas sobreviven a morir y se guardan en el perfil.
+local function cobrar(c: Combatiente, hab: Habilidad, t: number)
+	local m = mods(c, hab.Id)
+	c.Mana -= costoDe(c, hab)
+	sincronizarMana(c)
+	local duenio = c.Player
+	local recarga = hab.Cooldown * m.Recarga * (if duenio then 1 - math.clamp(prisaDe(duenio), 0, 0.9) else 1)
+	c.Cooldowns[hab.Id] = t + recarga
+	if duenio and hab.Cooldown >= ClassConfig.CooldownLargo then
+		local largos = cooldownsLargos[duenio] or {}
+		cooldownsLargos[duenio] = largos
+		largos[hab.Id] = t + recarga
+		DataManager.SetCooldownLargo(duenio, hab.Id, t + recarga)
+	end
+end
+
 local function ejecutar(
 	c: Combatiente,
 	hab: Habilidad,
@@ -1445,26 +1467,16 @@ local function ejecutar(
 	listaForzada: { Combatiente }?
 )
 	local t = ahora()
-	-- Talentos: pueden abaratar la habilidad, acortar su recarga, agrandar su
-	-- radio o pegar más fuerte (TalentosConfig).
 	local m = mods(c, hab.Id)
-	local costo = math.max(0, math.floor(hab.CostoMana * m.Costo))
-	if c.Mana < costo then
+	if c.Mana < costoDe(c, hab) then
 		avisar(c.Player, `No tenés {nombreRecurso(c)} suficiente.`)
 		c.Estado = "Idle"
 		return
 	end
-	c.Mana -= costo
-	sincronizarMana(c)
-	local duenio = c.Player
-	-- Tónicos, elixires e infusiones pueden acortar las recargas.
-	local recarga = hab.Cooldown * m.Recarga * (if duenio then 1 - math.clamp(prisaDe(duenio), 0, 0.9) else 1)
-	c.Cooldowns[hab.Id] = t + recarga
-	if duenio and hab.Cooldown >= ClassConfig.CooldownLargo then
-		local largos = cooldownsLargos[duenio] or {}
-		cooldownsLargos[duenio] = largos
-		largos[hab.Id] = t + recarga
-		DataManager.SetCooldownLargo(duenio, hab.Id, t + recarga)
+	-- Cobro diferido (UNLOCK): acá solo se valida el maná; maná y recarga se
+	-- cobran cuando el servidor confirma la apertura (CobrarDiferido).
+	if not hab.CobroDiferido then
+		cobrar(c, hab, t)
 	end
 	c.Estado = "Attacking"
 	c.BloqueoHasta = t + ClassConfig.GCD
@@ -2012,6 +2024,71 @@ function CombatManager.AliadosEnRadio(c: Combatiente, centro: Vector3, radio: nu
 end
 
 -- Pone en cero las recargas de las habilidades que cumplan `filtro`.
+-- Índice y definición de una habilidad de la clase del jugador, por id.
+local function habilidadPorId(player: Player, id: string): (number?, Habilidad?)
+	local datos = DataManager.GetData(player)
+	local def = datos and ClassConfig.Clases[datos.Clase]
+	if not def then
+		return nil, nil
+	end
+	for i, h in def.Habilidades do
+		if h.Id == id then
+			return i, h
+		end
+	end
+	return nil, nil
+end
+
+-- Lanza una habilidad por su id, por el MISMO camino que la barra: clase,
+-- barras equipadas, arma, recarga, maná, silencio, aturdimiento y su `Puede`.
+-- La usan las interacciones contextuales (forzar una cerradura desde su
+-- prompt): no hay una ruta paralela que se saltee nada.
+function CombatManager.IntentarPorId(player: Player, id: string)
+	local c = porJugador[player]
+	local indice = habilidadPorId(player, id)
+	if not c or not indice then
+		avisar(player, "Tu clase no tiene esa habilidad.")
+		return
+	end
+	intentarHabilidad(c, indice, nil, nil)
+end
+
+-- Cobra una habilidad de cobro diferido (UNLOCK) cuando su efecto se confirma:
+-- maná y recarga, con los mismos talentos y consumibles que el cobro normal.
+-- Devuelve false si ya no alcanza el maná o la habilidad sigue en recarga (y
+-- entonces no se debe confirmar nada).
+function CombatManager.CobrarDiferido(c: Combatiente, id: string): boolean
+	local player = c.Player
+	if not player or not vivo(c) then
+		return false
+	end
+	local indice, hab = habilidadPorId(player, id)
+	if not indice or not hab or not hab.CobroDiferido then
+		return false
+	end
+	local t = ahora()
+	if t < (c.Cooldowns[hab.Id] or 0) or c.Mana < costoDe(c, hab) then
+		return false
+	end
+	cobrar(c, hab, t)
+	NetworkBridge.Server.FireClient("HabilidadEstado", player, {
+		Indice = indice,
+		ListoEn = c.Cooldowns[hab.Id],
+		GcdHasta = c.BloqueoHasta,
+	})
+	return true
+end
+
+-- Daño del entorno (una trampa de mazmorra): sin atacante, no se puede hacer
+-- parry, cuenta la defensa como cualquier golpe.
+function CombatManager.DanioEntorno(objetivo: Combatiente, cantidad: number, escuela: "Fisico" | "Magico"): number
+	if not vivo(objetivo) then
+		return 0
+	end
+	marcarCombate(objetivo)
+	return aplicarDanio(nil, objetivo, cantidad, escuela, false, false)
+end
+
 function CombatManager.ReiniciarCooldowns(c: Combatiente, filtro: (Habilidad) -> boolean)
 	local player = c.Player
 	local datos = player and DataManager.GetData(player)

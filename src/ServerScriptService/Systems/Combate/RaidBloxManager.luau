@@ -275,6 +275,7 @@ aparecer = function(id: string, def: RaidBloxConfig.DefinicionRaidBlox, invocado
 	end
 	npc.Modelo:SetAttribute("RaidBlox", true)
 	npc.Modelo:SetAttribute("Elite", true) -- minimapa y reglas de jefe (Chatarrero)
+	npc.Modelo:SetAttribute("TrueSight", def.TrueSight ~= false) -- ve a los ocultos, incluso en Vanish
 	npc.Combatiente.ReduccionAturdir = 0.5 -- los jefes resisten la mitad de los aturdimientos
 	npc.Combatiente.Humanoid.MaxHealth = vidaMaxima(def, 1)
 	npc.Combatiente.Humanoid.Health = vidaMaxima(def, 1)

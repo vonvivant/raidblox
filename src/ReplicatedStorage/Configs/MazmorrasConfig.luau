@@ -40,6 +40,31 @@ export type Jefe = {
 	Oro: number,
 	Botin: { EnemigosConfig.EntradaBotin },
 }
+-- Mecanismos de una mazmorra (MecanismosConfig, módulo Mecanismos). Todo
+-- opcional y todo con vía sin Asesino si hace falta para terminar: una
+-- cerradura `Requerida` sin `Alternativa` solo vale con `ExigeClase` (lo
+-- comprueba Mecanismos.Validar al registrarla y una prueba sobre esta config).
+export type CerraduraMazmorra = {
+	Id: string,
+	Tipo: "Puerta" | "Cofre" | "Mecanismo",
+	Dificultad: string,
+	Sala: number, -- #Salas + 1 = sala del jefe
+	Nombre: string,
+	Botin: { EnemigosConfig.EntradaBotin }?, -- cofres
+	ProtegidaPorJefe: boolean?,
+	Requerida: boolean?,
+	Alternativa: string?,
+	ExigeClase: string?,
+}
+export type TrampaMazmorra = {
+	Sala: number,
+	Dificultad: string,
+	AlFallar: "Armada" | "Activar",
+	Avance: number, -- 0..1: dónde, a lo largo de la sala
+	Lado: number, -- -1..1: hacia qué pared
+}
+export type MecanismosMazmorra = { Cerraduras: { CerraduraMazmorra }?, Trampas: { TrampaMazmorra }? }
+
 export type Mazmorra = {
 	Nombre: string,
 	PlaceId: number,
@@ -49,6 +74,56 @@ export type Mazmorra = {
 	Salas: { Sala },
 	Jefe: Jefe,
 	Recompensa: { Oro: number, Xp: number }, -- a cada uno al ganar
+	Mecanismos: MecanismosMazmorra?,
+}
+
+-- Cripta del Guardián: opcionales; un grupo sin Asesino termina la mazmorra
+-- igual (las trampas solo lastiman, los cofres se pueden dejar). Con tipo
+-- explícito para que los literales ("Cofre", "Armada") queden como tales.
+local MECANISMOS_CRIPTA: MecanismosMazmorra = {
+	Cerraduras = {
+		{
+			Id = "CofreAntesala",
+			Tipo = "Cofre" :: "Puerta" | "Cofre" | "Mecanismo",
+			Nombre = "Cofre de la Antesala",
+			Dificultad = "Comun",
+			Sala = 1,
+			Botin = {
+				{ ItemId = "PocionVida", Probabilidad = 1, Min = 1, Max = 2 },
+				{ ItemId = "PocionMana", Probabilidad = 0.6, Min = 1, Max = 2 },
+			},
+		},
+		{
+			Id = "CofreGaleria",
+			Tipo = "Cofre" :: "Puerta" | "Cofre" | "Mecanismo",
+			Nombre = "Cofre de los Saqueadores",
+			Dificultad = "Rara",
+			Sala = 2,
+			Botin = {
+				{ ItemId = "Hierro", Probabilidad = 1, Min = 3, Max = 6 },
+				{ ItemId = "DagaHierro", Probabilidad = 0.25, Min = 1, Max = 1 },
+				{ ItemId = "AnilloPlata", Probabilidad = 0.1, Min = 1, Max = 1 },
+			},
+		},
+		{
+			-- Legendaria: solo Cripto-Análisis, y solo con el jefe muerto.
+			Id = "ArcaGuardian",
+			Tipo = "Cofre" :: "Puerta" | "Cofre" | "Mecanismo",
+			Nombre = "Arca del Guardián",
+			Dificultad = "Legendaria",
+			Sala = 3,
+			ProtegidaPorJefe = true,
+			Botin = {
+				{ ItemId = "DagasGemelas", Probabilidad = 0.35, Min = 1, Max = 1 },
+				{ ItemId = "AnilloPlata", Probabilidad = 0.5, Min = 1, Max = 1 },
+				{ ItemId = "ElixirAgilidad", Probabilidad = 1, Min = 1, Max = 2 },
+			},
+		},
+	},
+	Trampas = {
+		{ Sala = 1, Dificultad = "Comun", AlFallar = "Armada" :: "Armada" | "Activar", Avance = 0.75, Lado = -0.4 },
+		{ Sala = 2, Dificultad = "Rara", AlFallar = "Activar" :: "Armada" | "Activar", Avance = 0.55, Lado = 0.3 },
+	},
 }
 
 local MazmorrasConfig = {
@@ -116,6 +191,7 @@ local MazmorrasConfig = {
 				},
 			},
 			Recompensa = { Oro = 100, Xp = 300 },
+			Mecanismos = MECANISMOS_CRIPTA,
 		},
 	} :: { [string]: Mazmorra },
 }

@@ -221,6 +221,12 @@ local DEFINICIONES: { [string]: Definicion } = {
 	-- del Asesino). Genérico a propósito: la próxima clase que necesite una
 	-- acción propia la registra en AccionesClase sin agregar otro remote.
 	AccionClase = { Tipo = "Event", Critico = true }, -- (accion)
+	-- Minijuego de precisión de UNLOCK y UNTRAP (DesafiosGanzua). El servidor
+	-- manda el desafío y su final; el cliente responde solo instantes.
+	CerraduraDesafio = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (desafio | { Id, Fin, Motivo })
+	CerraduraRespuesta = { Tipo = "Event", Critico = true }, -- (idDesafio, { instantes })
+	-- Trampas que vio UNTRAP: solo a quien las detectó y a su grupo en la instancia.
+	TrampasDetectadas = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- ({ { Id, Posicion, Radio, Hasta } })
 	RecogerBotin = { Tipo = "Event", Critico = true }, -- (idBotin)
 	ElegirClase = { Tipo = "Function", Critico = false }, -- (clase)
 	EquiparItem = { Tipo = "Function", Critico = false }, -- (uid)

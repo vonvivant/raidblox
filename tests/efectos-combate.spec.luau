@@ -54,3 +54,24 @@ prueba("efectos: las dosis de veneno suben de a una hasta el máximo", function(
 	exigir(E.SumarDosis(1, 1) == 1, "un veneno de 1 dosis no se acumula")
 	exigir(E.SumarDosis(5, 0) == 1, "un máximo inválido se trata como 1")
 end)
+
+prueba("detección: Vanish solo lo ve un TrueSight; el resto, como siempre", function()
+	local D = ClassConfig.DeteccionSigilo
+	local comun = { Jefe = false, Elite = false, Alerta = false, TrueSight = false }
+	local jefe = { Jefe = true, Elite = true, Alerta = false, TrueSight = false }
+	local raid = { Jefe = true, Elite = true, Alerta = false, TrueSight = true }
+	exigir(E.ParametrosDeteccion(D, comun, true) == nil, "un común no ve Vanish")
+	exigir(E.ParametrosDeteccion(D, jefe, true) == nil, "un jefe sin TrueSight no ve Vanish")
+	local r, a = E.ParametrosDeteccion(D, raid, true)
+	exigir(
+		r == math.max(D.TrueSight.Radio, D.RadioJefe) and a == math.max(D.TrueSight.MedioAngulo, D.MedioAnguloJefe),
+		"un Raid Boss con TrueSight lo ve con sus parámetros"
+	)
+	local rc, ac = E.ParametrosDeteccion(D, comun, false)
+	exigir(rc == D.Radio and ac == D.MedioAngulo, "común vs sigilo básico: sin cambios")
+	local rj = E.ParametrosDeteccion(D, jefe, false)
+	exigir(rj == D.RadioJefe, "jefe vs sigilo básico: sin cambios")
+	local alerta = { Jefe = false, Elite = true, Alerta = true, TrueSight = false }
+	exigir(E.ParametrosDeteccion(D, alerta, false) == D.RadioElite * D.FactorAlerta, "élite alertado")
+	exigir(D.TrueSight.Radio > 0 and D.TrueSight.MedioAngulo > 0, "TrueSight configurable")
+end)
