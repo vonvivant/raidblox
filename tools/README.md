@@ -8,8 +8,8 @@ Todo lo de esta carpeta corre **en tu máquina**, sin servicios externos ni cuen
 ./tools/verificar.sh
 ```
 
-Eso corre, en orden: formato (StyLua), tipos estrictos (luau-lsp), lint (selene), las tres reglas estáticas, las
-147 pruebas de reglas puras y la comprobación de que los documentos generados estén al día. Termina con
+Eso corre, en orden: formato (StyLua), tipos estrictos (luau-lsp), lint (selene), las reglas estáticas (con su autoprueba), las
+pruebas de reglas puras y la comprobación de que los documentos generados estén al día. Termina con
 `Todo verificado.` o con la lista de lo que falló.
 
 Variantes:
@@ -37,7 +37,7 @@ calidad vivía fuera del repo y no había manera de saber si había corrido.
    Eso baja Rojo, StyLua, selene y luau-lsp en las versiones exactas de `rokit.toml`. Tu `rojo.exe` suelto en la
    carpeta sigue funcionando igual; rokit no lo toca.
 3. **luau** (opcional, para las pruebas de reglas puras) — un único ejecutable de
-   https://github.com/luau-lang/luau/releases. Ponelo en el PATH o en la carpeta del repo. Sin él, las 147 pruebas
+   https://github.com/luau-lang/luau/releases. Ponelo en el PATH o en la carpeta del repo. Sin él, las pruebas
    se saltean y el resto corre igual.
 4. **Python 3** (opcional, para las reglas estáticas y los documentos generados) —
    https://www.python.org/downloads/. Marcá "Add python.exe to PATH" en el instalador.

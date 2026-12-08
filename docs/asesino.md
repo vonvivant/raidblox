@@ -71,16 +71,16 @@ de `HabilidadTipos.Efecto`; «especial» es una mecánica registrada con
 | 18 | `EjecucionSombria` | Ejecución Sombría (Daño Crítico Masivo) | Épica | III | 600 s | E | multiplicador de espalda por habilidad: x3 exacto | ver §9 |
 | 19 | `TormentaCuchillasVenenosas` | Tormenta de Cuchillas Venenosas | Épica | III | 600 s | P | cono + daño + veneno tipado | ver §9 |
 | 20 | `MantoSombras` | Manto de Sombras (Inmunidad Parcial) | Épica | III | 600 s | S | `Reduccion` 50 %, 8 s | ver §9 |
-| 21 | `AsesinatoCadena` | Asesinato en Cadena (Dash Letal) | Épica | III | 600 s | N | especial: hasta 3 objetivos distintos, saltos validados | ver §9 |
-| 22 | `SifonVidaOscuro` | Sifón de Vida Oscuro (Robo de Vida) | Épica | III | 600 s | E | robo de vida temporal del 50 % sobre daño real de Cat I | ver §9 |
+| 21 | `AsesinatoCadena` | Asesinato en Cadena (Dash Letal) | Épica | III | 600 s | N | especial `Cadena`: `EfectosCombate.RecorridoCadena` + revalidación por salto + `AntiCheat.Mover` | ver §9 |
+| 22 | `SifonVidaOscuro` | Sifón de Vida Oscuro (Robo de Vida) | Épica | III | 600 s | E | 6 s; 50 % del daño real de los **ataques básicos** (`AtaqueBasico`), vía `GolpeResuelto` y `CombatManager.Curar` | ver §9 |
 | 23 | `CriptoAnalisis` | Cripto-Análisis (Desarme de Élite) | Épica | III | 600 s | N | `CerradurasManager.Descifrar`: mismo registro y autorizaciones, sin minijuego | ver §9 |
-| 24 | `SombraPersistente` | Sombra Persistente (Clon Distractor) | Épica | III | 600 s | N | señuelo temporal con `Provocar`, uno por Asesino | ver §9 |
-| 25 | `DanzaSombrasSuprema` | DANZA DE SOMBRAS SUPREMA (Transformación Letal) | Legendaria | IV | 1200 s | E | estado de 25 s: Cat I x2, críticos garantizados, inmunidad a control | ver §9 |
-| 26 | `AsesinatoEclipse` | ASESINATO ECLIPSE (El Fin del Objetivo) | Legendaria | IV | 1200 s | E | % de vida máxima con tope por jefe y por PvP | ver §9 |
-| 27 | `CampoEjecucionOculto` | CAMPO DE EJECUCIÓN OCULTO | Legendaria | IV | 1200 s | N | zona de 10 s: `Cegar` renovado + cortes periódicos | ver §9 |
-| 28 | `FestinMilVenenos` | El Festín de los Mil Venenos | Legendaria | IV | 1200 s | N | detona los venenos propios de la sala, sin recursión | ver §9 |
-| 29 | `DominioSilencioAbsoluto` | Dominio del Silencio Absoluto | Legendaria | IV | 1200 s | P | `Silenciar` 12 s + `Interrumpir`; rendimientos decrecientes y regla de jefe | ver §9 |
-| 30 | `LegadoAsesino` | El Legado del Asesino (Resurgimiento Umbrío) | Legendaria | IV | 1200 s | N | prevención de muerte antes de que el Humanoid muera | ver §9 |
+| 24 | `SombraPersistente` | Sombra Persistente (Clon Distractor) | Épica | III | 600 s | N | `CombatManager.RegistrarSenuelo` + `Provocar` de los monstruos de la instancia; uno por Asesino | ver §9 |
+| 25 | `DanzaSombrasSuprema` | DANZA DE SOMBRAS SUPREMA (Transformación Letal) | Legendaria | IV | 1200 s | E | estados por tiempo del motor (25 s): ataques acelerados con piso, crítico garantizado, inmunidad a control | ver §9 |
+| 26 | `AsesinatoEclipse` | ASESINATO ECLIPSE (El Fin del Objetivo) | Legendaria | IV | 1200 s | E | `CombatManager.DanioDirecto` con fracción de vida máxima por categoría (PvE, élite, jefe, Raid Boss, PvP) | ver §9 |
+| 27 | `CampoEjecucionOculto` | CAMPO DE EJECUCIÓN OCULTO | Legendaria | IV | 1200 s | N | cúpula de `ZonasCombate` (10 s): `Cegar` renovado + cortes, solo en la instancia | ver §9 |
+| 28 | `FestinMilVenenos` | El Festín de los Mil Venenos | Legendaria | IV | 1200 s | N | `CombatManager.ConsumirVenenos` (todo primero) + `DanioDirecto`; política de fuentes configurable | ver §9 |
+| 29 | `DominioSilencioAbsoluto` | Dominio del Silencio Absoluto | Legendaria | IV | 1200 s | P | `Silenciar` con opciones (`ReduccionJefes`, `Rendimientos`) + `Interrumpir`; área `MismaInstancia` | ver §9 |
+| 30 | `LegadoAsesino` | El Legado del Asesino (Resurgimiento Umbrío) | Legendaria | IV | 1200 s | N | `CombatManager.RegistrarPrevencionMuerte`: dentro de `aplicarDanio`, antes de bajar la vida | ver §9 |
 
 **Cuenta por categoría:** I = 8 · II = 8 · III = 8 · IV = 6. Una prueba lo exige.
 
@@ -325,10 +325,9 @@ se cambian sin tocar código.
 | --- | --- | --- |
 | **Postura Evasiva: recarga de 3 s y duración de 4 s** | tras terminar, 6 s de «agotamiento» sin poder volver a ganarla | con recarga más corta que la duración la esquiva sería permanente, y el documento lo prohíbe; así queda 40 % del tiempo |
 | Duración de la protección del Legado | 30 s después de lanzarla | el documento dice «mientras la protección está activa» sin decir cuánto |
-| Tope de Eclipse contra jefes | 4 % de su vida máxima | el documento pide límites, sin número |
-| Tope de Eclipse contra jugadores | 20 % de su vida máxima | idem, en PvP |
-| «Velocidad de ataque x2» en Danza | recargas de Cat I y bloqueo global a la mitad | el motor no tiene ataque automático: el ataque son las habilidades de Cat I |
-| «Ataques básicos» en Sifón | habilidades de daño de Cat I | idem |
+| Eclipse por categoría | común 25 %, élite 10 %, jefe 4 %, Raid Boss 2 %, jugador 20 % de la vida máxima (`Balance.Eclipse.Fracciones`) | el documento pide un porcentaje elevado con límites para Raid Bosses, sin número; manda la categoría más protegida |
+| «Velocidad de ataque x2» en Danza | recarga y bloqueo global a la mitad **solo de los ataques** (Cat I que dañan), con piso de 0,4 s (`ClassConfig.GCDMinimo`); el daño por golpe y las demás recargas no cambian | el motor no tiene ataque automático: el ataque son las habilidades de Cat I que dañan |
+| «Ataques básicos» en Sifón | **corregido el 08/12**: solo habilidades marcadas `AtaqueBasico` (hoy, Estocada Rápida, sucesora de la Puñalada). Antes decía «habilidades de daño de Cat I», que no es lo que pide el documento | «ataques básicos», no «cualquier Cat I» |
 | «Daño de sombras» en Eclipse | escuela mágica | el motor tiene dos escuelas; la mágica no se esquiva, como corresponde |
 | «+30 % de crítico» | +30 puntos porcentuales | el documento aclara «puntos porcentuales» para la esquiva; uso el mismo criterio |
 | Duración de la ceguera del humo | 4 s | «configurable», sin valor |
@@ -401,9 +400,11 @@ se cambian sin tocar código.
 
 | Regla | Cómo |
 | --- | --- |
-| Antes de morir | se intercepta en `aplicarDanio`, antes de poner la vida en cero |
-| Una vez | la protección se consume en el mismo paso, sin ceder el hilo |
-| Fuera del combate | resetear el personaje o caerse del mapa no se interceptan, a propósito |
+| Antes de morir | se intercepta en `aplicarDanio`, antes de poner la vida en cero: el Humanoid nunca llega a 0 y no hay nada que revivir |
+| Una vez | la protección se consume en el mismo paso, sin ceder el hilo; un segundo golpe letal del mismo instante ya no la encuentra |
+| Qué hace | 50 % de la vida máxima, invisibilidad de 4 s (modo `Legado`), los jefes se quedan con la mitad de la amenaza |
+| Fuera del combate | resetear el personaje, caerse del mapa o un `TakeDamage` de otro sistema no pasan por `aplicarDanio` y no se interceptan, a propósito |
+| Recarga | 1200 s, cobrada al lanzar; larga, así que sobrevive a morir, reconectar y cambiar de servidor |
 
 ---
 
@@ -544,11 +545,41 @@ despejarlas, las trampas solo lastiman y los cofres se pueden dejar.
 9. Arca del Guardián con el jefe vivo → «Un poder la sella…»; muerto → Cripto la abre al instante; UNLOCK la rechaza (legendaria).
 10. Un Raid Boss con TrueSight ve al Asesino en Vanish de frente y cerca; un común, no.
 
+## 7quinto. Hito 5: Categorías III y IV
+
+### Motor (sirve a cualquier clase; ninguna regla vieja cambió)
+
+| Pieza | Qué hace |
+| --- | --- |
+| `RegistrarPrevencionMuerte` | Corre dentro de `aplicarDanio` ante un golpe letal, antes de bajar la vida. Una sola actúa. |
+| `OtorgarEstado` / `AcelerarAtaques` | Crítico garantizado, inmunidad a control y aceleración de ataques, **por tiempo**: vencen solos, se limpian al morir y al cambiar de clase; no tocan estadísticas base. |
+| `Silenciar(c, d, opciones)` | Jefes a la mitad y rendimientos decrecientes en PvP **solo si se piden**; el efecto sin opciones (Chatarrero) queda igual. |
+| `Curar`, `DanioDirecto` | Cura con tope; daño ya calculado que pasa por escudos, reducciones, invulnerabilidad y prevención de muerte. |
+| `ConsumirVenenos` | Saca y cuenta en el mismo paso los venenos con nombre que pide un filtro. |
+| `RegistrarSenuelo` / `QuitarSenuelo` | Combatiente temporal del bando de su dueño; al quitarlo, los monstruos lo olvidan. Sin recompensas. |
+| `MismaInstancia` / `SetInstanciaDe` | De qué mazmorra es cada combatiente (jugadores por `MecanismosComun`, NPC por su atributo `Instancia`). `MismaInstancia = true` en una habilidad filtra su área. |
+| Atributo `Invulnerable` | Protección de encuentro (fases de jefe): anula todo daño. Hoy nadie lo pone; queda para los encuentros. |
+
+### Guion de prueba en Studio (sin evidencia todavía)
+
+1. **Cadena** en una sala con tres monstruos → tres golpes, uno por monstruo, apareciendo detrás de cada uno. Con uno detrás de una puerta cerrada → lo saltea. Aturdido a mitad → se corta.
+2. **Sifón** y después Estocadas → cura la mitad del daño; con Golpe Bajo (no es básico) → no cura; contra un escudo → no cura.
+3. **Sombra Persistente** cerca de tres monstruos → la atacan 5 s y la sombra desaparece; matarla no da experiencia ni botín. Un Raid Boss con TrueSight no la mira.
+4. **Danza** → durante 25 s todas las Estocadas son críticas y salen el doble de seguido (nunca más rápido que cada 0,4 s); Golpe Bajo de un enemigo dice «Inmune». A los 25 s todo vuelve.
+5. **Eclipse** a un común (−25 % de su vida máxima), a un jefe de mazmorra (−4 %) y a un Raid Boss (−2 %).
+6. **Campo** → cúpula oscura 10 s; los monstruos adentro quedan «Cegado» y reciben cortes cada segundo; al salir, dejan de recibirlos.
+7. **Festín** tras Corte Venenoso x3 en dos monstruos → detona; un veneno de otro Asesino no detona; volver a lanzar no detona nada (ya se consumieron).
+8. **Dominio del Silencio** → monstruos y jefes silenciados (el jefe, 6 s); un jugador enemigo silenciado dos veces seguidas recibe «Inmune» la segunda.
+9. **Legado** y dejarse matar → no aparece la pantalla de muerte: queda en 50 % e invisible 4 s. El siguiente golpe letal sí mata. La recarga de 1200 s sigue al reconectar.
+10. **Cambio de clase** con Danza activa y una sombra en pie → la sombra desaparece y la Danza termina.
+
 ## 8. Lo que este documento todavía no puede afirmar
 
-Que algo de esto funcione en Studio. Todo lo que figura como *Implementado sin
-verificar* pasó las pruebas automáticas y nada más. La sección 9 se va
-completando hito por hito.
+Que algo de esto funcione en Studio. Las 30 habilidades están implementadas en
+el servidor y figuran como *Implementado sin verificar*: pasaron las pruebas
+automáticas (reglas puras, contratos estáticos, tipos estrictos) y nada más.
+**El Asesino no está validado ni listo para producción** hasta correr los
+guiones de las secciones 7bis a 7quinto en Studio y registrar la evidencia.
 
 ## 9. Estado por habilidad
 

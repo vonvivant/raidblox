@@ -126,6 +126,35 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
+### Asesino, hito 5: lo que queda con filo (08/12)
+
+- **Nada del Asesino está validado en Studio.** Las 30 habilidades están
+  implementadas y figuran como «Implementado sin verificar». Los guiones de
+  prueba están en `docs/asesino.md` (7bis a 7quinto). Hasta correrlos y
+  registrar evidencia, el Asesino no está listo para producción.
+- **Integración sin ejecución**: `AsesinoManager`, los cambios de
+  `CombatManager` y `ZonasCombate` del hito 5 dependen de instancias de
+  Roblox. Las cuentas (cadena, eclipse, sifón, festín, rendimientos, piso de
+  la Danza, consumo del Legado) tienen pruebas puras; las garantías de orden
+  (cobrar antes de abrir, consumir antes de dañar, prevenir antes de bajar la
+  vida, trampas ocultas sin pieza...) las vigila la regla estática 12, que
+  lee el código: no es una prueba del juego.
+- **Legado fuera de `aplicarDanio`**: una muerte que no pasa por el motor
+  (caída del mapa, reset, un `TakeDamage` de otro sistema) no se intercepta,
+  a propósito. Si algún sistema daña con `TakeDamage`, conviene pasarlo por
+  `CombatManager.DanioEntorno`.
+- **Reposicionar al activar el Legado**: el documento lo pide «si la política
+  lo requiere»; no hay política que lo requiera y no se implementó.
+- **Señuelo sin animación ni modelo definitivo**: una figura de partes
+  temporales. El diseño visual es del diseñador.
+- **Festín «de la sala»**: se aproxima con 40 studs dentro de la misma
+  instancia; las salas generadas no tienen un registro de límites propio.
+- **`Invulnerable`** existe pero ningún encuentro lo usa todavía.
+- **Dominio del Silencio y jefes de mazmorra**: «jefe» es quien tiene
+  `ReduccionAturdir < 1` (los Raid Bosses). Los jefes de mazmorra no la bajan,
+  así que se silencian los 12 s completos; si se quiere la mitad, basta con
+  darles esa reducción al crearlos.
+
 ### Asesino, hito 4: lo que queda con filo (07/12)
 
 - **Minijuego determinista**: la barra se dibuja en el cliente, así que un

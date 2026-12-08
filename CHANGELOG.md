@@ -11,6 +11,31 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-08 · Asesino, hito 5: Categorías III y IV — las 30 implementadas
+
+Habilitadas (implementadas sin verificar en Studio): Asesinato en Cadena,
+Sifón de Vida Oscuro, Sombra Persistente, Danza de Sombras Suprema,
+Asesinato Eclipse, Campo de Ejecución Oculto, Festín de los Mil Venenos,
+Dominio del Silencio Absoluto y El Legado del Asesino. Con esto, las 30
+habilidades del Asesino están implementadas en el servidor; **ninguna está
+validada en Studio**.
+
+- 5a, motor compartido: prevención de muerte dentro de `aplicarDanio`;
+  estados por tiempo (crítico garantizado, inmunidad a control, ataques
+  acelerados con piso `GCDMinimo`); `Silenciar` con opciones; `Curar`,
+  `DanioDirecto`, `ConsumirVenenos`, señuelos; atributo `Invulnerable`;
+  `MismaInstancia` (los NPC de mazmorra llevan el atributo `Instancia`).
+- 5b, habilidades: ver `docs/asesino.md`, 7quinto. Limpieza ante muerte,
+  cambio de clase y desconexión.
+- **Corrección de una decisión anterior**: el Sifón ya no cura con
+  «cualquier habilidad de Cat I», solo con ataques básicos explícitos
+  (`AtaqueBasico`: Estocada Rápida), como pide el documento maestro.
+- Eclipse pasa de «fracción y topes» a fracciones por categoría (común,
+  élite, jefe, Raid Boss, jugador).
+- Regla estática 12: contratos de seguridad de mecanismos y supremas
+  (incluye los managers del hito 4, que siguen sin prueba en Studio).
+- 270 pruebas de reglas puras y 46 chequeos de autoprueba de reglas.
+
 ### 2026-12-07 · Asesino, hito 4: cerraduras, cofres y trampas
 
 Habilitadas (implementadas sin verificar en Studio): UNLOCK (Desbloqueo
