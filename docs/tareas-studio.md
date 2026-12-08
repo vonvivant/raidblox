@@ -421,3 +421,4 @@ Las anoto para que se vea qué viene, pero **no las hagas**: dependen de decisio
 | T-006 | Colocar marcadores de aparición de enemigos | que apruebes la etapa F del [plan-maestro.md](plan-maestro.md) y que yo escriba los contratos |
 | T-007 | Llenar la guía de estilo de interfaces | que elijas una de las tres opciones de [plan-interfaces.md](plan-interfaces.md) |
 | T-008 | Crear los places de las zonas y pasarme sus PlaceId | T-001 primero, y decidir cómo se mapean tus places a las zonas de la config |
+| T-016 | Validar el Asesino: las 30 habilidades, cerraduras, trampas y multijugador, con el procedimiento de [qa-asesino.md](qa-asesino.md) | **postergada por vos** (08/12). Es independiente de la validación visual del `HerreroGeneral` (T-015), que sigue siendo su propia tarea |

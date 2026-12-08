@@ -170,5 +170,9 @@ flowchart TD
 | Poner un texto ofensivo donde lo lean otros | Todo texto de un jugador que ven otros pasa por `TextService:FilterStringAsync`: nombre de hermandad, de parcela, de pestaña de bóveda y título personalizado |
 | Saltear una recarga larga muriendo o reconectando | Recargas de 60 s o más guardadas en el perfil |
 | Usar una ulti y cambiarla por otra lista | No se puede mover de barra una habilidad en recarga |
+| Mandar «acerté» en el minijuego de una cerradura | El cliente solo manda instantes (`CerraduraRespuesta`); el servidor recalcula, y el desafío es de un solo uso, atado al jugador y con vencimiento |
+| Leer dónde están las trampas ocultas | No tienen pieza en el Workspace; `TrampasDetectadas` va solo a quien las detectó y a su grupo en la misma instancia |
+| Reclamar un cofre dos veces, o el de otro grupo | Marca por jugador antes de generar el botín; solo miembros de la instancia |
+| Elegir qué trampa o cerradura forzar desde el cliente | `AccionClase` no lleva ids: el servidor elige la más cercana que corresponde |
 | Farmear materiales con muñecos de práctica | El Spoil no funciona en muñecos |
 | Leer el webhook o la lista de admins | Viven en `ConfigServidor` (ServerScriptService): no se replican |

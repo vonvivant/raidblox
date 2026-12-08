@@ -63,6 +63,7 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | HUD en píxeles con `UIScale` | Un solo diseño para PC, celular y consola, con tamaño ajustable y modo zurdo |
 | Minimapa como radar 2D, no ViewportFrame | No hay que clonar ni redibujar el mapa; con muchos jugadores cuesta casi lo mismo |
 | Chatarrero dentro del combate existente | Comparte validación, mira, marco de objetivo y reglas de PvP en vez de duplicarlas |
+| Asesino de 30 habilidades sobre el mismo motor | Las mecánicas nuevas (sigilo con opciones, venenos con nombre, zonas, prevención de muerte, señuelos) son del motor y sirven a cualquier clase |
 | Recargas largas guardadas en el perfil | Morir o reconectar no saltea una ulti de 20 minutos |
 | Casa de Subastas única, sin separar por bando | Separarla dejaría a los Violeta, que son pocos, sin mercado real |
 | El oro de una puja se cobra al pujar | Si solo se reservara, la misma moneda podría pujar en diez subastas a la vez |
@@ -162,6 +163,10 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 - Antes de lanzar: crear pases y productos en el Creator Hub, PlaceId reales, apagar `ModoPruebas`, cargar `ConfigServidor.Admins`.
 
 ## Después del catálogo
+
+**Asesino (hitos 1 a 6):** completo en código, 30 habilidades, cerraduras, cofres y trampas, preparado para QA en
+Studio ([asesino.md](asesino.md), [qa-asesino.md](qa-asesino.md)). **No validado**: la prueba en Studio quedó
+postergada por el propietario, y no se lo considera listo para producción sin ella.
 
 Hecho (ver [chatarrero](chatarrero.md), [combate](combate.md) e [interfaz](interfaz.md)): esquiva y fallo, clase
 Chatarrero, minimapa con marco y mapa del mundo, una pasada de buenas prácticas sobre todo el código, los

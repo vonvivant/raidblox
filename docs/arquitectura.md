@@ -30,6 +30,8 @@ src/
 │   │   ├── HabilidadTipos.luau       Tipos de habilidad y efecto (los comparten todas las clases)
 │   │   ├── ClassConfig.luau          Clases, stats por nivel y habilidades
 │   │   ├── ChatarreroConfig.luau     Las 30 habilidades del Chatarrero, Spoil y construcciones
+│   │   ├── AsesinoConfig.luau        Las 30 habilidades del Asesino y su balance
+│   │   ├── MecanismosConfig.luau     Cerraduras, cofres y trampas: minijuego, detección, fallos
 │   │   ├── NpcArquetiposConfig.luau  Los 39 arquetipos de NPC y sus facciones
 │   │   ├── ConsumiblesConfig.luau    Consumibles con efecto y mejoras temporales
 │   │   ├── ForjaConfig.luau          Durabilidad, reparación, desencantar, reforjar y gemas (reglas puras)
@@ -101,6 +103,11 @@ src/
 │       ├── HermandadManager.luau     Hermandades, rangos y banco
 │       ├── VozManager.luau           Canales de voz
 │       ├── MazmorraManager.luau      Mazmorras instanciadas
+│       ├── Mecanismos/
+│       │   ├── MecanismosComun.luau    Instancias, fallos y receptores (grupo)
+│       │   ├── DesafiosGanzua.luau     Desafíos del minijuego, de un solo uso
+│       │   ├── CerradurasManager.luau  Puertas, cofres y mecanismos; UNLOCK y Cripto
+│       │   └── TrampasManager.luau     Trampas ocultas y de jugador; UNTRAP
 │       ├── AdminManager.luau         Panel de administración, baneos y webhook
 │       ├── DebugStudio.luau          Comandos de prueba (solo Studio)
 │       ├── JuegosManager.luau        Juegos del Crupier (el tablero vive en el servidor)
@@ -118,7 +125,11 @@ src/
 │       │   ├── EnemyManager.luau      IA por amenaza y recompensas
 │       │   ├── RaidBloxManager.luau   Jefes de mundo
 │       │   ├── LootManager.luau       Rarezas y botín personal
-│       │   ├── ChatarreroManager.luau Spoil, construcciones y barras del Chatarrero
+│       │   ├── ChatarreroManager.luau Spoil y construcciones del Chatarrero
+│       │   ├── AsesinoManager.luau    Sigilo, combos y las especiales del Asesino
+│       │   ├── AccionesClase.luau     Acciones de clase fuera de las barras (sigilo, desarmar)
+│       │   ├── BarrasManager.luau     Barras por clase (Asesino y Chatarrero)
+│       │   ├── ZonasCombate.luau      Áreas que pulsan (Pozo de Ácido, Campo de Ejecución)
 │       │   └── BuffManager.luau       Elixires, tónicos, infusiones y mejoras temporales de NPC
 │       ├── Economia/
 │       │   ├── InventarioManager.luau   Acciones de inventario y pociones
@@ -224,6 +235,10 @@ flowchart TD
         RaidBloxManager --> EnemyManager
         ChatarreroManager --> CombatManager
         ChatarreroManager --> EnemyManager
+        AsesinoManager --> CombatManager
+        AsesinoManager --> ZonasCombate
+        AsesinoManager --> CerradurasManager
+        AsesinoManager --> TrampasManager
     end
     subgraph Economia
         InventarioManager

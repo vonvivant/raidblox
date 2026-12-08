@@ -7,7 +7,7 @@ objetivo" o "parry"; el servidor valida estado, cooldown, maná, rango y aplica 
 
 | Módulo | Lado | Responsabilidad |
 | --- | --- | --- |
-| `ClassConfig` | Compartido | 8 clases con 4 habilidades cada una, más el [Chatarrero](chatarrero.md) con 30 |
+| `ClassConfig` | Compartido | 7 clases con 4 habilidades cada una, más dos de 30 en cuatro barras: el [Asesino](asesino.md) (`AsesinoConfig`) y el [Chatarrero](chatarrero.md) |
 | `ItemRarityConfig` | Compartido | Rarezas, efectos secundarios y pasivas |
 | `EnemigosConfig` / `RaidBloxConfig` | Compartido | Enemigos, spawns, jefes y tablas de botín |
 | `Estadisticas` | Servidor | Stats de combate: clase + nivel + equipo |
@@ -108,7 +108,7 @@ una sola cosa: el núcleo de un castillo, que durante un asedio solo acepta golp
 | Stat por nivel | `Base + PorNivel × (nivel − 1)` |
 | Daño de habilidad | `(Base + Ataque o Poder × Factor) × multiplicadores × (1 − mitigación)` |
 | Mitigación | `Defensa / (Defensa + 100)` |
-| Crítico | ×1.5. El Asesino por la espalda: crítico seguro ×1.5 extra (×2.25) |
+| Crítico | ×1.5. El Asesino por la espalda: crítico seguro ×1.5 extra (×2.25), salvo las habilidades con multiplicador propio (Ejecución Sombría ×3, sin crítico forzado). Ver [asesino.md](asesino.md) |
 | Curación | `Base + Poder × Factor` (puede ser crítica) |
 | Amenaza | daño × multiplicador de clase (Tanque ×3); curas: 0.5 por punto curado |
 | Buffs (auras) | `stat × (1 + suma de % activos)`; la misma habilidad renueva, no acumula |
@@ -127,7 +127,26 @@ los jefes no se pueden parar con parry: hay que salir de la zona roja.
 ## Aturdimientos
 
 Tras terminar un aturdimiento, el combatiente queda **inmune 3 s** a nuevos aturdimientos (aparece "Inmune"). Los
-RaidBlox además resisten la mitad de la duración. Así nadie (ni un jefe) puede quedar aturdido para siempre.
+RaidBlox además resisten la mitad de la duración (`ReduccionAturdir = 0.5`, una resistencia numérica). Así nadie (ni
+un jefe) puede quedar aturdido para siempre.
+
+## Quién es jefe
+
+Lo dice el atributo **`Rango`** del modelo (`Comun`, `Elite`, `Jefe`, `RaidBoss`), que pone quien lo crea:
+`MazmorraManager` a su jefe y `RaidBloxManager` a los RaidBlox. Un modelo sin `Rango` se clasifica por los atributos
+viejos (`RaidBlox`, `JefeMazmorra`, `Elite`). Antes del hito 6 del Asesino se deducía de `ReduccionAturdir < 1`, que
+solo tenían los RaidBlox, así que **los jefes de mazmorra no recibían ninguna regla de jefe**. Ahora sí:
+
+| Regla de jefe | Antes, jefe de mazmorra | Ahora |
+| --- | --- | --- |
+| Inmune a inmovilizar y a empujar | no | sí |
+| Ceguera y silencio con regla de jefe | completos | la mitad (`ReduccionControlJefe`) |
+| Conserva la amenaza cuando alguien se oculta | no (la perdía) | sí; Vanish la deja en la mitad |
+| Detección de ocultos | radio de élite | radio y ángulo de jefe |
+| Aturdimiento | completo | **completo, sin cambios** (`ReduccionAturdir` sigue siendo solo de los RaidBlox) |
+
+Una **fase protegida** de un encuentro se marca con el atributo `Invulnerable`: anula el daño y rechaza todo efecto
+hostil (controles incluidos). Hoy ningún encuentro lo usa.
 
 ## Las 8 clases
 
@@ -137,12 +156,14 @@ RaidBlox además resisten la mitad de la duración. Así nadie (ni un jefe) pued
 | Guerrero | Daño cuerpo a cuerpo | Tajo · Golpe Brutal · Torbellino · Grito de Guerra | Aura de ataque al grupo |
 | Mago | Daño mágico a distancia | Proyectil Arcano · Bola de Fuego · Nova de Escarcha · Meteoro | Casteos largos, área |
 | Arquero | Daño físico a distancia | Disparo · Disparo Certero · Flecha Venenosa · Lluvia de Flechas | Daño en el tiempo |
-| Asesino | Sigilo | Puñalada · Hoja Envenenada · Sombras · Ejecución | Invisibilidad, crítico por la espalda |
+| Asesino | Sigilo y ejecución | **30 habilidades en cuatro barras** (Estocada Rápida, Paso Sombra, Vanish, UNLOCK, UNTRAP, Danza de Sombras, Legado…): [asesino.md](asesino.md) | Sigilo básico (B), combos, espalda, cerraduras y trampas |
 | Healer | Sanador | Castigo · Sanar · Renovar · Plegaria | Cura directa y en el tiempo |
 | Druida | Sanador natural | Espinas · Rejuvenecer · Raíces · Florecer | Curas sostenidas, inmoviliza |
 | Buffer | Apoyo | Golpe Rúnico · Aura de Fuerza · Aura de Protección · Inspiración | Auras de grupo |
 
-Los números exactos (costos, cooldowns, rangos, fórmulas) están en `ClassConfig.luau`.
+Los números exactos (costos, cooldowns, rangos, fórmulas) están en `ClassConfig.luau` (el Asesino, en `AsesinoConfig.luau`; el
+Chatarrero, en `ChatarreroConfig.luau`). Las cuatro habilidades viejas del Asesino (Puñalada, Hoja Envenenada, Sombras, Ejecución)
+ya no existen: sus talentos se reapuntaron sin perder progreso ([asesino.md](asesino.md#4-los-nueve-talentos-reapuntados)).
 
 **Elegir clase:** la primera vez es gratis (selector al entrar). En Studio se puede cambiar libremente con el botón
 "Clase [Studio]" para probar todas.
@@ -156,6 +177,11 @@ Los números exactos (costos, cooldowns, rangos, fórmulas) están en `ClassConf
 | Seleccionar | Clic | — | Tocar al enemigo o aliado |
 | Limpiar objetivo | Clic en el vacío | — | Tocar el vacío |
 | Habilidades 1–4 | 1 2 3 4 | X Y B ↑ | Botones de la barra |
+| Barras II a IV (Asesino y Chatarrero) | Z X C V · 7 8 9 0 · Y U H J | en pantalla | Botones de la barra |
+| Elegir habilidades de cada barra (Asesino y Chatarrero) | K | — | Botón |
+| Sigilo básico (Asesino) | B | — (sin botón libre) | Botón en pantalla |
+| Desarmar trampa detectada (Asesino) | N | — | Botón en pantalla |
+| Minijuego de cerradura o trampa | Espacio o clic en la barra | A | Tocar la barra |
 | Parry | F | L1 | Botón Parry |
 
 Si una habilidad de aliado se lanza sin aliado seleccionado, se lanza sobre uno mismo. Para que Tab funcione como
@@ -278,7 +304,7 @@ sequenceDiagram
 
 | Remote | Tipo | Dirección | Validación |
 | --- | --- | --- | --- |
-| `UsarHabilidad` | Event (crítico) | C → S | Índice 1–4, objetivo `Model` registrado |
+| `UsarHabilidad` | Event (crítico) | C → S | Índice de la habilidad de su clase (1–40; solo si está en sus barras), objetivo `Model` registrado |
 | `Parry` | Event (crítico) | C → S | Estado y cooldown |
 | `RecogerBotin` | Event (crítico) | C → S | Id propio, distancia |
 | `ElegirClase` | Function | C → S | Clase existente; solo si no tiene (salvo Studio) |

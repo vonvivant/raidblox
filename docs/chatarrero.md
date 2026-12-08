@@ -26,7 +26,8 @@ PvP por bandos.
 | IV · Ultis Masivas | 20 min | Y U H J |
 
 - **⚙ Habilidades (K)** abre la ventana para elegir 4 por barra. El servidor
-  guarda la elección (`Barras` en el perfil) y solo deja usar lo equipado.
+  guarda la elección (`BarrasPorClase.Chatarrero` en el perfil; cada clase con
+  barras tiene las suyas, ver [asesino.md](asesino.md)) y solo deja usar lo equipado.
 - No se puede mover de barra una habilidad que está en recarga (si no, se
   podría usar una ulti y cambiarla por otra lista).
 - Las recargas de 60 s o más **sobreviven a morir, a cambiar de clase y a

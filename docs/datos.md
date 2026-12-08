@@ -70,6 +70,7 @@ classDiagram
         map? Transmog
         map? CodigosCanjeados
         string[]? Barras
+        map? BarrasPorClase
         map? CooldownsLargos
         Vault? Vault
         map? Buffs
@@ -250,7 +251,8 @@ sequenceDiagram
 | `RegistrarPendiente*`, `QuitarPendiente*`, `PendientesBanco` | — | Diarios de subasta y banco de hermandad |
 | `SetTituloPersonalizado`, `ExtenderBoosterXp`, `Fichas`, `AgregarFicha`, `UsarFicha`, `MarcarPackInicio` | — | Monetización |
 | `SetMetaRanura` | `boolean` | Cambia los metadatos de un ítem (re-roll) |
-| `Barras(datos)`, `SetCooldownLargo` | — | Recargas largas que sobreviven a morir y a reconectar: habilidades del Chatarrero y la espera de la reparación de campo (`forja:campo`) |
+| `Barras(datos)`, `SetBarras(player, clase, lista)` | — | Barras **de la clase actual** (`BarrasPorClase[clase]`; `Barras` es el formato viejo, se lee solo si todas sus habilidades son de esa clase): el Asesino y el Chatarrero no se mezclan |
+| `SetCooldownLargo` | — | Recargas de 60 s o más que sobreviven a morir, reconectar y cambiar de servidor: habilidades del Asesino (Cat II a IV) y del Chatarrero, y la espera de la reparación de campo (`forja:campo`) |
 | `Mutar(player, seccion, fn)` | `boolean` | Cambio genérico sin pausas; avisa la sección al cliente |
 
 Señales: `PerfilCargado(player, datos)` y `DatosCambiados(player, seccion)`.

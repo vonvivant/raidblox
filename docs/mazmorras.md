@@ -24,6 +24,15 @@ flag desactivaba el requisito para el juego entero.
    y 300 de experiencia para cada uno. Aparece un portal de salida y a los 45 s
    vuelven todos solos.
 
+**Mecanismos (todos opcionales).** La Cripta trae dos cofres cerrados, un arca
+legendaria sellada mientras vive el jefe y dos trampas ocultas (sin pieza en el
+mapa). Un grupo sin Asesino la termina igual: las puertas de sala se abren al
+despejarlas, las trampas solo lastiman y los cofres se pueden dejar. Una
+cerradura **requerida** sin vía alternativa se rechaza al registrarse. El jefe
+lleva el atributo `Rango = "Jefe"` y cada enemigo el atributo `Instancia`, para
+que las habilidades de área no crucen de una mazmorra a otra. Ver
+[asesino.md](asesino.md#7quater-hito-4-cerraduras-cofres-y-trampas).
+
 **Derrota**: si el grupo muere entero, los enemigos se recuperan y el grupo
 reaparece en la entrada de la sala. Hay **3 intentos** y **20 minutos**; si se
 acaban, la mazmorra los expulsa. Arriba a la derecha está el panel con la sala,

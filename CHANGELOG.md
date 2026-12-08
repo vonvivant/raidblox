@@ -11,6 +11,29 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-08 · Asesino, hito 6: consolidación técnica y preparación de QA
+
+Sin habilidades nuevas ni cambios de especificación. El Asesino queda completo
+en código y preparado para validarse en Studio; **no está validado**.
+
+- **Jefes por metadatos**: atributo `Rango` (Comun/Elite/Jefe/RaidBoss) en vez
+  de deducirlo de `ReduccionAturdir`. Los jefes de mazmorra reciben por fin las
+  reglas de jefe (inmovilizar, empujar, ceguera, silencio, amenaza, detección);
+  el aturdimiento no cambia. Afecta a todas las clases contra esos jefes: ver
+  `docs/combate.md`, «Quién es jefe».
+- `Invulnerable` rechaza también los controles.
+- Un minijuego a medias se cancela al morir o cambiar de clase.
+- Teclas del Asesino sin conflictos: B sigilo, N desarmar.
+- Venenos, política del Festín y golpe letal extraídos a `EfectosCombate` y
+  probados; cuatro contratos nuevos en la regla 12.
+- Integración ejecutada entre módulos (`tests/integracion-mecanismos.spec.luau`).
+- Nuevo `docs/qa-asesino.md`: niveles de prueba, matriz de 30 y procedimiento
+  de Studio. Tarea T-016, separada de T-015 (`HerreroGeneral`).
+- Documentación corregida: `combate.md` (las cuatro habilidades viejas), datos,
+  Chatarrero, talentos, interfaz, instalación, red y seguridad, mazmorras,
+  arquitectura, roadmap y README.
+- 282 pruebas de reglas puras, 12 reglas estáticas, 46 chequeos de autoprueba.
+
 ### 2026-12-08 · Asesino, hito 5: Categorías III y IV — las 30 implementadas
 
 Habilitadas (implementadas sin verificar en Studio): Asesinato en Cadena,

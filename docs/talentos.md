@@ -46,9 +46,11 @@ más por rango y pide puntos ya gastados, que es lo que hace que una decisión t
 | 2 | 2 puntos | 10 |
 | 3 | 3 puntos | 25 |
 
-En las ocho clases de cuatro habilidades, los talentos de profundidad 1 son uno por habilidad, y los profundos
-suelen combinar dos modificadores. El **Chatarrero** es la excepción: tiene 30 habilidades en cuatro barras, así
-que sus talentos usan `Habilidad = "*"` y valen para todas.
+En las siete clases de cuatro habilidades, los talentos de profundidad 1 son uno por habilidad, y los profundos
+suelen combinar dos modificadores. El **Chatarrero** tiene 30 habilidades en cuatro barras, así
+que sus talentos usan `Habilidad = "*"` y valen para todas. El **Asesino** también tiene 30, pero conserva sus nueve
+talentos de antes, reapuntados a las habilidades nuevas con el mismo id (el progreso no se pierde); ningún talento
+acorta las recargas exactas de las Categorías III y IV ([asesino.md](asesino.md#4-los-nueve-talentos-reapuntados)).
 
 Las descripciones no están escritas a mano: `TalentosConfig.TextoTalento` las arma desde el mismo campo del que
 sale el efecto, así que un talento no puede decir una cosa y hacer otra.

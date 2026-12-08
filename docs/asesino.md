@@ -273,8 +273,9 @@ Pediste documentarlo antes de escribirlo. Es una **acción de clase, no una
 habilidad del catálogo**: no ocupa barra, no tiene número, y las treinta siguen
 siendo treinta.
 
-**Cómo se activa.** Tecla `B` en teclado, botón del stick izquierdo en gamepad
-(`ButtonL3`) y un botón en el HUD para móvil. Viaja por el remote genérico
+**Cómo se activa.** Tecla `B` en teclado y un botón en pantalla para móvil.
+**Sin botón de gamepad**: el plan era `ButtonL3`, pero es la montura (hito 6:
+conflicto corregido; queda una decisión tuya, ver deuda técnica). Viaja por el remote genérico
 `AccionClase`; el servidor decide.
 
 **Cuándo se puede.**
@@ -415,7 +416,7 @@ por el motor compartido; lo propio del Asesino vive en `AsesinoManager`.
 
 | Pieza | Dónde | Qué hace |
 | --- | --- | --- |
-| Sigilo básico | `AsesinoManager` + `AccionesClase` | Tecla B / L3 / botón táctil. Fuera de combate (6 s), espera de 8 s tras salir, 60 s máximo, 70 % de velocidad. Se rompe al atacar, al recibir daño, al ser detectado, con la misma tecla, por tiempo, al morir. |
+| Sigilo básico | `AsesinoManager` + `AccionesClase` | Tecla B / botón táctil (sin gamepad: ver hito 6). Fuera de combate (6 s), espera de 8 s tras salir, 60 s máximo, 70 % de velocidad. Se rompe al atacar, al recibir daño, al ser detectado, con la misma tecla, por tiempo, al morir. |
 | Detección | `EnemyManager.detectarOcultos` | Radio 6 / 9 élite / 14 jefe, ×1,5 alertado; cono de 60° (90° jefe) y línea de visión. Revela y suma amenaza. |
 | Combos | `Combos` + `GolpeResuelto` | Atados a un objetivo, tope 5, vencen a los 10 s, se pierden si muere el objetivo, el Asesino, o cambia de clase. Solo el objetivo principal, solo si pega. |
 | Apertura | modificador de golpe | ×1,5 al primer golpe desde el sigilo. |
@@ -481,7 +482,7 @@ sirve a cualquier clase:
 | Trampas | `TrampasManager` | Ocultas sin pieza; disparo por proximidad; detección; desarme; registro de la Trampa de Oso del Chatarrero como trampa de jugador. |
 | Motor | `CombatManager` | `CobroDiferido`, `CobrarDiferido`, `IntentarPorId` (la habilidad real desde un prompt), `DanioEntorno`. |
 | Mazmorra | `MazmorraManager` | Abre/cierra la instancia en los registros, coloca los mecanismos de `MazmorrasConfig`, avisa al morir el jefe y al despejar una sala. |
-| Cliente | `GanzuaUI`, `AsesinoUI` | Minijuego; marcas locales de las trampas detectadas y la tecla G para desarmar. |
+| Cliente | `GanzuaUI`, `AsesinoUI` | Minijuego; marcas locales de las trampas detectadas y la tecla N para desarmar (G es la montura). |
 
 ### UNLOCK paso a paso
 
@@ -511,7 +512,7 @@ Las de mazmorra no tienen pieza: un cliente no puede leer dónde están. El
 servidor revisa cinco veces por segundo si alguien de la instancia pisó una
 (daño del entorno, una fracción de la vida máxima que no puede matar de un
 golpe; se dispara una sola vez, incluso si alguien la estaba desarmando).
-UNTRAP detecta en 15 studs y abre 30 s para desarmar con G: el servidor elige
+UNTRAP detecta en 15 studs y abre 30 s para desarmar con N: el servidor elige
 la detectada más cercana a 8 studs, la reserva y emite el mismo minijuego.
 
 ### Vía sin Asesino
@@ -540,7 +541,7 @@ despejarlas, las trampas solo lastiman y los cofres se pueden dejar.
 4. Acertar → maná y recarga de 120 s cobrados recién ahí; el cofre muestra «Reclamar».
 5. Reclamar → bolsas personales; reclamar de nuevo → «Ya tomaste tu parte». Otro miembro del grupo reclama la suya.
 6. Dos Asesinos sobre el mismo cofre a la vez → el segundo recibe «Otro jugador la está forzando».
-7. UNTRAP en la Antesala → círculo rojo local; un amigo del grupo también lo ve; alguien fuera del grupo, no. G a menos de 8 studs → minijuego; acertar la desarma.
+7. UNTRAP en la Antesala → círculo rojo local; un amigo del grupo también lo ve; alguien fuera del grupo, no. N a menos de 8 studs → minijuego; acertar la desarma.
 8. Caminar sobre una trampa no detectada → daño y «¡Trampa!»; ya no vuelve a saltar.
 9. Arca del Guardián con el jefe vivo → «Un poder la sella…»; muerto → Cripto la abre al instante; UNLOCK la rechaza (legendaria).
 10. Un Raid Boss con TrueSight ve al Asesino en Vanish de frente y cerca; un común, no.
@@ -573,13 +574,29 @@ despejarlas, las trampas solo lastiman y los cofres se pueden dejar.
 9. **Legado** y dejarse matar → no aparece la pantalla de muerte: queda en 50 % e invisible 4 s. El siguiente golpe letal sí mata. La recarga de 1200 s sigue al reconectar.
 10. **Cambio de clase** con Danza activa y una sombra en pie → la sombra desaparece y la Danza termina.
 
+## 7sexto. Hito 6: consolidación
+
+Auditoría de las 30 habilidades y de su integración; los defectos que se podían
+verificar se corrigieron sin tocar ninguna especificación:
+
+| Defecto | Corrección |
+| --- | --- |
+| Los jefes de mazmorra no recibían reglas de jefe (se deducía de `ReduccionAturdir`) | atributo `Rango` y `CombatManager.EsJefe`; ver [combate.md](combate.md#quién-es-jefe) |
+| `Invulnerable` no rechazaba controles | rechaza todo efecto hostil (`EfectosCombate.EsHostil`) |
+| UNLOCK/UNTRAP a medias tras morir o cambiar de clase | `DesafiosGanzua.Cancelar` en ambos casos |
+| Sigilo en `ButtonL3` y desarme en `G`/`ButtonX`, ya usados | B y N (gamepad sin botón: decisión pendiente) |
+| Lógica del motor sin prueba directa (venenos, golpe letal) | extraída a `EfectosCombate` y probada |
+
+La matriz de QA (pruebas puras, estáticas, integración ejecutada, Studio y
+multijugador) y el procedimiento paso a paso están en [qa-asesino.md](qa-asesino.md).
+
 ## 8. Lo que este documento todavía no puede afirmar
 
 Que algo de esto funcione en Studio. Las 30 habilidades están implementadas en
 el servidor y figuran como *Implementado sin verificar*: pasaron las pruebas
 automáticas (reglas puras, contratos estáticos, tipos estrictos) y nada más.
 **El Asesino no está validado ni listo para producción** hasta correr los
-guiones de las secciones 7bis a 7quinto en Studio y registrar la evidencia.
+procedimiento de [qa-asesino.md](qa-asesino.md) en Studio y registrar la evidencia.
 
 ## 9. Estado por habilidad
 
@@ -599,8 +616,8 @@ acá no puede figurar como implementada, y al revés.
 | 7 | `GolpePuntosVitales` | Implementado sin verificar | exige combos sobre el objetivo; +40 % por punto y crítico forzado; consume solo si pega |
 | 8 | `ReflejoVeloz` | Implementado sin verificar | quita solo ralentizaciones: ni inmovilización, ni aturdimiento, ni el sigilo |
 | 9 | `DesbloqueoMaestro` | Implementado sin verificar | minijuego de precisión validado por el servidor (desafío de un solo uso, solo instantes); reserva la cerradura; cobra maná y recarga al confirmar; fallos con espera y tope; hasta épica |
-| 10 | `DesarmeTactico` | Implementado sin verificar | detecta trampas a 15 studs (chance por dificultad) y abre 30 s para desarmar con el minijuego (tecla G); posiciones solo al detector y su grupo; las de aliados no se tocan |
-| 11 | `ToxinaParalizante` | Implementado sin verificar | aturde 3 s (con los rendimientos decrecientes del motor); jefes y élites la rechazan sin cobrar |
+| 10 | `DesarmeTactico` | Implementado sin verificar | detecta trampas a 15 studs (chance por dificultad) y abre 30 s para desarmar con el minijuego (tecla N); posiciones solo al detector y su grupo; las de aliados no se tocan |
+| 11 | `ToxinaParalizante` | Implementado sin verificar | aturde 3 s (con los rendimientos decrecientes del motor); élites, jefes y Raid Bosses (atributo `Rango`) la rechazan sin cobrar |
 | 12 | `CorteTendon` | Implementado sin verificar | inmoviliza 4 s con el sistema de factores de velocidad; los jefes son inmunes |
 | 13 | `BombaHumoTactica` | Implementado sin verificar | ceguera 4 s en 8 studs: golpes físicos directos fallan 75 %; jefes la mitad |
 | 14 | `DobleDagaGiratoria` | Implementado sin verificar | área de 8 studs centrada en el Asesino; cada enemigo una vez |

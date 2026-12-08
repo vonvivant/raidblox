@@ -126,6 +126,56 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
+### Asesino, hito 6: consolidación (08/12)
+
+**Corregido** (con prueba o contrato que lo vigila):
+
+- **Jefes de mazmorra sin reglas de jefe.** «Es jefe» se deducía de
+  `ReduccionAturdir < 1`, que solo ponía `RaidBloxManager`: el jefe de la Cripta
+  podía ser inmovilizado y empujado, sufría ceguera y silencio completos,
+  perdía la amenaza cuando alguien se ocultaba y detectaba con radio de élite.
+  Ahora lo decide el atributo explícito `Rango`
+  (`EfectosCombate.RangoDe` / `CombatManager.EsJefe`). `ReduccionAturdir`
+  queda solo como resistencia numérica al aturdimiento, **sin cambios de
+  balance**. Esto también afecta a las otras clases contra jefes de mazmorra
+  (por ejemplo, la Trampa de Oso del Chatarrero ya no inmoviliza al jefe de la
+  Cripta), que es la regla de jefe que siempre debió valer; tabla completa en
+  [combate.md](combate.md#quién-es-jefe).
+- **Fases protegidas incompletas.** `Invulnerable` anulaba el daño pero no los
+  controles; ahora rechaza todo efecto hostil.
+- **Minijuego a medias tras morir o cambiar de clase.** Se cancela y libera la
+  reserva al instante (antes esperaba al vencimiento).
+- **Teclas en conflicto.** El sigilo usaba `ButtonL3` (la montura) y el
+  desarme `G` (la montura) y `ButtonX` (la habilidad 1). Ahora: B y N, más los
+  botones en pantalla.
+- **Documentación obsoleta.** `combate.md` describía al Asesino con sus cuatro
+  habilidades viejas; también estaban desactualizados `datos.md`
+  (`BarrasPorClase`), `chatarrero.md`, `talentos.md`, `interfaz.md`,
+  `instalacion.md`, `red-y-seguridad.md`, `mazmorras.md`, `arquitectura.md`,
+  `roadmap.md` y el README.
+- **Motor más probable.** La extracción de venenos, la política del Festín y la
+  resolución del golpe letal salieron a funciones puras (`EfectosCombate`) que
+  el motor usa; ahora tienen pruebas directas.
+
+**Sigue pendiente** (técnico):
+
+- **Validación en Studio**: todo el Asesino (T-016, [qa-asesino.md](qa-asesino.md)).
+  Postergada por decisión del propietario; no se declara listo sin ella.
+- **Integración de managers sin ejecución**: no hay arnés que corra
+  `CombatManager` y compañía fuera de Roblox. La integración ejecutada cubre
+  los módulos puros encadenados, no los managers.
+- **Pruebas multijugador**: ninguna se corrió (sección F de qa-asesino.md).
+
+**Requiere tu decisión**:
+
+- **Sigilo en gamepad.** No queda ningún botón libre (A salto, B/X/Y/↑
+  habilidades, L1 parry, R1 mapa, L2/R2 objetivo, L3 montura, R3 mira, cruceta
+  pociones y mochila). Hoy el sigilo en gamepad no tiene botón; se puede
+  liberar uno o usar un menú radial.
+- **Aturdimiento de los jefes de mazmorra.** Siguen aturdiéndose la duración
+  completa (los Raid Bosses, la mitad). Darles `ReduccionAturdir = 0.5` es un
+  cambio de balance para todas las clases: no lo hice sin tu visto bueno.
+
 ### Asesino, hito 5: lo que queda con filo (08/12)
 
 - **Nada del Asesino está validado en Studio.** Las 30 habilidades están
@@ -150,10 +200,8 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - **Festín «de la sala»**: se aproxima con 40 studs dentro de la misma
   instancia; las salas generadas no tienen un registro de límites propio.
 - **`Invulnerable`** existe pero ningún encuentro lo usa todavía.
-- **Dominio del Silencio y jefes de mazmorra**: «jefe» es quien tiene
-  `ReduccionAturdir < 1` (los Raid Bosses). Los jefes de mazmorra no la bajan,
-  así que se silencian los 12 s completos; si se quiere la mitad, basta con
-  darles esa reducción al crearlos.
+- ~~**Dominio del Silencio y jefes de mazmorra**~~: corregido en el hito 6 (los
+  jefes se identifican por el atributo `Rango`).
 
 ### Asesino, hito 4: lo que queda con filo (07/12)
 

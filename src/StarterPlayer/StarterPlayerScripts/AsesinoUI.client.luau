@@ -1,8 +1,7 @@
 --!strict
 -- AsesinoUI: lo que el Asesino necesita ver y apretar además de sus barras.
 --
---   * El sigilo básico: tecla B, botón del stick izquierdo en gamepad, y un
---     botón táctil en móvil (lo crea ContextActionService). Solo existe si la
+--   * El sigilo básico: tecla B y un botón táctil en móvil (lo crea ContextActionService). Solo existe si la
 --     clase es Asesino.
 --   * Los puntos de combo y el estado del sigilo, leídos de atributos que
 --     escribe el servidor. Esta interfaz no crea puntos ni pide nada: muestra.
@@ -103,7 +102,9 @@ local function actualizarClase()
 	local esAsesino = jugador:GetAttribute("Clase") == "Asesino"
 	gui.Enabled = esAsesino
 	if esAsesino and not enlazada then
-		ContextActionService:BindAction(ACCION, alternar, true, Enum.KeyCode.B, Enum.KeyCode.ButtonL3)
+		-- Sin botón de gamepad: L3 es la montura y no queda ninguno libre (ver
+		-- docs/deuda-tecnica.md, hito 6). En táctil, el botón de pantalla.
+		ContextActionService:BindAction(ACCION, alternar, true, Enum.KeyCode.B)
 		ContextActionService:SetTitle(ACCION, "Sigilo")
 		ContextActionService:SetPosition(ACCION, UDim2.new(1, -170, 1, -150))
 		enlazada = true
@@ -139,7 +140,8 @@ local desarmeEnlazado = false
 local function actualizarDesarme()
 	local hay = next(marcas) ~= nil and jugador:GetAttribute("Clase") == "Asesino"
 	if hay and not desarmeEnlazado then
-		ContextActionService:BindAction(ACCION_DESARMAR, desarmar, true, Enum.KeyCode.G, Enum.KeyCode.ButtonX)
+		-- N: G es la montura y X del gamepad es la habilidad 1 (hito 6).
+		ContextActionService:BindAction(ACCION_DESARMAR, desarmar, true, Enum.KeyCode.N)
 		ContextActionService:SetTitle(ACCION_DESARMAR, "Desarmar")
 		desarmeEnlazado = true
 	elseif not hay and desarmeEnlazado then

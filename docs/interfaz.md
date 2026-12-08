@@ -23,6 +23,11 @@ flowchart TB
   maná o la cantidad de pociones y un **barrido circular** de recarga (dos
   mitades con UIGradient, sin imágenes). En gamepad: pociones con la cruceta
   izquierda/derecha.
+- **Asesino (`AsesinoUI`, provisional):** cinco marcas de combo, estado del
+  sigilo con su cuenta regresiva (B), marcas locales de las trampas detectadas
+  (N para desarmar). **Minijuego de cerraduras y trampas (`GanzuaUI`):** barra
+  con un indicador y ventanas; Espacio, clic o A. Solo dibuja y mide: el
+  resultado lo decide el servidor. Ver [asesino.md](asesino.md).
 - **Escala:** todo el HUD está diseñado en píxeles para 1280×720 y lleva un
   `UIScale` = tamaño de pantalla × ajuste del jugador.
 

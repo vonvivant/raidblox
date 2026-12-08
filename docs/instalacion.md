@@ -162,7 +162,10 @@ completa está en [economia.md](economia.md#probar-en-studio).
 | Chatarrero | Personaje → Cambiar clase → Chatarrero. **K** abre "Habilidades". Marcá un lobo con Extracción Rápida (3), matalo y volvé a usarla al lado de los restos. Los muñecos de práctica no dan Spoil. Poné el **Yunque Portátil**: tiene que servir para fabricar, para desmantelar y como **bóveda** tuya (a otro jugador no se le tiene que abrir ahí). Desmantelá un equipo roto: tiene que rendir la mitad. [chatarrero.md](chatarrero.md) |
 
 Teclas: 1-4 habilidades · F parry · 5 y 6 pociones · G montura · Q mira · Tab objetivo · I mochila · M mapa ·
-K habilidades (Chatarrero: además Z X C V, 7 8 9 0 y Y U H J) · / chat.
+K habilidades (Asesino y Chatarrero: además Z X C V, 7 8 9 0 y Y U H J) · Asesino: B sigilo, N desarmar · / chat.
+
+**Asesino:** el procedimiento completo de validación en Studio está en [qa-asesino.md](qa-asesino.md). Todavía no se
+hizo: la validación quedó postergada por decisión del propietario.
 
 ## API del servidor (resumen)
 

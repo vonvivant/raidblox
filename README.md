@@ -16,9 +16,10 @@ el cliente solo pide y muestra; el servidor valida y decide.
 | 6 | Pases, tienda y cajas, pase de batalla, transmog, mascotas | ✅ Lista |
 | 7 | HUD, números de combate, minimapa, mapa y panel de admin | ✅ Lista |
 | + | Clase Chatarrero (30 habilidades), esquiva y fallo | ✅ Lista |
+| + | Asesino rehecho: 30 habilidades, cerraduras, cofres y trampas | 🟡 Completo en código, **sin validar en Studio** ([QA](docs/qa-asesino.md)) |
 
 Las 7 fases del diseño están programadas y pasan `./tools/verificar.sh`: formato, tipos estrictos, linter,
-4 reglas estáticas y 147 pruebas de reglas fuera de Roblox. **Nada se probó todavía en Studio**, y por eso ningún NPC figura como "Probado" en la
+reglas estáticas con su autoprueba y pruebas de reglas fuera de Roblox (las cifras al día salen al correr el script). **Nada se probó todavía en Studio**, y por eso ningún NPC figura como "Probado" en la
 [matriz](docs/npcs-matriz.md): **los 39 están implementados** (sin verificar en Studio).
 
 Después del catálogo se sumaron los 39 NPC, la [bóveda global](docs/vault.md), el
@@ -91,6 +92,7 @@ flowchart LR
 - [Guerra de Arquitectos](docs/guerra-arquitectos.md): ciclo de partida, recursos, construcción y recompensas.
 - [Combate](docs/combate.md): máquina de estados, clases, mira, esquiva, enemigos, RaidBlox, rarezas y botín.
 - [Chatarrero](docs/chatarrero.md): novena clase, 30 habilidades en 4 barras, Spoil y construcciones.
+- [Asesino](docs/asesino.md): 30 habilidades en 4 barras, sigilo, combos, cerraduras y trampas; [QA y procedimiento de Studio](docs/qa-asesino.md).
 - [Economía](docs/economia.md): inventario, profesiones, crafteo, recolección, Casa de Subastas (precio fijo y pujas) y comercio 1v1.
 - [Bóveda global](docs/vault.md): banco personal con 8 pestañas, buscador y filtros.
 - [Bandos](docs/bandos.md): Violeta, Rojo y Azul, PvP y cambio de bando.
