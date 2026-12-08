@@ -35,15 +35,8 @@ local Balance = {
 		RompeAlRecibirDanio = true,
 		MultiplicadorApertura = 1.5, -- el primer golpe desde el sigilo
 	},
-	-- Percepción de la IA frente a un oculto (vale para cualquier clase).
-	Deteccion = {
-		Radio = 6, -- studs, NPC comunes
-		RadioElite = 9,
-		RadioJefe = 14,
-		MedioAngulo = 60, -- grados a cada lado del frente (120° de visión)
-		MedioAnguloJefe = 90, -- los jefes ven 180°
-		FactorAlerta = 1.5, -- un NPC que ya pelea ve más lejos
-	},
+	-- La percepción de la IA frente a un oculto no está acá: vale para la
+	-- invisibilidad de cualquier clase, así que vive en ClassConfig.DeteccionSigilo.
 	-- Backstab: producto punto en el plano horizontal entre el frente del
 	-- objetivo y la dirección hacia el atacante. Menor que esto = detrás.
 	UmbralEspalda = -0.5,
@@ -656,24 +649,17 @@ local Habilidades: { Habilidad } = {
 -- docs/asesino.md, para que el documento no pueda decir "implementada" de una
 -- que el servidor todavía rechaza.
 local PENDIENTES: { [string]: string } = {
-	EstocadaRapida = "hito 2",
 	GolpeBajo = "hito 3",
-	PasoSombra = "hito 2",
 	CorteVenenoso = "hito 3",
 	PosturaEvasiva = "hito 3",
-	ArrojadizaDaga = "hito 2",
-	GolpePuntosVitales = "hito 2",
 	ReflejoVeloz = "hito 3",
 	DesbloqueoMaestro = "hito 4",
 	DesarmeTactico = "hito 4",
 	ToxinaParalizante = "hito 3",
-	CorteTendon = "hito 2",
 	BombaHumoTactica = "hito 3",
-	DobleDagaGiratoria = "hito 2",
 	PozoAcidoCorrosivo = "hito 3",
 	InstintoAsesino = "hito 3",
 	Vanish = "hito 3",
-	EjecucionSombria = "hito 2",
 	TormentaCuchillasVenenosas = "hito 3",
 	AsesinatoCadena = "hito 5",
 	SifonVidaOscuro = "hito 5",

@@ -17,6 +17,8 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local EnemigosConfig = require(ReplicatedStorage.Configs.EnemigosConfig)
+local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
+local Geometria = require(ReplicatedStorage.Modules.Geometria)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Signal = require(ReplicatedStorage.Modules.Signal)
 local Buzon = require(script.Parent.Parent.Buzon)
@@ -168,15 +170,61 @@ local function maximoAmenaza(npc: Npc): (Combatiente?, number)
 	return mejor, valor
 end
 
+-- Los jefes se reconocen por su resistencia al aturdimiento (0,5), la misma
+-- convención que usa todo el combate ("solo NPCs que no sean jefes").
+local function esJefe(npc: Npc): boolean
+	return npc.Combatiente.ReduccionAturdir < 1
+end
+
 local function limpiarAmenaza(npc: Npc)
 	local limite = npc.Params.RadioCorrea * 1.5
+	local jefe = esJefe(npc)
 	for c in table.clone(npc.Amenaza) do
 		if
 			not CombatManager.EstaVivo(c)
-			or CombatManager.EsInvisible(c)
+			-- Un invisible se pierde... salvo para un jefe. Antes los jefes
+			-- también lo soltaban, y un jefe sin nadie en la tabla se reinicia
+			-- entero: un Asesino solo se volvía invisible y le devolvía toda la
+			-- vida. Vanish les baja la amenaza a la mitad (AsesinoManager).
+			or (CombatManager.EsInvisible(c) and not jefe)
 			or (c.Raiz.Position - npc.Spawn).Magnitude > limite
 		then
 			npc.Amenaza[c] = nil
+		end
+	end
+end
+
+-- Percepción: un oculto que se le pone adelante, cerca y a la vista, queda
+-- revelado. Por la espalda no se detecta nunca: es lo que hace posible el
+-- Backstab. Vale para la invisibilidad de cualquier clase.
+local paramsVision = RaycastParams.new()
+paramsVision.FilterType = Enum.RaycastFilterType.Exclude
+paramsVision.RespectCanCollide = true
+
+local function detectarOcultos(npc: Npc)
+	local c = npc.Combatiente
+	local D = ClassConfig.DeteccionSigilo
+	local jefe = esJefe(npc)
+	local radio = if jefe then D.RadioJefe elseif npc.Modelo:GetAttribute("Elite") == true then D.RadioElite else D.Radio
+	if next(npc.Amenaza) ~= nil then
+		radio *= D.FactorAlerta
+	end
+	local medio = if jefe then D.MedioAnguloJefe else D.MedioAngulo
+	local ojo = c.Raiz.Position
+	local frente = c.Raiz.CFrame.LookVector
+	for _, jugador in CombatManager.Jugadores() do
+		if not CombatManager.EsInvisible(jugador) then
+			continue
+		end
+		local pos = jugador.Raiz.Position
+		if (pos - ojo).Magnitude > radio or not Geometria.EnVision(ojo, frente, pos, medio) then
+			continue
+		end
+		local excluir: { Instance } = { npc.Modelo, jugador.Modelo }
+		paramsVision.FilterDescendantsInstances = excluir
+		if Workspace:Raycast(ojo, pos - ojo, paramsVision) == nil then
+			CombatManager.Revelar(jugador, "Detectado")
+			npc.Amenaza[jugador] = (npc.Amenaza[jugador] or 0) + 1
 		end
 	end
 end
@@ -239,6 +287,7 @@ local function pensar(npc: Npc): nil
 	end
 
 	limpiarAmenaza(npc)
+	detectarOcultos(npc)
 	if next(npc.Amenaza) == nil and p.RadioAgro > 0 then
 		-- Detecta al jugador visible más cercano dentro del radio de agro.
 		local cercano: Combatiente? = nil

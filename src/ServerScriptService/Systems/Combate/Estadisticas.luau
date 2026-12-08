@@ -26,6 +26,7 @@ export type Stats = {
 	Pasivas: { [string]: boolean },
 	MultiplicadorAmenaza: number,
 	MultiplicadorEspalda: number?,
+	UmbralEspalda: number?, -- producto punto horizontal por debajo del cual el atacante está detrás
 	Esquiva: number, -- 0..ClassConfig.EsquivaMaxima, solo contra golpes físicos directos
 }
 
@@ -111,6 +112,7 @@ function Estadisticas.DeJugador(datos: Types.DatosJugador): Stats
 		Pasivas = {},
 		MultiplicadorAmenaza = if def then def.MultiplicadorAmenaza else 1,
 		MultiplicadorEspalda = if def then def.MultiplicadorEspalda else nil,
+		UmbralEspalda = if def then def.UmbralEspalda else nil,
 		Esquiva = ClassConfig.EsquivaPorClase[datos.Clase] or ClassConfig.EsquivaBase,
 	}
 
@@ -142,6 +144,7 @@ function Estadisticas.DeEnemigo(vida: number, danio: number, defensa: number): S
 		Pasivas = {},
 		MultiplicadorAmenaza = 1,
 		MultiplicadorEspalda = nil,
+		UmbralEspalda = nil,
 		Esquiva = ClassConfig.EsquivaEnemigos,
 	}
 end

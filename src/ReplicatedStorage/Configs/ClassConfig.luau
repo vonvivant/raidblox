@@ -39,6 +39,7 @@ export type DefinicionClase = {
 	PorNivel: EstadisticasBase,
 	MultiplicadorAmenaza: number, -- el Tanque genera 3x
 	MultiplicadorEspalda: number?, -- el Asesino: crítico seguro y extra por la espalda
+	UmbralEspalda: number?, -- qué tan detrás hay que estar (ver Geometria.EsEspalda)
 	Recurso: string?, -- nombre del recurso que gastan las habilidades (por defecto "Maná")
 	ColorRecurso: Color3?,
 	-- Clases con más de 4 habilidades: cantidad de barras de 4 botones. El
@@ -331,6 +332,7 @@ local Clases: { [string]: DefinicionClase } = {
 		PorNivel = stats(9, 5, 0.2, 2.6, 0.3, 0.8, 0),
 		MultiplicadorAmenaza = 1,
 		MultiplicadorEspalda = 1.5,
+		UmbralEspalda = AsesinoConfig.Balance.UmbralEspalda,
 		Barras = 4,
 		-- Sus 30 habilidades viven en AsesinoConfig, como las del Chatarrero.
 		-- Las cuatro de antes (Punalada, Veneno, Sombras, Ejecucion) salieron:
@@ -574,6 +576,23 @@ local ClassConfig = {
 	-- diferencia, tope 25%). Muestra "¡FALLO!".
 	FalloPorNivel = 0.04,
 	FalloMaximo = 0.25,
+	-- Backstab de las clases que no declaran el suyo.
+	UmbralEspalda = -0.5,
+	-- Percepción de la IA frente a cualquier oculto, de cualquier clase (el
+	-- Vanish del Asesino, la Bomba de Humo del Chatarrero). Un NPC detecta a un
+	-- invisible solo si lo tiene adelante, dentro del radio y con línea de
+	-- visión: por la espalda no detecta nunca, que es lo que hace posible el
+	-- Backstab. Antes un invisible era indetectable del todo.
+	DeteccionSigilo = {
+		Radio = 6, -- studs, NPC comunes
+		RadioElite = 9,
+		RadioJefe = 14,
+		MedioAngulo = 60, -- grados a cada lado del frente: 120° de visión
+		MedioAnguloJefe = 90, -- los jefes ven 180°
+		FactorAlerta = 1.5, -- un NPC que ya está peleando ve más lejos
+	},
+	-- Ceguera: probabilidad de que falle un golpe directo de alguien cegado.
+	FalloCeguera = 0.75,
 }
 
 -- Las habilidades que trae equipadas quien nunca tocó sus barras: las primeras

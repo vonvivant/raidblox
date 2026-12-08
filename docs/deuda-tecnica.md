@@ -117,6 +117,16 @@ defecto porque era lo que vi, y di el problema por resuelto. El caso que
 importaba era el dato guardado, que es el que tiene cualquier jugador que ya
 jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 
+### Asesino, hito 2: lo que queda con filo (07/12)
+
+- La interfaz del Asesino es provisional y no tiene evidencia en Studio.
+- El nombre del objetivo de los combos viaja como atributo (`CombosObjetivo`)
+  solo para la interfaz; el servidor nunca lo lee.
+- `ColmilloReina` sigue sin tipo de arma: un Asesino no puede usarla con sus
+  habilidades. Decisión tuya (¿daga o espada?).
+- Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
+  personajes definitivos son más grandes hay que ajustarla.
+
 ### Pendientes del Asesino que no dependen de mí
 
 - **Consumibles de prisa frente a recargas exactas.** Acortan la recarga de

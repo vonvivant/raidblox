@@ -217,6 +217,10 @@ local DEFINICIONES: { [string]: Definicion } = {
 	-- Fase 3: combate y botín
 	UsarHabilidad = { Tipo = "Event", Critico = true }, -- (indice en las habilidades de la clase, modeloObjetivo?, punto?)
 	Parry = { Tipo = "Event", Critico = true },
+	-- Acciones de clase que no son habilidades del catálogo (el sigilo básico
+	-- del Asesino). Genérico a propósito: la próxima clase que necesite una
+	-- acción propia la registra en AccionesClase sin agregar otro remote.
+	AccionClase = { Tipo = "Event", Critico = true }, -- (accion)
 	RecogerBotin = { Tipo = "Event", Critico = true }, -- (idBotin)
 	ElegirClase = { Tipo = "Function", Critico = false }, -- (clase)
 	EquiparItem = { Tipo = "Function", Critico = false }, -- (uid)

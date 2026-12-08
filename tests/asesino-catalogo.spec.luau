@@ -203,3 +203,26 @@ prueba("asesino: las de daga piden daga, y las de utilidad no rompen el sigilo",
 	end
 	exigir(buscar("DesbloqueoMaestro").CobroDiferido == true, "UNLOCK cobra al abrir, no al intentar")
 end)
+
+prueba("asesino: hito 2 habilitado con su contrato de combos", function()
+	for _, id in
+		{
+			"EstocadaRapida",
+			"PasoSombra",
+			"ArrojadizaDaga",
+			"GolpePuntosVitales",
+			"CorteTendon",
+			"DobleDagaGiratoria",
+			"EjecucionSombria",
+		}
+	do
+		exigir(A.Pendientes[id] == nil, `{id} es del hito 2 y sigue pendiente`)
+	end
+	local e = buscar("EstocadaRapida")
+	exigir(e.GeneraCombo == 1 and e.ComboEspalda == 1, "Estocada: 1 combo, 2 por la espalda")
+	local g = buscar("GolpePuntosVitales")
+	exigir(g.ConsumeCombo and g.ConsumeCombo.PorPunto == 0.4, "Puntos Vitales: +40 % por punto")
+	exigir(g.Especial == "PuntosVitales", "Puntos Vitales exige combos en su Puede")
+	exigir(buscar("EjecucionSombria").MultiplicadorEspalda == 3, "Ejecución: x3 por la espalda")
+	exigir(A.Balance.Combos.Maximo == 5, "tope de 5 combos")
+end)

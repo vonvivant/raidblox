@@ -401,6 +401,35 @@ se cambian sin tocar código.
 
 ---
 
+## 7bis. Hito 2: qué hay y cómo probarlo en Studio
+
+Siete habilidades más el sigilo básico, los combos y la apertura. Todo pasa
+por el motor compartido; lo propio del Asesino vive en `AsesinoManager`.
+
+| Pieza | Dónde | Qué hace |
+| --- | --- | --- |
+| Sigilo básico | `AsesinoManager` + `AccionesClase` | Tecla B / L3 / botón táctil. Fuera de combate (6 s), espera de 8 s tras salir, 60 s máximo, 70 % de velocidad. Se rompe al atacar, al recibir daño, al ser detectado, con la misma tecla, por tiempo, al morir. |
+| Detección | `EnemyManager.detectarOcultos` | Radio 6 / 9 élite / 14 jefe, ×1,5 alertado; cono de 60° (90° jefe) y línea de visión. Revela y suma amenaza. |
+| Combos | `Combos` + `GolpeResuelto` | Atados a un objetivo, tope 5, vencen a los 10 s, se pierden si muere el objetivo, el Asesino, o cambia de clase. Solo el objetivo principal, solo si pega. |
+| Apertura | modificador de golpe | ×1,5 al primer golpe desde el sigilo. |
+| Finalizador | `Combos.Multiplicador` | +40 % por punto y crítico forzado; consume solo si pega. |
+| Paso Sombra | especial `PasoSombra` | 4 puntos candidatos detrás; descarta pared en medio, sin suelo o lugar ocupado; mueve vía `AntiCheat.Mover`. Si no hay lugar, no se lanza ni cobra. |
+| Daga inicial | `AsesinoManager` | Un Asesino sin daga recibe `DagaHierro` (equipada si la mano está vacía). Idempotente. |
+| Interfaz | `AsesinoUI.client` | Cinco marcas de combo y el estado del sigilo. Provisional: el diseño es tuyo. |
+
+**Guion de prueba en Studio** (nada de esto tiene evidencia todavía):
+
+1. Entrar como Asesino sin daga → recibe y equipa la Daga de Hierro.
+2. B fuera de combate → "Estás en las sombras", velocidad menor, cuenta regresiva.
+3. B en combate → rechazo que menciona Vanish. B de nuevo estando oculto → sale.
+4. Salir y volver a apretar antes de 8 s → rechazo con segundos.
+5. Acercarse por delante a un enemigo a menos de 6 studs → revelado; por la espalda → no.
+6. Estocada desde el sigilo → número mayor (apertura); dos marcas si fue por la espalda.
+7. Puntos Vitales sin combos → rechazo; con 5 → golpe grande y crítico; las marcas se vacían.
+8. Paso Sombra con el enemigo contra una pared → rechazo sin cobrar maná; en campo abierto → detrás, mirándolo, sin que el anti-cheat lo devuelva.
+9. Corte de Tendón a un jefe → sin inmovilizar; a un enemigo común → 4 s quieto.
+10. Ejecución Sombría por la espalda → ×3 frente a por delante.
+
 ## 8. Lo que este documento todavía no puede afirmar
 
 Que algo de esto funcione en Studio. Todo lo que figura como *Implementado sin
@@ -416,24 +445,24 @@ acá no puede figurar como implementada, y al revés.
 <!-- estado-asesino:inicio -->
 | N.º | Id | Estado | Nota |
 | ---: | --- | --- | --- |
-| 1 | `EstocadaRapida` | Pendiente | llega en el hito 2 |
+| 1 | `EstocadaRapida` | Implementado sin verificar | golpe con daga, 1 combo (2 por la espalda), crítico seguro por la espalda |
 | 2 | `GolpeBajo` | Pendiente | llega en el hito 3 |
-| 3 | `PasoSombra` | Pendiente | llega en el hito 2 |
+| 3 | `PasoSombra` | Implementado sin verificar | 6 studs detrás con pared, suelo y espacio validados; mueve por el anti-cheat; no rompe el sigilo |
 | 4 | `CorteVenenoso` | Pendiente | llega en el hito 3 |
 | 5 | `PosturaEvasiva` | Pendiente | llega en el hito 3 |
-| 6 | `ArrojadizaDaga` | Pendiente | llega en el hito 2 |
-| 7 | `GolpePuntosVitales` | Pendiente | llega en el hito 2 |
+| 6 | `ArrojadizaDaga` | Implementado sin verificar | daño ligero + interrupción, alcance y paredes registradas validados en servidor; el proyectil es visual y el impacto se resuelve al lanzar |
+| 7 | `GolpePuntosVitales` | Implementado sin verificar | exige combos sobre el objetivo; +40 % por punto y crítico forzado; consume solo si pega |
 | 8 | `ReflejoVeloz` | Pendiente | llega en el hito 3 |
 | 9 | `DesbloqueoMaestro` | Pendiente | llega en el hito 4 |
 | 10 | `DesarmeTactico` | Pendiente | llega en el hito 4 |
 | 11 | `ToxinaParalizante` | Pendiente | llega en el hito 3 |
-| 12 | `CorteTendon` | Pendiente | llega en el hito 2 |
+| 12 | `CorteTendon` | Implementado sin verificar | inmoviliza 4 s con el sistema de factores de velocidad; los jefes son inmunes |
 | 13 | `BombaHumoTactica` | Pendiente | llega en el hito 3 |
-| 14 | `DobleDagaGiratoria` | Pendiente | llega en el hito 2 |
+| 14 | `DobleDagaGiratoria` | Implementado sin verificar | área de 8 studs centrada en el Asesino; cada enemigo una vez |
 | 15 | `PozoAcidoCorrosivo` | Pendiente | llega en el hito 3 |
 | 16 | `InstintoAsesino` | Pendiente | llega en el hito 3 |
 | 17 | `Vanish` | Pendiente | llega en el hito 3 |
-| 18 | `EjecucionSombria` | Pendiente | llega en el hito 2 |
+| 18 | `EjecucionSombria` | Implementado sin verificar | x3 exacto por la espalda (plano horizontal, orientación del servidor); crítico se tira normal |
 | 19 | `TormentaCuchillasVenenosas` | Pendiente | llega en el hito 3 |
 | 20 | `MantoSombras` | Implementado sin verificar | `Reduccion` 50 % durante 8 s, efecto que ya existía en el motor |
 | 21 | `AsesinatoCadena` | Pendiente | llega en el hito 5 |

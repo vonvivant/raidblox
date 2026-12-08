@@ -9,6 +9,11 @@ export type TipoItem = "Material" | "Consumible" | "Equipo" | "Herramienta" | "C
 
 export type TipoHerramienta = "Pico" | "Hoz" | "Cana"
 
+-- Tipo de un arma. Lo miran las habilidades que piden un arma concreta
+-- (Habilidad.RequiereArma): las del Asesino piden Daga o DagaDoble. Un arma
+-- sin tipo sirve para las habilidades que no piden ninguno.
+export type TipoArma = "Daga" | "DagaDoble" | "Espada" | "Baculo"
+
 export type DefinicionItem = {
 	Nombre: string,
 	Tipo: TipoItem,
@@ -19,6 +24,7 @@ export type DefinicionItem = {
 	Atributos: { Fuerza: number?, Agilidad: number?, Inteligencia: number? }?,
 	SoloRaidBlox: boolean?, -- ítems Únicos: solo caen de jefes RaidBlox
 	Herramienta: TipoHerramienta?, -- solo Tipo "Herramienta" (se equipa en el slot Herramienta)
+	TipoArma: TipoArma?, -- solo armas
 	Consumo: { Recurso: "Vida" | "Mana", Porcentaje: number }?, -- solo consumibles
 	Descripcion: string?,
 }
@@ -340,8 +346,32 @@ local ItemCatalog: { [string]: DefinicionItem } = {
 		Tipo = "Equipo",
 		Apilable = false,
 		SlotEquipo = "ArmaPrincipal",
+		TipoArma = "Espada",
 		PrecioVenta = 25,
 		Atributos = { Fuerza = 4 },
+	},
+	-- Dagas: las únicas armas con las que pelea el Asesino. La de hierro la
+	-- da el servidor a todo Asesino que no tenga ninguna (AsesinoManager), para
+	-- que nadie quede sin poder usar sus habilidades al elegir la clase.
+	DagaHierro = {
+		Nombre = "Daga de Hierro",
+		Tipo = "Equipo",
+		Apilable = false,
+		SlotEquipo = "ArmaPrincipal",
+		TipoArma = "Daga",
+		PrecioVenta = 20,
+		Atributos = { Fuerza = 2, Agilidad = 3 },
+		Descripcion = "Hoja corta y liviana. Con ella pelea el Asesino.",
+	},
+	DagasGemelas = {
+		Nombre = "Dagas Gemelas",
+		Tipo = "Equipo",
+		Apilable = false,
+		SlotEquipo = "ArmaPrincipal",
+		TipoArma = "DagaDoble",
+		PrecioVenta = 60,
+		Atributos = { Fuerza = 3, Agilidad = 6 },
+		Descripcion = "Un par de dagas balanceadas. Más críticos que fuerza.",
 	},
 	-- Gemas (por ahora salen de cajas; más adelante se engarzan en el equipo)
 	Amatista = { Nombre = "Amatista", Tipo = "Material", Apilable = true, PrecioVenta = 20 },
@@ -386,6 +416,7 @@ local ItemCatalog: { [string]: DefinicionItem } = {
 		Tipo = "Equipo",
 		Apilable = false,
 		SlotEquipo = "ArmaPrincipal",
+		TipoArma = "Baculo",
 		PrecioVenta = 25,
 		Atributos = { Inteligencia = 5 },
 	},

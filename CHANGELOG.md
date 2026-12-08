@@ -11,6 +11,23 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-07 · Asesino, hito 2: sigilo básico, combos y siete habilidades
+
+Habilitadas (implementadas sin verificar en Studio): Estocada Rápida, Paso
+Sombra, Arrojadiza de Daga, Golpe a Puntos Vitales, Corte de Tendón, Doble
+Daga Giratoria y Ejecución Sombría.
+
+- Motor: `GolpeResuelto`, `SigiloTerminado`, modificadores de golpe, factores
+  de velocidad combinables, sigilo con modo, multiplicador de espalda por
+  habilidad, chequeo de tipo de arma (`RequiereArma`).
+- Nuevo `AsesinoManager` (sigilo básico, combos, apertura, Paso Sombra,
+  finalizador, daga inicial) y `AccionesClase` (remote `AccionClase` con
+  límite de frecuencia y despacho por clase).
+- Los enemigos detectan a los ocultos por radio, cono y línea de visión.
+- `AsesinoUI.client`: tecla B / L3 / botón táctil, marcas de combo y estado
+  del sigilo (apariencia provisional).
+- Módulos puros `Geometria` y `Combos`; 221 pruebas.
+
 ### 2026-12-07 · Asesino, hito 1: matriz, catálogo de 30 y barras por clase
 
 Llegó el documento maestro con las 30 habilidades. Primero la matriz, después

@@ -85,7 +85,22 @@ end
 
 local Vector3 = {}
 local MetaVector3 = {}
-MetaVector3.__index = MetaVector3
+-- Magnitude y Unit son PROPIEDADES en Roblox, no métodos: `v.Magnitude`, no
+-- `v:Magnitude()`. El stub viejo las tenía como funciones, así que `v.Magnitude`
+-- devolvía una función y cualquier comparación fallaba. No se notaba porque
+-- ningún módulo probado las usaba hasta Geometria (07/12).
+MetaVector3.__index = function(v, clave)
+	if clave == "Magnitude" then
+		return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+	elseif clave == "Unit" then
+		local m = math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+		if m == 0 then
+			return Vector3.new(0, 0, 0)
+		end
+		return Vector3.new(v.X / m, v.Y / m, v.Z / m)
+	end
+	return MetaVector3[clave]
+end
 function Vector3.new(x, y, z)
 	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, MetaVector3)
 end
@@ -107,8 +122,17 @@ end
 function MetaVector3.__tostring(v)
 	return string.format("%s, %s, %s", tostring(v.X), tostring(v.Y), tostring(v.Z))
 end
-function MetaVector3.Magnitude(v)
-	return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+function MetaVector3.Dot(a, b)
+	return a.X * b.X + a.Y * b.Y + a.Z * b.Z
+end
+function MetaVector3.Cross(a, b)
+	return Vector3.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X)
+end
+function MetaVector3.__unm(a)
+	return Vector3.new(-a.X, -a.Y, -a.Z)
+end
+function MetaVector3.__div(a, k)
+	return Vector3.new(a.X / k, a.Y / k, a.Z / k)
 end
 Vector3.zero = Vector3.new(0, 0, 0)
 Vector3.one = Vector3.new(1, 1, 1)
