@@ -55,22 +55,48 @@ local Balance = {
 	Cadena = {
 		Objetivos = 3,
 		Alcance = 20, -- studs entre un salto y el siguiente
+		-- Cada golpe de la cadena.
+		Danio = { Base = 18, Factor = 1.1 },
+		-- Pausa entre saltos (s): se ve el recorrido, y en cada salto se vuelve
+		-- a validar todo (vivo, al alcance, sin paredes ni puertas cerradas).
+		Pausa = 0.15,
 	},
 	Sifon = {
-		Fraccion = 0.5, -- del daño realmente infligido con habilidades de Cat I
+		Duracion = 6,
+		-- Del daño REAL de los ataques básicos (habilidades con `AtaqueBasico`:
+		-- la Estocada Rápida). No cuentan golpes fallados, absorbidos, venenos
+		-- periódicos ni daño devuelto por un parry.
+		Fraccion = 0.5,
 	},
 	Danza = {
-		FactorRecargaCatI = 0.5, -- "velocidad de ataque x2"
-		FactorGCD = 0.5,
+		Duracion = 25,
+		-- «Velocidad de ataque x2»: los ATAQUES (Cat I con daño) recargan y
+		-- bloquean la mitad, con el piso ClassConfig.GCDMinimo. El daño de cada
+		-- golpe no se duplica y el resto de las recargas no cambia.
+		FactorAtaque = 0.5,
 	},
 	Eclipse = {
-		FraccionVida = 0.25, -- de la vida máxima del objetivo común
-		TopeJefe = 0.04, -- de la vida máxima de un jefe
-		TopeJugador = 0.2, -- en PvP
+		-- Fracción de la vida MÁXIMA del objetivo, por categoría (PvE, PvP,
+		-- jefe, Raid Boss). Respeta escudos, reducciones, invulnerabilidad de
+		-- encuentros y prevención de muerte: no es una ejecución.
+		Fracciones = {
+			Comun = 0.25,
+			Elite = 0.1,
+			Jefe = 0.04,
+			RaidBoss = 0.02,
+			Jugador = 0.2,
+		},
 	},
 	Festin = {
 		Factor = 1.5, -- del daño que le faltaba hacer a cada veneno
 		RadioSinMazmorra = 40, -- "la sala" fuera de una mazmorra
+		-- De quién son los venenos que detona: "Propios" (solo los de quien la
+		-- lanza) o "Grupo" (también los de su grupo, GrupoManager).
+		Politica = "Propios",
+	},
+	Silencio = {
+		Radio = 30, -- «área enorme», configurable
+		Duracion = 12,
 	},
 	Legado = {
 		Proteccion = 30, -- s que dura la protección después de lanzarla
@@ -79,7 +105,6 @@ local Balance = {
 	},
 	Desbloqueo = {
 		Radio = 10, -- studs hasta la cerradura
-		EsperaTrasFallo = 4, -- s sin poder reintentar después de fallar
 	},
 	Desarme = {
 		Radio = 15, -- el documento propone 15
@@ -90,6 +115,9 @@ local Balance = {
 		Duracion = 5,
 		Radio = 25, -- studs en los que atrae a los monstruos
 		Vida = 0.3, -- fracción de la vida máxima del Asesino
+		Maximo = 1, -- señuelos vivos por Asesino
+		-- Los Raid Bosses con TrueSight no se dejan engañar por la ilusión.
+		IgnoranTrueSight = true,
 	},
 	Zonas = {
 		PozoRadio = 8,
@@ -101,6 +129,9 @@ local Balance = {
 		CampoRadio = 14,
 		CampoDuracion = 10,
 		CampoIntervalo = 1,
+		-- Cortes de cada pulso, y la ceguera que se renueva mientras siga adentro.
+		CampoDanio = { Base = 10, Factor = 0.45 },
+		CampoCeguera = 1.25,
 	},
 }
 
@@ -128,6 +159,7 @@ local Habilidades: { Habilidad } = {
 		GeneraCombo = 1,
 		ComboEspalda = 1,
 		Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 12, Escala = "Ataque", Factor = 1.0 } },
+		AtaqueBasico = true, -- sucesora del ataque básico (Puñalada): alimenta el Sifón
 	},
 	{
 		Numero = 2,
@@ -629,10 +661,11 @@ local Habilidades: { Habilidad } = {
 		TiempoCasteo = 0,
 		Objetivo = "AreaEnemigos",
 		Centro = "Propio",
-		Radio = 30,
+		Radio = Balance.Silencio.Radio,
+		MismaInstancia = true, -- no cruza de una mazmorra a otra
 		Efectos = {
 			{ Tipo = "Interrumpir" },
-			{ Tipo = "Silenciar", Duracion = 12 },
+			{ Tipo = "Silenciar", Duracion = Balance.Silencio.Duracion, ReduccionJefes = true, Rendimientos = true },
 		},
 	},
 	{
@@ -661,17 +694,7 @@ local Habilidades: { Habilidad } = {
 -- treinta tienen lógica real. Una prueba compara esta lista con el estado de
 -- docs/asesino.md, para que el documento no pueda decir "implementada" de una
 -- que el servidor todavía rechaza.
-local PENDIENTES: { [string]: string } = {
-	AsesinatoCadena = "hito 5",
-	SifonVidaOscuro = "hito 5",
-	SombraPersistente = "hito 5",
-	DanzaSombrasSuprema = "hito 5",
-	AsesinatoEclipse = "hito 5",
-	CampoEjecucionOculto = "hito 5",
-	FestinMilVenenos = "hito 5",
-	DominioSilencioAbsoluto = "hito 5",
-	LegadoAsesino = "hito 5",
-}
+local PENDIENTES: { [string]: string } = {}
 
 for _, h in Habilidades do
 	local hito = PENDIENTES[h.Id]

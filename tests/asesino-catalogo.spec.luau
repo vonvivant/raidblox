@@ -302,3 +302,104 @@ prueba("regresión: la Bomba de Humo del Chatarrero no cambió", function()
 	exigir(Ch.Humo.Ceguera == 2, "su ceguera (un aturdimiento) sigue en 2 s")
 	exigir(Ch.Trampa.Radio == 4 and Ch.Trampa.Duracion == 60, "la Trampa de Oso conserva radio y duración")
 end)
+
+prueba("asesino: hito 5 habilitado; las 30 implementadas en el servidor", function()
+	exigir(next(A.Pendientes) == nil, "no queda ninguna pendiente")
+	for _, h in A.Habilidades do
+		exigir(h.Deshabilitada == nil, `{h.Id} sigue deshabilitada`)
+	end
+	local esperado = {
+		AsesinatoCadena = { "Epica", 3, 600, "Cadena" },
+		SifonVidaOscuro = { "Epica", 3, 600, "Sifon" },
+		SombraPersistente = { "Epica", 3, 600, "SombraPersistente" },
+		DanzaSombrasSuprema = { "Legendaria", 4, 1200, "Danza" },
+		AsesinatoEclipse = { "Legendaria", 4, 1200, "Eclipse" },
+		CampoEjecucionOculto = { "Legendaria", 4, 1200, "Campo" },
+		FestinMilVenenos = { "Legendaria", 4, 1200, "Festin" },
+		LegadoAsesino = { "Legendaria", 4, 1200, "Legado" },
+	}
+	for id, e in esperado do
+		local h = buscar(id)
+		exigir(h.Calidad == e[1] and h.Categoria == e[2] and h.Cooldown == e[3], `{id}: calidad, categoría o recarga`)
+		exigir(h.Especial == e[4], `{id}: especial {e[4]}`)
+	end
+	local d = buscar("DominioSilencioAbsoluto")
+	exigir(
+		d.Calidad == "Legendaria" and d.Categoria == 4 and d.Cooldown == 1200,
+		"Dominio: calidad, categoría, recarga"
+	)
+end)
+
+prueba(
+	"asesino: las recargas de 600 y 1200 s son largas (sobreviven muerte, reconexión y cambio de servidor)",
+	function()
+		for _, h in A.Habilidades do
+			if h.Categoria >= 3 then
+				exigir(h.Cooldown >= ClassConfig.CooldownLargo, `{h.Id}: {h.Cooldown} s no se guardaría en el perfil`)
+			end
+		end
+	end
+)
+
+prueba("asesino: el Sifón se alimenta solo de ataques básicos explícitos", function()
+	local basicos = {}
+	for _, h in A.Habilidades do
+		if h.AtaqueBasico then
+			table.insert(basicos, h.Id)
+		end
+	end
+	exigir(#basicos == 1 and basicos[1] == "EstocadaRapida", `ataques básicos: {table.concat(basicos, ",")}`)
+	exigir(A.Balance.Sifon.Duracion == 6 and A.Balance.Sifon.Fraccion == 0.5, "6 s y 50 %")
+end)
+
+prueba("asesino: Danza acelera ataques sin tocar el daño, con piso", function()
+	local D = A.Balance.Danza
+	exigir(D.Duracion == 25 and D.FactorAtaque == 0.5, "25 s, x2")
+	exigir(ClassConfig.GCDMinimo > 0 and ClassConfig.GCDMinimo < ClassConfig.GCD, "piso de ataques por segundo")
+	exigir(next(buscar("DanzaSombrasSuprema").Efectos) == nil, "no agrega multiplicadores de daño")
+end)
+
+prueba("asesino: Eclipse por categoría, nunca una ejecución de jefes", function()
+	local f = A.Balance.Eclipse.Fracciones
+	exigir(f.RaidBoss <= f.Jefe and f.Jefe <= f.Elite and f.Elite <= f.Comun, "lo más protegido recibe menos")
+	exigir(f.Comun <= 0.25 and f.Jugador <= 0.2 and f.RaidBoss <= 0.05, "topes del documento")
+	exigir(buscar("AsesinatoEclipse").RequiereArma ~= nil, "con daga")
+end)
+
+prueba("asesino: Dominio del Silencio, configurable, con reglas de jefe y PvP, sin cruzar instancias", function()
+	local d = buscar("DominioSilencioAbsoluto")
+	local s = efecto(d, "Silenciar")
+	exigir(s.Duracion == A.Balance.Silencio.Duracion and s.Duracion == 12, "12 s")
+	exigir(s.ReduccionJefes == true and s.Rendimientos == true, "jefes a la mitad y rendimientos en PvP")
+	exigir(
+		d.Radio == A.Balance.Silencio.Radio and d.MismaInstancia == true,
+		"área configurable y dentro de la instancia"
+	)
+end)
+
+prueba("asesino: señuelo, Festín y Legado con sus límites", function()
+	local S = A.Balance.SombraPersistente
+	exigir(S.Duracion == 5 and S.Maximo == 1, "5 s, uno a la vez")
+	exigir(A.Balance.Festin.Politica == "Propios", "por defecto solo detona los venenos propios")
+	local L = A.Balance.Legado
+	exigir(L.VidaRecuperada == 0.5 and L.Proteccion > 0 and L.Invisibilidad > 0, "Legado")
+	local Z = A.Balance.Zonas
+	exigir(
+		Z.CampoDuracion == 10 and Z.CampoIntervalo > 0 and Z.CampoCeguera > Z.CampoIntervalo,
+		"Campo: 10 s; la ceguera dura más que un pulso"
+	)
+end)
+
+prueba("regresión: el silencio del Chatarrero no tomó las reglas del Dominio", function()
+	local Ch = cargar("ReplicatedStorage/Configs/ChatarreroConfig")
+	local hallado = false
+	for _, h in Ch.Habilidades do
+		for _, e in h.Efectos do
+			if e.Tipo == "Silenciar" then
+				hallado = true
+				exigir(e.ReduccionJefes == nil and e.Rendimientos == nil, `{h.Id}: el silencio cambió de reglas`)
+			end
+		end
+	end
+	exigir(hallado, "el Chatarrero tiene un silencio")
+end)

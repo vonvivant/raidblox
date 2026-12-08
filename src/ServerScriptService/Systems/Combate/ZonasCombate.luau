@@ -30,6 +30,9 @@ export type Parametros = {
 	AlPulso: (enemigos: { Combatiente }, zona: Zona) -> (),
 	Nombre: string,
 	Color: Color3?,
+	-- "Disco" (por defecto, un círculo en el suelo) o "Cupula" (media esfera:
+	-- el Campo de Ejecución). Es solo el aviso visual; el área es el radio.
+	Forma: string?,
 }
 
 export type Zona = {
@@ -81,8 +84,15 @@ local function crearPieza(p: Parametros): Part
 	pieza.Material = Enum.Material.Neon
 	pieza.Color = p.Color or Color3.fromRGB(120, 220, 60)
 	pieza.Transparency = 0.6
-	pieza.Size = Vector3.new(0.3, p.Radio * 2, p.Radio * 2)
-	pieza.CFrame = CFrame.new(p.Centro + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	if p.Forma == "Cupula" then
+		pieza.Shape = Enum.PartType.Ball
+		pieza.Material = Enum.Material.ForceField
+		pieza.Size = Vector3.one * p.Radio * 2
+		pieza.CFrame = CFrame.new(p.Centro)
+	else
+		pieza.Size = Vector3.new(0.3, p.Radio * 2, p.Radio * 2)
+		pieza.CFrame = CFrame.new(p.Centro + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	end
 	pieza.Parent = carpetaZonas()
 	return pieza
 end

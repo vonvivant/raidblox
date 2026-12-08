@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Mecanismos = require(ReplicatedStorage.Modules.Mecanismos)
 local Signal = require(ReplicatedStorage.Modules.Signal)
 local GrupoManager = require(script.Parent.Parent.GrupoManager)
+local CombatManager = require(script.Parent.Parent.Combate.CombatManager)
 
 local MecanismosComun = {}
 
@@ -80,6 +81,16 @@ function MecanismosComun.Receptores(player: Player, clave: string): { Player }
 end
 
 function MecanismosComun.Init()
+	-- Le enseña al motor de qué instancia es cada combatiente: los jugadores,
+	-- por esta tabla; los NPC de mazmorra, por su atributo `Instancia`.
+	CombatManager.SetInstanciaDe(function(c: CombatManager.Combatiente): string?
+		local player = c.Player
+		if player then
+			return MecanismosComun.InstanciaDe(player)
+		end
+		local attr = c.Modelo:GetAttribute("Instancia")
+		return if typeof(attr) == "string" then attr else nil
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		MecanismosComun.Fallos[player.UserId] = nil
 	end)

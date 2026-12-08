@@ -53,7 +53,9 @@ export type Efecto =
 	-- Recibe `Porcentaje` % menos de daño.
 	| { Tipo: "Reduccion", Porcentaje: number, Duracion: number }
 	-- No puede usar habilidades (los jefes no lanzan sus ataques especiales).
-	| { Tipo: "Silenciar", Duracion: number }
+	-- Opcionales: jefes a la mitad, rendimientos decrecientes en PvP
+	-- (CombatManager.Silenciar). Sin ellos, la regla de siempre.
+	| { Tipo: "Silenciar", Duracion: number, ReduccionJefes: boolean?, Rendimientos: boolean? }
 	-- El NPC (no jefe) deja de perseguir a quien lanza.
 	| { Tipo: "PerderAgro", Duracion: number }
 	-- No se puede mover (sí atacar).
@@ -117,6 +119,11 @@ export type Habilidad = {
 	-- ni recarga hasta que la mecánica confirme el resultado
 	-- (CombatManager.CobrarDiferido). UNLOCK cobra al abrir, no al intentar.
 	CobroDiferido: boolean?,
+	-- Ataque básico (el que alimenta el robo de vida del Sifón). Explícito: no
+	-- es «cualquier habilidad de Categoría I».
+	AtaqueBasico: boolean?,
+	-- Las áreas no cruzan de una mazmorra a otra (CombatManager.MismaInstancia).
+	MismaInstancia: boolean?,
 	-- Puntos de combo que da un golpe que pega al objetivo principal, y cuántos
 	-- más si fue por la espalda. Los administra la clase (AsesinoManager).
 	GeneraCombo: number?,

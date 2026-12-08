@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pruebas de las reglas 7 a 11 de estaticas.py, sobre texto inventado.
+"""Pruebas de las reglas 7 a 12 de estaticas.py, sobre texto inventado.
 
 Una regla estática que nunca se probó contra un caso que debería fallar no es
 una regla: es una función que devuelve una lista vacía. Esto la ejercita con
@@ -284,11 +284,38 @@ q = e.revisar_estado_asesino(CFG_ESTADO, "sin marcas")
 if not q:
     fallas.append("un documento sin la tabla tendría que fallar")
 
+# ---------------------------------- regla 12: contratos
+CONTRATOS_PRUEBA = [
+    ("A.luau", "M.Abrir", ["Cobrar", "Confirmar"], ["Instance.new"], "orden"),
+]
+BIEN = "function M.Abrir()\n\tCobrar()\n\tConfirmar()\nend\n"
+if e.revisar_contratos({"A.luau": BIEN}, CONTRATOS_PRUEBA):
+    fallas.append("un contrato cumplido no tendría que quejarse")
+q = e.revisar_contratos({"A.luau": "function M.Abrir()\n\tConfirmar()\n\tCobrar()\nend\n"}, CONTRATOS_PRUEBA)
+if not any("fuera de orden" in x for x in q):
+    fallas.append(f"el orden dado vuelta tendría que fallar: {q}")
+q = e.revisar_contratos({"A.luau": "function M.Abrir()\n\tCobrar()\n\tConfirmar()\n\tInstance.new('Part')\nend\n"}, CONTRATOS_PRUEBA)
+if not any("no puede contener" in x for x in q):
+    fallas.append(f"lo prohibido tendría que fallar: {q}")
+q = e.revisar_contratos({"A.luau": "-- Cobrar()\nfunction M.Abrir()\n\tConfirmar()\nend\n"}, CONTRATOS_PRUEBA)
+if not q:
+    fallas.append("un comentario no cumple un contrato")
+q = e.revisar_contratos({"A.luau": "function M.Otra()\nend\n"}, CONTRATOS_PRUEBA)
+if not any("no encontré" in x for x in q):
+    fallas.append(f"una función que no existe tendría que fallar: {q}")
+q = e.revisar_contratos({}, CONTRATOS_PRUEBA)
+if not any("no existe" in x for x in q):
+    fallas.append(f"un archivo que no existe tendría que fallar: {q}")
+# El cuerpo termina en el `end` de su sangría, no en el primero que aparece.
+cuerpo = e.cuerpo_funcion("function M.Abrir()\n\tif x then\n\t\tCobrar()\n\tend\n\tConfirmar()\nend\nfunction N()\nend\n", "M.Abrir")
+if not cuerpo or "Confirmar" not in cuerpo or "function N" in cuerpo:
+    fallas.append(f"cuerpo_funcion cortó mal: {cuerpo!r}")
+
 # ----------------------------------------------------------------- resultado
 if fallas:
-    print(f"✗ autoprueba de las reglas 7 a 11: {len(fallas)} problemas")
+    print(f"✗ autoprueba de las reglas 7 a 12: {len(fallas)} problemas")
     for f in fallas:
         print(f"    {f}")
     sys.exit(1)
-print("ok autoprueba de las reglas 7 a 11 (39 chequeos)")
+print("ok autoprueba de las reglas 7 a 12 (46 chequeos)")
 sys.exit(0)

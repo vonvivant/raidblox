@@ -756,6 +756,93 @@ def regla_estado_asesino() -> list[str]:
     )
 
 
+# ----------------------------------------------------------------------
+# Regla 12: contratos de seguridad de mecanismos y supremas del Asesino
+# ----------------------------------------------------------------------
+#
+# Lo que estos managers hacen depende de instancias de Roblox y no se puede
+# ejecutar acá. Esta regla NO es una prueba de juego: comprueba en el texto
+# que ciertas garantías sigan escritas donde tienen que estar (una trampa
+# oculta no crea piezas; el cobro va antes de abrir; el reclamo se marca antes
+# del botín; la prevención de muerte corre antes de bajar la vida...). Si
+# alguien las borra o las da vuelta, falla.
+
+SISTEMAS = SERVIDOR / "Systems"
+
+
+def cuerpo_funcion(texto: str, nombre: str) -> str | None:
+    """Cuerpo de `function NOMBRE(`, `local function NOMBRE(` o `NOMBRE = function(`,
+    hasta el `end` de su misma sangría."""
+    patron = re.compile(
+        rf"^(?P<sangria>[ \t]*)(?:local\s+)?(?:function\s+{re.escape(nombre)}\s*\(|{re.escape(nombre)}\s*=\s*function\s*\()",
+        re.M,
+    )
+    m = patron.search(texto)
+    if not m:
+        return None
+    sangria = m.group("sangria")
+    fin = re.compile(rf"^{re.escape(sangria)}end\b", re.M).search(texto, m.end())
+    return texto[m.start() : fin.end()] if fin else texto[m.start() :]
+
+
+# (archivo, función, qué tiene que contener [en orden], qué no puede contener, por qué)
+CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
+    ("Mecanismos/TrampasManager.luau", "TrampasManager.RegistrarMazmorra", [], ["Instance.new", ".Parent ="],
+     "una trampa de mazmorra oculta no tiene pieza en el Workspace"),
+    ("Mecanismos/TrampasManager.luau", "enviarA", ["Mecanismos.LaVe"], [],
+     "a cada cliente solo se le mandan las trampas que ve"),
+    ("Mecanismos/DesafiosGanzua.luau", "DesafiosGanzua.Init", ["Ganzua.Validar"], ["Success", "Exito"],
+     "el resultado del minijuego lo decide el servidor, nunca un «acerté» del cliente"),
+    ("Mecanismos/CerradurasManager.luau", "CerradurasManager.Reclamar", ["Mecanismos.Reclamar", "LootManager.Soltar"], [],
+     "el reclamo se marca antes de generar el botín"),
+    ("Mecanismos/CerradurasManager.luau", "CerradurasManager.Forzar", ["CobrarDiferido", "Mecanismos.Confirmar"], [],
+     "UNLOCK cobra al confirmar, y antes de abrir"),
+    ("Combate/CombatManager.luau", "aplicarDanio", ["prevencionesMuerte", "h.Health = math.max(0"], [],
+     "la prevención de muerte corre antes de bajar la vida"),
+    ("Combate/AsesinoManager.luau", "prevenirMuerte", ["ConsumirProteccion"], ["task.wait", "task.delay", ":Wait("],
+     "el Legado se consume una vez y sin ceder el hilo"),
+    ("Combate/AsesinoManager.luau", "festin", ["ConsumirVenenos", "DanioDirecto"], [],
+     "el Festín consume todos los venenos antes de dañar"),
+    ("Combate/AsesinoManager.luau", "alResolverGolpe", ["hab.AtaqueBasico", "r.Danio > 0"], [],
+     "el Sifón solo cura daño real de ataques básicos"),
+    ("Combate/AsesinoManager.luau", "cadena", ["MismaInstancia", "Workspace:Raycast", "AntiCheat.Mover", "golpeados"], [],
+     "la Cadena valida instancia y paredes, mueve por el anti-cheat y no repite golpes"),
+]
+
+
+def revisar_contratos(archivos: dict[str, str], contratos=CONTRATOS) -> list[str]:
+    fallas: list[str] = []
+    for archivo, funcion, deben, prohibidos, por_que in contratos:
+        texto = archivos.get(archivo)
+        if texto is None:
+            fallas.append(f"{archivo}: no existe ({por_que})")
+            continue
+        cuerpo = cuerpo_funcion(_limpiar_luau(texto), funcion)
+        if cuerpo is None:
+            fallas.append(f"{archivo}: no encontré {funcion} ({por_que})")
+            continue
+        desde = 0
+        for frase in deben:
+            i = cuerpo.find(frase, desde)
+            if i < 0:
+                fallas.append(f"{archivo} · {funcion}: falta {frase!r} o está fuera de orden ({por_que})")
+                break
+            desde = i + len(frase)
+        for frase in prohibidos:
+            if frase in cuerpo:
+                fallas.append(f"{archivo} · {funcion}: no puede contener {frase!r} ({por_que})")
+    return fallas
+
+
+def regla_contratos() -> list[str]:
+    archivos = {}
+    for archivo in {c[0] for c in CONTRATOS}:
+        ruta = SISTEMAS / archivo
+        if ruta.exists():
+            archivos[archivo] = ruta.read_text(encoding="utf-8")
+    return revisar_contratos(archivos)
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -769,6 +856,7 @@ def main() -> int:
         ("almacenes conscientes de Studio", regla_almacenes_studio),
         ("mecánicas especiales registradas", regla_especiales_registrados),
         ("estado del Asesino coherente", regla_estado_asesino),
+        ("contratos de mecanismos y supremas", regla_contratos),
     )
     total = 0
     for nombre, regla in reglas:

@@ -543,6 +543,10 @@ local function morir(c: Combatiente, asesino: Combatiente?)
 	table.clear(c.Buffs)
 	table.clear(c.Bonos)
 	c.CegadoHasta = 0
+	-- Los estados de una transformación (Danza) no sobreviven a la muerte.
+	c.CriticoGarantizadoHasta = 0
+	c.InmuneControlHasta = 0
+	c.AceleracionAtaque = nil
 	terminarInvisibilidad(c, "Muerte") -- nada de sigilo después de morir
 	CombatManager.Murio:Fire(c, asesino)
 end
@@ -1044,8 +1048,12 @@ local function aplicarEfecto(
 		objetivo.ReduccionDanio = math.clamp(efecto.Porcentaje / 100, 0, 0.9)
 		objetivo.ReduccionHasta = t + efecto.Duracion
 	elseif efecto.Tipo == "Silenciar" then
-		-- Sin opciones: la regla de siempre (la usa el Chatarrero).
-		CombatManager.Silenciar(objetivo, efecto.Duracion)
+		-- Sin opciones, la regla de siempre (la usa el Chatarrero). Dominio del
+		-- Silencio pide jefes a la mitad y rendimientos decrecientes en PvP.
+		CombatManager.Silenciar(objetivo, efecto.Duracion, {
+			ReduccionJefes = efecto.ReduccionJefes,
+			Rendimientos = efecto.Rendimientos,
+		})
 	elseif efecto.Tipo == "PerderAgro" then
 		if objetivo.Player == nil then
 			CombatManager.AgroPerdido:Fire(objetivo, fuente, efecto.Duracion)
@@ -1112,6 +1120,24 @@ function CombatManager.RegistrarModificadorGolpe(fn: ModificadorGolpe)
 end
 
 -- Fracción (0..1) que se descuenta de las recargas del jugador.
+-- De qué instancia (mazmorra) es un combatiente; nil = mundo abierto. Lo
+-- inyecta MecanismosComun, que es quien sabe de instancias.
+local instanciaDe: (Combatiente) -> string? = function(_c: Combatiente): string?
+	return nil
+end
+
+function CombatManager.SetInstanciaDe(fn: (Combatiente) -> string?)
+	instanciaDe = fn
+end
+
+-- Están en la misma instancia (o los dos en el mundo abierto). Un señuelo es
+-- de la instancia de su dueño.
+function CombatManager.MismaInstancia(a: Combatiente, b: Combatiente): boolean
+	local da = a.Duenio or a
+	local db = b.Duenio or b
+	return instanciaDe(da) == instanciaDe(db)
+end
+
 function CombatManager.SetPrisa(fn: (Player) -> number)
 	prisaDe = fn
 end
@@ -1643,6 +1669,17 @@ local function ejecutar(
 				end
 			end
 			objetivos = dentro
+		end
+		-- Áreas que no cruzan instancias (Dominio del Silencio): solo los que
+		-- están en la misma mazmorra que quien lanza (o todos en el mundo abierto).
+		if hab.MismaInstancia then
+			local filtrados: { Combatiente } = {}
+			for _, o in objetivos do
+				if CombatManager.MismaInstancia(c, o) then
+					table.insert(filtrados, o)
+				end
+			end
+			objetivos = filtrados
 		end
 	elseif objetivo then
 		objetivos = { objetivo }
@@ -2488,6 +2525,10 @@ function CombatManager.Restaurar(c: Combatiente)
 	table.clear(c.Buffs)
 	table.clear(c.Bonos)
 	c.CegadoHasta = 0
+	c.CriticoGarantizadoHasta = 0
+	c.InmuneControlHasta = 0
+	c.AceleracionAtaque = nil
+	c.SilenciadoInmuneHasta = 0
 	c.ProvocadoPor = nil
 	c.Escudo = 0
 	c.EscudoHasta = 0

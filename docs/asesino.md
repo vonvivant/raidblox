@@ -579,14 +579,14 @@ acá no puede figurar como implementada, y al revés.
 | 18 | `EjecucionSombria` | Implementado sin verificar | x3 exacto por la espalda (plano horizontal, orientación del servidor); crítico se tira normal |
 | 19 | `TormentaCuchillasVenenosas` | Implementado sin verificar | cono de 45° y 15 studs: daño y veneno a todos; el veneno no se acumula (1 dosis) |
 | 20 | `MantoSombras` | Implementado sin verificar | `Reduccion` 50 % durante 8 s, efecto que ya existía en el motor |
-| 21 | `AsesinatoCadena` | Pendiente | llega en el hito 5 |
-| 22 | `SifonVidaOscuro` | Pendiente | llega en el hito 5 |
+| 21 | `AsesinatoCadena` | Implementado sin verificar | hasta 3 enemigos distintos (el más cercano no golpeado, 20 studs por salto); cada salto revalida vida, instancia, lugar seguro, paredes y puertas cerradas, y no se aleja del origen; mueve por el anti-cheat; un golpe por enemigo |
+| 22 | `SifonVidaOscuro` | Implementado sin verificar | 6 s: cura el 50 % del daño real de los ataques básicos (`AtaqueBasico`: Estocada Rápida); nada por fallos, absorciones, parry, venenos ni daño devuelto; tope en la vida máxima |
 | 23 | `CriptoAnalisis` | Implementado sin verificar | abre al instante cerraduras épicas y legendarias con el mismo registro y autorizaciones de UNLOCK; el jefe vivo la sella |
-| 24 | `SombraPersistente` | Pendiente | llega en el hito 5 |
-| 25 | `DanzaSombrasSuprema` | Pendiente | llega en el hito 5 |
-| 26 | `AsesinatoEclipse` | Pendiente | llega en el hito 5 |
-| 27 | `CampoEjecucionOculto` | Pendiente | llega en el hito 5 |
-| 28 | `FestinMilVenenos` | Pendiente | llega en el hito 5 |
-| 29 | `DominioSilencioAbsoluto` | Pendiente | llega en el hito 5 |
-| 30 | `LegadoAsesino` | Pendiente | llega en el hito 5 |
+| 24 | `SombraPersistente` | Implementado sin verificar | señuelo temporal de 5 s (combatiente del bando del Asesino, 30 % de su vida) que provoca a los monstruos de su instancia a 25 studs; máx. 1; sin recompensas; se elimina por tiempo, muerte, cambio de clase o desconexión; los Raid Bosses con TrueSight no caen |
+| 25 | `DanzaSombrasSuprema` | Implementado sin verificar | 25 s: ataques (Cat I con daño) con recarga y bloqueo global a la mitad, piso 0,4 s; críticos garantizados; inmune a aturdir, inmovilizar, silenciar, interrumpir, ralentizar y cegar; estados por tiempo del motor |
+| 26 | `AsesinatoEclipse` | Implementado sin verificar | fracción de la vida máxima por categoría (común 25 %, élite 10 %, jefe 4 %, Raid Boss 2 %, jugador 20 %); escuela mágica; pasa por escudos, invulnerabilidad de encuentros y prevención de muerte |
+| 27 | `CampoEjecucionOculto` | Implementado sin verificar | cúpula de ZonasCombate, 14 studs y 10 s: cada segundo ciega y corta a los enemigos de la misma instancia que están adentro; se termina sola, al morir o al cambiar de clase |
+| 28 | `FestinMilVenenos` | Implementado sin verificar | detona los venenos con nombre propios (política configurable: "Grupo") de enemigos de la misma instancia a 40 studs: 1,5 × lo que les faltaba; primero consume todo, después daña; sin recursión |
+| 29 | `DominioSilencioAbsoluto` | Implementado sin verificar | interrumpe y silencia 12 s en 30 studs, solo en la misma instancia; jefes a la mitad; rendimientos decrecientes en PvP; inmunidad de Danza respetada |
+| 30 | `LegadoAsesino` | Implementado sin verificar | 30 s de protección; el primer golpe letal se intercepta antes de que el Humanoid muera: 50 % de vida e invisibilidad 4 s; un solo uso, aun con daño simultáneo; recarga de 1200 s |
 <!-- estado-asesino:fin -->
