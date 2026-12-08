@@ -804,12 +804,6 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "una fase protegida rechaza daño y controles"),
     ("Combate/CombatManager.luau", "jerarquiaDe", ["EfectosCombate.RangoDe"], ["ReduccionAturdir"],
      "quién es jefe sale de metadatos explícitos, no de la resistencia al aturdimiento"),
-    ("MazmorraManager.luau", "iniciarJefe", ["CombatManager.AplicarRango"], [],
-     "el jefe de mazmorra recibe rango y resistencia al aturdimiento por la regla común"),
-    ("Combate/RaidBloxManager.luau", "aparecer", ["CombatManager.AplicarRango"], ["ReduccionAturdir"],
-     "el Raid Boss recibe rango y resistencia por la misma regla que el jefe de mazmorra"),
-    ("Combate/CombatManager.luau", "CombatManager.Aturdir", ["EfectosCombate.Aturdimiento"], [],
-     "la duración del aturdimiento sale de la cuenta probada (resistencia y rendimientos)"),
     ("Combate/AsesinoManager.luau", "venenoDetonable", ["EfectosCombate.VenenoDetonable"], [],
      "la política de fuentes del Festín es una sola, la probada"),
     ("Combate/AsesinoManager.luau", "prevenirMuerte", ["ConsumirProteccion"], ["task.wait", "task.delay", ":Wait("],
@@ -856,65 +850,6 @@ def regla_contratos() -> list[str]:
     return revisar_contratos(archivos)
 
 
-# ----------------------------------------------------------------------
-# Regla 13: acciones de clase y el botón L3
-# ----------------------------------------------------------------------
-#
-# Cada acción de AccionesClaseConfig tiene que tener su manejador en el
-# servidor (`AccionesClase.Registrar("Clase", "Id", ...)`): si no, el menú
-# radial ofrecería algo que el servidor ignora. Y L3 lo maneja un solo
-# script (AccionesRadialUI): si otro lo volviera a enlazar, una pulsación
-# larga para abrir el menú también montaría (la regresión de la montura).
-
-CLIENTE = RAIZ / "src" / "StarterPlayer"
-ACCIONES_CONFIG = CONFIGS / "AccionesClaseConfig.luau"
-DUENIO_L3 = "AccionesRadialUI.client.luau"
-
-
-def _sin_comentarios(texto: str) -> str:
-    texto = re.sub(r"--\[\[.*?\]\]", " ", texto, flags=re.S)
-    return re.sub(r"--[^\n]*", " ", texto)
-
-
-def acciones_configuradas(texto: str) -> set[tuple[str, str]]:
-    cuerpo = _cuerpo_de_tabla(texto, "PorClase") or ""
-    salida: set[tuple[str, str]] = set()
-    for m in re.finditer(r"^\t(\w+) = \{(.*?)^\t\},", cuerpo, re.M | re.S):
-        for i in re.findall(r'\bId = "(\w+)"', m.group(2)):
-            salida.add((m.group(1), i))
-    return salida
-
-
-def acciones_registradas(textos: list[str]) -> set[tuple[str, str]]:
-    salida: set[tuple[str, str]] = set()
-    for texto in textos:
-        for clase, accion in re.findall(
-            r'AccionesClase\.Registrar\(\s*"(\w+)"\s*,\s*"(\w+)"', _sin_comentarios(texto)
-        ):
-            salida.add((clase, accion))
-    return salida
-
-
-def revisar_acciones(config: str, servidor: list[str], clientes: dict[str, str]) -> list[str]:
-    fallas: list[str] = []
-    configuradas = acciones_configuradas(config)
-    if not configuradas:
-        fallas.append("AccionesClaseConfig.PorClase: no encontré ninguna acción")
-    registradas = acciones_registradas(servidor)
-    for clase, accion in sorted(configuradas - registradas):
-        fallas.append(f"acción {clase}/{accion} en AccionesClaseConfig sin AccionesClase.Registrar en el servidor")
-    for nombre, texto in clientes.items():
-        if nombre != DUENIO_L3 and "ButtonL3" in _sin_comentarios(texto):
-            fallas.append(f"{nombre} enlaza ButtonL3: L3 es solo de {DUENIO_L3} (montura con pulsación corta)")
-    return fallas
-
-
-def regla_acciones() -> list[str]:
-    servidor = [r.read_text(encoding="utf-8") for r in SERVIDOR.rglob("*.luau")]
-    clientes = {r.name: r.read_text(encoding="utf-8") for r in CLIENTE.rglob("*.luau")}
-    return revisar_acciones(ACCIONES_CONFIG.read_text(encoding="utf-8"), servidor, clientes)
-
-
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -929,7 +864,6 @@ def main() -> int:
         ("mecánicas especiales registradas", regla_especiales_registrados),
         ("estado del Asesino coherente", regla_estado_asesino),
         ("contratos de mecanismos y supremas", regla_contratos),
-        ("acciones de clase y L3", regla_acciones),
     )
     total = 0
     for nombre, regla in reglas:

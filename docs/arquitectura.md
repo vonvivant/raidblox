@@ -32,7 +32,6 @@ src/
 │   │   ├── ChatarreroConfig.luau     Las 30 habilidades del Chatarrero, Spoil y construcciones
 │   │   ├── AsesinoConfig.luau        Las 30 habilidades del Asesino y su balance
 │   │   ├── MecanismosConfig.luau     Cerraduras, cofres y trampas: minijuego, detección, fallos
-│   │   ├── AccionesClaseConfig.luau  Acciones de clase fuera de las barras (teclado, móvil y menú radial)
 │   │   ├── NpcArquetiposConfig.luau  Los 39 arquetipos de NPC y sus facciones
 │   │   ├── ConsumiblesConfig.luau    Consumibles con efecto y mejoras temporales
 │   │   ├── ForjaConfig.luau          Durabilidad, reparación, desencantar, reforjar y gemas (reglas puras)
@@ -196,10 +195,7 @@ src/
         ├── MazmorraUI.client.luau        Estado de la mazmorra
         ├── GuerraUI.client.luau          Guerra de Arquitectos
         ├── TiendaUI.client.luau          Tienda, pase de batalla, colección y códigos
-        ├── MonturaChatUI.client.luau     Montura (G y botón) y etiqueta VIP del chat
-        ├── AccionesRadialUI.client.luau  L3 del gamepad: montura corta, menú radial de acciones de clase
-        ├── AsesinoUI.client.luau         Combos, sigilo y trampas detectadas del Asesino
-        ├── GanzuaUI.client.luau          Minijuego de cerraduras y trampas
+        ├── MonturaChatUI.client.luau     Montura y etiqueta VIP del chat
         ├── AdminUI.client.luau           Panel de administración
         ├── TiendaPruebaUI.client.luau    Mercader de prueba
         └── EditorPiedraUI.client.luau    Ventana del Cantero
@@ -304,13 +300,6 @@ avisarle a uno de arriba, usa una señal (`Signal`) o un gancho (`CraftingManage
 Al terminar imprime `[RaidBlox] Servidor iniciado (zona: ...)`.
 
 ## Comunicación cliente ↔ servidor
-
-Para extender el radial, agregá la acción a `AccionesClaseConfig` y registrá el
-mismo identificador en `AccionesClase` del servidor. Si la acción tiene un
-`Requiere`, su interfaz registra una consulta con `RadialL3.RegistrarRequisito`.
-Para el desarme, la consulta combina la distancia actual con una marca detectada
-y el `DesarmeDesde` de `TrampasDetectadas`. La solicitud lleva solo el identificador
-de acción. El servidor conserva la decisión sobre qué trampa se puede desarmar.
 
 Todos los remotes se declaran en la tabla `DEFINICIONES` de `NetworkBridge` (esta lista sale de ahí). Los `Function`
 devuelven siempre `{ Success, ErrorCode, Data }`.

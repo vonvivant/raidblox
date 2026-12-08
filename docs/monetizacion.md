@@ -32,7 +32,7 @@ en 6.2, el booster de experiencia). Lo leen `EnemyManager.Recompensar`,
 ## Monturas
 
 `MonetizacionConfig.Monturas`: **Caballo** (gratis, velocidad 24) y **Dragón de
-Fuego** (pase, 27,6). Tecla **G** (en gamepad, una **pulsación corta** de L3; mantenerla abre el menú de acciones de clase) o botón **Montar**.
+Fuego** (pase, 27,6). Tecla **G** (L3 en joystick) o botón **Montar**.
 
 - Solo fuera de combate (5 s sin pelear) y fuera de la Guerra.
 - Montado: el modelo va soldado al personaje, sube la altura de cadera y la

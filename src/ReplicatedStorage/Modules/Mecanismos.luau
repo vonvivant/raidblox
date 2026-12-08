@@ -319,20 +319,6 @@ function Mecanismos.LaVe(t: Trampa, usuario: number, ahora: number): boolean
 	return (t.Detectada[usuario] or 0) > ahora
 end
 
--- Primer instante en que una trampa visible podría aparecer en el radial.
--- La distancia, la instancia y el estado del jugador se revalidan al pedir la acción.
-function Mecanismos.DesarmeDesde(t: Trampa, usuario: number, ahora: number, hostil: boolean, fallos: Fallos): number?
-	if not Mecanismos.LaVe(t, usuario, ahora) or (t.Estado ~= "Armada" and t.Estado ~= "Desarmandose") then
-		return nil
-	end
-	if t.Origen == "Jugador" and (t.Duenio == usuario or not hostil) then
-		return nil
-	end
-	local desde =
-		math.max(ahora + Mecanismos.EsperaFallo(fallos, usuario, ahora), if t.Reserva then t.Reserva.Hasta else ahora)
-	return if Mecanismos.LaVe(t, usuario, desde) then desde else nil
-end
-
 -- Por qué este jugador no puede desarmar esta trampa, o nil. `hostil`: si el
 -- dueño de una trampa de jugador es su enemigo (las de aliados no se tocan).
 function Mecanismos.PuedeDesarmar(t: Trampa, usuario: number, ahora: number, hostil: boolean, fallos: Fallos): string?

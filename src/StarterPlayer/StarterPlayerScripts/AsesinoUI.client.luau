@@ -1,8 +1,7 @@
 --!strict
 -- AsesinoUI: lo que el Asesino necesita ver y apretar además de sus barras.
 --
---   * El sigilo básico: tecla B, un botón táctil en móvil y el menú radial
---     de L3 en gamepad (AccionesRadialUI) (lo crea ContextActionService). Solo existe si la
+--   * El sigilo básico: tecla B y un botón táctil en móvil (lo crea ContextActionService). Solo existe si la
 --     clase es Asesino.
 --   * Los puntos de combo y el estado del sigilo, leídos de atributos que
 --     escribe el servidor. Esta interfaz no crea puntos ni pide nada: muestra.
@@ -19,21 +18,8 @@ local Workspace = game:GetService("Workspace")
 
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
-local AccionesClaseConfig = require(ReplicatedStorage.Configs.AccionesClaseConfig)
-local AsesinoConfig = require(ReplicatedStorage.Configs.AsesinoConfig)
-local RadialL3 = require(ReplicatedStorage.Modules.RadialL3)
 
 local jugador = Players.LocalPlayer
-
--- Las teclas salen de la misma lista que usa el menú radial de L3.
-local function tecla(id: string): Enum.KeyCode
-	for _, a in AccionesClaseConfig.PorClase.Asesino do
-		if a.Id == id and a.Tecla then
-			return a.Tecla
-		end
-	end
-	error(`AsesinoUI: la acción {id} no tiene tecla en AccionesClaseConfig`)
-end
 local ACCION = "SigiloAsesino"
 local MAX_PIPS = 5
 
@@ -116,9 +102,9 @@ local function actualizarClase()
 	local esAsesino = jugador:GetAttribute("Clase") == "Asesino"
 	gui.Enabled = esAsesino
 	if esAsesino and not enlazada then
-		-- Teclado: B. Táctil: el botón en pantalla. Gamepad: mantener L3
-		-- (menú radial, AccionesRadialUI).
-		ContextActionService:BindAction(ACCION, alternar, true, tecla("Sigilo"))
+		-- Sin botón de gamepad: L3 es la montura y no queda ninguno libre (ver
+		-- docs/deuda-tecnica.md, hito 6). En táctil, el botón de pantalla.
+		ContextActionService:BindAction(ACCION, alternar, true, Enum.KeyCode.B)
 		ContextActionService:SetTitle(ACCION, "Sigilo")
 		ContextActionService:SetPosition(ACCION, UDim2.new(1, -170, 1, -150))
 		enlazada = true
@@ -139,29 +125,8 @@ local carpetaMarcas = Instance.new("Folder")
 carpetaMarcas.Name = "TrampasDetectadas"
 carpetaMarcas.Parent = Workspace.CurrentCamera
 
-type Marca = { Pieza: Part, Posicion: Vector3, Hasta: number, DesarmeDesde: number? }
+type Marca = { Pieza: Part, Hasta: number }
 local marcas: { [string]: Marca } = {}
-
-RadialL3.RegistrarRequisito("DesarmeDisponible", function(): boolean
-	local personaje = jugador.Character
-	local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart")
-	if not raiz or not raiz:IsA("BasePart") then
-		return false
-	end
-	local ahora = Workspace:GetServerTimeNow()
-	local alcance = AsesinoConfig.Balance.Desarme.DistanciaDesarme
-	for _, marca in marcas do
-		if
-			marca.DesarmeDesde
-			and ahora >= marca.DesarmeDesde
-			and ahora < marca.Hasta
-			and (raiz.Position - marca.Posicion).Magnitude <= alcance
-		then
-			return true
-		end
-	end
-	return false
-end)
 
 local function desarmar(_n: string, estado: Enum.UserInputState): Enum.ContextActionResult
 	if estado == Enum.UserInputState.Begin and UserInputService:GetFocusedTextBox() == nil then
@@ -175,8 +140,8 @@ local desarmeEnlazado = false
 local function actualizarDesarme()
 	local hay = next(marcas) ~= nil and jugador:GetAttribute("Clase") == "Asesino"
 	if hay and not desarmeEnlazado then
-		-- Teclado: N (G es la montura). Gamepad: menú radial de L3.
-		ContextActionService:BindAction(ACCION_DESARMAR, desarmar, true, tecla("Desarmar"))
+		-- N: G es la montura y X del gamepad es la habilidad 1 (hito 6).
+		ContextActionService:BindAction(ACCION_DESARMAR, desarmar, true, Enum.KeyCode.N)
 		ContextActionService:SetTitle(ACCION_DESARMAR, "Desarmar")
 		desarmeEnlazado = true
 	elseif not hay and desarmeEnlazado then
@@ -210,11 +175,10 @@ NetworkBridge.Client.OnEvent("TrampasDetectadas", function(lista: any)
 			pieza.Size = Vector3.new(0.2, radio * 2, radio * 2)
 			pieza.CFrame = CFrame.new(tr.Posicion + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
 			pieza.Parent = carpetaMarcas
-			m = { Pieza = pieza, Posicion = tr.Posicion, Hasta = 0 }
+			m = { Pieza = pieza, Hasta = 0 }
 			marcas[tr.Id] = m
 		end
 		(m :: Marca).Hasta = tonumber(tr.Hasta) or 0
-		(m :: Marca).DesarmeDesde = if typeof(tr.DesarmeDesde) == "number" then tr.DesarmeDesde else nil
 	end
 	for id, m in marcas do
 		if not vigentes[id] then

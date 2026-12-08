@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pruebas de las reglas 7 a 13 de estaticas.py, sobre texto inventado.
+"""Pruebas de las reglas 7 a 12 de estaticas.py, sobre texto inventado.
 
 Una regla estática que nunca se probó contra un caso que debería fallar no es
 una regla: es una función que devuelve una lista vacía. Esto la ejercita con
@@ -311,30 +311,11 @@ cuerpo = e.cuerpo_funcion("function M.Abrir()\n\tif x then\n\t\tCobrar()\n\tend\
 if not cuerpo or "Confirmar" not in cuerpo or "function N" in cuerpo:
     fallas.append(f"cuerpo_funcion cortó mal: {cuerpo!r}")
 
-# ---------------------------------- regla 13: acciones de clase y L3
-CONF = 'X.PorClase = {\n\tAsesino = {\n\t\t{ Id = "Sigilo" },\n\t\t{ Id = "Desarmar" },\n\t},\n}\n'
-SERV_BIEN = ['AccionesClase.Registrar("Asesino", "Sigilo", f)\nAccionesClase.Registrar("Asesino", "Desarmar", g)']
-if e.revisar_acciones(CONF, SERV_BIEN, {"AccionesRadialUI.client.luau": "Enum.KeyCode.ButtonL3"}):
-    fallas.append("acciones registradas y L3 en su dueño no tendrían que fallar")
-q = e.revisar_acciones(CONF, ['AccionesClase.Registrar("Asesino", "Sigilo", f)'], {})
-if not any("Asesino/Desarmar" in x for x in q):
-    fallas.append(f"una acción sin manejador tendría que fallar: {q}")
-q = e.revisar_acciones(CONF, ['-- AccionesClase.Registrar("Asesino", "Desarmar", g)\nAccionesClase.Registrar("Asesino", "Sigilo", f)'], {})
-if not any("Asesino/Desarmar" in x for x in q):
-    fallas.append("un registro comentado no cuenta")
-q = e.revisar_acciones(CONF, SERV_BIEN, {"MonturaChatUI.client.luau": "Enum.KeyCode.G, Enum.KeyCode.ButtonL3"})
-if not any("ButtonL3" in x for x in q):
-    fallas.append(f"otro script con L3 tendría que fallar (regresión de la montura): {q}")
-if e.revisar_acciones(CONF, SERV_BIEN, {"MonturaChatUI.client.luau": "-- ButtonL3 lo maneja el radial"}):
-    fallas.append("una mención en un comentario no enlaza L3")
-if not e.revisar_acciones("X = {}", SERV_BIEN, {}):
-    fallas.append("una config sin acciones tendría que fallar")
-
 # ----------------------------------------------------------------- resultado
 if fallas:
-    print(f"✗ autoprueba de las reglas 7 a 13: {len(fallas)} problemas")
+    print(f"✗ autoprueba de las reglas 7 a 12: {len(fallas)} problemas")
     for f in fallas:
         print(f"    {f}")
     sys.exit(1)
-print("ok autoprueba de las reglas 7 a 13 (52 chequeos)")
+print("ok autoprueba de las reglas 7 a 12 (46 chequeos)")
 sys.exit(0)

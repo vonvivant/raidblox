@@ -28,11 +28,6 @@ flowchart TB
   (N para desarmar). **Minijuego de cerraduras y trampas (`GanzuaUI`):** barra
   con un indicador y ventanas; Espacio, clic o A. Solo dibuja y mide: el
   resultado lo decide el servidor. Ver [asesino.md](asesino.md).
-- **Menú radial de L3 (`AccionesRadialUI`, gamepad):** pulsación corta =
-  montura al soltar; mantener al menos 0,5 s abre las acciones de la clase.
-  Elegí con la palanca derecha y soltá L3 para confirmar. Centrar antes de soltar
-  cancela. Desarmar Trampa aparece con una detección vigente, al alcance y disponible.
-  Ver [casos de QA](qa-asesino.md#g-gamepad-l3-y-menú-radial).
 - **Escala:** todo el HUD está diseñado en píxeles para 1280×720 y lleva un
   `UIScale` = tamaño de pantalla × ajuste del jugador.
 

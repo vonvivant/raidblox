@@ -16,24 +16,16 @@ lo vigila la regla estática 11.
 
 ## 1. Niveles de prueba, y qué se corrió de verdad
 
-Resultado registrado el 08/12 (cierre del hito 6, con el menú radial y la resistencia de los jefes), con `./tools/verificar.sh` en un entorno Linux con las herramientas de
+Resultado registrado el 08/12 (hito 6), con `./tools/verificar.sh` en un entorno Linux con las herramientas de
 `rokit.toml` y el intérprete `luau`:
 
 | Nivel | Qué es | Qué hay | Resultado real |
 | --- | --- | --- | --- |
-| **Pruebas puras** | Reglas sin Roblox, en Luau, con `tests/run.py` | `asesino-catalogo`, `efectos-combate`, `geometria-combos`, `mecanismos`, `talentos-asesino`, `barras-por-clase`, `radial-l3` (más las del resto del juego) | ✅ todas pasan (292 en total en el repo) |
-| **Estáticas y de tipos** | Leen el código, no lo ejecutan | `luau-lsp` estricto, `selene`, StyLua y 13 reglas de `tests/estaticas.py` (la 10 especiales registrados, la 11 tabla de estado, la 12 contratos de seguridad, la 13 acciones de clase y L3) con su autoprueba | ✅ 0 errores de tipo, 0 de lint (selene con la **biblioteca mínima** de Roblox: sin red para bajar la completa), 13 reglas y 52 chequeos de autoprueba |
+| **Pruebas puras** | Reglas sin Roblox, en Luau, con `tests/run.py` | `asesino-catalogo`, `efectos-combate`, `geometria-combos`, `mecanismos`, `talentos-asesino`, `barras-por-clase` (más las del resto del juego) | ✅ todas pasan (282 en total en el repo) |
+| **Estáticas y de tipos** | Leen el código, no lo ejecutan | `luau-lsp` estricto, `selene`, StyLua y 12 reglas de `tests/estaticas.py` (la 10 especiales registrados, la 11 tabla de estado, la 12 contratos de seguridad) con su autoprueba | ✅ 0 errores de tipo, 0 de lint, 12 reglas y 46 chequeos de autoprueba |
 | **Integración ejecutada** | Varios módulos reales encadenados, ejecutados | `tests/integracion-mecanismos.spec.luau`: Mecanismos + Ganzua + MecanismosConfig en el orden de los managers (7 escenarios: forzar y reclamar, desafío vencido, «acerté» falso, spam, carrera, trampa durante un desarme, arca sellada) | ✅ pasan. **Alcance**: módulos sin Roblox. No ejecutan `CombatManager`, `AsesinoManager` ni los managers con instancias |
 | **Requiere Roblox Studio** | Humanoid, física, red, prompts, UI, IA | todo lo de la sección 4 | ⬜ **no hecho** (postergado) |
 | **Multijugador** | Dos o más clientes a la vez | sección 4.F | ⬜ **no hecho** (postergado) |
-
-**Verificación de la revisión integrada del 08/12 en Windows.** Pasaron 295
-pruebas de Luau, 13 reglas estáticas, 52 chequeos de autoprueba, el formato de
-StyLua y la comparación de documentos generados. `luau-lsp analyze` pasó en
-178 archivos de aplicación y Rojo generó un place temporal local. Selene pasó
-sin avisos en los archivos modificados. El lint general registró las mismas 31
-advertencias que `be96569`, con la biblioteca completa de Roblox. Los ensayos
-con Studio, mando real y multijugador siguen pendientes.
 
 Las **mutaciones** (romper el código a propósito y comprobar que una prueba falla) se hicieron en cada hito sobre
 las reglas de mayor riesgo; el registro está en los mensajes de commit de cada hito.
@@ -84,7 +76,7 @@ Estado de todas: *Implementado sin verificar*.
 | 30 | `LegadoAsesino` | prevención de muerte | golpe letal, protección | 10, 11, 12 | — | ⬜ D9 | — | reposicionar (sin política) |
 
 Transversales: **sigilo básico** (B2–B4), **barras por clase** (A4, F6), **recargas largas** (D10),
-**cambio de clase** (D11), **desconexión** (F7), **jefes por metadatos** (C10, C11), **gamepad y montura** (G1–G6).
+**cambio de clase** (D11), **desconexión** (F7), **jefes por metadatos** (C10).
 
 ---
 
@@ -158,7 +150,6 @@ Cada paso tiene **Hacer** y **Esperado**. Si algo no coincide, anotalo y seguí 
 | C8 | Vanish peleando con lobos; después con el Raid Boss de frente y cerca | los lobos dejan de perseguirte; el Raid Boss (TrueSight) te sigue viendo |
 | C9 | Tormenta de Cuchillas con enemigos delante y detrás | solo los de delante reciben daño y veneno |
 | C10 | Entrá a la mazmorra, llegá al jefe, Corte de Tendón | «Inmune» (el jefe de mazmorra ahora es jefe por metadatos) |
-| C11 | Con otra clase que aturda (la Toxina del Asesino no sirve: los jefes la rechazan), aturdí al jefe de la mazmorra y a un lobo | el jefe queda aturdido la mitad que el lobo (cambio de balance del 08/12) |
 
 ### D. Categorías III y IV (hito 5)
 
@@ -202,23 +193,6 @@ Cada paso tiene **Hacer** y **Esperado**. Si algo no coincide, anotalo y seguí 
 | F5 | 2 Asesinos | los dos envenenan al mismo lobo; uno hace Festín | solo detona su veneno; el del otro sigue |
 | F6 | 1 | Asesino con barras armadas, cambia a Chatarrero y vuelve | sus barras de Asesino siguen ahí |
 | F7 | 2 | uno empieza un minijuego y cierra su ventana | la cerradura se libera para el otro |
-
-### G. Gamepad: L3 y menú radial
-
-Conectá un control (o en Studio, pestaña *Test* → *Device* → emulador de control). Con el Asesino:
-
-| # | Hacer | Esperado |
-| --- | --- | --- |
-| G1 | Tocá L3 rápido | monta; otro toque rápido, desmonta |
-| G2 | Mantené L3 | a los 0,5 s aparece «Sigilo» y, si hay una trampa detectada, al alcance y disponible, «Desarmar Trampa» |
-| G3 | Con el menú abierto, stick derecho hacia «Sigilo» y soltá L3 | te ocultás (mismas reglas que la tecla B); **no** montás |
-| G4 | Abrí el menú, dejá el stick al centro y soltá | no pasa nada: ni acción ni montura |
-| G5 | Con otra clase sin acciones, mantené L3 1 s y soltá | aparece «Sin acciones disponibles» y la montura conserva su estado |
-| G6 | Con el menú abierto, abrí el chat o el menú de Roblox. Repetí cambiando de clase, muriendo y desconectando el mando. | El menú se cierra y la suelta no dispara una acción ni la montura |
-| G7 | Abrí el radial junto a una trampa detectada. Salí del alcance, esperá que venza la marca o hacé que otro jugador la reserve antes de soltar. | Desarmar Trampa deja de estar disponible y la suelta cancela. Si vuelve a estar disponible, la acción abre el minijuego existente |
-| G8 | Medí Terremoto (Tanque) y Nova de Escarcha (Mago) contra un enemigo normal, un jugador habilitado para PvP, el jefe de la Cripta y un Raid Boss. Reaplicá después de terminar el aturdimiento. | 1,5 s y 1 s contra el normal y en PvP, 0,75 s y 0,5 s contra cada jefe. Se conserva la inmunidad de 3 s tras el efecto |
-
-Teclado (G, B, N) y móvil (botones en pantalla) tienen que seguir igual que antes.
 
 ---
 

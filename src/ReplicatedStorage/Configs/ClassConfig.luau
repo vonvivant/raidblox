@@ -603,10 +603,6 @@ local ClassConfig = {
 	-- Jefes y Raid Bosses (atributo `Rango`): duración de la ceguera y del
 	-- silencio con regla de jefe. El aturdimiento usa ReduccionAturdir, aparte.
 	ReduccionControlJefe = 0.5,
-	-- Resistencia al aturdimiento de jefes de mazmorra y Raid Bosses (multiplica
-	-- la duración). Los de mazmorra la tienen desde el 08/12: cambio de balance
-	-- deliberado que afecta a todas las clases.
-	ReduccionAturdirJefe = 0.5,
 	-- Tope de la probabilidad de crítico: el de las estadísticas y el de los
 	-- bonos temporales (Instinto Asesino no lo salta).
 	CriticoMaximo = 0.75,

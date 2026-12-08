@@ -29,8 +29,7 @@ legendaria sellada mientras vive el jefe y dos trampas ocultas (sin pieza en el
 mapa). Un grupo sin Asesino la termina igual: las puertas de sala se abren al
 despejarlas, las trampas solo lastiman y los cofres se pueden dejar. Una
 cerradura **requerida** sin vía alternativa se rechaza al registrarse. El jefe
-lleva el atributo `Rango = "Jefe"` (y desde el 08/12 resiste la mitad de los
-aturdimientos, como los RaidBlox) y cada enemigo el atributo `Instancia`, para
+lleva el atributo `Rango = "Jefe"` y cada enemigo el atributo `Instancia`, para
 que las habilidades de área no crucen de una mazmorra a otra. Ver
 [asesino.md](asesino.md#7quater-hito-4-cerraduras-cofres-y-trampas).
 

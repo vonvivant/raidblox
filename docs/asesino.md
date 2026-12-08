@@ -273,11 +273,10 @@ Pediste documentarlo antes de escribirlo. Es una **acción de clase, no una
 habilidad del catálogo**: no ocupa barra, no tiene número, y las treinta siguen
 siendo treinta.
 
-**Cómo se activa.** Tecla `B` en teclado, un botón en pantalla para móvil y, en
-gamepad, el **menú radial de L3** (mantener 0,5 s; la pulsación corta sigue
-siendo la montura). Elegí con la palanca derecha y soltá L3. Si la centrás antes
-de soltar, cancelás. Desarmar Trampa solo se ofrece con una trampa detectada al
-alcance y disponible. Las acciones viajan por `AccionClase` y el servidor decide.
+**Cómo se activa.** Tecla `B` en teclado y un botón en pantalla para móvil.
+**Sin botón de gamepad**: el plan era `ButtonL3`, pero es la montura (hito 6:
+conflicto corregido; queda una decisión tuya, ver deuda técnica). Viaja por el remote genérico
+`AccionClase`; el servidor decide.
 
 **Cuándo se puede.**
 
@@ -585,7 +584,7 @@ verificar se corrigieron sin tocar ninguna especificación:
 | Los jefes de mazmorra no recibían reglas de jefe (se deducía de `ReduccionAturdir`) | atributo `Rango` y `CombatManager.EsJefe`; ver [combate.md](combate.md#quién-es-jefe) |
 | `Invulnerable` no rechazaba controles | rechaza todo efecto hostil (`EfectosCombate.EsHostil`) |
 | UNLOCK/UNTRAP a medias tras morir o cambiar de clase | `DesafiosGanzua.Cancelar` en ambos casos |
-| Sigilo en `ButtonL3` y desarme en `G`/`ButtonX`, ya usados | B y N; en gamepad, menú radial de L3 (decisión del 08/12) |
+| Sigilo en `ButtonL3` y desarme en `G`/`ButtonX`, ya usados | B y N (gamepad sin botón: decisión pendiente) |
 | Lógica del motor sin prueba directa (venenos, golpe letal) | extraída a `EfectosCombate` y probada |
 
 La matriz de QA (pruebas puras, estáticas, integración ejecutada, Studio y
