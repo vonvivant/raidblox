@@ -395,6 +395,9 @@ local function crearEnemigo(inst: Instancia, id: string, posicion: Vector3): Npc
 		return nil
 	end
 	inst.Vivos[npc] = true
+	-- A qué instancia pertenece: las habilidades de área del Asesino no cruzan
+	-- de una mazmorra a otra (ni al mundo abierto).
+	npc.Modelo:SetAttribute("Instancia", claveMecanismos(inst))
 	npc.AlMorir = function(n: Npc)
 		soloMiembros(inst, n)
 		EnemyManager.Recompensar(n, def.Xp, def.Oro, def.Botin, def.Nombre, id)
@@ -447,6 +450,7 @@ local function iniciarJefe(inst: Instancia)
 	inst.Jefe = npc
 	npc.Modelo:SetAttribute("Elite", true)
 	npc.Modelo:SetAttribute("JefeMazmorra", true)
+	npc.Modelo:SetAttribute("Instancia", claveMecanismos(inst))
 	local ahora = os.clock()
 	for i, m in d.Mecanicas do
 		if m.Cada then

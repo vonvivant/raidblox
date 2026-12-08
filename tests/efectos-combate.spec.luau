@@ -75,3 +75,87 @@ prueba("detección: Vanish solo lo ve un TrueSight; el resto, como siempre", fun
 	exigir(E.ParametrosDeteccion(D, alerta, false) == D.RadioElite * D.FactorAlerta, "élite alertado")
 	exigir(D.TrueSight.Radio > 0 and D.TrueSight.MedioAngulo > 0, "TrueSight configurable")
 end)
+
+------------------------------------------------------------------------
+-- Hito 5
+------------------------------------------------------------------------
+
+prueba("hito 5: ticks restantes de un veneno", function()
+	exigir(E.TicksRestantes(10, 14, 1) == 5, "10,11,12,13,14")
+	exigir(E.TicksRestantes(10, 10, 1) == 1, "uno justo en el límite")
+	exigir(E.TicksRestantes(11, 10, 1) == 0, "vencido")
+	exigir(E.TicksRestantes(0, 10, 0) == 0, "intervalo inválido")
+end)
+
+prueba("hito 5: detonación del Festín", function()
+	exigir(E.DanioDetonacion(10, 3, 1.5) == 45, "10 x 3 ticks x 1,5")
+	exigir(E.DanioDetonacion(10, 0, 1.5) == 0, "sin ticks, nada")
+	exigir(E.DanioDetonacion(-5, 3, 1.5) == 0, "nunca negativo")
+end)
+
+prueba("hito 5: Eclipse por categoría, con lo más protegido mandando", function()
+	local f = { Comun = 0.25, Elite = 0.1, Jefe = 0.04, RaidBoss = 0.02, Jugador = 0.2 }
+	exigir(
+		E.CategoriaEclipse({ Jugador = false, RaidBoss = true, Jefe = true, Elite = true }) == "RaidBoss",
+		"raid boss"
+	)
+	exigir(E.CategoriaEclipse({ Jugador = false, RaidBoss = false, Jefe = true, Elite = true }) == "Jefe", "jefe")
+	exigir(
+		E.CategoriaEclipse({ Jugador = true, RaidBoss = false, Jefe = false, Elite = false }) == "Jugador",
+		"jugador"
+	)
+	exigir(E.CategoriaEclipse({ Jugador = false, RaidBoss = false, Jefe = false, Elite = false }) == "Comun", "común")
+	exigir(E.DanioEclipse(100000, f, "RaidBoss") == 2000, "2 % de un Raid Boss de 100 000")
+	exigir(E.DanioEclipse(50000, f, "Jefe") == 2000, "4 % de un jefe de 50 000")
+	exigir(E.DanioEclipse(1000, f, "Comun") == 250, "25 % de un común")
+	exigir(E.DanioEclipse(1000, f, "Desconocida") == 0, "sin fracción configurada, nada")
+	exigir(E.DanioEclipse(1000, { Comun = 5 }, "Comun") == 1000, "nunca más que la vida máxima")
+end)
+
+prueba("hito 5: Sifón cura solo daño real y no pasa la vida máxima", function()
+	exigir(E.CuraSifon(100, 0.5, 400, 1000) == 50, "50 % de 100")
+	exigir(E.CuraSifon(100, 0.5, 980, 1000) == 20, "solo lo que falta")
+	exigir(E.CuraSifon(0, 0.5, 400, 1000) == 0, "golpe absorbido o fallado: nada")
+	exigir(E.CuraSifon(100, 0.5, 1000, 1000) == 0, "con la vida llena, nada")
+end)
+
+prueba("hito 5: silencio con rendimientos decrecientes", function()
+	exigir(E.DuracionConRendimientos(12, 10, 0, 0) == 12, "primero entero")
+	exigir(E.DuracionConRendimientos(12, 25, 22, 25.5) == 0, "en la ventana de inmunidad, nada")
+	exigir(E.DuracionConRendimientos(12, 15, 22, 25) == 12, "todavía silenciado: se renueva")
+	exigir(E.DuracionConRendimientos(12, 26, 22, 25) == 12, "pasada la ventana, de nuevo")
+end)
+
+prueba("hito 5: Danza acelera con piso (límite de ataques por segundo)", function()
+	exigir(math.abs(E.Acelerado(2.5, 0.5, 0.4) - 1.25) < 1e-9, "recarga de 2,5 s a la mitad")
+	exigir(math.abs(E.Acelerado(0.8, 0.5, 0.4) - 0.4) < 1e-9, "bloqueo global 0,8 → 0,4")
+	exigir(math.abs(E.Acelerado(0.6, 0.1, 0.4) - 0.4) < 1e-9, "nunca baja del piso")
+	exigir(math.abs(E.Acelerado(0.3, 0.5, 0.4) - 0.3) < 1e-9, "lo que ya estaba debajo del piso no se acelera")
+	exigir(math.abs(E.Acelerado(600, 0.5, 0.4) - 300) < 1e-9, "la cuenta; el motor solo la aplica a ataques")
+end)
+
+prueba("hito 5: el Legado se consume una sola vez, aun con dos golpes letales juntos", function()
+	local p = { Hasta = 30, Usada = false }
+	exigir(E.ConsumirProteccion(p, 10) == true, "el primero la consume")
+	exigir(E.ConsumirProteccion(p, 10) == false, "el segundo golpe letal del mismo instante, no")
+	exigir(E.ConsumirProteccion({ Hasta = 30, Usada = false }, 30) == false, "vencida, no")
+	exigir(E.ConsumirProteccion(nil, 0) == false, "sin protección, no")
+end)
+
+prueba("hito 5: recorrido de la Cadena: distintos, válidos, al alcance", function()
+	local V = Vector3.new
+	local cand = {
+		{ Id = "a", Posicion = V(0, 0, 0), Valido = true },
+		{ Id = "b", Posicion = V(10, 0, 0), Valido = true },
+		{ Id = "c", Posicion = V(15, 0, 0), Valido = false }, -- otra instancia, o tras una puerta
+		{ Id = "d", Posicion = V(25, 0, 0), Valido = true },
+		{ Id = "e", Posicion = V(60, 0, 0), Valido = true }, -- lejos
+	}
+	local r = E.RecorridoCadena(cand, "a", 3, 20)
+	exigir(#r == 3 and r[1] == "a" and r[2] == "b" and r[3] == "d", table.concat(r, ","))
+	local r2 = E.RecorridoCadena(cand, "a", 5, 20)
+	exigir(#r2 == 3, "no salta a uno fuera del alcance ni repite")
+	exigir(#E.RecorridoCadena(cand, "c", 3, 20) == 0, "si el primero no es válido, nada")
+	local solo = E.RecorridoCadena({ { Id = "a", Posicion = V(0, 0, 0), Valido = true } }, "a", 3, 20)
+	exigir(#solo == 1, "con un solo enemigo, un solo golpe")
+end)

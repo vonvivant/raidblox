@@ -551,6 +551,9 @@ local ClassConfig = {
 		PorNivel = stats(10, 5, 0.1, 1, 1, 1, 0),
 	},
 	GCD = 0.8, -- bloqueo global tras cada habilidad (estado Attacking)
+	-- Piso del bloqueo global y de las recargas de ataque aceleradas (Danza de
+	-- Sombras): el límite de ataques por segundo. Nada baja de acá.
+	GCDMinimo = 0.4,
 	ToleranciaRango = 4, -- studs extra por latencia
 	-- Modo apuntado (mira): habilidades "Enemigo" con este rango o menos son
 	-- cuerpo a cuerpo y pegan a todo lo que haya en un cono hacia adelante.

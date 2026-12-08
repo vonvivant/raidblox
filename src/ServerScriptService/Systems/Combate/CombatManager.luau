@@ -102,6 +102,18 @@ export type Combatiente = {
 	Periodicos: { Periodico },
 	-- Ceguera: sus golpes físicos directos fallan con ClassConfig.FalloCeguera.
 	CegadoHasta: number,
+	-- Estados del hito 5, todos por tiempo (vencen solos; nada se "restaura"):
+	--   crítico garantizado y inmunidad a control (Danza de Sombras),
+	--   aceleración de los ataques: recargas de ataque y bloqueo global por un
+	--   factor, con piso (Danza), y la ventana de rendimientos del silencio.
+	CriticoGarantizadoHasta: number,
+	InmuneControlHasta: number,
+	AceleracionAtaque: { Factor: number, Hasta: number }?,
+	SilenciadoInmuneHasta: number,
+	-- Señuelo (Sombra Persistente): un combatiente del bando de su dueño que
+	-- atrae a los monstruos. No da recompensas ni ataca.
+	EsSenuelo: boolean,
+	Duenio: Combatiente?,
 	UltimoCombate: number,
 	MultiplicadorDanio: number, -- Furia de los RaidBlox
 	ProvocadoPor: Combatiente?,
@@ -170,6 +182,9 @@ CombatManager.GolpeResuelto = Signal.new() :: Signal.Signal<Combatiente, Combati
 CombatManager.SigiloTerminado = Signal.new() :: Signal.Signal<Combatiente, string>
 
 local especiales: { [string]: Especial } = {}
+-- Prevención de muerte: (objetivo, fuente, daño letal) -> vida nueva o nil.
+type PrevencionMuerte = (Combatiente, Combatiente?, number) -> number?
+local prevencionesMuerte: { PrevencionMuerte } = {}
 local modificadoresGolpe: { ModificadorGolpe } = {}
 -- Factores de velocidad por combatiente: la velocidad real es la base por el
 -- producto de los factores vigentes. Inmovilizar es un factor 0, ralentizar es
@@ -207,6 +222,12 @@ end
 
 local function vivo(c: Combatiente): boolean
 	return c.Estado ~= "Dead" and c.Humanoid.Health > 0 and c.Modelo.Parent ~= nil
+end
+
+-- Inmune al control de masas elegible (Danza de Sombras): aturdir,
+-- inmovilizar, silenciar, interrumpir, ralentizar y cegar. Avisa en pantalla.
+local function inmuneControl(c: Combatiente): boolean
+	return c.InmuneControlHasta > ahora()
 end
 
 local function statEfectivo(c: Combatiente, stat: Stat): number
@@ -553,6 +574,12 @@ aplicarDanio = function(
 		return 0
 	end
 	local t = ahora()
+	-- Protección de un encuentro (fases de jefe): el atributo `Invulnerable`
+	-- del modelo anula todo daño, de cualquier clase.
+	if objetivo.Modelo:GetAttribute("Invulnerable") == true then
+		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
+		return 0
+	end
 
 	-- Parry: anula el golpe, devuelve el daño y aturde al agresor.
 	if parryable and fuente and objetivo.ParryHasta > t and vivo(fuente) then
@@ -592,6 +619,23 @@ aplicarDanio = function(
 	local final = math.max(1, math.floor(cantidad))
 	local h = objetivo.Humanoid
 	final = math.min(final, math.ceil(h.Health)) -- lo que realmente le saca
+	-- Golpe letal: antes de tocar la vida, los que previenen la muerte (el
+	-- Legado del Asesino). Corren en el mismo paso, sin ceder el hilo: el
+	-- Humanoid nunca llega a 0 y no hay nada que revivir. Uno solo actúa.
+	if final >= h.Health then
+		for _, prevenir in prevencionesMuerte do
+			local ok, nueva = pcall(prevenir, objetivo, fuente, final)
+			if ok and typeof(nueva) == "number" and nueva > 0 then
+				h.Health = math.clamp(nueva, 1, h.MaxHealth)
+				marcarCombate(objetivo)
+				if fuente then
+					marcarCombate(fuente)
+				end
+				CombatManager.DanioAplicado:Fire(fuente, objetivo, 0, final)
+				return 0
+			end
+		end
+	end
 	h.Health = math.max(0, h.Health - final)
 	marcarCombate(objetivo)
 	-- El sigilo básico del Asesino se rompe al recibir daño (Vanish no: si no,
@@ -702,6 +746,10 @@ local function calcularDanio(
 			end
 		end
 	end
+	-- Danza de Sombras: todos los golpes son críticos mientras dure.
+	if fuente.CriticoGarantizadoHasta > ahora() then
+		critico = true
+	end
 	if critico then
 		mult *= ClassConfig.MultiplicadorCritico
 	end
@@ -724,6 +772,10 @@ end
 
 function CombatManager.Aturdir(c: Combatiente, duracion: number)
 	if not vivo(c) then
+		return
+	end
+	if inmuneControl(c) then
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
 		return
 	end
 	local t = ahora()
@@ -969,7 +1021,9 @@ local function aplicarEfecto(
 			end
 		end
 	elseif efecto.Tipo == "Interrumpir" then
-		if objetivo.Estado == "Casting" then
+		if inmuneControl(objetivo) then
+			emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
+		elseif objetivo.Estado == "Casting" then
 			objetivo.Casteo = nil
 			objetivo.Estado = "Idle"
 			emitir(objetivo.Raiz.Position, "CasteoFin", objetivo.Modelo, nil)
@@ -990,23 +1044,16 @@ local function aplicarEfecto(
 		objetivo.ReduccionDanio = math.clamp(efecto.Porcentaje / 100, 0, 0.9)
 		objetivo.ReduccionHasta = t + efecto.Duracion
 	elseif efecto.Tipo == "Silenciar" then
-		objetivo.SilenciadoHasta = math.max(objetivo.SilenciadoHasta, t + efecto.Duracion)
-		if objetivo.Estado == "Casting" then
-			objetivo.Casteo = nil
-			objetivo.Estado = "Idle"
-			emitir(objetivo.Raiz.Position, "CasteoFin", objetivo.Modelo, nil)
-			local po = objetivo.Player
-			if po then
-				NetworkBridge.Server.FireClient("HabilidadEstado", po, { Cancelado = true })
-			end
-		end
-		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Silenciado")
+		-- Sin opciones: la regla de siempre (la usa el Chatarrero).
+		CombatManager.Silenciar(objetivo, efecto.Duracion)
 	elseif efecto.Tipo == "PerderAgro" then
 		if objetivo.Player == nil then
 			CombatManager.AgroPerdido:Fire(objetivo, fuente, efecto.Duracion)
 		end
 	elseif efecto.Tipo == "Inmovilizar" then
 		CombatManager.Inmovilizar(objetivo, efecto.Duracion)
+	elseif (efecto.Tipo == "Ralentizar" or efecto.Tipo == "Cegar") and inmuneControl(objetivo) then
+		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
 	elseif efecto.Tipo == "Ralentizar" then
 		-- Cada habilidad renueva su propia ralentización; dos distintas se
 		-- multiplican, como cualquier factor de velocidad.
@@ -1134,8 +1181,61 @@ function CombatManager.DarEscudo(c: Combatiente, cantidad: number, duracion: num
 end
 
 -- Deja al combatiente sin poder caminar (sí atacar). Los jefes son inmunes.
+export type OpcionesControl = {
+	-- Jefes (ReduccionAturdir < 1): la duración por su reducción, como el
+	-- aturdimiento.
+	ReduccionJefes: boolean?,
+	-- Jugadores (PvP): ventana de inmunidad al terminar, como el aturdimiento.
+	Rendimientos: boolean?,
+}
+
+-- Silencia (no puede lanzar habilidades) e interrumpe un casteo. Sin opciones
+-- es la regla de siempre; Dominio del Silencio pide jefes a la mitad y
+-- rendimientos decrecientes en PvP. Nunca es permanente: dura `duracion`.
+function CombatManager.Silenciar(c: Combatiente, duracion: number, opciones: OpcionesControl?)
+	if not vivo(c) then
+		return
+	end
+	if inmuneControl(c) then
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
+		return
+	end
+	local o: OpcionesControl = opciones or {}
+	local t = ahora()
+	local d = duracion
+	if o.ReduccionJefes then
+		d = EfectosCombate.DuracionControl(d, c.ReduccionAturdir)
+	end
+	if o.Rendimientos and c.Player then
+		d = EfectosCombate.DuracionConRendimientos(d, t, c.SilenciadoHasta, c.SilenciadoInmuneHasta)
+		if d <= 0 then
+			emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
+			return
+		end
+	end
+	c.SilenciadoHasta = math.max(c.SilenciadoHasta, t + d)
+	if o.Rendimientos and c.Player then
+		c.SilenciadoInmuneHasta = c.SilenciadoHasta + ClassConfig.InmunidadAturdir
+	end
+	if c.Estado == "Casting" then
+		c.Casteo = nil
+		c.Estado = "Idle"
+		emitir(c.Raiz.Position, "CasteoFin", c.Modelo, nil)
+		local po = c.Player
+		if po then
+			NetworkBridge.Server.FireClient("HabilidadEstado", po, { Cancelado = true })
+		end
+	end
+	emitir(c.Raiz.Position, "Estado", c.Modelo, "Silenciado")
+	publicarEfectos(c)
+end
+
 function CombatManager.Inmovilizar(c: Combatiente, duracion: number)
 	if not vivo(c) or c.ReduccionAturdir < 1 then
+		return
+	end
+	if inmuneControl(c) then
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
 		return
 	end
 	local t = ahora()
@@ -1436,6 +1536,19 @@ local function resolverApuntado(
 	return true, elegido or c, nil, nil, nil
 end
 
+-- Un ataque, para la velocidad de ataque: habilidad de Categoría I que daña.
+local function esAtaque(hab: Habilidad): boolean
+	if hab.Categoria ~= 1 then
+		return false
+	end
+	for _, e in hab.Efectos do
+		if e.Tipo == "Danio" then
+			return true
+		end
+	end
+	return false
+end
+
 -- Costo real de una habilidad: los talentos pueden abaratarla.
 local function costoDe(c: Combatiente, hab: Habilidad): number
 	return math.max(0, math.floor(hab.CostoMana * mods(c, hab.Id).Costo))
@@ -1449,6 +1562,12 @@ local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 	sincronizarMana(c)
 	local duenio = c.Player
 	local recarga = hab.Cooldown * m.Recarga * (if duenio then 1 - math.clamp(prisaDe(duenio), 0, 0.9) else 1)
+	-- Danza: «velocidad de ataque» acelera SOLO los ataques (Cat I con daño),
+	-- con piso; el resto de las recargas no cambia.
+	local acel = c.AceleracionAtaque
+	if acel and acel.Hasta > t and esAtaque(hab) then
+		recarga = EfectosCombate.Acelerado(recarga, acel.Factor, ClassConfig.GCDMinimo)
+	end
 	c.Cooldowns[hab.Id] = t + recarga
 	if duenio and hab.Cooldown >= ClassConfig.CooldownLargo then
 		local largos = cooldownsLargos[duenio] or {}
@@ -1479,7 +1598,12 @@ local function ejecutar(
 		cobrar(c, hab, t)
 	end
 	c.Estado = "Attacking"
-	c.BloqueoHasta = t + ClassConfig.GCD
+	local gcd = ClassConfig.GCD
+	local acel = c.AceleracionAtaque
+	if acel and acel.Hasta > t and esAtaque(hab) then
+		gcd = EfectosCombate.Acelerado(gcd, acel.Factor, ClassConfig.GCDMinimo)
+	end
+	c.BloqueoHasta = t + gcd
 	c.Casteo = nil
 	-- Atacar revela. Por defecto rompen el sigilo las ofensivas; una habilidad
 	-- puede declarar lo contrario (Paso Sombra, UNLOCK). Si la rompe estando
@@ -1833,6 +1957,12 @@ local function nuevoCombatiente(
 		Bonos = {},
 		Periodicos = {},
 		CegadoHasta = 0,
+		CriticoGarantizadoHasta = 0,
+		InmuneControlHasta = 0,
+		AceleracionAtaque = nil,
+		SilenciadoInmuneHasta = 0,
+		EsSenuelo = false,
+		Duenio = nil,
 		UltimoCombate = 0,
 		MultiplicadorDanio = 1,
 		ProvocadoPor = nil,
@@ -2087,6 +2217,135 @@ function CombatManager.DanioEntorno(objetivo: Combatiente, cantidad: number, esc
 	end
 	marcarCombate(objetivo)
 	return aplicarDanio(nil, objetivo, cantidad, escuela, false, false)
+end
+
+------------------------------------------------------------------------
+-- Hito 5: extensiones del motor para el Asesino (sirven a cualquier clase)
+------------------------------------------------------------------------
+
+-- Registra quien previene una muerte. Ver aplicarDanio: corre ANTES de que
+-- la vida llegue a 0, en el mismo paso; la función no debe ceder el hilo.
+function CombatManager.RegistrarPrevencionMuerte(fn: PrevencionMuerte)
+	table.insert(prevencionesMuerte, fn)
+end
+
+-- Estados por tiempo. Duración 0 los termina en el acto (cambio de clase).
+function CombatManager.OtorgarEstado(c: Combatiente, estado: "CriticoGarantizado" | "InmuneControl", duracion: number)
+	local hasta = ahora() + math.max(0, duracion)
+	if estado == "CriticoGarantizado" then
+		c.CriticoGarantizadoHasta = hasta
+	else
+		c.InmuneControlHasta = hasta
+	end
+	publicarEfectos(c)
+end
+
+-- Acelera los ataques (Cat I con daño): recarga y bloqueo global por
+-- `factor`, con el piso ClassConfig.GCDMinimo. Duración 0 lo termina.
+function CombatManager.AcelerarAtaques(c: Combatiente, factor: number, duracion: number)
+	if duracion <= 0 then
+		c.AceleracionAtaque = nil
+	else
+		c.AceleracionAtaque = { Factor = math.clamp(factor, 0.1, 1), Hasta = ahora() + duracion }
+	end
+	publicarEfectos(c)
+end
+
+-- Cura sin pasar la vida máxima. Devuelve cuánto curó de verdad.
+function CombatManager.Curar(fuente: Combatiente, objetivo: Combatiente, cantidad: number): number
+	if not vivo(objetivo) or cantidad < 1 then
+		return 0
+	end
+	local antes = objetivo.Humanoid.Health
+	curar(fuente, objetivo, cantidad, false)
+	return objetivo.Humanoid.Health - antes
+end
+
+-- Daño ya calculado (Eclipse, Festín): pasa por escudos, reducciones,
+-- invulnerabilidad de encuentros y prevención de muerte, pero no por la
+-- fórmula de ataque y defensa ni por el parry. Devuelve el daño real.
+function CombatManager.DanioDirecto(
+	fuente: Combatiente,
+	objetivo: Combatiente,
+	cantidad: number,
+	escuela: Escuela,
+	critico: boolean
+): number
+	if not vivo(objetivo) or not vivo(fuente) or cantidad <= 0 then
+		return 0
+	end
+	return aplicarDanio(fuente, objetivo, cantidad, escuela, critico, false)
+end
+
+-- Saca los venenos con nombre de un objetivo que cumplan `filtro(fuente)` y
+-- devuelve lo que les faltaba hacer. Se sacan y se cuentan en el mismo paso:
+-- quien detone después no encuentra nada (sin detonaciones dobles).
+function CombatManager.ConsumirVenenos(
+	objetivo: Combatiente,
+	filtro: (Combatiente) -> boolean
+): { { Restante: number, Escuela: Escuela, Veneno: string, Dosis: number } }
+	local t = ahora()
+	local salida: { { Restante: number, Escuela: Escuela, Veneno: string, Dosis: number } } = {}
+	for i = #objetivo.Periodicos, 1, -1 do
+		local p = objetivo.Periodicos[i]
+		local veneno = p.Veneno
+		local fuente = p.Fuente
+		if p.Tipo == "Danio" and veneno and fuente and p.Hasta > t and filtro(fuente) then
+			table.remove(objetivo.Periodicos, i)
+			-- Un tick ya vencido que el bucle todavía no cobró también cuenta.
+			local ticks = EfectosCombate.TicksRestantes(p.Siguiente, p.Hasta, p.Intervalo)
+			table.insert(salida, {
+				Restante = p.Cantidad * ticks,
+				Escuela = p.Escuela,
+				Veneno = veneno,
+				Dosis = p.Dosis,
+			})
+		end
+	end
+	if #salida > 0 then
+		publicarEfectos(objetivo)
+	end
+	return salida
+end
+
+-- Un señuelo: un combatiente temporal del bando de su dueño. Los monstruos
+-- lo pueden atacar y provocar; los jugadores del mismo bando no lo dañan. No
+-- da recompensas (no es un NPC de EnemyManager) ni lanza habilidades.
+function CombatManager.RegistrarSenuelo(duenio: Combatiente, modelo: Model, vidaMax: number): Combatiente?
+	local humanoid = modelo:FindFirstChildOfClass("Humanoid")
+	local raiz = modelo:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not raiz or not raiz:IsA("BasePart") then
+		return nil
+	end
+	local stats = table.clone(duenio.Stats)
+	stats.VidaMax = math.max(1, math.floor(vidaMax))
+	stats.ManaMax = 0
+	stats.RoboVida = 0
+	local c =
+		nuevoCombatiente(modelo, humanoid, raiz, duenio.Bando, `Sombra de {duenio.Nombre}`, duenio.Nivel, stats, nil)
+	c.EsSenuelo = true
+	c.Duenio = duenio
+	return c
+end
+
+-- Saca un señuelo: los monstruos dejan de estar provocados por él y olvidan su
+-- amenaza (Murio, sin asesino: nadie cobra nada), y su modelo se destruye.
+function CombatManager.QuitarSenuelo(c: Combatiente)
+	if not c.EsSenuelo then
+		return
+	end
+	for _, o in combatientes do
+		if o.ProvocadoPor == c then
+			o.ProvocadoPor = nil
+			o.ProvocadoHasta = 0
+		end
+	end
+	if c.Estado ~= "Dead" then
+		c.Estado = "Dead"
+		CombatManager.Murio:Fire(c, nil)
+	end
+	CombatManager.Quitar(c.Modelo)
+	c.Modelo:Destroy()
 end
 
 function CombatManager.ReiniciarCooldowns(c: Combatiente, filtro: (Habilidad) -> boolean)
