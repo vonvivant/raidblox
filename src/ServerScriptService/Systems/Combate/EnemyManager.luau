@@ -213,7 +213,7 @@ local function detectarOcultos(npc: Npc)
 	local ojo = c.Raiz.Position
 	local frente = c.Raiz.CFrame.LookVector
 	for _, jugador in CombatManager.Jugadores() do
-		if not CombatManager.EsInvisible(jugador) then
+		if not CombatManager.EsInvisible(jugador) or jugador.SigiloIndetectable then
 			continue
 		end
 		local pos = jugador.Raiz.Position
@@ -342,6 +342,10 @@ local function pensar(npc: Npc): nil
 		CombatManager.Anunciar(c, "¡!")
 		task.delay(EnemigosConfig.AvisoAtaque, function()
 			if npc.Muerto or not CombatManager.PuedeActuar(c) or not CombatManager.EstaVivo(objetivo) then
+				return
+			end
+			-- Se ocultó durante el aviso: un monstruo común ya no sabe dónde está.
+			if CombatManager.EsInvisible(objetivo) and not esJefe(npc) then
 				return
 			end
 			local distancia = (objetivo.Raiz.Position - c.Raiz.Position).Magnitude
@@ -596,9 +600,24 @@ function EnemyManager.Init(zona: string?)
 		CombatManager.Anunciar(objetivo, "Confundido")
 	end)
 
+	-- Alguien se oculta: los monstruos comunes lo pierden; los jefes no (un
+	-- jefe sin nadie en la tabla se reinicia entero, y antes un Asesino se
+	-- ocultaba y le devolvía toda la vida). Si el ocultamiento lo pide, el jefe
+	-- se queda con una parte de su enojo: Vanish, la mitad.
 	CombatManager.InvisibilidadIniciada:Connect(function(c: Combatiente)
 		for _, npc in npcs do
-			npc.Amenaza[c] = nil
+			local amenaza = npc.Amenaza[c]
+			if not amenaza then
+				continue
+			end
+			if esJefe(npc) then
+				local factor = c.SigiloAmenazaJefe
+				if factor then
+					npc.Amenaza[c] = amenaza * factor
+				end
+			else
+				npc.Amenaza[c] = nil
+			end
 		end
 	end)
 

@@ -31,7 +31,15 @@ export type Efecto =
 	| { Tipo: "Provocar", Duracion: number }
 	-- Porcentaje negativo = debilita (se muestra como debuff).
 	| { Tipo: "Aura", Stat: Stat, Porcentaje: number, Duracion: number }
-	| { Tipo: "Invisible", Duracion: number }
+	-- Opcionales (CombatManager.OpcionesSigilo): Vanish es una invisibilidad
+	-- con nombre, que deja a los jefes con parte de su amenaza y no se detecta.
+	| {
+		Tipo: "Invisible",
+		Duracion: number,
+		Modo: string?,
+		AmenazaJefe: number?,
+		Indetectable: boolean?,
+	}
 	-- Empuja al objetivo lejos de quien lanza (solo NPCs que no sean jefes).
 	| { Tipo: "Empujar", Fuerza: number }
 	-- Corta el casteo del objetivo.

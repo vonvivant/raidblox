@@ -28,6 +28,7 @@ local DataManager = require(script.Parent.Parent.DataManager)
 local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local CombatManager = require(script.Parent.CombatManager)
 local AccionesClase = require(script.Parent.AccionesClase)
+local ZonasCombate = require(script.Parent.ZonasCombate)
 
 type Combatiente = CombatManager.Combatiente
 type Habilidad = ClassConfig.Habilidad
@@ -38,6 +39,7 @@ local AsesinoManager = {}
 
 local combos: { [Player]: Combos.Estado } = {}
 local salidaSigilo: { [Player]: number } = {} -- cuándo salió del sigilo por última vez
+local agotadoHasta: { [Player]: number } = {} -- Postura Evasiva: hasta cuándo no se puede repetir
 local iniciado = false
 
 local function ahora(): number
@@ -169,13 +171,11 @@ local function alternarSigilo(player: Player)
 		avisar(player, `Esperá {math.ceil(espera)} s para volver a ocultarte.`)
 		return
 	end
-	CombatManager.EntrarSigilo(
-		c,
-		B.Sigilo.DuracionMaxima,
-		"Basico",
-		B.Sigilo.RompeAlRecibirDanio,
-		B.Sigilo.FactorVelocidad
-	)
+	CombatManager.EntrarSigilo(c, B.Sigilo.DuracionMaxima, {
+		Modo = "Basico",
+		RompeConDanio = B.Sigilo.RompeAlRecibirDanio,
+		FactorVelocidad = B.Sigilo.FactorVelocidad,
+	})
 	avisar(player, "Estás en las sombras.", "Info")
 end
 
@@ -270,6 +270,17 @@ end
 -- Mecánicas especiales de las habilidades
 ------------------------------------------------------------------------
 
+-- Duración del bono de una habilidad (Postura Evasiva): se lee del efecto, no
+-- se repite el número.
+local function duracionBono(hab: Habilidad): number
+	for _, e in hab.Efectos do
+		if e.Tipo == "Bono" then
+			return e.Duracion
+		end
+	end
+	return 0
+end
+
 local function registrarEspeciales()
 	local R = CombatManager.RegistrarEspecial
 
@@ -309,6 +320,72 @@ local function registrarEspeciales()
 		-- El daño, el multiplicador por punto y el consumo los hacen el motor
 		-- y los ganchos de arriba: acá no hay nada más que hacer.
 		Hacer = function(_c, _hab, _objetivo) end,
+	})
+
+	-- Postura Evasiva: el bono de esquiva es un efecto normal del motor; lo
+	-- propio es el agotamiento. Termina la postura (4 s) y quedan 6 s más sin
+	-- poder repetirla, aunque la recarga de 3 s ya haya pasado.
+	R("PosturaEvasiva", {
+		Puede = function(c, _hab, _objetivo): string?
+			local player = c.Player
+			local hasta = if player then agotadoHasta[player] else nil
+			if hasta and hasta > ahora() then
+				return `Estás agotado: {math.ceil(hasta - ahora())} s.`
+			end
+			return nil
+		end,
+		Hacer = function(c, hab, _objetivo)
+			local player = c.Player
+			if player then
+				agotadoHasta[player] = ahora() + duracionBono(hab) + B.PosturaEvasiva.Agotamiento
+			end
+		end,
+	})
+
+	-- Toxina Paralizante: solo enemigos menores. Se rechaza antes de lanzar,
+	-- así que contra un jefe o un élite no cobra ni gasta la recarga de 120 s.
+	R("ToxinaParalizante", {
+		Puede = function(_c, _hab, objetivo): string?
+			if objetivo and (objetivo.ReduccionAturdir < 1 or objetivo.Modelo:GetAttribute("Elite") == true) then
+				return "Los jefes y los élites resisten la toxina."
+			end
+			return nil
+		end,
+		Hacer = function(_c, _hab, _objetivo) end,
+	})
+
+	-- Pozo de Ácido: una zona del motor compartido de zonas. En cada pulso,
+	-- los enemigos adentro renuevan un -30 % de defensa que dura apenas más
+	-- que el intervalo: al salir, lo pierden enseguida.
+	R("PozoAcido", {
+		Hacer = function(c, hab, objetivo)
+			local Z = B.Zonas
+			local base = if objetivo then objetivo.Raiz.Position else c.Raiz.Position
+			local excluir: { Instance } = { c.Modelo }
+			if objetivo then
+				table.insert(excluir, objetivo.Modelo)
+			end
+			local debilitar: ClassConfig.Efecto = {
+				Tipo = "Aura",
+				Stat = "Defensa",
+				Porcentaje = Z.PozoDefensa,
+				Duracion = Z.PozoIntervalo + 0.25,
+			}
+			ZonasCombate.Crear({
+				Duenio = c,
+				Centro = ZonasCombate.AlSuelo(base, excluir),
+				Radio = Z.PozoRadio,
+				Duracion = Z.PozoDuracion,
+				Intervalo = Z.PozoIntervalo,
+				Nombre = "PozoAcido",
+				Color = Color3.fromRGB(120, 220, 60),
+				AlPulso = function(enemigos)
+					for _, e in enemigos do
+						CombatManager.AplicarEfecto(c, e, debilitar, hab.Id)
+					end
+				end,
+			})
+		end,
 	})
 end
 
@@ -360,6 +437,7 @@ function AsesinoManager.Init()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		combos[player] = nil
 		salidaSigilo[player] = nil
+		agotadoHasta[player] = nil
 	end)
 end
 

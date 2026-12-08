@@ -593,6 +593,13 @@ local ClassConfig = {
 	},
 	-- Ceguera: probabilidad de que falle un golpe directo de alguien cegado.
 	FalloCeguera = 0.75,
+	-- Tope de la probabilidad de crítico: el de las estadísticas y el de los
+	-- bonos temporales (Instinto Asesino no lo salta).
+	CriticoMaximo = 0.75,
+	-- Tope de la esquiva contando bonos temporales (Postura Evasiva, +20). La
+	-- esquiva de las estadísticas sigue topada en EsquivaMaxima (0.3): sin este
+	-- segundo tope, un personaje ágil no ganaría nada con la postura.
+	EsquivaMaximaTemporal = 0.5,
 }
 
 -- Las habilidades que trae equipadas quien nunca tocó sus barras: las primeras

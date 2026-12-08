@@ -442,6 +442,7 @@ local ItemCatalog: { [string]: DefinicionItem } = {
 		Tipo = "Equipo",
 		Apilable = false,
 		SlotEquipo = "ArmaPrincipal",
+		TipoArma = "Daga", -- confirmado por el diseñador el 07/12
 		PrecioVenta = 600,
 		Atributos = { Fuerza = 8, Agilidad = 6 },
 		SoloRaidBlox = true,

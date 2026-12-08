@@ -11,6 +11,25 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-07 · Asesino, hito 3: control, venenos, Pozo y Vanish
+
+Habilitadas (implementadas sin verificar en Studio): Golpe Bajo, Corte
+Venenoso, Postura Evasiva, Reflejo Veloz, Toxina Paralizante, Bomba de Humo
+Táctica, Pozo de Ácido Corrosivo, Instinto Asesino, Vanish y Tormenta de
+Cuchillas Venenosas.
+
+- Motor: efectos `Ralentizar`, `Cegar`, `Bono` y `LimpiarRalentizaciones`;
+  venenos con nombre y dosis; probabilidades de crítico y esquiva con bonos y
+  tope (`CriticoMaximo`, `EsquivaMaximaTemporal`); `EntrarSigilo` con opciones
+  (`OpcionesSigilo`); `Invisible` acepta modo, amenaza de jefes e indetectable.
+- Corrección compartida: cualquier invisibilidad le borraba la amenaza a los
+  jefes (que se reiniciaban enteros). Ahora solo la pierden los comunes.
+- `Purificar` también quita ralentizaciones y ceguera.
+- Nuevo `ZonasCombate` (áreas que pulsan, con aviso visual temporal).
+- `Colmillo de la Reina` es una daga (`TipoArma = "Daga"`), confirmado por el
+  diseñador; sin otros cambios.
+- Módulo puro `EfectosCombate`; 228 pruebas.
+
 ### 2026-12-07 · Asesino, hito 2: sigilo básico, combos y siete habilidades
 
 Habilitadas (implementadas sin verificar en Studio): Estocada Rápida, Paso

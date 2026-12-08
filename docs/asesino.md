@@ -334,6 +334,12 @@ se cambian sin tocar código.
 | Duración de la ceguera del humo | 4 s | «configurable», sin valor |
 | Radio de la Tormenta, del Campo y del Silencio | 15, 14 y 30 studs | el documento dice «cono», «cúpula» y «área enorme» |
 | Costos de maná | entre 0 y 50, ver catálogo | el documento dice que no estaban fijados |
+| Tope de esquiva con Postura Evasiva | 50 % (`EsquivaMaximaTemporal`); la esquiva de estadísticas sigue en 30 % | con el tope de 30 % un personaje ágil no ganaría nada con la postura |
+| Tope de crítico con Instinto | el mismo 75 % de las estadísticas (`CriticoMaximo`) | +30 no puede llevar a nadie a crítico casi seguro |
+| Ceguera contra golpes mágicos | no los afecta: falla el 75 % de los golpes **físicos** directos | apuntar un hechizo no depende de ver el filo; los periódicos tampoco fallan |
+| Ceguera y ralentización sobre jefes | ceguera a la mitad (como el aturdimiento); ralentización completa | el documento solo exime a los jefes de la parálisis y la inmovilización |
+| Vanish y el daño recibido | no lo rompe; lo rompe atacar | un veneno lo cortaría en el primer tick y la habilidad no serviría de escape |
+| Vanish y la detección | indetectable sus 6 s | se usa en plena pelea, delante del enemigo: con detección por cono sería inútil |
 
 ---
 
@@ -430,6 +436,36 @@ por el motor compartido; lo propio del Asesino vive en `AsesinoManager`.
 9. Corte de Tendón a un jefe → sin inmovilizar; a un enemigo común → 4 s quieto.
 10. Ejecución Sombría por la espalda → ×3 frente a por delante.
 
+## 7ter. Hito 3: qué hay y cómo probarlo en Studio
+
+Diez habilidades más, todas sobre el motor compartido. Lo nuevo del motor
+sirve a cualquier clase:
+
+| Pieza | Dónde | Qué hace |
+| --- | --- | --- |
+| Ralentizar | `CombatManager` (factor `Ralentizar:<habilidad>`) | Un factor de velocidad más: se combina con otros, cada habilidad renueva el suyo, piso 10 %. |
+| Limpiar ralentizaciones | `CombatManager.LimpiarRalentizaciones` | Quita solo los factores `Ralentizar:`. Purificar (consumibles) ahora también las quita, junto con la ceguera. |
+| Cegar | `CombatManager.evitado` | El cegado falla el 75 % de sus golpes físicos directos, también los ataques de los NPC. |
+| Bonos de probabilidad | `Combatiente.Bonos` + `EfectosCombate.Probabilidad` | Crítico y esquiva en puntos, con tope; los usan habilidades, curas y ataques de NPC. |
+| Venenos con nombre | `Periodico.Veneno/Dosis` | Misma fuente y nombre: suma una dosis hasta `MaxStacks`, renueva duración, no regala ticks. |
+| Ocultarse con opciones | `CombatManager.EntrarSigilo(c, d, OpcionesSigilo)` | Modo, rompe con daño, velocidad, amenaza de jefes, indetectable. |
+| Amenaza al ocultarse | `EnemyManager` | Comunes la pierden; jefes la conservan salvo que la opción diga otra cosa (Vanish: mitad). Antes los jefes la perdían toda con cualquier invisibilidad. |
+| Zonas | `ZonasCombate` | Áreas que pulsan; pieza visual temporal en `Workspace.ZonasCombate`, destruida al terminar. |
+| Agotamiento de la postura, rechazo de la toxina, Pozo | especiales en `AsesinoManager` | Ver sección 9. |
+
+**Guion de prueba en Studio** (sin evidencia todavía):
+
+1. Golpe Bajo a un enemigo → camina más lento 3 s. Reflejo Veloz sobre uno mismo ralentizado → vuelve a la velocidad normal; inmovilizado → sigue inmóvil.
+2. Corte Venenoso tres veces seguidas → "Veneno x3" y los números del tick crecen; una cuarta no pasa de x3.
+3. Postura Evasiva → "+20 Esquiva"; volver a usarla a los 5 s → rechazo "agotado"; a los 11 s → funciona.
+4. Toxina a un jefe o élite → rechazo sin gastar maná ni recarga; a un común → aturdido 3 s.
+5. Bomba de Humo junto a varios enemigos → "Cegado"; sus golpes muestran "Fallo" casi siempre durante 4 s.
+6. Pozo de Ácido → círculo verde 8 s; quien está adentro muestra "-30% Defensa" y lo pierde al salir.
+7. Instinto Asesino → "+30 Crítico" 8 s; más números críticos.
+8. Vanish en pelea contra comunes → dejan de perseguir; contra un jefe → sigue la pelea pero el tanque recupera el foco. Atacar desde Vanish → sale.
+9. Tormenta de Cuchillas → daño y veneno solo a los que están delante, en el cono.
+10. Dejar que expire el sigilo durante el "¡!" de un común → el golpe no llega.
+
 ## 8. Lo que este documento todavía no puede afirmar
 
 Que algo de esto funcione en Studio. Todo lo que figura como *Implementado sin
@@ -446,24 +482,24 @@ acá no puede figurar como implementada, y al revés.
 | N.º | Id | Estado | Nota |
 | ---: | --- | --- | --- |
 | 1 | `EstocadaRapida` | Implementado sin verificar | golpe con daga, 1 combo (2 por la espalda), crítico seguro por la espalda |
-| 2 | `GolpeBajo` | Pendiente | llega en el hito 3 |
+| 2 | `GolpeBajo` | Implementado sin verificar | -35 % de velocidad 3 s como factor del motor (se combina con otros, piso 10 %); Reflejo Veloz la quita |
 | 3 | `PasoSombra` | Implementado sin verificar | 6 studs detrás con pared, suelo y espacio validados; mueve por el anti-cheat; no rompe el sigilo |
-| 4 | `CorteVenenoso` | Pendiente | llega en el hito 3 |
-| 5 | `PosturaEvasiva` | Pendiente | llega en el hito 3 |
+| 4 | `CorteVenenoso` | Implementado sin verificar | veneno con nombre: hasta 3 dosis por Asesino, cada dosis renueva la duración y suma daño por tick |
+| 5 | `PosturaEvasiva` | Implementado sin verificar | +20 pp de esquiva física 4 s (tope temporal 50 %); después 6 s de agotamiento |
 | 6 | `ArrojadizaDaga` | Implementado sin verificar | daño ligero + interrupción, alcance y paredes registradas validados en servidor; el proyectil es visual y el impacto se resuelve al lanzar |
 | 7 | `GolpePuntosVitales` | Implementado sin verificar | exige combos sobre el objetivo; +40 % por punto y crítico forzado; consume solo si pega |
-| 8 | `ReflejoVeloz` | Pendiente | llega en el hito 3 |
+| 8 | `ReflejoVeloz` | Implementado sin verificar | quita solo ralentizaciones: ni inmovilización, ni aturdimiento, ni el sigilo |
 | 9 | `DesbloqueoMaestro` | Pendiente | llega en el hito 4 |
 | 10 | `DesarmeTactico` | Pendiente | llega en el hito 4 |
-| 11 | `ToxinaParalizante` | Pendiente | llega en el hito 3 |
+| 11 | `ToxinaParalizante` | Implementado sin verificar | aturde 3 s (con los rendimientos decrecientes del motor); jefes y élites la rechazan sin cobrar |
 | 12 | `CorteTendon` | Implementado sin verificar | inmoviliza 4 s con el sistema de factores de velocidad; los jefes son inmunes |
-| 13 | `BombaHumoTactica` | Pendiente | llega en el hito 3 |
+| 13 | `BombaHumoTactica` | Implementado sin verificar | ceguera 4 s en 8 studs: golpes físicos directos fallan 75 %; jefes la mitad |
 | 14 | `DobleDagaGiratoria` | Implementado sin verificar | área de 8 studs centrada en el Asesino; cada enemigo una vez |
-| 15 | `PozoAcidoCorrosivo` | Pendiente | llega en el hito 3 |
-| 16 | `InstintoAsesino` | Pendiente | llega en el hito 3 |
-| 17 | `Vanish` | Pendiente | llega en el hito 3 |
+| 15 | `PozoAcidoCorrosivo` | Implementado sin verificar | zona de 8 studs y 8 s (ZonasCombate): -30 % de defensa renovado cada 0,5 s a quien está adentro |
+| 16 | `InstintoAsesino` | Implementado sin verificar | +30 pp de crítico 8 s, sin saltar el tope de 75 % |
+| 17 | `Vanish` | Implementado sin verificar | invisibilidad indetectable 6 s: comunes pierden la amenaza, jefes la reducen a la mitad; la rompe atacar, no el daño |
 | 18 | `EjecucionSombria` | Implementado sin verificar | x3 exacto por la espalda (plano horizontal, orientación del servidor); crítico se tira normal |
-| 19 | `TormentaCuchillasVenenosas` | Pendiente | llega en el hito 3 |
+| 19 | `TormentaCuchillasVenenosas` | Implementado sin verificar | cono de 45° y 15 studs: daño y veneno a todos; el veneno no se acumula (1 dosis) |
 | 20 | `MantoSombras` | Implementado sin verificar | `Reduccion` 50 % durante 8 s, efecto que ya existía en el motor |
 | 21 | `AsesinatoCadena` | Pendiente | llega en el hito 5 |
 | 22 | `SifonVidaOscuro` | Pendiente | llega en el hito 5 |

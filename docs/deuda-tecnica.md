@@ -122,10 +122,22 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - La interfaz del Asesino es provisional y no tiene evidencia en Studio.
 - El nombre del objetivo de los combos viaja como atributo (`CombosObjetivo`)
   solo para la interfaz; el servidor nunca lo lee.
-- `ColmilloReina` sigue sin tipo de arma: un Asesino no puede usarla con sus
-  habilidades. Decisión tuya (¿daga o espada?).
+- ~~`ColmilloReina` sin tipo de arma~~: resuelto el 07/12, es una daga.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
+
+### Asesino, hito 3: lo que queda con filo (07/12)
+
+- Las cuentas puras (ralentización, bonos, topes, dosis, controles sobre
+  jefes) tienen pruebas; la integración en `CombatManager`, `EnemyManager` y
+  `ZonasCombate` depende de instancias de Roblox y solo la cubren el chequeo de
+  tipos estricto y el guion de Studio (docs/asesino.md, 7ter).
+- El Pozo de Ácido debilita pero no genera amenaza: un enemigo debilitado no
+  se entera de quién fue hasta que recibe un golpe.
+- El agotamiento de la Postura Evasiva solo se ve en el mensaje de rechazo; no
+  aparece en la lista de efectos.
+- La Bomba de Humo del Chatarrero sigue aturdiendo en vez de cegar (decisión
+  tuya pendiente; el efecto `Cegar` ya existe).
 
 ### Pendientes del Asesino que no dependen de mí
 

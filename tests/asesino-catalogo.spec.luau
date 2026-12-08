@@ -226,3 +226,36 @@ prueba("asesino: hito 2 habilitado con su contrato de combos", function()
 	exigir(buscar("EjecucionSombria").MultiplicadorEspalda == 3, "Ejecución: x3 por la espalda")
 	exigir(A.Balance.Combos.Maximo == 5, "tope de 5 combos")
 end)
+
+prueba("asesino: hito 3 habilitado con su contrato", function()
+	for _, id in
+		{
+			"GolpeBajo",
+			"CorteVenenoso",
+			"PosturaEvasiva",
+			"ReflejoVeloz",
+			"ToxinaParalizante",
+			"BombaHumoTactica",
+			"PozoAcidoCorrosivo",
+			"InstintoAsesino",
+			"Vanish",
+			"TormentaCuchillasVenenosas",
+		}
+	do
+		exigir(A.Pendientes[id] == nil, `{id} es del hito 3 y sigue pendiente`)
+	end
+	local v = efecto(buscar("Vanish"), "Invisible")
+	exigir(v.Modo == "Vanish" and v.Indetectable == true, "Vanish: invisibilidad con nombre e indetectable")
+	exigir(v.AmenazaJefe == 0.5, "Vanish: los jefes se quedan con la mitad de la amenaza")
+	exigir(buscar("ToxinaParalizante").Especial == "ToxinaParalizante", "Toxina rechaza jefes y élites en su Puede")
+	exigir(buscar("PosturaEvasiva").Especial == "PosturaEvasiva", "Postura Evasiva lleva el agotamiento")
+	exigir(A.Balance.PosturaEvasiva.Agotamiento == 6, "agotamiento de 6 s")
+	local Z = A.Balance.Zonas
+	exigir(Z.PozoRadio == 8 and Z.PozoDuracion == 8 and Z.PozoDefensa == -30, "Pozo: 8 studs, 8 s, -30 % defensa")
+	exigir(Z.PozoIntervalo > 0.05 and Z.PozoIntervalo <= 1, "Pozo: intervalo razonable")
+	local t = buscar("TormentaCuchillasVenenosas")
+	local tv = efecto(t, "DanioTiempo")
+	exigir(t.Cono ~= nil and t.Radio == 15 and tv.Veneno ~= nil, "Tormenta: cono de 15 studs con veneno")
+	local cv = efecto(buscar("CorteVenenoso"), "DanioTiempo")
+	exigir(cv.MaxStacks == 3, "Corte Venenoso: hasta 3 dosis")
+end)

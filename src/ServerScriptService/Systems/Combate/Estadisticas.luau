@@ -125,7 +125,7 @@ function Estadisticas.DeJugador(datos: Types.DatosJugador): Stats
 
 	stats.VidaMax = math.floor(stats.VidaMax)
 	stats.ManaMax = math.floor(stats.ManaMax)
-	stats.Critico = math.clamp(stats.Critico, 0, 0.75)
+	stats.Critico = math.clamp(stats.Critico, 0, ClassConfig.CriticoMaximo)
 	stats.RoboVida = math.clamp(stats.RoboVida, 0, 0.5)
 	stats.Esquiva = math.clamp(stats.Esquiva, 0, ClassConfig.EsquivaMaxima)
 	return stats

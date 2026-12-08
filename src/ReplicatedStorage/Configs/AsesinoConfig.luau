@@ -95,6 +95,9 @@ local Balance = {
 		PozoRadio = 8,
 		PozoDuracion = 8,
 		PozoDefensa = -30, -- %
+		-- Cada cuánto se renueva el debilitamiento de los que están adentro. Al
+		-- salir, lo pierden a lo sumo este tiempo (más un margen) después.
+		PozoIntervalo = 0.5,
 		CampoRadio = 14,
 		CampoDuracion = 10,
 		CampoIntervalo = 1,
@@ -408,8 +411,18 @@ local Habilidades: { Habilidad } = {
 		TiempoCasteo = 0,
 		Objetivo = "Propio",
 		RompeSigilo = false,
-		Efectos = { { Tipo = "Invisible", Duracion = 6 } },
-		Especial = "Vanish",
+		-- En plena pelea: los comunes lo pierden, los jefes se quedan con la
+		-- mitad de su amenaza, y nadie lo detecta durante los 6 s. Lo rompe
+		-- atacar, no recibir daño (un veneno lo sacaría al primer tick).
+		Efectos = {
+			{
+				Tipo = "Invisible",
+				Duracion = 6,
+				Modo = "Vanish",
+				AmenazaJefe = Balance.VanishAmenazaJefe,
+				Indetectable = true,
+			},
+		},
 	},
 	{
 		Numero = 18,
@@ -649,18 +662,8 @@ local Habilidades: { Habilidad } = {
 -- docs/asesino.md, para que el documento no pueda decir "implementada" de una
 -- que el servidor todavía rechaza.
 local PENDIENTES: { [string]: string } = {
-	GolpeBajo = "hito 3",
-	CorteVenenoso = "hito 3",
-	PosturaEvasiva = "hito 3",
-	ReflejoVeloz = "hito 3",
 	DesbloqueoMaestro = "hito 4",
 	DesarmeTactico = "hito 4",
-	ToxinaParalizante = "hito 3",
-	BombaHumoTactica = "hito 3",
-	PozoAcidoCorrosivo = "hito 3",
-	InstintoAsesino = "hito 3",
-	Vanish = "hito 3",
-	TormentaCuchillasVenenosas = "hito 3",
 	AsesinatoCadena = "hito 5",
 	SifonVidaOscuro = "hito 5",
 	CriptoAnalisis = "hito 4",

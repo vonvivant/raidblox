@@ -28,6 +28,7 @@ local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Signal = require(ReplicatedStorage.Modules.Signal)
 local Geometria = require(ReplicatedStorage.Modules.Geometria)
+local EfectosCombate = require(ReplicatedStorage.Modules.EfectosCombate)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ForjaConfig = require(ReplicatedStorage.Configs.ForjaConfig)
 local DataManager = require(script.Parent.Parent.DataManager)
@@ -53,6 +54,11 @@ type Periodico = {
 	Siguiente: number,
 	Hasta: number,
 	Intervalo: number,
+	-- Venenos con nombre: se acumulan en dosis por fuente y nombre (Corte
+	-- Venenoso, hasta 3). Sin nombre, cada aplicación es un periódico aparte.
+	Veneno: string?,
+	Dosis: number,
+	PorDosis: number,
 }
 type Casteo = {
 	Id: number,
@@ -90,7 +96,12 @@ export type Combatiente = {
 	Casteo: Casteo?,
 	Cooldowns: { [string]: number },
 	Buffs: { Buff },
+	-- Bonos en puntos porcentuales a probabilidades (crítico, esquiva): +30 es
+	-- +0.30, con el tope de la estadística.
+	Bonos: { EfectosCombate.Bono },
 	Periodicos: { Periodico },
+	-- Ceguera: sus golpes físicos directos fallan con ClassConfig.FalloCeguera.
+	CegadoHasta: number,
 	UltimoCombate: number,
 	MultiplicadorDanio: number, -- Furia de los RaidBlox
 	ProvocadoPor: Combatiente?,
@@ -105,6 +116,10 @@ export type Combatiente = {
 	-- nil para la invisibilidad genérica de un efecto) y si recibir daño lo rompe.
 	SigiloModo: string?,
 	SigiloRompeConDanio: boolean,
+	-- Qué hace este ocultamiento con la amenaza de los jefes: nil no la toca;
+	-- 0.5 la deja en la mitad (Vanish). Los monstruos comunes siempre lo pierden.
+	SigiloAmenazaJefe: number?,
+	SigiloIndetectable: boolean,
 	-- Mientras se ejecuta una habilidad lanzada estando oculto: lo leen los
 	-- modificadores de golpe (el multiplicador de apertura del Asesino). Se
 	-- prende y se apaga dentro de la misma ejecución, sin ceder el hilo.
@@ -204,6 +219,12 @@ local function statEfectivo(c: Combatiente, stat: Stat): number
 		end
 	end
 	return valor * (1 + extra / 100)
+end
+
+-- Probabilidad efectiva de crítico o esquiva, con bonos y tope.
+local function probabilidad(c: Combatiente, stat: "Critico" | "Esquiva"): number
+	local tope = if stat == "Critico" then ClassConfig.CriticoMaximo else ClassConfig.EsquivaMaximaTemporal
+	return EfectosCombate.Probabilidad(c.Stats[stat], c.Bonos, stat, ahora(), tope)
 end
 
 local function distancia(a: Combatiente, b: Combatiente): number
@@ -373,6 +394,26 @@ function CombatManager.QuitarFactorVelocidad(c: Combatiente, nombre: string)
 	end
 end
 
+-- Quita las ralentizaciones (y nada más: ni la inmovilización ni el sigilo).
+-- Devuelve cuántas quitó.
+function CombatManager.LimpiarRalentizaciones(c: Combatiente): number
+	local v = velocidades[c]
+	if not v then
+		return 0
+	end
+	local quitadas = 0
+	for nombre in table.clone(v.Factores) do
+		if EfectosCombate.EsRalentizacion(nombre) then
+			v.Factores[nombre] = nil
+			quitadas += 1
+		end
+	end
+	if quitadas > 0 then
+		recalcularVelocidad(c)
+	end
+	return quitadas
+end
+
 ------------------------------------------------------------------------
 -- Sigilo
 ------------------------------------------------------------------------
@@ -383,6 +424,8 @@ local function terminarInvisibilidad(c: Combatiente, motivo: string?)
 		aplicarTransparencia(c, false)
 		c.SigiloModo = nil
 		c.SigiloRompeConDanio = false
+		c.SigiloAmenazaJefe = nil
+		c.SigiloIndetectable = false
 		CombatManager.QuitarFactorVelocidad(c, "Sigilo")
 		local player = c.Player
 		if player then
@@ -393,31 +436,40 @@ local function terminarInvisibilidad(c: Combatiente, motivo: string?)
 	end
 end
 
--- Oculta a un combatiente. `modo`: "Basico" (el sigilo del Asesino),
--- "Vanish", o nil para la invisibilidad genérica de un efecto. El servidor es
--- el que sabe quién está oculto: los atributos del jugador son solo para que
--- la interfaz lo muestre.
-function CombatManager.EntrarSigilo(
-	c: Combatiente,
-	duracion: number,
-	modo: string?,
-	rompeConDanio: boolean?,
-	factorVelocidad: number?
-)
+-- Cómo se oculta alguien. Todo es opcional: sin opciones es la invisibilidad
+-- genérica de un efecto (no la rompe el daño, no cambia la velocidad, los jefes
+-- conservan su amenaza, se puede detectar).
+export type OpcionesSigilo = {
+	Modo: string?, -- "Basico" (el sigilo del Asesino), "Vanish"...
+	RompeConDanio: boolean?,
+	FactorVelocidad: number?,
+	-- Multiplica la amenaza de los jefes al ocultarse (Vanish, 0.5). Los
+	-- monstruos comunes lo pierden siempre.
+	AmenazaJefe: number?,
+	-- Nadie lo detecta mientras dure (Vanish: dura poco y es en plena pelea).
+	Indetectable: boolean?,
+}
+
+-- Oculta a un combatiente. El servidor es el que sabe quién está oculto: los
+-- atributos del jugador son solo para que la interfaz lo muestre.
+function CombatManager.EntrarSigilo(c: Combatiente, duracion: number, opciones: OpcionesSigilo?)
 	if not vivo(c) then
 		return
 	end
+	local o: OpcionesSigilo = opciones or {}
 	local t = ahora()
 	c.InvisibleHasta = math.max(c.InvisibleHasta, t + duracion)
-	c.SigiloModo = modo
-	c.SigiloRompeConDanio = rompeConDanio == true
+	c.SigiloModo = o.Modo
+	c.SigiloRompeConDanio = o.RompeConDanio == true
+	c.SigiloAmenazaJefe = o.AmenazaJefe
+	c.SigiloIndetectable = o.Indetectable == true
 	aplicarTransparencia(c, true)
-	if factorVelocidad then
-		CombatManager.AplicarFactorVelocidad(c, "Sigilo", factorVelocidad, c.InvisibleHasta - t)
+	if o.FactorVelocidad then
+		CombatManager.AplicarFactorVelocidad(c, "Sigilo", o.FactorVelocidad, c.InvisibleHasta - t)
 	end
 	local player = c.Player
 	if player then
-		player:SetAttribute("Sigilo", modo or "Efecto")
+		player:SetAttribute("Sigilo", o.Modo or "Efecto")
 		player:SetAttribute("SigiloHasta", c.InvisibleHasta)
 	end
 	CombatManager.InvisibilidadIniciada:Fire(c)
@@ -468,6 +520,8 @@ local function morir(c: Combatiente, asesino: Combatiente?)
 	c.Casteo = nil
 	table.clear(c.Periodicos)
 	table.clear(c.Buffs)
+	table.clear(c.Bonos)
+	c.CegadoHasta = 0
 	terminarInvisibilidad(c, "Muerte") -- nada de sigilo después de morir
 	CombatManager.Murio:Fire(c, asesino)
 end
@@ -579,6 +633,11 @@ end
 -- Antes de un golpe directo: ¿falla por diferencia de nivel o lo esquivan?
 -- Devuelve el estado a mostrar ("Fallo" / "Esquivado") o nil si pega.
 local function evitado(fuente: Combatiente, objetivo: Combatiente, escuela: Escuela): string?
+	-- Ciego: sus golpes físicos directos fallan casi siempre. Los mágicos no
+	-- dependen de ver el filo (decisión documentada en docs/asesino.md, 3.9).
+	if escuela == "Fisico" and fuente.CegadoHasta > ahora() and math.random() < ClassConfig.FalloCeguera then
+		return "Fallo"
+	end
 	local diferencia = objetivo.Nivel - fuente.Nivel
 	if diferencia > 0 then
 		local p = math.min(ClassConfig.FalloMaximo, diferencia * ClassConfig.FalloPorNivel)
@@ -586,7 +645,7 @@ local function evitado(fuente: Combatiente, objetivo: Combatiente, escuela: Escu
 			return "Fallo"
 		end
 	end
-	if escuela == "Fisico" and math.random() < objetivo.Stats.Esquiva then
+	if escuela == "Fisico" and math.random() < probabilidad(objetivo, "Esquiva") then
 		return "Esquivado"
 	end
 	return nil
@@ -612,7 +671,7 @@ local function calcularDanio(
 	hab: Habilidad?
 ): (number, boolean, boolean)
 	local bruto = base + statEfectivo(fuente, escala) * factor
-	local critico = math.random() < fuente.Stats.Critico
+	local critico = math.random() < probabilidad(fuente, "Critico")
 	local mult = fuente.MultiplicadorDanio
 
 	-- Por la espalda: una habilidad con multiplicador propio (Ejecución
@@ -696,6 +755,7 @@ local NOMBRES_STAT: { [string]: string } = {
 	Poder = "Poder",
 	Defensa = "Defensa",
 	Critico = "Crítico",
+	Esquiva = "Esquiva",
 }
 
 -- Ganchos de BuffManager (consumibles): CombatManager no lo requiere para no
@@ -731,6 +791,7 @@ local function publicarEfectos(c: Combatiente)
 	agregar("Provocado", if c.ProvocadoPor then c.ProvocadoHasta else 0, false)
 	agregar("Invisible", c.InvisibleHasta, true)
 	agregar("Silenciado", c.SilenciadoHasta, false)
+	agregar("Cegado", c.CegadoHasta, false)
 	agregar("Escudo", if c.Escudo > 0 then c.EscudoHasta else 0, true)
 	agregar("Perforante", c.IgnoraArmaduraHasta, true)
 	agregar("Blindado", c.ReduccionHasta, true)
@@ -740,9 +801,14 @@ local function publicarEfectos(c: Combatiente)
 		local signo = if b.Porcentaje >= 0 then "+" else ""
 		agregar(`{signo}{b.Porcentaje}% {NOMBRES_STAT[b.Stat] or b.Stat}`, b.Hasta, b.Porcentaje >= 0)
 	end
+	for _, b in c.Bonos do
+		agregar(`+{b.Puntos} {NOMBRES_STAT[b.Stat] or b.Stat}`, b.Hasta, true)
+	end
 	for _, p in c.Periodicos do
 		if p.Tipo == "Cura" then
 			agregar("Regeneración", p.Hasta, true)
+		elseif p.Veneno then
+			agregar(if p.Dosis > 1 then `Veneno x{p.Dosis}` else "Veneno", p.Hasta, false)
 		else
 			agregar(if p.Escuela == "Magico" then "Quemadura" else "Sangrado", p.Hasta, false)
 		end
@@ -797,7 +863,7 @@ local function aplicarEfecto(
 			Principal = principal == true,
 		})
 	elseif efecto.Tipo == "Cura" then
-		local critico = math.random() < fuente.Stats.Critico
+		local critico = math.random() < probabilidad(fuente, "Critico")
 		local cantidad = (efecto.Base + statEfectivo(fuente, "Poder") * efecto.Factor)
 			* (if critico then ClassConfig.MultiplicadorCritico else 1)
 		curar(fuente, objetivo, cantidad * potencia, critico)
@@ -815,6 +881,8 @@ local function aplicarEfecto(
 			Siguiente = t + intervalo,
 			Hasta = t + efecto.Duracion + 0.05,
 			Intervalo = intervalo,
+			Dosis = 1,
+			PorDosis = 0,
 		})
 	elseif efecto.Tipo == "DanioTiempo" then
 		local defensa = statEfectivo(objetivo, "Defensa")
@@ -823,15 +891,38 @@ local function aplicarEfecto(
 			* potencia
 			* (1 - defensa / (defensa + 100))
 		local intervalo = math.max(0.05, efecto.Intervalo) -- ver CuraTiempo, arriba
-		table.insert(objetivo.Periodicos, {
-			Tipo = "Danio",
-			Cantidad = porTick,
-			Escuela = efecto.Escuela,
-			Fuente = fuente,
-			Siguiente = t + intervalo,
-			Hasta = t + efecto.Duracion + 0.05,
-			Intervalo = intervalo,
-		})
+		local veneno = efecto.Veneno
+		-- Un veneno con nombre de la misma fuente suma una dosis: más daño por
+		-- tick, la duración se renueva y no pasa del máximo. Sigue con su
+		-- calendario de ticks: renovar no regala un tick inmediato.
+		local existente: Periodico? = nil
+		if veneno then
+			for _, p in objetivo.Periodicos do
+				if p.Tipo == "Danio" and p.Veneno == veneno and p.Fuente == fuente then
+					existente = p
+					break
+				end
+			end
+		end
+		if existente then
+			existente.Dosis = EfectosCombate.SumarDosis(existente.Dosis, efecto.MaxStacks or 1)
+			existente.PorDosis = porTick
+			existente.Cantidad = porTick * existente.Dosis
+			existente.Hasta = t + efecto.Duracion + 0.05
+		else
+			table.insert(objetivo.Periodicos, {
+				Tipo = "Danio",
+				Cantidad = porTick,
+				Escuela = efecto.Escuela,
+				Fuente = fuente,
+				Siguiente = t + intervalo,
+				Hasta = t + efecto.Duracion + 0.05,
+				Intervalo = intervalo,
+				Veneno = veneno,
+				Dosis = 1,
+				PorDosis = porTick,
+			})
+		end
 	elseif efecto.Tipo == "Aturdir" then
 		CombatManager.Aturdir(objetivo, efecto.Duracion)
 	elseif efecto.Tipo == "Provocar" then
@@ -861,7 +952,11 @@ local function aplicarEfecto(
 			`{if efecto.Porcentaje >= 0 then "+" else ""}{efecto.Porcentaje}% {efecto.Stat}`
 		)
 	elseif efecto.Tipo == "Invisible" then
-		CombatManager.EntrarSigilo(objetivo, efecto.Duracion, nil)
+		CombatManager.EntrarSigilo(objetivo, efecto.Duracion, {
+			Modo = efecto.Modo,
+			AmenazaJefe = efecto.AmenazaJefe,
+			Indetectable = efecto.Indetectable,
+		})
 	elseif efecto.Tipo == "Empujar" then
 		-- Solo monstruos comunes: la física de los jugadores es de su cliente y
 		-- los jefes no se dejan mover.
@@ -912,6 +1007,45 @@ local function aplicarEfecto(
 		end
 	elseif efecto.Tipo == "Inmovilizar" then
 		CombatManager.Inmovilizar(objetivo, efecto.Duracion)
+	elseif efecto.Tipo == "Ralentizar" then
+		-- Cada habilidad renueva su propia ralentización; dos distintas se
+		-- multiplican, como cualquier factor de velocidad.
+		CombatManager.AplicarFactorVelocidad(
+			objetivo,
+			EfectosCombate.PrefijoRalentizar .. idHabilidad,
+			EfectosCombate.FactorRalentizar(efecto.Porcentaje),
+			efecto.Duracion
+		)
+		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Ralentizado")
+	elseif efecto.Tipo == "Cegar" then
+		-- Los jefes, la mitad: la misma regla que el aturdimiento.
+		local duracion = EfectosCombate.DuracionControl(efecto.Duracion, objetivo.ReduccionAturdir)
+		objetivo.CegadoHasta = math.max(objetivo.CegadoHasta, t + duracion)
+		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Cegado")
+	elseif efecto.Tipo == "Bono" then
+		for i = #objetivo.Bonos, 1, -1 do
+			local b = objetivo.Bonos[i]
+			if b.Fuente == idHabilidad and b.Stat == efecto.Stat then
+				table.remove(objetivo.Bonos, i)
+			end
+		end
+		local bono: EfectosCombate.Bono = {
+			Fuente = idHabilidad,
+			Stat = efecto.Stat :: string,
+			Puntos = efecto.Puntos,
+			Hasta = t + efecto.Duracion,
+		}
+		table.insert(objetivo.Bonos, bono)
+		emitir(
+			objetivo.Raiz.Position,
+			"Estado",
+			objetivo.Modelo,
+			`+{efecto.Puntos} {NOMBRES_STAT[efecto.Stat] or efecto.Stat}`
+		)
+	elseif efecto.Tipo == "LimpiarRalentizaciones" then
+		if CombatManager.LimpiarRalentizaciones(objetivo) > 0 then
+			emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Liberado")
+		end
 	end
 	publicarEfectos(objetivo)
 end
@@ -976,6 +1110,12 @@ function CombatManager.Purificar(c: Combatiente, conservar: string): number
 			table.remove(c.Periodicos, i)
 			quitados += 1
 		end
+	end
+	-- Ralentizaciones y ceguera también son debilitamientos (hito 3).
+	quitados += CombatManager.LimpiarRalentizaciones(c)
+	if c.CegadoHasta > ahora() then
+		c.CegadoHasta = 0
+		quitados += 1
 	end
 	if quitados > 0 then
 		emitir(c.Raiz.Position, "Estado", c.Modelo, "Purificado")
@@ -1678,7 +1818,9 @@ local function nuevoCombatiente(
 		Casteo = nil,
 		Cooldowns = {},
 		Buffs = {},
+		Bonos = {},
 		Periodicos = {},
+		CegadoHasta = 0,
 		UltimoCombate = 0,
 		MultiplicadorDanio = 1,
 		ProvocadoPor = nil,
@@ -1691,6 +1833,8 @@ local function nuevoCombatiente(
 		ReduccionHasta = 0,
 		SigiloModo = nil,
 		SigiloRompeConDanio = false,
+		SigiloAmenazaJefe = nil,
+		SigiloIndetectable = false,
 		AtaqueDesdeSigilo = false,
 		Conexiones = {},
 	}
@@ -1970,7 +2114,7 @@ function CombatManager.AtaqueNpc(npc: Combatiente, objetivo: Combatiente, multip
 		return
 	end
 	local defensa = statEfectivo(objetivo, "Defensa")
-	local critico = math.random() < npc.Stats.Critico
+	local critico = math.random() < probabilidad(npc, "Critico")
 	local bruto = npc.Stats.Ataque
 		* multiplicador
 		* npc.MultiplicadorDanio
@@ -2006,6 +2150,8 @@ function CombatManager.Restaurar(c: Combatiente)
 	c.Casteo = nil
 	table.clear(c.Periodicos)
 	table.clear(c.Buffs)
+	table.clear(c.Bonos)
+	c.CegadoHasta = 0
 	c.ProvocadoPor = nil
 	c.Escudo = 0
 	c.EscudoHasta = 0
@@ -2018,6 +2164,8 @@ function CombatManager.Restaurar(c: Combatiente)
 	c.InvisibleHasta = 0
 	c.SigiloModo = nil
 	c.SigiloRompeConDanio = false
+	c.SigiloAmenazaJefe = nil
+	c.SigiloIndetectable = false
 	c.MultiplicadorDanio = 1
 	inmoviles[c] = nil
 	local v = velocidades[c]
