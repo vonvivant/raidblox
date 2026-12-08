@@ -91,7 +91,9 @@ export type Combatiente = {
 	ParryListo: number,
 	InvisibleHasta: number,
 	InmuneAturdirHasta: number, -- rendimientos decrecientes: tras un aturdimiento, unos segundos de inmunidad
-	ReduccionAturdir: number, -- 1 = normal; los jefes 0.5
+	-- Resistencia numérica al aturdimiento (1 normal; Raid Bosses 0.5). NO dice
+	-- quién es jefe: eso es el atributo `Rango` (CombatManager.EsJefe).
+	ReduccionAturdir: number,
 	TransparenciasOriginales: { [Instance]: number }?,
 	Casteo: Casteo?,
 	Cooldowns: { [string]: number },
@@ -226,6 +228,24 @@ end
 
 -- Inmune al control de masas elegible (Danza de Sombras): aturdir,
 -- inmovilizar, silenciar, interrumpir, ralentizar y cegar. Avisa en pantalla.
+-- Rango por metadatos explícitos (atributo `Rango`; EfectosCombate.RangoDe).
+local function jerarquiaDe(c: Combatiente): EfectosCombate.Rango
+	if c.Player then
+		return "Comun"
+	end
+	local m = c.Modelo
+	return EfectosCombate.RangoDe(
+		m:GetAttribute("Rango"),
+		m:GetAttribute("RaidBlox"),
+		m:GetAttribute("JefeMazmorra"),
+		m:GetAttribute("Elite")
+	)
+end
+
+local function esJefe(c: Combatiente): boolean
+	return EfectosCombate.EsJefe(jerarquiaDe(c))
+end
+
 local function inmuneControl(c: Combatiente): boolean
 	return c.InmuneControlHasta > ahora()
 end
@@ -626,21 +646,22 @@ aplicarDanio = function(
 	-- Golpe letal: antes de tocar la vida, los que previenen la muerte (el
 	-- Legado del Asesino). Corren en el mismo paso, sin ceder el hilo: el
 	-- Humanoid nunca llega a 0 y no hay nada que revivir. Uno solo actúa.
-	if final >= h.Health then
-		for _, prevenir in prevencionesMuerte do
-			local ok, nueva = pcall(prevenir, objetivo, fuente, final)
-			if ok and typeof(nueva) == "number" and nueva > 0 then
-				h.Health = math.clamp(nueva, 1, h.MaxHealth)
-				marcarCombate(objetivo)
-				if fuente then
-					marcarCombate(fuente)
-				end
-				CombatManager.DanioAplicado:Fire(fuente, objetivo, 0, final)
-				return 0
-			end
+	local intentos: { () -> number? } = {}
+	for i, prevenir in prevencionesMuerte do
+		intentos[i] = function(): number?
+			return prevenir(objetivo, fuente, final)
 		end
 	end
-	h.Health = math.max(0, h.Health - final)
+	local vidaNueva, prevenido = EfectosCombate.ResolverGolpe(h.Health, h.MaxHealth, final, intentos)
+	h.Health = vidaNueva
+	if prevenido then
+		marcarCombate(objetivo)
+		if fuente then
+			marcarCombate(fuente)
+		end
+		CombatManager.DanioAplicado:Fire(fuente, objetivo, 0, final)
+		return 0
+	end
 	marcarCombate(objetivo)
 	-- El sigilo básico del Asesino se rompe al recibir daño (Vanish no: si no,
 	-- cualquier área lo revelaría en el acto).
@@ -894,6 +915,12 @@ local function aplicarEfecto(
 	principal: boolean?
 )
 	local t = ahora()
+	-- Fase protegida de un encuentro: rechaza todo lo que daña o controla
+	-- (aplicarDanio ya anulaba el daño; esto cubre también los controles).
+	if objetivo.Modelo:GetAttribute("Invulnerable") == true and EfectosCombate.EsHostil(efecto.Tipo) then
+		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
+		return
+	end
 	-- Talentos: lo que hace más fuerte a una habilidad vale igual para el daño
 	-- y para la cura (una rama del Healer sube "potencia", no "daño").
 	local potencia = mods(fuente, idHabilidad).Danio
@@ -1016,7 +1043,11 @@ local function aplicarEfecto(
 	elseif efecto.Tipo == "Empujar" then
 		-- Solo monstruos comunes: la física de los jugadores es de su cliente y
 		-- los jefes no se dejan mover.
-		if objetivo.Player == nil and objetivo.ReduccionAturdir >= 1 and not objetivo.Raiz.Anchored then
+		if
+			objetivo.Player == nil
+			and not EfectosCombate.InmunePorRango(jerarquiaDe(objetivo), "Empujar")
+			and not objetivo.Raiz.Anchored
+		then
 			local d = objetivo.Raiz.Position - fuente.Raiz.Position
 			local plano = Vector3.new(d.X, 0, d.Z)
 			if plano.Magnitude > 0.1 then
@@ -1074,7 +1105,10 @@ local function aplicarEfecto(
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Ralentizado")
 	elseif efecto.Tipo == "Cegar" then
 		-- Los jefes, la mitad: la misma regla que el aturdimiento.
-		local duracion = EfectosCombate.DuracionControl(efecto.Duracion, objetivo.ReduccionAturdir)
+		local duracion = EfectosCombate.DuracionControl(
+			efecto.Duracion,
+			EfectosCombate.FactorControlPorRango(jerarquiaDe(objetivo), ClassConfig.ReduccionControlJefe)
+		)
 		objetivo.CegadoHasta = math.max(objetivo.CegadoHasta, t + duracion)
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Cegado")
 	elseif efecto.Tipo == "Bono" then
@@ -1208,7 +1242,8 @@ end
 
 -- Deja al combatiente sin poder caminar (sí atacar). Los jefes son inmunes.
 export type OpcionesControl = {
-	-- Jefes (ReduccionAturdir < 1): la duración por su reducción, como el
+	-- Jefes y Raid Bosses (atributo `Rango`): la duración por
+	-- ClassConfig.ReduccionControlJefe. Antes se decidía por ReduccionAturdir
 	-- aturdimiento.
 	ReduccionJefes: boolean?,
 	-- Jugadores (PvP): ventana de inmunidad al terminar, como el aturdimiento.
@@ -1230,7 +1265,10 @@ function CombatManager.Silenciar(c: Combatiente, duracion: number, opciones: Opc
 	local t = ahora()
 	local d = duracion
 	if o.ReduccionJefes then
-		d = EfectosCombate.DuracionControl(d, c.ReduccionAturdir)
+		d = EfectosCombate.DuracionControl(
+			d,
+			EfectosCombate.FactorControlPorRango(jerarquiaDe(c), ClassConfig.ReduccionControlJefe)
+		)
 	end
 	if o.Rendimientos and c.Player then
 		d = EfectosCombate.DuracionConRendimientos(d, t, c.SilenciadoHasta, c.SilenciadoInmuneHasta)
@@ -1257,7 +1295,7 @@ function CombatManager.Silenciar(c: Combatiente, duracion: number, opciones: Opc
 end
 
 function CombatManager.Inmovilizar(c: Combatiente, duracion: number)
-	if not vivo(c) or c.ReduccionAturdir < 1 then
+	if not vivo(c) or EfectosCombate.InmunePorRango(jerarquiaDe(c), "Inmovilizar") then
 		return
 	end
 	if inmuneControl(c) then
@@ -2260,6 +2298,17 @@ end
 -- Hito 5: extensiones del motor para el Asesino (sirven a cualquier clase)
 ------------------------------------------------------------------------
 
+-- Rango por metadatos (atributo `Rango` del modelo; ver EfectosCombate.RangoDe).
+function CombatManager.Rango(c: Combatiente): EfectosCombate.Rango
+	return jerarquiaDe(c)
+end
+
+-- Jefe de mazmorra o Raid Boss. Es la única fuente de verdad de «es jefe»
+-- para inmunidades, resistencias, amenaza y detección.
+function CombatManager.EsJefe(c: Combatiente): boolean
+	return esJefe(c)
+end
+
 -- Registra quien previene una muerte. Ver aplicarDanio: corre ANTES de que
 -- la vida llegue a 0, en el mismo paso; la función no debe ceder el hilo.
 function CombatManager.RegistrarPrevencionMuerte(fn: PrevencionMuerte)
@@ -2321,24 +2370,7 @@ function CombatManager.ConsumirVenenos(
 	objetivo: Combatiente,
 	filtro: (Combatiente) -> boolean
 ): { { Restante: number, Escuela: Escuela, Veneno: string, Dosis: number } }
-	local t = ahora()
-	local salida: { { Restante: number, Escuela: Escuela, Veneno: string, Dosis: number } } = {}
-	for i = #objetivo.Periodicos, 1, -1 do
-		local p = objetivo.Periodicos[i]
-		local veneno = p.Veneno
-		local fuente = p.Fuente
-		if p.Tipo == "Danio" and veneno and fuente and p.Hasta > t and filtro(fuente) then
-			table.remove(objetivo.Periodicos, i)
-			-- Un tick ya vencido que el bucle todavía no cobró también cuenta.
-			local ticks = EfectosCombate.TicksRestantes(p.Siguiente, p.Hasta, p.Intervalo)
-			table.insert(salida, {
-				Restante = p.Cantidad * ticks,
-				Escuela = p.Escuela,
-				Veneno = veneno,
-				Dosis = p.Dosis,
-			})
-		end
-	end
+	local salida = EfectosCombate.ExtraerVenenos(objetivo.Periodicos, filtro, ahora()) :: any
 	if #salida > 0 then
 		publicarEfectos(objetivo)
 	end

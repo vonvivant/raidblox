@@ -32,6 +32,7 @@ local AccionesClase = require(script.Parent.AccionesClase)
 local ZonasCombate = require(script.Parent.ZonasCombate)
 local CerradurasManager = require(script.Parent.Parent.Mecanismos.CerradurasManager)
 local TrampasManager = require(script.Parent.Parent.Mecanismos.TrampasManager)
+local DesafiosGanzua = require(script.Parent.Parent.Mecanismos.DesafiosGanzua)
 local GrupoManager = require(script.Parent.Parent.GrupoManager)
 
 type Combatiente = CombatManager.Combatiente
@@ -512,14 +513,9 @@ local victimasFestin: (Combatiente) -> { Combatiente }
 local festin: (Combatiente) -> ()
 
 local function venenoDetonable(c: Combatiente, fuente: Combatiente): boolean
-	if fuente == c then
-		return true
-	end
-	if B.Festin.Politica ~= "Grupo" then
-		return false
-	end
 	local pa, pb = c.Player, fuente.Player
-	return pa ~= nil and pb ~= nil and GrupoManager.MismoGrupo(pa, pb)
+	local mismoGrupo = pa ~= nil and pb ~= nil and pa ~= pb and GrupoManager.MismoGrupo(pa, pb)
+	return EfectosCombate.VenenoDetonable(B.Festin.Politica, fuente == c, mismoGrupo)
 end
 
 -- Enemigos cerca, de la misma instancia, con algún veneno detonable.
@@ -669,7 +665,7 @@ local function registrarEspeciales()
 	-- así que contra un jefe o un élite no cobra ni gasta la recarga de 120 s.
 	R("ToxinaParalizante", {
 		Puede = function(_c, _hab, objetivo): string?
-			if objetivo and (objetivo.ReduccionAturdir < 1 or objetivo.Modelo:GetAttribute("Elite") == true) then
+			if objetivo and CombatManager.Rango(objetivo) ~= "Comun" then
 				return "Los jefes y los élites resisten la toxina."
 			end
 			return nil
@@ -822,12 +818,12 @@ local function registrarEspeciales()
 			if not objetivo then
 				return
 			end
-			local m = objetivo.Modelo
+			local rango = CombatManager.Rango(objetivo)
 			local categoria = EfectosCombate.CategoriaEclipse({
 				Jugador = objetivo.Player ~= nil,
-				RaidBoss = m:GetAttribute("RaidBlox") == true,
-				Jefe = objetivo.ReduccionAturdir < 1 or m:GetAttribute("JefeMazmorra") == true,
-				Elite = m:GetAttribute("Elite") == true,
+				RaidBoss = rango == "RaidBoss",
+				Jefe = rango == "Jefe",
+				Elite = rango == "Elite",
 			})
 			local danio = EfectosCombate.DanioEclipse(objetivo.Humanoid.MaxHealth, B.Eclipse.Fracciones, categoria)
 			CombatManager.DanioDirecto(c, objetivo, danio, "Magico", false)
@@ -920,6 +916,8 @@ function AsesinoManager.Init()
 		if muerto then
 			descartarCombos(muerto)
 			limpiarSupremas(c)
+			-- Un minijuego a medias no sobrevive a la muerte (se libera la reserva).
+			DesafiosGanzua.Cancelar(muerto, "Moriste.")
 		end
 		-- Un señuelo que matan sale de la lista de su dueño (y del mundo).
 		local duenio = c.Duenio
@@ -946,6 +944,8 @@ function AsesinoManager.Init()
 			if c then
 				limpiarSupremas(c)
 			end
+			-- Ni un UNLOCK o un desarme a medias: la habilidad ya no es suya.
+			DesafiosGanzua.Cancelar(player, "Cambiaste de clase.")
 		end
 	end)
 

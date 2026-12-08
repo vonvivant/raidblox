@@ -174,7 +174,7 @@ end
 -- Los jefes se reconocen por su resistencia al aturdimiento (0,5), la misma
 -- convención que usa todo el combate ("solo NPCs que no sean jefes").
 local function esJefe(npc: Npc): boolean
-	return npc.Combatiente.ReduccionAturdir < 1
+	return CombatManager.EsJefe(npc.Combatiente)
 end
 
 local function limpiarAmenaza(npc: Npc)

@@ -159,3 +159,133 @@ prueba("hito 5: recorrido de la Cadena: distintos, válidos, al alcance", functi
 	local solo = E.RecorridoCadena({ { Id = "a", Posicion = V(0, 0, 0), Valido = true } }, "a", 3, 20)
 	exigir(#solo == 1, "con un solo enemigo, un solo golpe")
 end)
+
+------------------------------------------------------------------------
+-- Hito 6: piezas del motor extraídas y rangos
+------------------------------------------------------------------------
+
+local function veneno(fuente, nombre, cantidad, siguiente, hasta)
+	return {
+		Tipo = "Danio",
+		Veneno = nombre,
+		Fuente = fuente,
+		Cantidad = cantidad,
+		Siguiente = siguiente,
+		Hasta = hasta,
+		Intervalo = 1,
+		Escuela = "Fisico",
+		Dosis = 1,
+	}
+end
+
+prueba("hito 6: Festín con venenos de varios jugadores, solo los propios", function()
+	local A, B = { id = "A" }, { id = "B" }
+	local lista = {
+		veneno(A, "Corte", 6, 10, 14), -- 5 ticks
+		veneno(B, "Corte", 9, 10, 14), -- de otro jugador
+		{ Tipo = "Danio", Veneno = nil, Fuente = A, Cantidad = 3, Siguiente = 10, Hasta = 14, Intervalo = 1 }, -- sin nombre
+		veneno(A, "Tormenta", 4, 10, 9.5), -- vencido
+		{ Tipo = "Cura", Fuente = A, Cantidad = 5, Siguiente = 10, Hasta = 14, Intervalo = 1 },
+	}
+	local sacados = E.ExtraerVenenos(lista, function(f)
+		return f == A
+	end, 10)
+	exigir(#sacados == 1 and sacados[1].Restante == 30, `solo el veneno con nombre propio y vigente: {#sacados}`)
+	exigir(#lista == 4, "el resto sigue en el objetivo")
+	exigir(#E.ExtraerVenenos(lista, function(f)
+		return f == A
+	end, 10) == 0, "una segunda detonación simultánea no encuentra nada")
+	local deB = E.ExtraerVenenos(lista, function(f)
+		return f == B
+	end, 10)
+	exigir(#deB == 1 and deB[1].Restante == 45, "el veneno de B sigue siendo de B")
+end)
+
+prueba("hito 6: política de fuentes del Festín", function()
+	exigir(E.VenenoDetonable("Propios", true, false), "lo propio, siempre")
+	exigir(not E.VenenoDetonable("Propios", false, true), "lo del grupo, no por defecto")
+	exigir(E.VenenoDetonable("Grupo", false, true), "con la política Grupo, sí")
+	exigir(not E.VenenoDetonable("Grupo", false, false), "lo de un extraño, nunca")
+	exigir(not E.VenenoDetonable("Cualquiera", false, true), "una política desconocida no abre nada")
+end)
+
+prueba("hito 6: golpe letal y prevención de muerte, con golpes simultáneos", function()
+	local p = { Hasta = 100, Usada = false }
+	local function legado()
+		if E.ConsumirProteccion(p, 10) then
+			return 500
+		end
+		return nil
+	end
+	local vida, prevenido = E.ResolverGolpe(80, 1000, 300, { legado })
+	exigir(prevenido and vida == 500, "el primer golpe letal se previene y queda en 50 %")
+	vida, prevenido = E.ResolverGolpe(vida, 1000, 900, { legado })
+	exigir(not prevenido and vida == 0, "el segundo golpe letal mata: la protección ya se usó")
+	vida, prevenido = E.ResolverGolpe(800, 1000, 100, { legado })
+	exigir(not prevenido and vida == 700, "un golpe no letal no consulta prevenciones")
+	local roto = function()
+		error("falla")
+	end
+	vida, prevenido = E.ResolverGolpe(10, 1000, 50, { roto })
+	exigir(not prevenido and vida == 0, "una prevención rota no salva ni tumba el combate")
+	vida = E.ResolverGolpe(10, 1000, 50, {
+		function()
+			return 5000
+		end,
+	})
+	exigir(vida == 1000, "nunca por encima de la vida máxima")
+	vida = E.ResolverGolpe(10, 1000, 50, {
+		function()
+			return 0.4
+		end,
+	})
+	exigir(vida == 1, "una prevención que actúa nunca deja la vida en 0")
+	vida = E.ResolverGolpe(10, 1000, 50, {
+		function()
+			return 0
+		end,
+		function()
+			return 300
+		end,
+	})
+	exigir(vida == 300, "una prevención que no actúa deja pasar a la siguiente")
+end)
+
+prueba("hito 6: quién es jefe sale de metadatos explícitos", function()
+	exigir(E.RangoDe("Jefe", nil, nil, nil) == "Jefe", "atributo Rango")
+	exigir(E.RangoDe(nil, true, nil, true) == "RaidBoss", "RaidBlox sin Rango (compatibilidad)")
+	exigir(E.RangoDe(nil, nil, true, true) == "Jefe", "JefeMazmorra sin Rango (compatibilidad)")
+	exigir(E.RangoDe(nil, nil, nil, true) == "Elite", "élite")
+	exigir(E.RangoDe("Inventado", nil, nil, nil) == "Comun", "valor inválido: común")
+	exigir(E.EsJefe("Jefe") and E.EsJefe("RaidBoss") and not E.EsJefe("Elite") and not E.EsJefe("Comun"), "EsJefe")
+	exigir(E.InmunePorRango("Jefe", "Inmovilizar") and E.InmunePorRango("RaidBoss", "Empujar"), "jefes no se mueven")
+	exigir(not E.InmunePorRango("Elite", "Inmovilizar"), "un élite sí")
+	exigir(not E.InmunePorRango("Jefe", "Aturdir"), "el aturdimiento tiene su propia resistencia numérica")
+	exigir(
+		E.FactorControlPorRango("Jefe", 0.5) == 0.5 and E.FactorControlPorRango("Comun", 0.5) == 1,
+		"factor de control"
+	)
+	exigir(ClassConfig.ReduccionControlJefe == 0.5, "configurable")
+end)
+
+prueba("hito 6: una fase protegida rechaza daño y controles, no curas", function()
+	for _, t in
+		{
+			"Danio",
+			"DanioTiempo",
+			"Aturdir",
+			"Silenciar",
+			"Interrumpir",
+			"Inmovilizar",
+			"Ralentizar",
+			"Cegar",
+			"Provocar",
+			"Empujar",
+		}
+	do
+		exigir(E.EsHostil(t), `{t} es hostil`)
+	end
+	for _, t in { "Cura", "CuraTiempo", "Aura", "Bono", "Escudo", "Invisible", "LimpiarRalentizaciones" } do
+		exigir(not E.EsHostil(t), `{t} no es hostil`)
+	end
+end)

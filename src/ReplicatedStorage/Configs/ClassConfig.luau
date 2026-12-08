@@ -600,6 +600,9 @@ local ClassConfig = {
 	},
 	-- Ceguera: probabilidad de que falle un golpe directo de alguien cegado.
 	FalloCeguera = 0.75,
+	-- Jefes y Raid Bosses (atributo `Rango`): duración de la ceguera y del
+	-- silencio con regla de jefe. El aturdimiento usa ReduccionAturdir, aparte.
+	ReduccionControlJefe = 0.5,
 	-- Tope de la probabilidad de crítico: el de las estadísticas y el de los
 	-- bonos temporales (Instinto Asesino no lo salta).
 	CriticoMaximo = 0.75,

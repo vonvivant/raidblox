@@ -450,6 +450,7 @@ local function iniciarJefe(inst: Instancia)
 	inst.Jefe = npc
 	npc.Modelo:SetAttribute("Elite", true)
 	npc.Modelo:SetAttribute("JefeMazmorra", true)
+	npc.Modelo:SetAttribute("Rango", "Jefe") -- metadato explícito: quién es jefe
 	npc.Modelo:SetAttribute("Instancia", claveMecanismos(inst))
 	local ahora = os.clock()
 	for i, m in d.Mecanicas do

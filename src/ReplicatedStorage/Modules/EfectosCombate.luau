@@ -38,8 +38,8 @@ function EfectosCombate.Probabilidad(base: number, bonos: { Bono }, stat: string
 	return math.clamp(base + extra / 100, 0, tope)
 end
 
--- Duración real de un control sobre un jefe: la misma reducción que el
--- aturdimiento (`ReduccionAturdir`, 1 normal, 0.5 jefes).
+-- Duración real de un control: por un factor de resistencia (1 normal; a los
+-- jefes, `FactorControlPorRango`).
 function EfectosCombate.DuracionControl(duracion: number, reduccion: number): number
 	return duracion * math.clamp(reduccion, 0, 1)
 end
@@ -212,6 +212,122 @@ function EfectosCombate.RecorridoCadena(
 		actual = m
 	end
 	return camino
+end
+
+------------------------------------------------------------------------
+-- Piezas del motor extraídas para poder probarlas (hito 6)
+------------------------------------------------------------------------
+
+export type VenenoExtraido = { Restante: number, Escuela: any, Veneno: string, Dosis: number }
+
+-- Saca de `periodicos` (la lista de un combatiente, se modifica) los venenos
+-- con nombre, vigentes, cuya fuente acepta `filtro`, y devuelve lo que les
+-- faltaba hacer. Sacar y contar es un solo paso: una segunda detonación no
+-- encuentra nada. Lo usa CombatManager.ConsumirVenenos.
+function EfectosCombate.ExtraerVenenos(periodicos: { any }, filtro: (any) -> boolean, ahora: number): { VenenoExtraido }
+	local salida: { VenenoExtraido } = {}
+	for i = #periodicos, 1, -1 do
+		local p = periodicos[i]
+		local veneno = p.Veneno
+		local fuente = p.Fuente
+		if p.Tipo == "Danio" and veneno and fuente and p.Hasta > ahora and filtro(fuente) then
+			table.remove(periodicos, i)
+			-- Un tick ya vencido que el bucle todavía no cobró también cuenta.
+			local ticks = EfectosCombate.TicksRestantes(p.Siguiente, p.Hasta, p.Intervalo)
+			table.insert(
+				salida,
+				{ Restante = p.Cantidad * ticks, Escuela = p.Escuela, Veneno = veneno, Dosis = p.Dosis }
+			)
+		end
+	end
+	return salida
+end
+
+-- Política de fuentes del Festín: "Propios" detona solo lo de quien la lanza;
+-- "Grupo", también lo de su grupo. Cualquier otro valor, solo lo propio.
+function EfectosCombate.VenenoDetonable(politica: string, esPropio: boolean, mismoGrupo: boolean): boolean
+	return esPropio or (politica == "Grupo" and mismoGrupo)
+end
+
+-- Golpe letal: si alguno de `prevenciones` (en orden) devuelve una vida > 0,
+-- el golpe no mata y la vida queda en esa (entre 1 y la máxima); el resto ya
+-- no corre. Si no, la vida baja normalmente. Devuelve (vida nueva, prevenido).
+-- Lo usa aplicarDanio, antes de tocar el Humanoid.
+function EfectosCombate.ResolverGolpe(
+	vida: number,
+	vidaMax: number,
+	danio: number,
+	prevenciones: { () -> number? }
+): (number, boolean)
+	if danio >= vida then
+		for _, prevenir in prevenciones do
+			local ok, nueva = pcall(prevenir)
+			if ok and type(nueva) == "number" and nueva > 0 then
+				return math.clamp(nueva, 1, vidaMax), true
+			end
+		end
+	end
+	return math.max(0, vida - danio), false
+end
+
+------------------------------------------------------------------------
+-- Rango de un combatiente: metadatos explícitos (hito 6)
+------------------------------------------------------------------------
+
+-- Quién es jefe ya no se deduce de `ReduccionAturdir` (que es una resistencia
+-- numérica al aturdimiento y solo tienen los Raid Bosses): lo dice el atributo
+-- `Rango` del modelo, que pone quien lo crea. Para modelos viejos sin `Rango`
+-- se mira lo que ya marcaban: `RaidBlox`, `JefeMazmorra`, `Elite`.
+export type Rango = "Comun" | "Elite" | "Jefe" | "RaidBoss"
+
+function EfectosCombate.RangoDe(rango: unknown, raidBlox: unknown, jefeMazmorra: unknown, elite: unknown): Rango
+	if rango == "Comun" or rango == "Elite" or rango == "Jefe" or rango == "RaidBoss" then
+		return rango :: Rango
+	end
+	if raidBlox == true then
+		return "RaidBoss"
+	elseif jefeMazmorra == true then
+		return "Jefe"
+	elseif elite == true then
+		return "Elite"
+	end
+	return "Comun"
+end
+
+function EfectosCombate.EsJefe(rango: Rango): boolean
+	return rango == "Jefe" or rango == "RaidBoss"
+end
+
+-- Controles a los que un jefe es inmune (los jefes no se dejan mover).
+local INMUNES_JEFE: { [string]: boolean } = { Inmovilizar = true, Empujar = true }
+
+function EfectosCombate.InmunePorRango(rango: Rango, control: string): boolean
+	return EfectosCombate.EsJefe(rango) and INMUNES_JEFE[control] == true
+end
+
+-- Factor de duración de los controles con regla de jefe (ceguera, silencio con
+-- `ReduccionJefes`): `reduccionJefe` a jefes y Raid Bosses, 1 al resto.
+function EfectosCombate.FactorControlPorRango(rango: Rango, reduccionJefe: number): number
+	return if EfectosCombate.EsJefe(rango) then math.clamp(reduccionJefe, 0, 1) else 1
+end
+
+-- Efectos que una fase protegida (atributo `Invulnerable`) rechaza: los que
+-- dañan o controlan. Curas y buffs de su propio bando no se tocan.
+local HOSTILES: { [string]: boolean } = {
+	Danio = true,
+	DanioTiempo = true,
+	Aturdir = true,
+	Silenciar = true,
+	Interrumpir = true,
+	Inmovilizar = true,
+	Ralentizar = true,
+	Cegar = true,
+	Provocar = true,
+	Empujar = true,
+}
+
+function EfectosCombate.EsHostil(tipo: string): boolean
+	return HOSTILES[tipo] == true
 end
 
 return EfectosCombate
