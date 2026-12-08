@@ -275,8 +275,9 @@ siendo treinta.
 
 **Cómo se activa.** Tecla `B` en teclado, un botón en pantalla para móvil y, en
 gamepad, el **menú radial de L3** (mantener 0,5 s; la pulsación corta sigue
-siendo la montura). Las tres vías salen de `AccionesClaseConfig`. Viaja por el remote genérico
-`AccionClase`; el servidor decide.
+siendo la montura). Elegí con la palanca derecha y soltá L3. Si la centrás antes
+de soltar, cancelás. Desarmar Trampa solo se ofrece con una trampa detectada al
+alcance y disponible. Las acciones viajan por `AccionClase` y el servidor decide.
 
 **Cuándo se puede.**
 

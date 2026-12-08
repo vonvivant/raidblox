@@ -93,7 +93,15 @@ local function enviarA(player: Player)
 	for id, e in entradas do
 		local d = e.Datos
 		if (d.Estado == "Armada" or d.Estado == "Desarmandose") and Mecanismos.LaVe(d, uid, t) then
-			table.insert(lista, { Id = id, Posicion = e.Posicion, Radio = e.Radio, Hasta = d.Detectada[uid] })
+			-- Solo una pista para el radial, en la lista que el jugador ya puede ver.
+			-- Desarmar vuelve a validar permisos, distancia, reserva y estado.
+			local desde = if alAlcance(player, e)
+				then Mecanismos.DesarmeDesde(d, uid, t, hostil(player, e), MecanismosComun.Fallos)
+				else nil
+			table.insert(
+				lista,
+				{ Id = id, Posicion = e.Posicion, Radio = e.Radio, Hasta = d.Detectada[uid], DesarmeDesde = desde }
+			)
 		end
 	end
 	NetworkBridge.Server.FireClient("TrampasDetectadas", player, lista)
@@ -238,6 +246,7 @@ function TrampasManager.Desarmar(player: Player)
 		end
 		if resultado == "Cancelado" or (resultado == "Acierto" and not cerca) then
 			Mecanismos.VencerTrampa(d, math.huge) -- libera la reserva
+			reenviar(d)
 			if resultado == "Acierto" then
 				avisar(player, "Te alejaste de la trampa.")
 			end
@@ -249,11 +258,13 @@ function TrampasManager.Desarmar(player: Player)
 			activar(e, vivo)
 		else
 			avisar(player, motivoFallo or "No pudiste desarmarla; sigue armada.")
+			reenviar(d)
 		end
 	end)
 	if not emitido then
 		Mecanismos.VencerTrampa(d, math.huge)
 	end
+	reenviar(d)
 end
 
 ------------------------------------------------------------------------
@@ -309,8 +320,9 @@ function TrampasManager.RegistrarJugador(duenio: Combatiente, pieza: BasePart, r
 	entradas[id] = { Datos = datos, Posicion = pieza.Position, Radio = radio, Pieza = pieza, DuenioPlayer = player }
 	pieza:SetAttribute("Trampa", id)
 	pieza.AncestryChanged:Connect(function()
-		if not pieza:IsDescendantOf(Workspace) then
+		if entradas[id] and not pieza:IsDescendantOf(Workspace) then
 			entradas[id] = nil
+			reenviar(datos)
 		end
 	end)
 	return id

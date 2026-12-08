@@ -20,6 +20,8 @@ local Workspace = game:GetService("Workspace")
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local AccionesClaseConfig = require(ReplicatedStorage.Configs.AccionesClaseConfig)
+local AsesinoConfig = require(ReplicatedStorage.Configs.AsesinoConfig)
+local RadialL3 = require(ReplicatedStorage.Modules.RadialL3)
 
 local jugador = Players.LocalPlayer
 
@@ -137,8 +139,29 @@ local carpetaMarcas = Instance.new("Folder")
 carpetaMarcas.Name = "TrampasDetectadas"
 carpetaMarcas.Parent = Workspace.CurrentCamera
 
-type Marca = { Pieza: Part, Hasta: number }
+type Marca = { Pieza: Part, Posicion: Vector3, Hasta: number, DesarmeDesde: number? }
 local marcas: { [string]: Marca } = {}
+
+RadialL3.RegistrarRequisito("DesarmeDisponible", function(): boolean
+	local personaje = jugador.Character
+	local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart")
+	if not raiz or not raiz:IsA("BasePart") then
+		return false
+	end
+	local ahora = Workspace:GetServerTimeNow()
+	local alcance = AsesinoConfig.Balance.Desarme.DistanciaDesarme
+	for _, marca in marcas do
+		if
+			marca.DesarmeDesde
+			and ahora >= marca.DesarmeDesde
+			and ahora < marca.Hasta
+			and (raiz.Position - marca.Posicion).Magnitude <= alcance
+		then
+			return true
+		end
+	end
+	return false
+end)
 
 local function desarmar(_n: string, estado: Enum.UserInputState): Enum.ContextActionResult
 	if estado == Enum.UserInputState.Begin and UserInputService:GetFocusedTextBox() == nil then
@@ -151,9 +174,6 @@ end
 local desarmeEnlazado = false
 local function actualizarDesarme()
 	local hay = next(marcas) ~= nil and jugador:GetAttribute("Clase") == "Asesino"
-	-- Atributo LOCAL (un cliente no replica atributos): solo le dice al menú
-	-- radial si tiene sentido ofrecer «Desarmar». El servidor no lo lee.
-	jugador:SetAttribute("TrampasDetectadas", hay)
 	if hay and not desarmeEnlazado then
 		-- Teclado: N (G es la montura). Gamepad: menú radial de L3.
 		ContextActionService:BindAction(ACCION_DESARMAR, desarmar, true, tecla("Desarmar"))
@@ -190,10 +210,11 @@ NetworkBridge.Client.OnEvent("TrampasDetectadas", function(lista: any)
 			pieza.Size = Vector3.new(0.2, radio * 2, radio * 2)
 			pieza.CFrame = CFrame.new(tr.Posicion + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
 			pieza.Parent = carpetaMarcas
-			m = { Pieza = pieza, Hasta = 0 }
+			m = { Pieza = pieza, Posicion = tr.Posicion, Hasta = 0 }
 			marcas[tr.Id] = m
 		end
 		(m :: Marca).Hasta = tonumber(tr.Hasta) or 0
+		(m :: Marca).DesarmeDesde = if typeof(tr.DesarmeDesde) == "number" then tr.DesarmeDesde else nil
 	end
 	for id, m in marcas do
 		if not vigentes[id] then

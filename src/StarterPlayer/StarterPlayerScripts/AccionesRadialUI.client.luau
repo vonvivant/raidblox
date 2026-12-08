@@ -17,6 +17,7 @@
 -- sus manejadores en el servidor. Este archivo no cambia.
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -33,6 +34,16 @@ type Accion = AccionesClaseConfig.Accion
 local jugador = Players.LocalPlayer
 local R = AccionesClaseConfig.Radial
 local estado = RadialL3.Nuevo()
+local mando: Enum.UserInputType? = nil
+
+local function admiteEntrada(): boolean
+	local personaje = jugador.Character
+	local humanoide = personaje and personaje:FindFirstChildOfClass("Humanoid")
+	return humanoide ~= nil
+		and humanoide.Health > 0
+		and not GuiService.MenuIsOpen
+		and UserInputService:GetFocusedTextBox() == nil
+end
 
 -- Las acciones que se ofrecen ahora, para la clase actual.
 local function disponibles(): { Accion }
@@ -41,16 +52,7 @@ local function disponibles(): { Accion }
 	if not lista then
 		return {}
 	end
-	-- Requisitos de interfaz: atributos LOCALES del jugador (los escribe la
-	-- interfaz de la clase; por ejemplo AsesinoUI, «TrampasDetectadas»).
-	local hay: { [string]: boolean } = {}
-	for _, a in lista do
-		local r = a.Requiere
-		if r then
-			hay[r] = jugador:GetAttribute(r) == true
-		end
-	end
-	return RadialL3.Disponibles(lista, hay, function(a: Accion): string?
+	return RadialL3.Disponibles(lista, function(a: Accion): string?
 		return a.Requiere
 	end)
 end
@@ -77,16 +79,26 @@ local opciones: { Accion } = {}
 local botones: { TextLabel } = {}
 local elegida: number? = nil
 
-local function pintar()
-	for i, b in botones do
-		b.BackgroundColor3 = if i == elegida then Color3.fromRGB(120, 70, 170) else Color3.fromRGB(35, 30, 45)
-	end
-	ayuda.Text = if elegida
-		then `Soltá L3: {opciones[elegida :: number].Nombre}`
-		else "Stick derecho para elegir · centro cancela"
+local function accionElegida(): Accion?
+	local accion = if elegida then opciones[elegida] else nil
+	return if accion and RadialL3.Cumple(accion.Requiere) then accion else nil
 end
 
-local function abrir()
+local function pintar()
+	local hay = false
+	for i, b in botones do
+		b.Visible = RadialL3.Cumple(opciones[i].Requiere)
+		hay = hay or b.Visible
+		b.BackgroundColor3 = if i == elegida then Color3.fromRGB(120, 70, 170) else Color3.fromRGB(35, 30, 45)
+	end
+	local accion = accionElegida()
+	ayuda.Text = if accion
+		then `Soltá L3: {accion.Nombre}`
+		elseif hay then "Stick derecho para elegir · centro cancela"
+		else "Sin acciones disponibles"
+end
+
+local function abrir(dispositivo: Enum.UserInputType)
 	opciones = disponibles()
 	for _, b in botones do
 		b:Destroy()
@@ -111,15 +123,34 @@ local function abrir()
 	elegida = nil
 	pintar()
 	gui.Enabled = true
+	if n == 0 then
+		return
+	end
+	-- La posición que ya usaba la cámara al abrir no elige una acción.
+	local centrado = true
+	for _, entrada in UserInputService:GetGamepadState(dispositivo) do
+		if entrada.KeyCode == Enum.KeyCode.Thumbstick2 then
+			centrado = RadialL3.Centrado(entrada.Position.X, entrada.Position.Y, R.ZonaMuerta)
+			break
+		end
+	end
 	-- Mientras el menú está abierto, el stick derecho elige (y no mueve la
 	-- cámara).
 	ContextActionService:BindActionAtPriority(
 		"RadialStick",
-		function(_, _e: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
-			local nueva = RadialL3.Sector(#opciones, input.Position.X, input.Position.Y, R.ZonaMuerta)
-			if nueva ~= elegida then
-				elegida = nueva
-				pintar()
+		function(_, e: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
+			if input.UserInputType ~= dispositivo then
+				return Enum.ContextActionResult.Pass
+			end
+			local p = input.Position
+			if e == Enum.UserInputState.End or e == Enum.UserInputState.Cancel then
+				elegida = nil
+				centrado = e == Enum.UserInputState.End
+			elseif centrado then
+				elegida = RadialL3.Sector(#opciones, p.X, p.Y, R.ZonaMuerta)
+			else
+				centrado = RadialL3.Centrado(p.X, p.Y, R.ZonaMuerta)
+				return Enum.ContextActionResult.Pass
 			end
 			return Enum.ContextActionResult.Sink
 		end,
@@ -132,7 +163,13 @@ end
 local function cerrar()
 	gui.Enabled = false
 	elegida = nil
+	mando = nil
 	ContextActionService:UnbindAction("RadialStick")
+end
+
+local function cancelar()
+	RadialL3.Cancelar(estado)
+	cerrar()
 end
 
 ------------------------------------------------------------------------
@@ -143,43 +180,60 @@ local function ahora(): number
 	return os.clock()
 end
 
-ContextActionService:BindActionAtPriority("RadialL3", function(_, e: Enum.UserInputState): Enum.ContextActionResult
-	if e == Enum.UserInputState.Begin then
-		if UserInputService:GetFocusedTextBox() == nil then
-			RadialL3.Presionar(estado, ahora())
+ContextActionService:BindActionAtPriority(
+	"RadialL3",
+	function(_, e: Enum.UserInputState, entrada: InputObject): Enum.ContextActionResult
+		if e == Enum.UserInputState.Begin then
+			if not estado.Presionado and admiteEntrada() then
+				RadialL3.Presionar(estado, ahora())
+				mando = entrada.UserInputType
+			end
+		elseif e == Enum.UserInputState.End and entrada.UserInputType == mando then
+			if not admiteEntrada() then
+				cancelar()
+				return Enum.ContextActionResult.Sink
+			end
+			local accion = accionElegida()
+			local resultado = RadialL3.Soltar(estado, ahora(), R.Umbral, if accion then elegida else nil)
+			cerrar()
+			if resultado == "Montura" then
+				MonturaCliente.Alternar(jugador)
+			elseif resultado == "Accion" and accion then
+				NetworkBridge.Client.Fire("AccionClase", accion.Id)
+			end
+		elseif e == Enum.UserInputState.Cancel then
+			cancelar()
 		end
-	elseif e == Enum.UserInputState.End then
-		local resultado = RadialL3.Soltar(estado, ahora(), R.Umbral, elegida)
-		local accion = if elegida then opciones[elegida :: number] else nil
-		cerrar()
-		if resultado == "Montura" then
-			MonturaCliente.Alternar(jugador)
-		elseif resultado == "Accion" and accion then
-			NetworkBridge.Client.Fire("AccionClase", accion.Id)
-		end
-	elseif e == Enum.UserInputState.Cancel then
-		RadialL3.Cancelar(estado)
-		cerrar()
-	end
-	return Enum.ContextActionResult.Sink
-end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonL3)
+		return Enum.ContextActionResult.Sink
+	end,
+	false,
+	Enum.ContextActionPriority.High.Value,
+	Enum.KeyCode.ButtonL3
+)
 
 RunService.Heartbeat:Connect(function()
-	if not estado.Presionado then
+	local dispositivo = mando
+	if not estado.Presionado or not dispositivo then
 		return
 	end
-	-- Escribir en el chat o cambiar de clase interrumpe sin ejecutar nada.
-	if UserInputService:GetFocusedTextBox() ~= nil then
-		RadialL3.Cancelar(estado)
-		cerrar()
+	if not admiteEntrada() then
+		cancelar()
 		return
 	end
-	if RadialL3.Tick(estado, ahora(), R.Umbral, #disponibles() > 0) then
-		abrir()
+	if RadialL3.Tick(estado, ahora(), R.Umbral) then
+		abrir(dispositivo)
+	elseif estado.Abierto then
+		pintar()
 	end
 end)
 
-jugador:GetAttributeChangedSignal("Clase"):Connect(function()
-	RadialL3.Cancelar(estado)
-	cerrar()
+UserInputService.GamepadDisconnected:Connect(function(dispositivo)
+	if dispositivo == mando then
+		cancelar()
+	end
 end)
+UserInputService.WindowFocusReleased:Connect(cancelar)
+UserInputService.TextBoxFocused:Connect(cancelar)
+GuiService.MenuOpened:Connect(cancelar)
+jugador.CharacterRemoving:Connect(cancelar)
+jugador:GetAttributeChangedSignal("Clase"):Connect(cancelar)

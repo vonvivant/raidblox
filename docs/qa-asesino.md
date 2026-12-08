@@ -27,6 +27,14 @@ Resultado registrado el 08/12 (cierre del hito 6, con el menú radial y la resis
 | **Requiere Roblox Studio** | Humanoid, física, red, prompts, UI, IA | todo lo de la sección 4 | ⬜ **no hecho** (postergado) |
 | **Multijugador** | Dos o más clientes a la vez | sección 4.F | ⬜ **no hecho** (postergado) |
 
+**Verificación de la revisión integrada del 08/12 en Windows.** Pasaron 295
+pruebas de Luau, 13 reglas estáticas, 52 chequeos de autoprueba, el formato de
+StyLua y la comparación de documentos generados. `luau-lsp analyze` pasó en
+178 archivos de aplicación y Rojo generó un place temporal local. Selene pasó
+sin avisos en los archivos modificados. El lint general registró las mismas 31
+advertencias que `be96569`, con la biblioteca completa de Roblox. Los ensayos
+con Studio, mando real y multijugador siguen pendientes.
+
 Las **mutaciones** (romper el código a propósito y comprobar que una prueba falla) se hicieron en cada hito sobre
 las reglas de mayor riesgo; el registro está en los mensajes de commit de cada hito.
 
@@ -202,11 +210,13 @@ Conectá un control (o en Studio, pestaña *Test* → *Device* → emulador de c
 | # | Hacer | Esperado |
 | --- | --- | --- |
 | G1 | Tocá L3 rápido | monta; otro toque rápido, desmonta |
-| G2 | Mantené L3 | a los 0,5 s aparece el menú con «Sigilo» (y «Desarmar trampa» solo si detectaste una) |
+| G2 | Mantené L3 | a los 0,5 s aparece «Sigilo» y, si hay una trampa detectada, al alcance y disponible, «Desarmar Trampa» |
 | G3 | Con el menú abierto, stick derecho hacia «Sigilo» y soltá L3 | te ocultás (mismas reglas que la tecla B); **no** montás |
 | G4 | Abrí el menú, dejá el stick al centro y soltá | no pasa nada: ni acción ni montura |
-| G5 | Con otra clase (sin acciones), mantené L3 1 s y soltá | no pasa nada (una pulsación larga nunca monta) |
-| G6 | Con el menú abierto, abrí el chat | el menú se cierra sin ejecutar |
+| G5 | Con otra clase sin acciones, mantené L3 1 s y soltá | aparece «Sin acciones disponibles» y la montura conserva su estado |
+| G6 | Con el menú abierto, abrí el chat o el menú de Roblox. Repetí cambiando de clase, muriendo y desconectando el mando. | El menú se cierra y la suelta no dispara una acción ni la montura |
+| G7 | Abrí el radial junto a una trampa detectada. Salí del alcance, esperá que venza la marca o hacé que otro jugador la reserve antes de soltar. | Desarmar Trampa deja de estar disponible y la suelta cancela. Si vuelve a estar disponible, la acción abre el minijuego existente |
+| G8 | Medí Terremoto (Tanque) y Nova de Escarcha (Mago) contra un enemigo normal, un jugador habilitado para PvP, el jefe de la Cripta y un Raid Boss. Reaplicá después de terminar el aturdimiento. | 1,5 s y 1 s contra el normal y en PvP, 0,75 s y 0,5 s contra cada jefe. Se conserva la inmunidad de 3 s tras el efecto |
 
 Teclado (G, B, N) y móvil (botones en pantalla) tienen que seguir igual que antes.
 

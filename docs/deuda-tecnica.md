@@ -181,8 +181,10 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 
 - El menú radial no se probó con un gamepad real (Studio: emulador de
   controles o un control conectado). Está en `qa-asesino.md`, sección G.
-- `selene` corrió con la biblioteca mínima de Roblox: este entorno no tiene
-  red para bajar la completa (lo avisa `verificar.sh`). Con red, cubre más.
+- En Windows se pudo usar la biblioteca completa de Selene. Los 31 avisos
+  generales ya existían en `be96569`. El filtro de tipos de `tools/verificar.sh`
+  puede omitir diagnósticos con rutas absolutas de Windows. Para el cierre se
+  ejecutó `luau-lsp analyze` directamente y se comparó el lint con el commit base.
 
 ### Asesino, hito 5: lo que queda con filo (08/12)
 

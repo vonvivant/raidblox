@@ -305,6 +305,13 @@ Al terminar imprime `[RaidBlox] Servidor iniciado (zona: ...)`.
 
 ## Comunicación cliente ↔ servidor
 
+Para extender el radial, agregá la acción a `AccionesClaseConfig` y registrá el
+mismo identificador en `AccionesClase` del servidor. Si la acción tiene un
+`Requiere`, su interfaz registra una consulta con `RadialL3.RegistrarRequisito`.
+Para el desarme, la consulta combina la distancia actual con una marca detectada
+y el `DesarmeDesde` de `TrampasDetectadas`. La solicitud lleva solo el identificador
+de acción. El servidor conserva la decisión sobre qué trampa se puede desarmar.
+
 Todos los remotes se declaran en la tabla `DEFINICIONES` de `NetworkBridge` (esta lista sale de ahí). Los `Function`
 devuelven siempre `{ Success, ErrorCode, Data }`.
 

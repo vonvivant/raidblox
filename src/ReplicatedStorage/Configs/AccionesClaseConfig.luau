@@ -15,7 +15,7 @@ export type Accion = {
 	Icono: string,
 	Tecla: Enum.KeyCode?, -- teclado
 	-- Solo se ofrece en el menú radial si el cliente tiene esto disponible
-	-- (atributo local, ver `Disponible`). nil = siempre. Es solo para no
+	-- (consulta registrada en RadialL3). nil = siempre. Es solo para no
 	-- mostrar opciones inútiles: el servidor vuelve a validar todo.
 	Requiere: string?,
 }
@@ -27,10 +27,10 @@ AccionesClaseConfig.PorClase = {
 		{ Id = "Sigilo", Nombre = "Sigilo", Icono = "🌑", Tecla = Enum.KeyCode.B },
 		{
 			Id = "Desarmar",
-			Nombre = "Desarmar trampa",
+			Nombre = "Desarmar Trampa",
 			Icono = "🪤",
 			Tecla = Enum.KeyCode.N,
-			Requiere = "TrampasDetectadas",
+			Requiere = "DesarmeDisponible",
 		},
 	},
 } :: { [string]: { Accion } }

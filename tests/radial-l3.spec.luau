@@ -12,7 +12,7 @@ local U = A.Radial.Umbral
 prueba("L3: la pulsación corta monta o desmonta", function()
 	local e = R.Nuevo()
 	R.Presionar(e, 10)
-	exigir(not R.Tick(e, 10.2, U, true), "a los 0,2 s no abre el menú")
+	exigir(not R.Tick(e, 10.2, U), "a los 0,2 s no abre el menú")
 	exigir(R.Soltar(e, 10.3, U, nil) == "Montura", "soltar antes del umbral: montura")
 	exigir(R.Soltar(e, 10.4, U, nil) == "Nada", "un segundo soltar no hace nada")
 end)
@@ -20,16 +20,16 @@ end)
 prueba("L3: mantener abre el menú una sola vez; soltar con una opción la ejecuta", function()
 	local e = R.Nuevo()
 	R.Presionar(e, 0)
-	exigir(not R.Tick(e, U - 0.01, U, true), "justo antes del umbral, no")
-	exigir(R.Tick(e, U, U, true), "en el umbral, se abre")
-	exigir(not R.Tick(e, U + 0.5, U, true), "no se vuelve a abrir en la misma pulsación")
+	exigir(not R.Tick(e, U - 0.01, U), "justo antes del umbral, no")
+	exigir(R.Tick(e, U, U), "en el umbral, se abre")
+	exigir(not R.Tick(e, U + 0.5, U), "no se vuelve a abrir en la misma pulsación")
 	exigir(R.Soltar(e, U + 1, U, 2) == "Accion", "soltar con la opción 2 elegida: acción")
 end)
 
 prueba("L3: soltar con el stick al centro cancela, y no monta", function()
 	local e = R.Nuevo()
 	R.Presionar(e, 0)
-	R.Tick(e, 1, U, true)
+	R.Tick(e, 1, U)
 	exigir(R.Soltar(e, 1.2, U, nil) == "Cancelar", "menú abierto sin elección: cancelar")
 end)
 
@@ -37,21 +37,28 @@ prueba("regresión de la montura: una pulsación larga nunca monta", function()
 	local e = R.Nuevo()
 	R.Presionar(e, 0)
 	for t = 0, 2, 0.1 do
-		R.Tick(e, t, U, false) -- sin acciones (otra clase, o Asesino sin trampas ni nada)
+		R.Tick(e, t, U) -- el radial puede estar vacío
 	end
-	exigir(R.Soltar(e, 2, U, nil) == "Cancelar", "larga sin menú: cancelar, no montura")
+	exigir(R.Soltar(e, 2, U, nil) == "Cancelar", "radial vacío: cancelar, no montura")
 	R.Presionar(e, 5)
-	R.Tick(e, 5 + U, U, true)
+	R.Tick(e, 5 + U, U)
 	exigir(R.Soltar(e, 6, U, 1) ~= "Montura", "con menú: nunca montura")
+end)
+
+prueba("L3: soltar exactamente en el umbral antes del cuadro de apertura no monta", function()
+	local e = R.Nuevo()
+	R.Presionar(e, 0.12)
+	R.Presionar(e, 0.5) -- un Begin repetido no reinicia la pulsación
+	exigir(R.Soltar(e, 0.12 + U, U, nil) == "Cancelar", "una pulsación larga no se degrada a toque")
 end)
 
 prueba("L3: escribir en el chat o cambiar de clase interrumpe sin ejecutar", function()
 	local e = R.Nuevo()
 	R.Presionar(e, 0)
-	R.Tick(e, 1, U, true)
+	R.Tick(e, 1, U)
 	R.Cancelar(e)
 	exigir(R.Soltar(e, 1.1, U, 1) == "Nada", "después de cancelar, soltar no hace nada")
-	exigir(not R.Tick(e, 2, U, true), "ni reabre")
+	exigir(not R.Tick(e, 2, U), "ni reabre")
 end)
 
 prueba("L3: el stick elige por sectores, 1 arriba y en sentido horario", function()
@@ -73,13 +80,21 @@ end)
 
 prueba("L3: el menú ofrece solo lo disponible", function()
 	local lista = A.PorClase.Asesino
+	local desarmeDisponible = false
+	R.RegistrarRequisito("DesarmeDisponible", function()
+		return desarmeDisponible
+	end)
 	local req = function(a)
 		return a.Requiere
 	end
-	local sin = R.Disponibles(lista, { TrampasDetectadas = false }, req)
+	local sin = R.Disponibles(lista, req)
 	exigir(#sin == 1 and sin[1].Id == "Sigilo", "sin trampas detectadas: solo Sigilo")
-	local con = R.Disponibles(lista, { TrampasDetectadas = true }, req)
+	desarmeDisponible = true
+	local con = R.Disponibles(lista, req)
 	exigir(#con == 2 and con[2].Id == "Desarmar", "con trampas: Sigilo y Desarmar")
+	desarmeDisponible = false
+	exigir(not R.Cumple(req(con[2])), "al vencer, se cancela la acción del menú abierto")
+	exigir(not R.Cumple("RequisitoNoRegistrado"), "otra clase debe registrar su propio contexto")
 end)
 
 prueba("acciones de clase: compatibles con el remote y entre clases", function()

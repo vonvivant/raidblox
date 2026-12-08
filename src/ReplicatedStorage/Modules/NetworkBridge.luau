@@ -226,7 +226,7 @@ local DEFINICIONES: { [string]: Definicion } = {
 	CerraduraDesafio = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (desafio | { Id, Fin, Motivo })
 	CerraduraRespuesta = { Tipo = "Event", Critico = true }, -- (idDesafio, { instantes })
 	-- Trampas que vio UNTRAP: solo a quien las detectó y a su grupo en la instancia.
-	TrampasDetectadas = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- ({ { Id, Posicion, Radio, Hasta } })
+	TrampasDetectadas = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- ({ { Id, Posicion, Radio, Hasta, DesarmeDesde? } })
 	RecogerBotin = { Tipo = "Event", Critico = true }, -- (idBotin)
 	ElegirClase = { Tipo = "Function", Critico = false }, -- (clase)
 	EquiparItem = { Tipo = "Function", Critico = false }, -- (uid)

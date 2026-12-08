@@ -3,13 +3,14 @@
 -- tests/radial-l3.spec.luau). La interfaz vive en AccionesRadialUI.client.
 --
 --   * Pulsación corta (< Umbral): montar o desmontar.
---   * Mantener ≥ Umbral, con acciones disponibles: se abre el menú radial.
+--   * Mantener ≥ Umbral: se abre el menú radial con las acciones disponibles.
 --     Se elige con el stick derecho; al soltar L3 se ejecuta la elegida. Con
 --     el stick al centro, soltar cancela.
 --   * Mantener ≥ Umbral sin acciones: soltar no hace nada. Nunca una
 --     pulsación larga termina en montura por accidente.
 
 local RadialL3 = {}
+local requisitos: { [string]: () -> boolean } = {}
 
 export type Estado = { Presionado: boolean, Desde: number, Abierto: boolean }
 export type Resultado = "Montura" | "Accion" | "Cancelar" | "Nada"
@@ -19,6 +20,9 @@ function RadialL3.Nuevo(): Estado
 end
 
 function RadialL3.Presionar(e: Estado, ahora: number)
+	if e.Presionado then
+		return
+	end
 	e.Presionado = true
 	e.Desde = ahora
 	e.Abierto = false
@@ -26,11 +30,11 @@ end
 
 -- Cada cuadro mientras se mantiene. Devuelve true en el instante en que hay
 -- que abrir el menú (una sola vez por pulsación).
-function RadialL3.Tick(e: Estado, ahora: number, umbral: number, hayAcciones: boolean): boolean
-	if not e.Presionado or e.Abierto or not hayAcciones then
+function RadialL3.Tick(e: Estado, ahora: number, umbral: number): boolean
+	if not e.Presionado or e.Abierto then
 		return false
 	end
-	if ahora - e.Desde >= umbral then
+	if ahora >= e.Desde + umbral then
 		e.Abierto = true
 		return true
 	end
@@ -47,7 +51,7 @@ function RadialL3.Soltar(e: Estado, ahora: number, umbral: number, seleccion: nu
 		e.Abierto = false
 		return if seleccion then "Accion" else "Cancelar"
 	end
-	return if ahora - e.Desde < umbral then "Montura" else "Cancelar"
+	return if ahora < e.Desde + umbral then "Montura" else "Cancelar"
 end
 
 -- Algo interrumpió (se abrió el chat, murió, cambió de clase): se olvida la
@@ -60,8 +64,12 @@ end
 -- Qué opción señala el stick: `n` sectores iguales, el 1 arriba y en sentido
 -- horario. `y` positivo es arriba (como Thumbstick2). nil si el stick está en
 -- la zona muerta o no hay opciones.
+function RadialL3.Centrado(x: number, y: number, zonaMuerta: number): boolean
+	return x * x + y * y < zonaMuerta * zonaMuerta
+end
+
 function RadialL3.Sector(n: number, x: number, y: number, zonaMuerta: number): number?
-	if n <= 0 or x ~= x or y ~= y or math.sqrt(x * x + y * y) < zonaMuerta then
+	if n <= 0 or x ~= x or y ~= y or RadialL3.Centrado(x, y, zonaMuerta) then
 		return nil
 	end
 	local angulo = math.atan2(x, y) -- 0 arriba, positivo a la derecha
@@ -72,13 +80,24 @@ function RadialL3.Sector(n: number, x: number, y: number, zonaMuerta: number): n
 	return math.floor((angulo + ancho / 2) / ancho) % n + 1
 end
 
--- Las acciones que se ofrecen: las que no piden nada, o cuyo requisito está
--- disponible en `disponibles`.
-function RadialL3.Disponibles<A>(acciones: { A }, disponibles: { [string]: boolean }, requisito: (A) -> string?): { A }
+function RadialL3.RegistrarRequisito(nombre: string, disponible: () -> boolean)
+	assert(requisitos[nombre] == nil, `{nombre}: requisito del radial duplicado`)
+	requisitos[nombre] = disponible
+end
+
+-- La interfaz consulta requisitos locales al abrir, al pintar y al soltar.
+function RadialL3.Cumple(nombre: string?): boolean
+	if nombre == nil then
+		return true
+	end
+	local disponible = requisitos[nombre]
+	return disponible ~= nil and disponible()
+end
+
+function RadialL3.Disponibles<A>(acciones: { A }, requisito: (A) -> string?): { A }
 	local salida: { A } = {}
 	for _, a in acciones do
-		local r = requisito(a)
-		if r == nil or disponibles[r] == true then
+		if RadialL3.Cumple(requisito(a)) then
 			table.insert(salida, a)
 		end
 	end
