@@ -20,6 +20,9 @@ export type AtaqueArea = {
 
 export type DefinicionRaidBlox = {
 	Nombre: string,
+	-- Percepción especial: ve a los ocultos, incluso en Vanish
+	-- (ClassConfig.DeteccionSigilo.TrueSight). Prendida salvo `false`.
+	TrueSight: boolean?,
 	Zona: string,
 	Posicion: Vector3,
 	Nivel: number,

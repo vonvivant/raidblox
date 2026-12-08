@@ -1,0 +1,882 @@
+#!/usr/bin/env python3
+"""Revisiones estáticas del repo. No necesitan `luau` ni Studio.
+
+Cada regla nació de un bug que ya pasó, y que ninguna prueba de reglas puras
+podía ver porque no es una cuestión de números sino de quién le avisa a quién.
+
+1. Nadie mueve a un jugador sin avisarle al anti-cheat. Mover el personaje a
+   mano (`raiz.CFrame = ...` o `PivotTo`) sin pedir gracia hace que el chequeo
+   de velocidad lea el salto como imposible, **devuelva al jugador al punto de
+   partida** y encima le anote una infracción. Así se reportaron las piedras
+   teleport: "te hace viajar pero volvés a la piedra donde warpeaste". Lo mismo
+   les pasaba a dos de los tres pergaminos, al empujón del recinto de un
+   castillo y al "Ir" de depuración.
+
+2. Todo código de error está clasificado: o tiene un texto para el jugador en
+   `TEXTO_RECHAZO`, o figura en `CODIGOS_SILENCIOSOS` con su motivo. Solo 6 de
+   las 40 pantallas miran el `ErrorCode`, así que un código sin clasificar es un
+   rechazo que el jugador no ve: apretó un botón y no pasó nada.
+
+3. Ningún remote tiene dos handlers. `OnInvoke` sobreescribe `OnServerInvoke`
+   y el primer handler se pierde sin una palabra; `OnEvent` los acumula, con lo
+   que un `UsarItem` se ejecutaría dos veces por disparo. El autodiagnóstico
+   solo ve los remotes SIN handler, y el `assert` del puente solo salta si los
+   dos registros llegan a correr: esta regla lo ve sin arrancar nada.
+
+4. Ningún place se declara creado con `PlaceId = 0`. Cero significa "place no
+   creado" y el portal se lo dice al jugador; una fila del registro que diga
+   "creado" con cero es una afirmación falsa sobre el estado del proyecto. La
+   regla también exige que toda zona y toda mazmorra de la config tenga su fila
+   en el registro, para que no se agregue una zona y quede sin rastrear.
+
+5. Toda etiqueta de CollectionService que algún sistema consume está en la
+   tabla CONTRATOS del auditor del Workspace. El auditor es lo que le dice al
+   diseñador qué poner y qué le falta a cada objeto; una etiqueta que el código
+   usa y el auditor no conoce es un objeto que nadie va a saber cómo colocar.
+
+6. Toda ruta `require(game.ServerScriptService...)` que aparece en la
+   documentación corresponde a un archivo que existe. Es la ruta que una
+   persona copia y pega en la barra de comandos de Studio: si el archivo se
+   mueve y el documento no, la instrucción deja de funcionar y nadie se entera
+   hasta que alguien la prueba.
+
+7. Todo identificador que la documentación cita existe. Dos chequeos: que el
+   token exista en algún lugar del código (o esté registrado en
+   `tests/identificadores-documentados.txt` con su motivo), y que un valor
+   dado como ejemplo de una tabla de configuración sea una clave de **esa**
+   tabla. Nació del `ArbolRoble`: siete documentos, entre ellos dos tablas de
+   contrato que le dicen a una persona qué atributo poner en Studio, citaban
+   un nodo de recolección que nunca existió. Nadie lo vio hasta que la prueba
+   T-011 lo cargó en el motor y el auditor lo marcó inválido. El segundo
+   chequeo existe porque el primero no alcanza: un documento puede citar
+   `Herrero` —que existe, pero es un arquetipo de NPC— como si fuera un nodo,
+   y para el primer chequeo eso pasa limpio.
+
+8. Todo servicio que declara `Cotiza = true` tiene una cotización registrada
+   para su acción. Un servicio que promete cotizar y no tiene quién cotice
+   deja `datos.Costos` sin su entrada, y el cliente no recibe el precio
+   calculado. Pasó con los tres lotes del Cambista: la acción estaba
+   registrada y funcionaba, la cotización no existía, y el único que lo
+   notaba era el autodiagnóstico en una línea que había que ir a leer. Esta
+   regla lo ve sin arrancar nada.
+
+9. Todo almacén que se abre usa un nombre que depende de `IsStudio()`. Es la
+   regla que convierte en permanente una auditoría que hice a mano: de los
+   nueve almacenes del proyecto, ocho llevaban sufijo en Studio y el
+   MemoryStore de mazmorras no, y lo único que lo protegía era una condición
+   de flujo (`or RunService:IsStudio()`) que alguien iba a querer sacar justo
+   para probar servidores reservados. Revisar treinta y ocho archivos a mano
+   no es algo que vaya a pasar seguido; esto sí.
+
+10. Toda habilidad disponible que nombra una mecánica especial
+    (`Especial = "X"`) tiene esa mecánica registrada en el servidor. Una
+    habilidad con un especial que nadie registró cobra maná y recarga y no hace
+    nada: el motor saltea el especial que no encuentra. Las habilidades que
+    figuran en una tabla `PENDIENTES` del mismo archivo están exentas, porque
+    el servidor las rechaza antes de cobrar; sacar una de ahí obliga a que su
+    mecánica exista. Es lo que el documento del Asesino llama "handler
+    disponible".
+
+11. La tabla de estado de `docs/asesino.md` no contradice al servidor. Una
+    habilidad que `AsesinoConfig` todavía rechaza no puede figurar como
+    implementada, y una que el servidor ya deja usar no puede seguir como
+    pendiente. Sin esto, el documento puede decir "listo" de algo que no anda,
+    que es justo lo que el documento maestro prohíbe.
+
+Corre con: python3 tests/estaticas.py
+"""
+
+import pathlib
+import re
+import sys
+
+RAIZ = pathlib.Path(__file__).resolve().parent.parent
+SERVIDOR = RAIZ / "src" / "ServerScriptService"
+TYPES = RAIZ / "src" / "ReplicatedStorage" / "Shared" / "Types.luau"
+PUENTE = RAIZ / "src" / "ReplicatedStorage" / "Modules" / "NetworkBridge.luau"
+
+MOVIMIENTO = re.compile(r"(raiz\.CFrame\s*=|personaje:PivotTo|Modelo:PivotTo|\.Character[^\n]*PivotTo)")
+# El anti-cheat es el que implementa la corrección: se exceptúa a sí mismo.
+SIN_GRACIA_OK = {"AntiCheat.luau"}
+
+
+def regla_movimientos() -> list[str]:
+    fallas = []
+    for archivo in sorted(SERVIDOR.rglob("*.luau")):
+        if archivo.name in SIN_GRACIA_OK:
+            continue
+        texto = archivo.read_text(encoding="utf-8")
+        if not MOVIMIENTO.search(texto):
+            continue
+        if "AntiCheat.Mover" in texto or "AntiCheat.Gracia" in texto:
+            continue
+        fallas.append(
+            f"{archivo.relative_to(RAIZ)} mueve un personaje sin nombrar al anti-cheat"
+            " (usá AntiCheat.Mover, que pide la gracia en el mismo paso)"
+        )
+    return fallas
+
+
+def _claves(texto: str, tabla: str) -> set[str]:
+    bloque = re.search(rf"local {tabla}[^=]*= \{{(.*?)\n\}}", texto, re.S)
+    if not bloque:
+        return set()
+    return set(re.findall(r"^\t(\w+) =", bloque.group(1), re.M))
+
+
+def regla_codigos_de_error() -> list[str]:
+    tipos = TYPES.read_text(encoding="utf-8")
+    bloque = re.search(r"export type CodigoError =(.*?)\n\n", tipos, re.S)
+    if not bloque:
+        return ["no encontré `export type CodigoError` en Types.luau"]
+    codigos = set(re.findall(r'"(\w+)"', bloque.group(1)))
+
+    puente = PUENTE.read_text(encoding="utf-8")
+    con_texto = _claves(puente, "TEXTO_RECHAZO")
+    silenciosos = _claves(puente, "CODIGOS_SILENCIOSOS")
+    if not con_texto or not silenciosos:
+        return ["no pude leer TEXTO_RECHAZO o CODIGOS_SILENCIOSOS en NetworkBridge.luau"]
+
+    fallas = []
+    for codigo in sorted(codigos - con_texto - silenciosos):
+        fallas.append(
+            f"el código de error {codigo} no está clasificado en NetworkBridge:"
+            " ponele un texto en TEXTO_RECHAZO o declaralo en CODIGOS_SILENCIOSOS con su motivo"
+        )
+    for codigo in sorted((con_texto | silenciosos) - codigos):
+        fallas.append(f"NetworkBridge clasifica {codigo}, que ya no existe en Types.CodigoError")
+    for codigo in sorted(con_texto & silenciosos):
+        fallas.append(f"el código {codigo} está en las dos listas: decidí si avisa o no")
+    return fallas
+
+
+REGISTRO = re.compile(r'Server\.On(?:Invoke|Event)\(\s*"(\w+)"')
+
+
+def regla_un_handler_por_remote() -> list[str]:
+    donde: dict[str, list[str]] = {}
+    for archivo in sorted(SERVIDOR.rglob("*.luau")):
+        texto = archivo.read_text(encoding="utf-8")
+        for nombre in REGISTRO.findall(texto):
+            donde.setdefault(nombre, []).append(str(archivo.relative_to(RAIZ)))
+    fallas = []
+    for nombre, archivos in sorted(donde.items()):
+        if len(archivos) > 1:
+            fallas.append(f"el remote {nombre} se registra {len(archivos)} veces: " + ", ".join(archivos))
+    return fallas
+
+
+REGISTRO_PLACES = RAIZ / "docs" / "registro-places.md"
+CONFIGS = RAIZ / "src" / "ReplicatedStorage" / "Configs"
+
+
+def regla_registro_de_places() -> list[str]:
+    if not REGISTRO_PLACES.exists():
+        return ["falta docs/registro-places.md"]
+    texto = REGISTRO_PLACES.read_text(encoding="utf-8")
+    bloque = re.search(r"<!-- REGISTRO:INICIO -->(.*?)<!-- REGISTRO:FIN -->", texto, re.S)
+    if not bloque:
+        return ["no encontré las marcas REGISTRO:INICIO / REGISTRO:FIN en docs/registro-places.md"]
+
+    # Filas: | `idZona` | Nombre | PlaceId | Creado | Configurado | Sincronizado | Probado |
+    filas = {}
+    for linea in bloque.group(1).splitlines():
+        campos = [c.strip() for c in linea.strip().strip("|").split("|")]
+        if len(campos) != 7 or not campos[0].startswith("`"):
+            continue
+        filas[campos[0].strip("`")] = {"placeid": campos[2], "creado": campos[3].lower()}
+    if not filas:
+        return ["no pude leer ninguna fila del registro de places"]
+
+    fallas = []
+    for zona, datos in sorted(filas.items()):
+        creado = datos["creado"] in ("sí", "si", "yes")
+        pid = datos["placeid"]
+        if creado and pid in ("—", "-", "", "0"):
+            fallas.append(
+                f"el registro dice que {zona} está creado pero su PlaceId es {pid!r}:"
+                " PlaceId 0 (o vacío) significa place no creado"
+            )
+        if not creado and pid not in ("—", "-", ""):
+            fallas.append(f"{zona} tiene PlaceId {pid} en el registro pero figura como no creado")
+
+    # Toda zona y mazmorra de la config tiene que tener su fila. Se lee solo
+    # dentro de la tabla que corresponde: `ZoneConfig` tiene varias tablas con
+    # la misma forma (una de ellas es la del minimapa) y tomarlas todas metía
+    # entradas que no son zonas.
+    declaradas = set()
+    for archivo, tabla in (("ZoneConfig.luau", "Zonas"), ("MazmorrasConfig.luau", "Mazmorras")):
+        ruta = CONFIGS / archivo
+        if not ruta.exists():
+            continue
+        lineas = ruta.read_text(encoding="utf-8").splitlines()
+        dentro = False
+        for linea in lineas:
+            if not dentro:
+                dentro = bool(re.match(rf"^\t{tabla} = \{{", linea))
+                continue
+            if re.match(r"^\t\}", linea):
+                break
+            clave = re.match(r"^\t\t(\w+) = \{", linea)
+            if clave:
+                declaradas.add(clave.group(1))
+    for zona in sorted(declaradas - set(filas)):
+        fallas.append(f"la zona o mazmorra {zona} no tiene fila en docs/registro-places.md")
+    return fallas
+
+
+AUDITOR = RAIZ / "src" / "ServerScriptService" / "Herramientas" / "AuditorWorkspace.luau"
+
+# Sitios donde una etiqueta aparece como literal. Se buscan las llamadas reales a
+# CollectionService y las constantes que después se le pasan; no se busca
+# `Etiqueta = "..."` sin punto, porque en las configs eso también nombra textos
+# de interfaz ("10 honor") y daría falsos positivos.
+PATRONES_ETIQUETA = (
+    re.compile(r'CollectionService:(?:GetTagged|HasTag|AddTag|RemoveTag|GetInstanceAddedSignal|GetInstanceRemovedSignal)\(\s*"(\w+)"'),
+    re.compile(r'^\s*local TAG_\w+ = "(\w+)"', re.M),
+    re.compile(r'\.Tag\w* = "(\w+)"'),
+    # Campo de tabla sin punto, como `TagZonaPvP = "ZonaPvP"` dentro de GameConfig.
+    # Era el punto ciego de la primera versión de esta regla.
+    re.compile(r'^\s*Tag\w+ = "(\w+)"', re.M),
+    re.compile(r'\.Etiqueta = "(\w+)"'),
+    re.compile(r'\bTags = \{([^}]*)\}'),
+)
+
+
+def regla_etiquetas_en_el_auditor() -> list[str]:
+    if not AUDITOR.exists():
+        return ["falta src/ServerScriptService/Herramientas/AuditorWorkspace.luau"]
+    texto_auditor = AUDITOR.read_text(encoding="utf-8")
+    conocidas = set(re.findall(r'Etiqueta = "(\w+)"', texto_auditor))
+    if not conocidas:
+        return ["no pude leer la tabla CONTRATOS del auditor"]
+
+    usadas: dict[str, str] = {}
+    for archivo in sorted(RAIZ.joinpath("src").rglob("*.luau")):
+        if "Packages" in archivo.parts or archivo == AUDITOR:
+            continue
+        texto = archivo.read_text(encoding="utf-8")
+        rel = str(archivo.relative_to(RAIZ))
+        for patron in PATRONES_ETIQUETA:
+            for hallado in patron.findall(texto):
+                for etiqueta in re.findall(r'"(\w+)"', hallado) or [hallado]:
+                    usadas.setdefault(etiqueta, rel)
+
+    fallas = []
+    for etiqueta, donde in sorted(usadas.items()):
+        if etiqueta not in conocidas:
+            fallas.append(
+                f'la etiqueta "{etiqueta}" se usa en {donde} y no está en la tabla'
+                " CONTRATOS de AuditorWorkspace.luau"
+            )
+    return fallas
+
+
+RUTA_REQUIRE = re.compile(r"require\(game\.ServerScriptService\.([\w.]+)\)")
+
+
+def regla_rutas_documentadas() -> list[str]:
+    fallas = []
+    for doc in sorted(RAIZ.joinpath("docs").glob("*.md")):
+        texto = doc.read_text(encoding="utf-8")
+        for ruta in set(RUTA_REQUIRE.findall(texto)):
+            esperado = RAIZ.joinpath("src", "ServerScriptService", *ruta.split("."))
+            if not esperado.with_suffix(".luau").exists() and not esperado.is_dir():
+                fallas.append(
+                    f"{doc.name} dice require(game.ServerScriptService.{ruta}) y no existe"
+                    f" src/ServerScriptService/{'/'.join(ruta.split('.'))}.luau"
+                )
+    return fallas
+
+
+# ----------------------------------------------------------------------
+# Regla 7: identificadores citados en la documentación
+# ----------------------------------------------------------------------
+
+CONFIGS = RAIZ / "src" / "ReplicatedStorage" / "Configs"
+REGISTRO_IDS = RAIZ / "tests" / "identificadores-documentados.txt"
+SECCIONES_IDS = ("planificados", "historicos", "contraejemplos", "prosa")
+
+# PascalCase: arranca en mayúscula y tiene al menos una minúscula. Lo segundo
+# descarta los nombres técnicos (`SPAWN`, `NODE_VETA_HIERRO_001`), que por
+# convención van en mayúsculas y nunca son claves de configuración.
+TOKEN_DOC = re.compile(r"`([A-Z][A-Za-z0-9]*)`")
+ES_PASCAL = re.compile(r"^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*$")
+# "p. ej." es como los documentos introducen un valor de ejemplo. Es el único
+# disparador del segundo chequeo: sin él habría que adivinar cuál de los
+# tokens de la línea es el valor y cuáles son nombres de atributo.
+MARCA_EJEMPLO = re.compile(r"p\.\s*ej\.|por ejemplo|\bej\.")
+RUTA_CONFIG = re.compile(
+    r"`?\b([A-Z][A-Za-z0-9]*Config)((?:\.[A-Z][A-Za-z0-9]*)+)`?"
+)
+# Después de la marca, los ejemplos vienen encadenados: `A`, `B` o `C`.
+SIGUIENTE_EJEMPLO = re.compile(r"^[\s,;]*(?:o|y|ó)?\s*`([A-Za-z][A-Za-z0-9]*)`")
+
+
+def _limpiar_luau(texto: str) -> str:
+    """Saca comentarios y cadenas para que contar llaves sea confiable."""
+    texto = re.sub(r"--\[\[.*?\]\]", " ", texto, flags=re.S)
+    texto = re.sub(r"--[^\n]*", " ", texto)
+    texto = re.sub(r'"(?:\\.|[^"\\])*"', '""', texto)
+    texto = re.sub(r"'(?:\\.|[^'\\])*'", "''", texto)
+    return texto
+
+
+def _cuerpo_de_tabla(texto: str, tabla: str) -> str | None:
+    """El texto entre las llaves de `tabla = {`, a cualquier indentación."""
+    # Acepta las dos formas que usan los configs: la clave dentro de una tabla
+    # literal (`Zonas = {`) y la asignación por campo (`Config.Castillos = {`),
+    # que usan diez de los treinta y ocho archivos. Sin el prefijo opcional,
+    # esas diez tablas resolvían a None y el chequeo 7b las salteaba en
+    # silencio: un agujero de cobertura que no avisaba.
+    m = re.search(
+        rf"(?m)^\s*(?:[A-Za-z_]\w*\.)*{re.escape(tabla)}\s*=\s*\{{", texto
+    )
+    if not m:
+        return None
+    i = texto.index("{", m.start())
+    prof = 0
+    for j in range(i, len(texto)):
+        if texto[j] == "{":
+            prof += 1
+        elif texto[j] == "}":
+            prof -= 1
+            if prof == 0:
+                return texto[i + 1 : j]
+    return None
+
+
+def claves_de_ruta(texto_config: str, segmentos: list[str]) -> set[str] | None:
+    """Claves de primer nivel de `Config.A.B`. None si la ruta no existe."""
+    cuerpo = _limpiar_luau(texto_config)
+    for seg in segmentos:
+        cuerpo = _cuerpo_de_tabla(cuerpo, seg)  # type: ignore[assignment]
+        if cuerpo is None:
+            return None
+    claves, prof = set(), 0
+    for m in re.finditer(r"\{|\}|([A-Za-z_]\w*)\s*=", cuerpo):
+        if m.group(0) == "{":
+            prof += 1
+        elif m.group(0) == "}":
+            prof -= 1
+        elif m.group(1) and prof == 0:
+            claves.add(m.group(1))
+    return claves
+
+
+def leer_registro_ids(texto: str) -> tuple[dict[str, str], list[str]]:
+    """Parsea el registro de excepciones. Devuelve (token -> motivo, quejas)."""
+    registro: dict[str, str] = {}
+    quejas: list[str] = []
+    seccion = None
+    for n, linea in enumerate(texto.splitlines(), 1):
+        linea = linea.strip()
+        if not linea or linea.startswith("#"):
+            continue
+        if linea.startswith("[") and linea.endswith("]"):
+            seccion = linea[1:-1]
+            if seccion not in SECCIONES_IDS:
+                quejas.append(f"identificadores-documentados.txt:{n} sección desconocida [{seccion}]")
+            continue
+        if "=" not in linea:
+            quejas.append(f"identificadores-documentados.txt:{n} esperaba `Token = motivo`: {linea!r}")
+            continue
+        token, motivo = (p.strip() for p in linea.split("=", 1))
+        if seccion is None:
+            quejas.append(f"identificadores-documentados.txt:{n} `{token}` está fuera de toda sección")
+        if not motivo:
+            quejas.append(
+                f"identificadores-documentados.txt:{n} `{token}` no tiene motivo."
+                " Un token sin motivo es indistinguible de un error"
+            )
+        registro[token] = motivo
+    return registro, quejas
+
+
+def revisar_identificadores(
+    docs: dict[str, str],
+    simbolos: set[str],
+    tablas: dict[str, set[str] | None],
+    registro: dict[str, str],
+) -> list[str]:
+    """El núcleo de la regla 7, sin tocar el disco. Lo ejercita la autoprueba.
+
+    `docs`: nombre -> texto. `simbolos`: todo lo que el código menciona.
+    `tablas`: "ZoneConfig.Zonas" -> claves, o None si esa ruta no existe.
+    `registro`: las excepciones con su motivo.
+    """
+    fallas: list[str] = []
+    for nombre in sorted(docs):
+        texto = docs[nombre]
+        # 7a: el token existe en algún lugar del código, o está registrado.
+        for m in TOKEN_DOC.finditer(texto):
+            token = m.group(1)
+            if not ES_PASCAL.match(token):
+                continue
+            if token in simbolos or token in registro:
+                continue
+            linea = texto.count("\n", 0, m.start()) + 1
+            fallas.append(
+                f"{nombre}:{linea} cita `{token}` y no existe en src/, tests/ ni tools/."
+                " Si el documento está mal, corregilo; si el símbolo está planificado,"
+                " registralo en tests/identificadores-documentados.txt con su motivo"
+            )
+        # 7b: un ejemplo de una tabla de config es una clave de esa tabla.
+        for n, linea_texto in enumerate(texto.splitlines(), 1):
+            rutas = [
+                f"{m.group(1)}{m.group(2)}" for m in RUTA_CONFIG.finditer(linea_texto)
+            ]
+            if not rutas:
+                continue
+            # Una ruta que no resuelve a una tabla de claves se saltea sin
+            # chistar: `GameConfig.Datos.VersionEsquema` es un número y
+            # `NpcArquetiposConfig.Faccion` es un campo de cada arquetipo.
+            # Quejarse de eso daría veinte falsos positivos y enseñaría a
+            # ignorar la regla. El precio es que un documento que nombre una
+            # tabla renombrada pasa limpio; lo paga el chequeo 7a.
+            validas: set[str] = set()
+            for ruta in rutas:
+                validas |= tablas.get(ruta) or set()
+            if not validas:
+                continue
+            for marca in MARCA_EJEMPLO.finditer(linea_texto):
+                cursor = marca.end()
+                while True:
+                    sig = SIGUIENTE_EJEMPLO.match(linea_texto[cursor:])
+                    if not sig:
+                        break
+                    valor = sig.group(1)
+                    cursor += sig.end()
+                    if not ES_PASCAL.match(valor) or valor in registro:
+                        continue
+                    if valor not in validas:
+                        fallas.append(
+                            f"{nombre}:{n} da `{valor}` como ejemplo de"
+                            f" {' / '.join(rutas)} y no es una clave de esa tabla"
+                        )
+    return fallas
+
+
+def regla_identificadores_documentados() -> list[str]:
+    docs: dict[str, str] = {}
+    for doc in sorted(RAIZ.glob("*.md")) + sorted((RAIZ / "docs").glob("*.md")):
+        if doc.name == "estado-git.md":  # generado, no versionado
+            continue
+        docs[doc.relative_to(RAIZ).as_posix()] = doc.read_text(encoding="utf-8")
+
+    simbolos: set[str] = set()
+    for raiz in ("src", "tests", "tools"):
+        for archivo in (RAIZ / raiz).rglob("*"):
+            if not archivo.is_file() or "__pycache__" in archivo.parts:
+                continue
+            try:
+                contenido = archivo.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue
+            simbolos |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", contenido))
+
+    tablas: dict[str, set[str] | None] = {}
+    for texto in docs.values():
+        for m in RUTA_CONFIG.finditer(texto):
+            ruta = f"{m.group(1)}{m.group(2)}"
+            if ruta in tablas:
+                continue
+            archivo = CONFIGS / f"{m.group(1)}.luau"
+            if not archivo.exists():
+                tablas[ruta] = None
+                continue
+            tablas[ruta] = claves_de_ruta(
+                archivo.read_text(encoding="utf-8"), m.group(2).strip(".").split(".")
+            )
+
+    registro, fallas = leer_registro_ids(REGISTRO_IDS.read_text(encoding="utf-8"))
+    return fallas + revisar_identificadores(docs, simbolos, tablas, registro)
+
+
+# ----------------------------------------------------------------------
+# Regla 8: todo servicio que cotiza tiene quién lo cotice
+# ----------------------------------------------------------------------
+
+ARQUETIPOS = CONFIGS / "NpcArquetiposConfig.luau"
+COTIZA = re.compile(r"Cotiza\s*=\s*true")
+REGISTRA_COTIZACION = re.compile(r'RegistrarCotizacion\(\s*"(\w+)"')
+
+
+def _bloque_que_contiene(texto: str, pos: int) -> str:
+    """El constructor de tabla `{...}` más cercano que envuelve a `pos`."""
+    prof, ini = 0, None
+    for i in range(pos, -1, -1):
+        if texto[i] == "}":
+            prof += 1
+        elif texto[i] == "{":
+            if prof == 0:
+                ini = i
+                break
+            prof -= 1
+    if ini is None:
+        return ""
+    prof = 0
+    for j in range(ini, len(texto)):
+        if texto[j] == "{":
+            prof += 1
+        elif texto[j] == "}":
+            prof -= 1
+            if prof == 0:
+                return texto[ini : j + 1]
+    return texto[ini:]
+
+
+def servicios_que_cotizan(config: str) -> list[tuple[str, str]]:
+    """(id, accion) de cada servicio con `Cotiza = true`.
+
+    Busca el constructor de tabla que envuelve a cada `Cotiza = true` en vez de
+    recorrer la lista de servicios, porque no todos están escritos como
+    literales: los tres lotes del Cambista los arma una función, y una regla
+    que solo mirara los literales los dejaría afuera sin avisar.
+    """
+    encontrados: list[tuple[str, str]] = []
+    for m in COTIZA.finditer(config):
+        bloque = _bloque_que_contiene(config, m.start())
+        accion = re.search(r'Accion\s*=\s*"(\w+)"', bloque)
+        ident = re.search(r'Id\s*=\s*"(\w+)"', bloque)
+        encontrados.append(
+            (ident.group(1) if ident else "(id armado en código)", accion.group(1) if accion else "")
+        )
+    return encontrados
+
+
+def revisar_cotizaciones(config: str, registradas: set[str]) -> list[str]:
+    fallas: list[str] = []
+    for id_servicio, accion in servicios_que_cotizan(config):
+        if not accion:
+            fallas.append(
+                f"el servicio {id_servicio} declara Cotiza = true y no dice qué acción usa"
+            )
+        elif accion not in registradas:
+            fallas.append(
+                f"el servicio {id_servicio} declara Cotiza = true con la acción {accion}"
+                " y nadie registró una cotización para esa acción:"
+                " el cliente no va a recibir el precio calculado"
+            )
+    return fallas
+
+
+def regla_cotizaciones_completas() -> list[str]:
+    registradas: set[str] = set()
+    for archivo in sorted(SERVIDOR.rglob("*.luau")):
+        registradas |= set(REGISTRA_COTIZACION.findall(archivo.read_text(encoding="utf-8")))
+    return revisar_cotizaciones(ARQUETIPOS.read_text(encoding="utf-8"), registradas)
+
+
+# ----------------------------------------------------------------------
+# Regla 9: los almacenes saben distinguir Studio de producción
+# ----------------------------------------------------------------------
+
+# `ProfileStore.New` entra acá porque es la puerta del almacén más importante
+# de todos, el perfil del jugador.
+ABRE_ALMACEN = re.compile(
+    r"(GetDataStore|GetOrderedDataStore|GetHashMap|GetSortedMap|ProfileStore\.New)\s*\("
+)
+# Código de terceros: no lo tocamos, y quien lo usa pasa el nombre ya resuelto.
+ALMACENES_AJENOS = ("Packages/",)
+
+
+def _argumentos(texto: str, desde: int) -> str:
+    """El texto entre los paréntesis de una llamada que arranca en `desde`."""
+    i = texto.index("(", desde)
+    prof = 0
+    for j in range(i, len(texto)):
+        if texto[j] == "(":
+            prof += 1
+        elif texto[j] == ")":
+            prof -= 1
+            if prof == 0:
+                return texto[i + 1 : j]
+    return texto[i + 1 :]
+
+
+def revisar_almacenes(archivos: dict[str, str]) -> list[str]:
+    """Cada apertura de almacén usa un nombre que depende de IsStudio().
+
+    Acepta las cuatro formas que usa el proyecto: el `if IsStudio()` escrito en
+    la propia llamada, y el nombre armado en una constante local (`NOMBRE_STORE`,
+    `NOMBRE_MEMORIA`, `SUFIJO`), que se resuelve leyendo su definición.
+    """
+    fallas: list[str] = []
+    for nombre_archivo in sorted(archivos):
+        if any(a in nombre_archivo for a in ALMACENES_AJENOS):
+            continue
+        texto = archivos[nombre_archivo]
+        locales: dict[str, str] = dict(
+            re.findall(r"(?m)^\s*local\s+(\w+)\s*=\s*(.+)$", texto)
+        )
+        for m in ABRE_ALMACEN.finditer(texto):
+            args = _argumentos(texto, m.start())
+            consciente = "IsStudio" in args
+            if not consciente:
+                for ident in re.findall(r"[A-Za-z_]\w*", args):
+                    if "IsStudio" in locales.get(ident, ""):
+                        consciente = True
+                        break
+            if not consciente:
+                linea = texto.count("\n", 0, m.start()) + 1
+                fallas.append(
+                    f"{nombre_archivo}:{linea} abre un almacén con un nombre que no"
+                    f" distingue Studio de producción: {args.strip()!r}."
+                    " Una prueba con Play escribiría sobre los datos reales"
+                )
+    return fallas
+
+
+def regla_almacenes_studio() -> list[str]:
+    archivos: dict[str, str] = {}
+    for archivo in sorted((RAIZ / "src").rglob("*.luau")):
+        archivos[archivo.relative_to(RAIZ).as_posix()] = archivo.read_text(encoding="utf-8")
+    return revisar_almacenes(archivos)
+
+
+# ----------------------------------------------------------------------
+# Regla 10: toda mecánica especial de una habilidad disponible existe
+# ----------------------------------------------------------------------
+
+REGISTRA_ESPECIAL = re.compile(r'(?:RegistrarEspecial|\bR)\(\s*"(\w+)"')
+PENDIENTE_EN_TABLA = re.compile(r'(?m)^\s*(\w+)\s*=\s*"hito \d+"')
+
+
+def pendientes_de(texto: str) -> set[str]:
+    """Las claves de la tabla `PENDIENTES` de un config, si tiene una.
+
+    Busca el `= {` después del nombre y balancea llaves desde ahí: la línea
+    tiene una anotación de tipo (`{ [string]: string }`) cuya `}` aparece antes
+    que la de la tabla. La primera versión de esta función cortaba ahí y
+    devolvía la tabla vacía, con lo que daba por disponibles a las 29
+    pendientes. Lo encontró la propia regla 11 al correr por primera vez.
+    """
+    inicio = texto.find("local PENDIENTES")
+    if inicio < 0:
+        return set()
+    abre = texto.find("= {", inicio)
+    if abre < 0:
+        return set()
+    i = abre + 2
+    prof = 0
+    for j in range(i, len(texto)):
+        if texto[j] == "{":
+            prof += 1
+        elif texto[j] == "}":
+            prof -= 1
+            if prof == 0:
+                return set(PENDIENTE_EN_TABLA.findall(texto[i : j + 1]))
+    return set()
+
+
+def especiales_de(texto: str) -> list[tuple[str, str]]:
+    """(id, especial) de cada habilidad que nombra una mecánica especial."""
+    pares: list[tuple[str, str]] = []
+    for m in re.finditer(r'Especial\s*=\s*"(\w+)"', texto):
+        bloque = _bloque_que_contiene(texto, m.start())
+        ident = re.search(r'\bId\s*=\s*"(\w+)"', bloque)
+        if ident:
+            pares.append((ident.group(1), m.group(1)))
+    return pares
+
+
+def revisar_especiales(configs: dict[str, str], registrados: set[str]) -> list[str]:
+    fallas: list[str] = []
+    for nombre in sorted(configs):
+        texto = configs[nombre]
+        exentas = pendientes_de(texto)
+        for ident, especial in especiales_de(texto):
+            if ident in exentas or especial in registrados:
+                continue
+            fallas.append(
+                f"{nombre}: la habilidad {ident} usa la mecánica especial {especial!r} y"
+                " nadie la registra con CombatManager.RegistrarEspecial. Cobraría maná y"
+                " recarga sin hacer nada"
+            )
+    return fallas
+
+
+def regla_especiales_registrados() -> list[str]:
+    configs = {
+        f.name: f.read_text(encoding="utf-8") for f in sorted(CONFIGS.glob("*.luau"))
+    }
+    registrados: set[str] = set()
+    for archivo in sorted(SERVIDOR.rglob("*.luau")):
+        registrados |= set(REGISTRA_ESPECIAL.findall(archivo.read_text(encoding="utf-8")))
+    return revisar_especiales(configs, registrados)
+
+
+# ----------------------------------------------------------------------
+# Regla 11: el estado documentado del Asesino coincide con el servidor
+# ----------------------------------------------------------------------
+
+DOC_ASESINO = RAIZ / "docs" / "asesino.md"
+ASESINO = CONFIGS / "AsesinoConfig.luau"
+ESTADOS_PENDIENTES = {"Pendiente", "En desarrollo", "Bloqueado"}
+ESTADOS_DISPONIBLES = {"Implementado sin verificar", "Probado", "Integrado y validado"}
+FILA_ESTADO = re.compile(r"^\|\s*\d+\s*\|\s*`(\w+)`\s*\|\s*([^|]+?)\s*\|")
+
+
+def revisar_estado_asesino(config: str, doc: str) -> list[str]:
+    ids = re.findall(r'Numero = \d+,\s*Id = "(\w+)"', config)
+    pendientes = pendientes_de(config)
+    if "<!-- estado-asesino:inicio -->" not in doc:
+        return ["docs/asesino.md no tiene la tabla de estado entre sus marcas"]
+    tramo = doc.split("<!-- estado-asesino:inicio -->", 1)[1].split("<!-- estado-asesino:fin -->", 1)[0]
+    documentado: dict[str, str] = {}
+    for linea in tramo.splitlines():
+        m = FILA_ESTADO.match(linea.strip())
+        if m:
+            documentado[m.group(1)] = m.group(2)
+    fallas: list[str] = []
+    for ident in ids:
+        estado = documentado.get(ident)
+        if estado is None:
+            fallas.append(f"docs/asesino.md no dice en qué estado está {ident}")
+        elif ident in pendientes and estado not in ESTADOS_PENDIENTES:
+            fallas.append(
+                f"docs/asesino.md dice que {ident} está {estado!r}, pero el servidor"
+                " todavía la rechaza (está en AsesinoConfig.Pendientes)"
+            )
+        elif ident not in pendientes and estado not in ESTADOS_DISPONIBLES:
+            fallas.append(
+                f"docs/asesino.md dice que {ident} está {estado!r}, pero el servidor ya"
+                " la deja usar: actualizá el estado"
+            )
+    for ident in documentado:
+        if ident not in ids:
+            fallas.append(f"docs/asesino.md da estado a {ident}, que no está en el catálogo")
+    return fallas
+
+
+def regla_estado_asesino() -> list[str]:
+    return revisar_estado_asesino(
+        ASESINO.read_text(encoding="utf-8"), DOC_ASESINO.read_text(encoding="utf-8")
+    )
+
+
+# ----------------------------------------------------------------------
+# Regla 12: contratos de seguridad de mecanismos y supremas del Asesino
+# ----------------------------------------------------------------------
+#
+# Lo que estos managers hacen depende de instancias de Roblox y no se puede
+# ejecutar acá. Esta regla NO es una prueba de juego: comprueba en el texto
+# que ciertas garantías sigan escritas donde tienen que estar (una trampa
+# oculta no crea piezas; el cobro va antes de abrir; el reclamo se marca antes
+# del botín; la prevención de muerte corre antes de bajar la vida...). Si
+# alguien las borra o las da vuelta, falla.
+
+SISTEMAS = SERVIDOR / "Systems"
+
+
+def cuerpo_funcion(texto: str, nombre: str) -> str | None:
+    """Cuerpo de `function NOMBRE(`, `local function NOMBRE(` o `NOMBRE = function(`,
+    hasta el `end` de su misma sangría."""
+    patron = re.compile(
+        rf"^(?P<sangria>[ \t]*)(?:local\s+)?(?:function\s+{re.escape(nombre)}\s*\(|{re.escape(nombre)}\s*=\s*function\s*\()",
+        re.M,
+    )
+    m = patron.search(texto)
+    if not m:
+        return None
+    sangria = m.group("sangria")
+    fin = re.compile(rf"^{re.escape(sangria)}end\b", re.M).search(texto, m.end())
+    return texto[m.start() : fin.end()] if fin else texto[m.start() :]
+
+
+# (archivo, función, qué tiene que contener [en orden], qué no puede contener, por qué)
+CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
+    ("Mecanismos/TrampasManager.luau", "TrampasManager.RegistrarMazmorra", [], ["Instance.new", ".Parent ="],
+     "una trampa de mazmorra oculta no tiene pieza en el Workspace"),
+    ("Mecanismos/TrampasManager.luau", "enviarA", ["Mecanismos.LaVe"], [],
+     "a cada cliente solo se le mandan las trampas que ve"),
+    ("Mecanismos/DesafiosGanzua.luau", "DesafiosGanzua.Init", ["Ganzua.Validar"], ["Success", "Exito"],
+     "el resultado del minijuego lo decide el servidor, nunca un «acerté» del cliente"),
+    ("Mecanismos/CerradurasManager.luau", "CerradurasManager.Reclamar", ["Mecanismos.Reclamar", "LootManager.Soltar"], [],
+     "el reclamo se marca antes de generar el botín"),
+    ("Mecanismos/CerradurasManager.luau", "CerradurasManager.Forzar", ["CobrarDiferido", "Mecanismos.Confirmar"], [],
+     "UNLOCK cobra al confirmar, y antes de abrir"),
+    ("Combate/CombatManager.luau", "aplicarDanio",
+     ["prevencionesMuerte", "EfectosCombate.ResolverGolpe", "h.Health = vidaNueva"], ["h.Health = math.max(0"],
+     "la prevención de muerte corre antes de bajar la vida, y nada baja la vida por otro lado"),
+    ("Combate/CombatManager.luau", "aplicarEfecto", ["objetivo.Modelo:GetAttribute", "EfectosCombate.EsHostil"], [],
+     "una fase protegida rechaza daño y controles"),
+    ("Combate/CombatManager.luau", "jerarquiaDe", ["EfectosCombate.RangoDe"], ["ReduccionAturdir"],
+     "quién es jefe sale de metadatos explícitos, no de la resistencia al aturdimiento"),
+    ("Combate/AsesinoManager.luau", "venenoDetonable", ["EfectosCombate.VenenoDetonable"], [],
+     "la política de fuentes del Festín es una sola, la probada"),
+    ("Combate/AsesinoManager.luau", "prevenirMuerte", ["ConsumirProteccion"], ["task.wait", "task.delay", ":Wait("],
+     "el Legado se consume una vez y sin ceder el hilo"),
+    ("Combate/AsesinoManager.luau", "festin", ["ConsumirVenenos", "DanioDirecto"], [],
+     "el Festín consume todos los venenos antes de dañar"),
+    ("Combate/AsesinoManager.luau", "alResolverGolpe", ["hab.AtaqueBasico", "r.Danio > 0"], [],
+     "el Sifón solo cura daño real de ataques básicos"),
+    ("Combate/AsesinoManager.luau", "cadena", ["MismaInstancia", "Workspace:Raycast", "AntiCheat.Mover", "golpeados"], [],
+     "la Cadena valida instancia y paredes, mueve por el anti-cheat y no repite golpes"),
+]
+
+
+def revisar_contratos(archivos: dict[str, str], contratos=CONTRATOS) -> list[str]:
+    fallas: list[str] = []
+    for archivo, funcion, deben, prohibidos, por_que in contratos:
+        texto = archivos.get(archivo)
+        if texto is None:
+            fallas.append(f"{archivo}: no existe ({por_que})")
+            continue
+        cuerpo = cuerpo_funcion(_limpiar_luau(texto), funcion)
+        if cuerpo is None:
+            fallas.append(f"{archivo}: no encontré {funcion} ({por_que})")
+            continue
+        desde = 0
+        for frase in deben:
+            i = cuerpo.find(frase, desde)
+            if i < 0:
+                fallas.append(f"{archivo} · {funcion}: falta {frase!r} o está fuera de orden ({por_que})")
+                break
+            desde = i + len(frase)
+        for frase in prohibidos:
+            if frase in cuerpo:
+                fallas.append(f"{archivo} · {funcion}: no puede contener {frase!r} ({por_que})")
+    return fallas
+
+
+def regla_contratos() -> list[str]:
+    archivos = {}
+    for archivo in {c[0] for c in CONTRATOS}:
+        ruta = SISTEMAS / archivo
+        if ruta.exists():
+            archivos[archivo] = ruta.read_text(encoding="utf-8")
+    return revisar_contratos(archivos)
+
+
+def main() -> int:
+    reglas = (
+        ("movimientos declaran su gracia", regla_movimientos),
+        ("códigos de error clasificados", regla_codigos_de_error),
+        ("un handler por remote", regla_un_handler_por_remote),
+        ("registro de places coherente", regla_registro_de_places),
+        ("etiquetas conocidas por el auditor", regla_etiquetas_en_el_auditor),
+        ("rutas de require documentadas", regla_rutas_documentadas),
+        ("identificadores documentados existen", regla_identificadores_documentados),
+        ("cotizaciones completas", regla_cotizaciones_completas),
+        ("almacenes conscientes de Studio", regla_almacenes_studio),
+        ("mecánicas especiales registradas", regla_especiales_registrados),
+        ("estado del Asesino coherente", regla_estado_asesino),
+        ("contratos de mecanismos y supremas", regla_contratos),
+    )
+    total = 0
+    for nombre, regla in reglas:
+        fallas = regla()
+        total += len(fallas)
+        if fallas:
+            print(f"✗ {nombre}")
+            for f in fallas:
+                print(f"    {f}")
+        else:
+            print(f"ok {nombre}")
+    return 1 if total else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,5 +1,7 @@
 --!strict
--- ClassConfig: las 8 clases jugables, sus estadísticas por nivel y sus 4 habilidades.
+-- ClassConfig: las clases jugables, sus estadísticas por nivel y sus habilidades
+-- (7 clases con 4 habilidades; el Chatarrero y el Asesino con 30, ver
+-- ChatarreroConfig y AsesinoConfig).
 -- El servidor calcula todo a partir de esta tabla; el cliente la lee solo para
 -- mostrar nombres, costos y tiempos de recarga.
 --
@@ -7,47 +9,17 @@
 --   stat(nivel)     = Base + PorNivel * (nivel - 1)
 --   daño            = (Base + Escala * Factor) * multiplicadores
 --   mitigación      = Defensa / (Defensa + 100)
---   crítico         = x1.5 (el Asesino por la espalda: crítico seguro x2.25)
+--   crítico         = x1.5 (el Asesino por la espalda: crítico seguro x2.25,
+--                     salvo las habilidades con MultiplicadorEspalda propio)
 
-export type Stat = "Ataque" | "Poder" | "Defensa"
+local HabilidadTipos = require(script.Parent.HabilidadTipos)
+local ChatarreroConfig = require(script.Parent.ChatarreroConfig)
+local AsesinoConfig = require(script.Parent.AsesinoConfig)
 
-export type Efecto =
-	{ Tipo: "Danio", Escuela: "Fisico" | "Magico", Base: number, Escala: Stat, Factor: number }
-	| { Tipo: "Cura", Base: number, Factor: number }
-	| { Tipo: "CuraTiempo", Base: number, Factor: number, Duracion: number, Intervalo: number }
-	| {
-		Tipo: "DanioTiempo",
-		Escuela: "Fisico" | "Magico",
-		Base: number,
-		Escala: Stat,
-		Factor: number,
-		Duracion: number,
-		Intervalo: number,
-	}
-	| { Tipo: "Aturdir", Duracion: number }
-	| { Tipo: "Provocar", Duracion: number }
-	| { Tipo: "Aura", Stat: Stat, Porcentaje: number, Duracion: number }
-	| { Tipo: "Invisible", Duracion: number }
-
--- A quién afecta la habilidad:
---   Enemigo / Aliado: un objetivo seleccionado (Aliado acepta al propio jugador).
---   Propio: solo quien la lanza.
---   AreaEnemigos / AreaAliados: todos en `Radio` alrededor de `Centro`.
-export type TipoObjetivo = "Enemigo" | "Aliado" | "Propio" | "AreaEnemigos" | "AreaAliados"
-
-export type Habilidad = {
-	Id: string,
-	Nombre: string,
-	Descripcion: string,
-	CostoMana: number,
-	Cooldown: number, -- segundos
-	Rango: number, -- studs hasta el objetivo (o hasta el centro del área)
-	TiempoCasteo: number, -- 0 = instantánea
-	Objetivo: TipoObjetivo,
-	Centro: ("Objetivo" | "Propio")?, -- solo áreas
-	Radio: number?, -- solo áreas y auras
-	Efectos: { Efecto },
-}
+export type Stat = HabilidadTipos.Stat
+export type Efecto = HabilidadTipos.Efecto
+export type TipoObjetivo = HabilidadTipos.TipoObjetivo
+export type Habilidad = HabilidadTipos.Habilidad
 
 export type EstadisticasBase = {
 	Vida: number,
@@ -67,6 +39,15 @@ export type DefinicionClase = {
 	PorNivel: EstadisticasBase,
 	MultiplicadorAmenaza: number, -- el Tanque genera 3x
 	MultiplicadorEspalda: number?, -- el Asesino: crítico seguro y extra por la espalda
+	UmbralEspalda: number?, -- qué tan detrás hay que estar (ver Geometria.EsEspalda)
+	Recurso: string?, -- nombre del recurso que gastan las habilidades (por defecto "Maná")
+	ColorRecurso: Color3?,
+	-- Clases con más de 4 habilidades: cantidad de barras de 4 botones. El
+	-- jugador equipa 4 habilidades de cada categoría (Habilidad.Categoria).
+	Barras: number?,
+	-- Nombre y recarga típica de cada barra, para la interfaz. Una clase con
+	-- `Barras` las define; sin esto la interfaz numera las barras y nada más.
+	Categorias: { { Nombre: string, Recarga: string } }?,
 	Habilidades: { Habilidad },
 }
 
@@ -100,9 +81,9 @@ local Clases: { [string]: DefinicionClase } = {
 		MultiplicadorAmenaza = 3,
 		Habilidades = {
 			{
-				Id = "GolpeEscudo",
-				Nombre = "Golpe de Escudo",
-				Descripcion = "Golpe básico con el escudo.",
+				Id = "GolpeDefensivo",
+				Nombre = "Golpe Defensivo",
+				Descripcion = "Golpe básico con el arma, sin bajar el escudo de la otra mano.",
 				CostoMana = 0,
 				Cooldown = 1.5,
 				Rango = 8,
@@ -345,68 +326,19 @@ local Clases: { [string]: DefinicionClase } = {
 
 	Asesino = {
 		Nombre = "Asesino",
-		Rol = "Daño cuerpo a cuerpo (sigilo)",
-		Descripcion = "Se vuelve invisible y hace críticos devastadores por la espalda.",
+		Rol = "Daño de sigilo y utilidad de mazmorra",
+		Descripcion = "Letal en ventanas cortas: sigilo, golpes por la espalda, combos y venenos. Abre cerraduras y desarma trampas. 30 habilidades en 4 barras.",
 		Base = stats(90, 70, 3, 17, 3, 6, 0.2),
 		PorNivel = stats(9, 5, 0.2, 2.6, 0.3, 0.8, 0),
 		MultiplicadorAmenaza = 1,
 		MultiplicadorEspalda = 1.5,
-		Habilidades = {
-			{
-				Id = "Punalada",
-				Nombre = "Puñalada",
-				Descripcion = "Ataque básico rápido.",
-				CostoMana = 0,
-				Cooldown = 1.2,
-				Rango = 6,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 12, Escala = "Ataque", Factor = 1.0 } },
-			},
-			{
-				Id = "Veneno",
-				Nombre = "Hoja Envenenada",
-				Descripcion = "Envenena al objetivo durante 6 s.",
-				CostoMana = 12,
-				Cooldown = 8,
-				Rango = 6,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = {
-					{
-						Tipo = "DanioTiempo",
-						Escuela = "Fisico",
-						Base = 6,
-						Escala = "Ataque",
-						Factor = 0.35,
-						Duracion = 6,
-						Intervalo = 1,
-					},
-				},
-			},
-			{
-				Id = "Sombras",
-				Nombre = "Sombras",
-				Descripcion = "Invisible durante 6 s: los enemigos te pierden. Atacar te revela.",
-				CostoMana = 20,
-				Cooldown = 20,
-				Rango = 0,
-				TiempoCasteo = 0,
-				Objetivo = "Propio",
-				Efectos = { { Tipo = "Invisible", Duracion = 6 } },
-			},
-			{
-				Id = "Ejecucion",
-				Nombre = "Ejecución",
-				Descripcion = "Golpe letal. Por la espalda es un crítico seguro.",
-				CostoMana = 25,
-				Cooldown = 12,
-				Rango = 6,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 35, Escala = "Ataque", Factor = 2.0 } },
-			},
-		},
+		UmbralEspalda = AsesinoConfig.Balance.UmbralEspalda,
+		Barras = 4,
+		-- Sus 30 habilidades viven en AsesinoConfig, como las del Chatarrero.
+		-- Las cuatro de antes (Punalada, Veneno, Sombras, Ejecucion) salieron:
+		-- ver docs/asesino.md, sección 3.3.
+		Categorias = AsesinoConfig.Categorias,
+		Habilidades = AsesinoConfig.Habilidades,
 	},
 
 	Healer = {
@@ -592,17 +524,42 @@ local Clases: { [string]: DefinicionClase } = {
 	},
 }
 
+-- Novena clase: sus 30 habilidades viven en ChatarreroConfig.
+Clases.Chatarrero = {
+	Nombre = "Chatarrero",
+	Rol = "Saqueador y artesano",
+	Descripcion = "Marca monstruos para sacarles materiales, despliega yunques, trampas y torretas. 30 habilidades en 4 barras.",
+	Base = stats(130, 100, 4, 11, 4, 14, 0.06),
+	PorNivel = stats(15, 2, 0.05, 1.6, 0.4, 1.8, 0),
+	MultiplicadorAmenaza = 0.7, -- baja amenaza
+	Recurso = "Stamina",
+	ColorRecurso = Color3.fromRGB(230, 190, 50),
+	Barras = 4,
+	Categorias = ChatarreroConfig.Categorias,
+	Habilidades = ChatarreroConfig.Habilidades,
+}
+
 local ClassConfig = {
 	Clases = Clases,
 	-- Orden de presentación en el selector.
-	Orden = { "Tanque", "Guerrero", "Mago", "Arquero", "Asesino", "Healer", "Druida", "Buffer" },
+	Orden = { "Tanque", "Guerrero", "Mago", "Arquero", "Asesino", "Healer", "Druida", "Buffer", "Chatarrero" },
+	-- Cooldowns desde este valor (segundos) sobreviven a morir y a desconectarse.
+	CooldownLargo = 60,
 	-- Stats de quien todavía no eligió clase.
 	SinClase = {
 		Base = stats(100, 50, 2, 8, 6, 6, 0.05),
 		PorNivel = stats(10, 5, 0.1, 1, 1, 1, 0),
 	},
 	GCD = 0.8, -- bloqueo global tras cada habilidad (estado Attacking)
+	-- Piso del bloqueo global y de las recargas de ataque aceleradas (Danza de
+	-- Sombras): el límite de ataques por segundo. Nada baja de acá.
+	GCDMinimo = 0.4,
 	ToleranciaRango = 4, -- studs extra por latencia
+	-- Modo apuntado (mira): habilidades "Enemigo" con este rango o menos son
+	-- cuerpo a cuerpo y pegan a todo lo que haya en un cono hacia adelante.
+	RangoCuerpoACuerpo = 10,
+	MedioAnguloCono = 60, -- grados a cada lado de la mira
+	ToleranciaMira = 4, -- studs de distancia a la línea de la mira (ayuda a apuntar)
 	MovimientoMaxCasteo = 2.5, -- studs: moverse más cancela el casteo
 	VentanaParry = 0.5,
 	CooldownParry = 3,
@@ -611,6 +568,147 @@ local ClassConfig = {
 	MultiplicadorCritico = 1.5,
 	RegenVidaFueraCombate = 0.02, -- fracción de vida máxima por segundo
 	SegundosParaFueraDeCombate = 6,
+	-- Esquiva (solo golpes físicos directos): base por clase + Agilidad del
+	-- equipo (0,3% por punto). Tope 30%. Muestra "¡ESQUIVADO!".
+	EsquivaBase = 0.03,
+	EsquivaPorClase = { Asesino = 0.08, Arquero = 0.06, Druida = 0.04 } :: { [string]: number },
+	EsquivaPorAgilidad = 0.003,
+	EsquivaMaxima = 0.3,
+	EsquivaEnemigos = 0.02,
+	-- Fallo: atacar a alguien de más nivel puede fallar (4% por nivel de
+	-- diferencia, tope 25%). Muestra "¡FALLO!".
+	FalloPorNivel = 0.04,
+	FalloMaximo = 0.25,
+	-- Backstab de las clases que no declaran el suyo.
+	UmbralEspalda = -0.5,
+	-- Percepción de la IA frente a cualquier oculto, de cualquier clase (el
+	-- Vanish del Asesino, la Bomba de Humo del Chatarrero). Un NPC detecta a un
+	-- invisible solo si lo tiene adelante, dentro del radio y con línea de
+	-- visión: por la espalda no detecta nunca, que es lo que hace posible el
+	-- Backstab. Antes un invisible era indetectable del todo.
+	DeteccionSigilo = {
+		Radio = 6, -- studs, NPC comunes
+		RadioElite = 9,
+		RadioJefe = 14,
+		MedioAngulo = 60, -- grados a cada lado del frente: 120° de visión
+		MedioAnguloJefe = 90, -- los jefes ven 180°
+		FactorAlerta = 1.5, -- un NPC que ya está peleando ve más lejos
+		-- TrueSight: la percepción especial de los Raid Bosses (atributo
+		-- `TrueSight` del modelo; RaidBloxConfig puede apagarlo por jefe). Ve
+		-- también lo indetectable (Vanish), con este radio y este ángulo.
+		TrueSight = { Radio = 18, MedioAngulo = 120 },
+	},
+	-- Ceguera: probabilidad de que falle un golpe directo de alguien cegado.
+	FalloCeguera = 0.75,
+	-- Jefes y Raid Bosses (atributo `Rango`): duración de la ceguera y del
+	-- silencio con regla de jefe. El aturdimiento usa ReduccionAturdir, aparte.
+	ReduccionControlJefe = 0.5,
+	-- Tope de la probabilidad de crítico: el de las estadísticas y el de los
+	-- bonos temporales (Instinto Asesino no lo salta).
+	CriticoMaximo = 0.75,
+	-- Tope de la esquiva contando bonos temporales (Postura Evasiva, +20). La
+	-- esquiva de las estadísticas sigue topada en EsquivaMaxima (0.3): sin este
+	-- segundo tope, un personaje ágil no ganaría nada con la postura.
+	EsquivaMaximaTemporal = 0.5,
 }
+
+-- Las habilidades que trae equipadas quien nunca tocó sus barras: las primeras
+-- cuatro de cada categoría. Se deriva de la lista de la clase, así que una
+-- clase nueva con 30 habilidades funciona sin agregar datos.
+--
+-- Esto importa más de lo que parece: `CombatManager` no deja lanzar una
+-- habilidad que no esté en las barras, así que para una clase con `Barras`
+-- este default decide qué puede usar un jugador nuevo. Mientras la regla vivió
+-- en `ChatarreroConfig`, cualquier clase con barras y sin barras guardadas
+-- recibía los ids del Chatarrero y no podía lanzar nada propio.
+function ClassConfig.BarrasPorDefecto(claseId: string?): { string }
+	local def = if claseId then Clases[claseId] else nil
+	if not def then
+		return {}
+	end
+	local lista: { string } = {}
+	local cuenta: { [number]: number } = {}
+	for _, h in def.Habilidades do
+		local cat = h.Categoria or 1
+		if (cuenta[cat] or 0) < 4 then
+			cuenta[cat] = (cuenta[cat] or 0) + 1
+			table.insert(lista, h.Id)
+		end
+	end
+	return lista
+end
+
+-- Cuántas habilidades de cada categoría entran en una barra.
+ClassConfig.RanurasPorBarra = 4
+
+-- ¿Todas las habilidades de esta lista son de esta clase?
+local function idsDeClase(claseId: string): { [string]: number }
+	local def = Clases[claseId]
+	local ids: { [string]: number } = {}
+	if def then
+		for _, h in def.Habilidades do
+			ids[h.Id] = h.Categoria or 1
+		end
+	end
+	return ids
+end
+
+-- Quita de una lista guardada lo que no es de la clase, lo repetido y lo que
+-- se pasa de cuatro por categoría. Un perfil viejo, una habilidad que salió
+-- del juego o un dato manipulado no pueden dejar una barra inválida.
+local function sanear(claseId: string, lista: { string }): { string }
+	local ids = idsDeClase(claseId)
+	local salida: { string } = {}
+	local vistos: { [string]: boolean } = {}
+	local porCategoria: { [number]: number } = {}
+	for _, id in lista do
+		local cat = if typeof(id) == "string" then ids[id] else nil
+		if cat and not vistos[id] and (porCategoria[cat] or 0) < ClassConfig.RanurasPorBarra then
+			vistos[id] = true
+			porCategoria[cat] = (porCategoria[cat] or 0) + 1
+			table.insert(salida, id)
+		end
+	end
+	return salida
+end
+
+-- Las barras de un jugador, a partir de lo que guarda su perfil.
+--
+-- Se guardan **por clase** (`porClase[clase]`). Antes había una sola lista para
+-- todas las clases (`legado`), y un jugador que había acomodado sus barras de
+-- Chatarrero y se cambiaba a otra clase con barras conservaba esa lista: como
+-- el servidor no deja lanzar lo que no está en las barras, no podía lanzar
+-- nada. La lista vieja todavía se lee, pero **solo si todas sus habilidades son
+-- de la clase actual**: así un perfil que ya existía conserva su loadout de
+-- Chatarrero y no contamina el de ninguna otra clase.
+function ClassConfig.BarrasDe(claseId: string?, porClase: { [string]: { string } }?, legado: { string }?): { string }
+	if not claseId or not Clases[claseId] then
+		return {}
+	end
+	local guardadas = if porClase then porClase[claseId] else nil
+	if typeof(guardadas) == "table" then
+		return sanear(claseId, guardadas)
+	end
+	if typeof(legado) == "table" and #legado > 0 then
+		local ids = idsDeClase(claseId)
+		local todas = true
+		for _, id in legado do
+			if typeof(id) ~= "string" or not ids[id] then
+				todas = false
+				break
+			end
+		end
+		if todas then
+			return sanear(claseId, legado)
+		end
+	end
+	return ClassConfig.BarrasPorDefecto(claseId)
+end
+
+-- Las barras de la clase, o una lista vacía si no usa barras.
+function ClassConfig.Categorias(claseId: string?): { { Nombre: string, Recarga: string } }
+	local def = if claseId then Clases[claseId] else nil
+	return (if def then def.Categorias else nil) or {}
+end
 
 return ClassConfig

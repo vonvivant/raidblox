@@ -20,7 +20,7 @@
 -- Otros sistemas deben avisar cuando mueven al jugador a propósito:
 --   AntiCheat.Gracia(player, segundos)         -- teleports, empujones, dashes
 --   AntiCheat.SetVelocidadPermitida(player, n) -- monturas, buffs de velocidad
---   player:SetAttribute("Montado", true)       -- montura activa (exime del chequeo de vuelo)
+--   player:SetAttribute("Montura", "<id>")      -- montura activa (exime del chequeo de vuelo)
 --   player:SetAttribute("Volando", true)       -- vuelo legítimo (habilidad, evento)
 -- Los atributos que pone el cliente no se replican al servidor, así que no los puede falsear.
 
@@ -107,6 +107,36 @@ function AntiCheat.Gracia(player: Player, segundos: number)
 	estado.tiempoEnAire = 0
 end
 
+-- Mueve a un jugador y avisa en el mismo paso. **Es la única forma correcta de
+-- teletransportar a alguien dentro de la misma zona**: mover el personaje a mano
+-- sin pedir gracia hace que el chequeo de velocidad lo lea como un salto
+-- imposible, lo **devuelva al punto de partida** y además le anote una
+-- infracción. Pasó con las piedras y con dos de los tres pergaminos: el jugador
+-- viajaba y aparecía de nuevo donde había salido.
+function AntiCheat.Mover(player: Player, destino: CFrame, segundos: number?): boolean
+	local personaje = player.Character
+	if not personaje then
+		return false
+	end
+	-- `PivotTo` sin PrimaryPart usa el centro de la caja envolvente y deja al
+	-- personaje descolocado, así que se prefiere la raíz.
+	local raiz = personaje.PrimaryPart or personaje:FindFirstChild("HumanoidRootPart")
+	if not raiz or not raiz:IsA("BasePart") then
+		return false
+	end
+	-- La gracia va **antes** de mover: si fuera después, el chequeo podría
+	-- correr en el medio y devolver al jugador al punto de partida.
+	AntiCheat.Gracia(player, segundos or 2)
+	raiz.AssemblyLinearVelocity = Vector3.zero
+	if personaje.PrimaryPart then
+		-- El pivote es la PrimaryPart, así que queda justo en `destino`.
+		personaje:PivotTo(destino)
+	else
+		raiz.CFrame = destino
+	end
+	return true
+end
+
 -- Fija una velocidad máxima permitida mayor a la del Humanoid (montura +15%,
 -- buffs). nil vuelve al valor normal.
 function AntiCheat.SetVelocidadPermitida(player: Player, velocidad: number?)
@@ -114,6 +144,16 @@ function AntiCheat.SetVelocidadPermitida(player: Player, velocidad: number?)
 	if estado then
 		estado.velocidadExtra = velocidad
 	end
+end
+
+-- Qué permiso está puesto ahora. Hay un solo cupo, así que escribe el último
+-- que llega (montura, adrenalina, buff): quien quiera **devolverlo** tiene que
+-- mirar primero si el que está puesto sigue siendo el suyo. Si no, apagar la
+-- adrenalina le saca el permiso a la montura y el anti-cheat empieza a
+-- rubberbandear a un jugador montado que no hizo nada.
+function AntiCheat.VelocidadPermitida(player: Player): number?
+	local estado = estadoDe(player)
+	return if estado then estado.velocidadExtra else nil
 end
 
 ------------------------------------------------------------------------
@@ -242,7 +282,13 @@ local function chequearVuelo(
 		estado.ultimaPosSuelo = posActual
 	end
 
-	local exento = player:GetAttribute("Montado") == true
+	-- `Montura` guarda el id de la montura mientras está activa, y es el atributo
+	-- que MonturaManager escribe de verdad. La exención miraba `Montado`, que
+	-- **ningún** sistema escribe: nunca se activaba. Casi no molestaba en
+	-- terreno plano, pero la montura sube 1,8 studs de cadera y come margen, así
+	-- que sobre un puente o un barranco el jugador montado quedaba sin la
+	-- excepción escrita justamente para él.
+	local exento = typeof(player:GetAttribute("Montura")) == "string"
 		or player:GetAttribute("Volando") == true
 		or humanoid.SeatPart ~= nil
 		or trepandoDeVerdad(raiz, humanoid)

@@ -1,0 +1,144 @@
+--!strict
+-- HabilidadTipos: el vocabulario común de las habilidades. Tipos, efectos y la
+-- tabla de calidades. Está en un módulo aparte para que ClassConfig y las
+-- clases con archivo propio (Chatarrero) lo compartan sin requerirse entre sí.
+--
+-- Las calidades vivían en ChatarreroConfig, y la interfaz las leía de ahí
+-- aunque no tienen nada de ese Chatarrero: son el nombre y el color de una
+-- calidad, iguales para cualquier clase que use habilidades con calidad.
+
+export type Stat = "Ataque" | "Poder" | "Defensa"
+
+export type Efecto =
+	{ Tipo: "Danio", Escuela: "Fisico" | "Magico", Base: number, Escala: Stat, Factor: number }
+	| { Tipo: "Cura", Base: number, Factor: number }
+	| { Tipo: "CuraTiempo", Base: number, Factor: number, Duracion: number, Intervalo: number }
+	| {
+		Tipo: "DanioTiempo",
+		Escuela: "Fisico" | "Magico",
+		Base: number,
+		Escala: Stat,
+		Factor: number,
+		Duracion: number,
+		Intervalo: number,
+		-- Venenos tipados (opcionales): el tipo de veneno, para que otras
+		-- habilidades lo encuentren (el Festín de los Mil Venenos lo detona), y
+		-- cuántas dosis del mismo veneno de la misma fuente se acumulan.
+		Veneno: string?,
+		MaxStacks: number?,
+	}
+	| { Tipo: "Aturdir", Duracion: number }
+	| { Tipo: "Provocar", Duracion: number }
+	-- Porcentaje negativo = debilita (se muestra como debuff).
+	| { Tipo: "Aura", Stat: Stat, Porcentaje: number, Duracion: number }
+	-- Opcionales (CombatManager.OpcionesSigilo): Vanish es una invisibilidad
+	-- con nombre, que deja a los jefes con parte de su amenaza y no se detecta.
+	| {
+		Tipo: "Invisible",
+		Duracion: number,
+		Modo: string?,
+		AmenazaJefe: number?,
+		Indetectable: boolean?,
+	}
+	-- Empuja al objetivo lejos de quien lanza (solo NPCs que no sean jefes).
+	| { Tipo: "Empujar", Fuerza: number }
+	-- Corta el casteo del objetivo.
+	| { Tipo: "Interrumpir" }
+	-- Devuelve maná / stamina.
+	| { Tipo: "Recurso", Cantidad: number }
+	-- Escudo que absorbe daño.
+	| { Tipo: "Escudo", Base: number, Duracion: number }
+	-- Los golpes de quien lo tiene ignoran la defensa del objetivo.
+	| { Tipo: "IgnorarArmadura", Duracion: number }
+	-- Recibe `Porcentaje` % menos de daño.
+	| { Tipo: "Reduccion", Porcentaje: number, Duracion: number }
+	-- No puede usar habilidades (los jefes no lanzan sus ataques especiales).
+	-- Opcionales: jefes a la mitad, rendimientos decrecientes en PvP
+	-- (CombatManager.Silenciar). Sin ellos, la regla de siempre.
+	| { Tipo: "Silenciar", Duracion: number, ReduccionJefes: boolean?, Rendimientos: boolean? }
+	-- El NPC (no jefe) deja de perseguir a quien lanza.
+	| { Tipo: "PerderAgro", Duracion: number }
+	-- No se puede mover (sí atacar).
+	| { Tipo: "Inmovilizar", Duracion: number }
+	-- Camina `Porcentaje` % más lento (35 = al 65 % de su velocidad).
+	| { Tipo: "Ralentizar", Porcentaje: number, Duracion: number }
+	-- Los golpes directos del cegado fallan con alta probabilidad. No son
+	-- partículas: se resuelve donde se resuelven el fallo por nivel y la esquiva.
+	| { Tipo: "Cegar", Duracion: number }
+	-- Suma puntos porcentuales a una probabilidad (crítico o esquiva física),
+	-- con los topes de ClassConfig.
+	| { Tipo: "Bono", Stat: "Critico" | "Esquiva", Puntos: number, Duracion: number }
+	-- Quita las ralentizaciones (no toca aturdimientos ni inmovilizaciones).
+	| { Tipo: "LimpiarRalentizaciones" }
+
+-- A quién afecta la habilidad:
+--   Enemigo / Aliado: un objetivo seleccionado (Aliado acepta al propio jugador).
+--   Propio: solo quien la lanza.
+--   AreaEnemigos / AreaAliados: todos en `Radio` alrededor de `Centro`.
+export type TipoObjetivo = "Enemigo" | "Aliado" | "Propio" | "AreaEnemigos" | "AreaAliados"
+
+export type Calidad = "Comun" | "Inusual" | "Rara" | "Epica" | "Legendaria"
+
+export type Habilidad = {
+	Id: string,
+	Nombre: string,
+	Descripcion: string,
+	CostoMana: number, -- maná o stamina, según el recurso de la clase
+	Cooldown: number, -- segundos
+	Rango: number, -- studs hasta el objetivo (o hasta el centro del área)
+	TiempoCasteo: number, -- 0 = instantánea
+	Objetivo: TipoObjetivo,
+	Centro: ("Objetivo" | "Propio")?, -- solo áreas
+	Radio: number?, -- solo áreas y auras
+	Efectos: { Efecto },
+	-- Opcionales (clases con barras de habilidades, como el Chatarrero):
+	Numero: number?, -- número en el catálogo de la clase
+	Calidad: Calidad?,
+	Categoria: number?, -- barra a la que pertenece (1..4)
+	EfectosPropios: { Efecto }?, -- se aplican a quien la lanza
+	Cono: number?, -- áreas centradas en uno mismo: medio ángulo (grados) hacia adelante
+	ObjetivoOpcional: boolean?, -- "Enemigo" que también se puede usar sin objetivo
+	Especial: string?, -- mecánica propia, registrada con CombatManager.RegistrarEspecial
+	Pendiente: string?, -- sistema que falta para el efecto original (hoy usa uno parecido)
+	-- Motivo por el que todavía no se puede usar. El servidor la rechaza con
+	-- este texto antes de cobrar nada: es la forma honesta de tener en el
+	-- catálogo una habilidad cuya mecánica no está escrita, en vez de dejarla
+	-- lanzar sin hacer nada o haciendo otra cosa.
+	Deshabilitada: string?,
+	-- Tipos de arma con los que se puede usar (ItemCatalog.TipoArma del arma
+	-- principal equipada). Sin esto, cualquier arma o ninguna.
+	RequiereArma: { string }?,
+	-- ¿Rompe la invisibilidad de quien la lanza? Por defecto, solo las
+	-- ofensivas. Paso Sombra o UNLOCK no rompen el sigilo aunque apunten a algo.
+	RompeSigilo: boolean?,
+	-- Multiplicador por la espalda propio de esta habilidad. Si está, reemplaza
+	-- la regla de la clase (crítico seguro): la espalda multiplica exactamente
+	-- esto y el crítico se tira normal. Ejecución Sombría usa 3.
+	MultiplicadorEspalda: number?,
+	-- Cobro diferido: el servidor valida el recurso al lanzarla pero no cobra
+	-- ni recarga hasta que la mecánica confirme el resultado
+	-- (CombatManager.CobrarDiferido). UNLOCK cobra al abrir, no al intentar.
+	CobroDiferido: boolean?,
+	-- Ataque básico (el que alimenta el robo de vida del Sifón). Explícito: no
+	-- es «cualquier habilidad de Categoría I».
+	AtaqueBasico: boolean?,
+	-- Las áreas no cruzan de una mazmorra a otra (CombatManager.MismaInstancia).
+	MismaInstancia: boolean?,
+	-- Puntos de combo que da un golpe que pega al objetivo principal, y cuántos
+	-- más si fue por la espalda. Los administra la clase (AsesinoManager).
+	GeneraCombo: number?,
+	ComboEspalda: number?,
+	-- Finalizador: consume los combos del objetivo y multiplica el daño por
+	-- 1 + PorPunto * puntos, con crítico forzado.
+	ConsumeCombo: { PorPunto: number }?,
+}
+
+return {
+	Calidades = {
+		Comun = { Nombre = "Común", Color = Color3.fromRGB(200, 200, 205) },
+		Inusual = { Nombre = "Inusual", Color = Color3.fromRGB(90, 210, 110) },
+		Rara = { Nombre = "Rara", Color = Color3.fromRGB(80, 150, 255) },
+		Epica = { Nombre = "Épica", Color = Color3.fromRGB(180, 90, 255) },
+		Legendaria = { Nombre = "Legendaria", Color = Color3.fromRGB(255, 170, 40) },
+	} :: { [string]: { Nombre: string, Color: Color3 } },
+}

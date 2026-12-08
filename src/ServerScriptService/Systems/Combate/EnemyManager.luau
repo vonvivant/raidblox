@@ -17,11 +17,17 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local EnemigosConfig = require(ReplicatedStorage.Configs.EnemigosConfig)
+local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
+local Geometria = require(ReplicatedStorage.Modules.Geometria)
+local EfectosCombate = require(ReplicatedStorage.Modules.EfectosCombate)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
+local Signal = require(ReplicatedStorage.Modules.Signal)
+local Buzon = require(script.Parent.Parent.Buzon)
 local DataManager = require(script.Parent.Parent.DataManager)
 local CombatManager = require(script.Parent.CombatManager)
 local Estadisticas = require(script.Parent.Estadisticas)
 local LootManager = require(script.Parent.LootManager)
+local Bonos = require(script.Parent.Parent.Monetizacion.Bonos)
 
 type Combatiente = CombatManager.Combatiente
 
@@ -52,13 +58,24 @@ export type Npc = {
 	ProximoAtaque: number,
 	Volviendo: boolean,
 	Muerto: boolean,
+	Ignora: { [Combatiente]: number }, -- a quién no persigue, y hasta cuándo
+	DemoraCadaver: number?, -- segundos que queda el cuerpo al morir (por defecto 3)
 	-- Callbacks opcionales (jefes)
 	AlTick: ((npc: Npc) -> ())?,
 	AlMorir: ((npc: Npc) -> ())?,
 	AlReiniciar: ((npc: Npc) -> ())?,
+	-- El modelo se destruyó sin que el enemigo muriera (una mazmorra que se
+	-- limpia, un cambio de zona). No corre si murió: para eso está `AlMorir`.
+	AlDesaparecer: ((npc: Npc) -> ())?,
 }
 
 local EnemyManager = {}
+
+-- (tipoEnemigo, jugadores que participaron): para las misiones de "Matar".
+EnemyManager.Derrotado = Signal.new() :: Signal.Signal<string, { Player }>
+-- Un NPC acaba de morir (antes de limpiar nada). Quien escucha puede alargar
+-- `DemoraCadaver` para que el cuerpo quede más tiempo (Spoil del Chatarrero).
+EnemyManager.NpcMurio = Signal.new() :: Signal.Signal<Npc>
 
 local npcs: { [Combatiente]: Npc } = {}
 local carpeta: Folder? = nil
@@ -154,15 +171,65 @@ local function maximoAmenaza(npc: Npc): (Combatiente?, number)
 	return mejor, valor
 end
 
+-- Los jefes se reconocen por su resistencia al aturdimiento (0,5), la misma
+-- convención que usa todo el combate ("solo NPCs que no sean jefes").
+local function esJefe(npc: Npc): boolean
+	return CombatManager.EsJefe(npc.Combatiente)
+end
+
 local function limpiarAmenaza(npc: Npc)
 	local limite = npc.Params.RadioCorrea * 1.5
+	local jefe = esJefe(npc)
 	for c in table.clone(npc.Amenaza) do
 		if
 			not CombatManager.EstaVivo(c)
-			or CombatManager.EsInvisible(c)
+			-- Un invisible se pierde... salvo para un jefe. Antes los jefes
+			-- también lo soltaban, y un jefe sin nadie en la tabla se reinicia
+			-- entero: un Asesino solo se volvía invisible y le devolvía toda la
+			-- vida. Vanish les baja la amenaza a la mitad (AsesinoManager).
+			or (CombatManager.EsInvisible(c) and not jefe)
 			or (c.Raiz.Position - npc.Spawn).Magnitude > limite
 		then
 			npc.Amenaza[c] = nil
+		end
+	end
+end
+
+-- Percepción: un oculto que se le pone adelante, cerca y a la vista, queda
+-- revelado. Por la espalda no se detecta nunca: es lo que hace posible el
+-- Backstab. Vale para la invisibilidad de cualquier clase.
+local paramsVision = RaycastParams.new()
+paramsVision.FilterType = Enum.RaycastFilterType.Exclude
+paramsVision.RespectCanCollide = true
+
+local function detectarOcultos(npc: Npc)
+	local c = npc.Combatiente
+	local perfil: EfectosCombate.PerfilDeteccion = {
+		Jefe = esJefe(npc),
+		Elite = npc.Modelo:GetAttribute("Elite") == true,
+		Alerta = next(npc.Amenaza) ~= nil,
+		TrueSight = npc.Modelo:GetAttribute("TrueSight") == true,
+	}
+	local ojo = c.Raiz.Position
+	local frente = c.Raiz.CFrame.LookVector
+	for _, jugador in CombatManager.Jugadores() do
+		if not CombatManager.EsInvisible(jugador) then
+			continue
+		end
+		local radio, medio =
+			EfectosCombate.ParametrosDeteccion(ClassConfig.DeteccionSigilo, perfil, jugador.SigiloIndetectable)
+		if not radio or not medio then
+			continue -- indetectable para este NPC (Vanish, sin TrueSight)
+		end
+		local pos = jugador.Raiz.Position
+		if (pos - ojo).Magnitude > radio or not Geometria.EnVision(ojo, frente, pos, medio) then
+			continue
+		end
+		local excluir: { Instance } = { npc.Modelo, jugador.Modelo }
+		paramsVision.FilterDescendantsInstances = excluir
+		if Workspace:Raycast(ojo, pos - ojo, paramsVision) == nil then
+			CombatManager.Revelar(jugador, "Detectado")
+			npc.Amenaza[jugador] = (npc.Amenaza[jugador] or 0) + 1
 		end
 	end
 end
@@ -225,13 +292,14 @@ local function pensar(npc: Npc): nil
 	end
 
 	limpiarAmenaza(npc)
+	detectarOcultos(npc)
 	if next(npc.Amenaza) == nil and p.RadioAgro > 0 then
 		-- Detecta al jugador visible más cercano dentro del radio de agro.
 		local cercano: Combatiente? = nil
 		local mejor = p.RadioAgro
 		for _, jugador in CombatManager.Jugadores() do
 			local d = (jugador.Raiz.Position - pos).Magnitude
-			if d <= mejor and not CombatManager.EsInvisible(jugador) then
+			if d <= mejor and not CombatManager.EsInvisible(jugador) and (npc.Ignora[jugador] or 0) <= ahora() then
 				cercano, mejor = jugador, d
 			end
 		end
@@ -281,6 +349,10 @@ local function pensar(npc: Npc): nil
 			if npc.Muerto or not CombatManager.PuedeActuar(c) or not CombatManager.EstaVivo(objetivo) then
 				return
 			end
+			-- Se ocultó durante el aviso: un monstruo común ya no sabe dónde está.
+			if CombatManager.EsInvisible(objetivo) and not esJefe(npc) then
+				return
+			end
 			local distancia = (objetivo.Raiz.Position - c.Raiz.Position).Magnitude
 			if distancia <= alcance + 3 then
 				CombatManager.AtaqueNpc(c, objetivo, 1)
@@ -325,11 +397,34 @@ function EnemyManager.Crear(params: ParametrosNpc): Npc?
 		ProximoAtaque = 0,
 		Volviendo = false,
 		Muerto = false,
+		Ignora = {},
+		DemoraCadaver = nil,
 		AlTick = nil,
 		AlMorir = nil,
 		AlReiniciar = nil,
+		AlDesaparecer = nil,
 	}
 	npcs[c] = npc
+	-- La única baja de `npcs` estaba en el handler de `Murio`, así que un enemigo
+	-- cuyo modelo se destruye sin morir —una mazmorra que destruye su carpeta,
+	-- un cambio de zona— quedaba en la tabla para siempre: el Heartbeat de la IA
+	-- lo seguía pensando cada tick, el handler de curas lo recorría en cada cura,
+	-- y retenía su Modelo, su Humanoid y las tablas de amenaza y aportes (que
+	-- apuntan a combatientes de jugadores). Y como `AlMorir` no corría, el punto
+	-- de spawn del que venía quedaba vacío por el resto de la vida del servidor.
+	modelo.Destroying:Once(function()
+		if npcs[c] ~= npc then
+			return
+		end
+		npcs[c] = nil
+		if npc.Muerto then
+			return -- es el cadáver que se limpia solo: ya cobró por `AlMorir`
+		end
+		local alDesaparecer = npc.AlDesaparecer
+		if alDesaparecer then
+			task.spawn(alDesaparecer, npc)
+		end
+	end)
 	return npc
 end
 
@@ -338,21 +433,34 @@ function EnemyManager.Obtener(c: Combatiente): Npc?
 end
 
 -- Recompensa estándar: XP, oro y botín personal para cada jugador que aportó.
+-- `tipo` es el id del enemigo (EnemigosConfig.Enemigos o RaidBloxConfig.Jefes):
+-- las misiones de "Matar" lo usan.
 function EnemyManager.Recompensar(
 	npc: Npc,
 	xp: number,
 	oro: number,
 	botin: { EnemigosConfig.EntradaBotin },
-	origen: string
+	origen: string,
+	tipo: string?
 )
 	local posicion = npc.Combatiente.Raiz.Position
+	-- Hay que haber aportado algo de verdad, no un golpe. Ver `AporteMinimo`.
+	--
+	-- A propósito NO se reparte proporcionalmente ni se pide estar cerca al
+	-- morir: lo primero castigaría al grupo (un jefe pensado para diez daría una
+	-- décima parte a cada uno, y la recompensa completa para todos los que
+	-- pelearon es justamente el diseño), y lo segundo castigaría a quien murió en
+	-- la pelea y reapareció en el cementerio. El piso corta el abuso sin daño
+	-- colateral; la tirada de botín por participante es botín personal, no un bug.
+	local piso = npc.Combatiente.Stats.VidaMax * EnemigosConfig.AporteMinimo
+	local participantes: { Player } = {}
 	for userId, aporte in npc.Aportes do
 		local player = Players:GetPlayerByUserId(userId)
-		if not player or aporte <= 0 then
+		if not player or aporte < piso then
 			continue
 		end
 		if xp > 0 then
-			local niveles = DataManager.AddExperience(player, xp)
+			local niveles = DataManager.AddExperience(player, Bonos.Xp(player, xp))
 			if niveles > 0 then
 				local datos = DataManager.GetData(player)
 				local nivel = if datos then datos.Nivel else 0
@@ -360,12 +468,20 @@ function EnemyManager.Recompensar(
 			end
 		end
 		if oro > 0 then
-			DataManager.AddGold(player, oro)
+			-- Por `Buzon.DarOro`: `AddGold` es todo o nada contra el tope de oro
+			-- (no recorta), así que al llegar al tope el oro de cada muerte se
+			-- perdía en silencio. El buzón es justamente donde va lo que no
+			-- entra ahora.
+			Buzon.DarOro(player, Bonos.Oro(player, oro), "Oro de combate")
 		end
 		local items = LootManager.TirarTabla(botin)
 		if #items > 0 then
 			LootManager.Soltar(player, posicion, items, origen)
 		end
+		table.insert(participantes, player)
+	end
+	if tipo and #participantes > 0 then
+		EnemyManager.Derrotado:Fire(tipo, participantes)
 	end
 end
 
@@ -397,7 +513,13 @@ local function crearDeSpawn(spawn: EnemigosConfig.Spawn, def: EnemigosConfig.Def
 		return
 	end
 	npc.AlMorir = function(n: Npc)
-		EnemyManager.Recompensar(n, def.Xp, def.Oro, def.Botin, def.Nombre)
+		EnemyManager.Recompensar(n, def.Xp, def.Oro, def.Botin, def.Nombre, spawn.Enemigo)
+		task.delay(spawn.Reaparicion, crearDeSpawn, spawn, def, indice)
+	end
+	-- Si el modelo se destruye sin morir, el puesto igual tiene que volver a
+	-- llenarse: sin esto una corrida de mazmorra dejaba el spawn vacío para
+	-- siempre.
+	npc.AlDesaparecer = function()
 		task.delay(spawn.Reaparicion, crearDeSpawn, spawn, def, indice)
 	end
 end
@@ -432,7 +554,9 @@ function EnemyManager.Init(zona: string?)
 			if not npc or not fuente or not fuente.Player or npc.Params.Pasivo then
 				return -- los muñecos de práctica no llevan amenaza ni aportes
 			end
-			npc.Amenaza[fuente] = (npc.Amenaza[fuente] or 0) + amenaza
+			if (npc.Ignora[fuente] or 0) <= ahora() then
+				npc.Amenaza[fuente] = (npc.Amenaza[fuente] or 0) + amenaza
+			end
 			local uid = (fuente.Player :: Player).UserId
 			npc.Aportes[uid] = (npc.Aportes[uid] or 0) + cantidad
 		end
@@ -468,16 +592,49 @@ function EnemyManager.Init(zona: string?)
 		end
 	end)
 
+	-- Negociación Turbia y parecidas: un monstruo común deja de perseguir a
+	-- alguien por unos segundos (los jefes y élites no caen).
+	CombatManager.AgroPerdido:Connect(function(objetivo: Combatiente, fuente: Combatiente, duracion: number)
+		local npc = npcs[objetivo]
+		if not npc or npc.Modelo:GetAttribute("Elite") == true then
+			CombatManager.Anunciar(objetivo, "Inmune")
+			return
+		end
+		npc.Amenaza[fuente] = nil
+		npc.Ignora[fuente] = ahora() + duracion
+		CombatManager.Anunciar(objetivo, "Confundido")
+	end)
+
+	-- Alguien se oculta: los monstruos comunes lo pierden; los jefes no (un
+	-- jefe sin nadie en la tabla se reinicia entero, y antes un Asesino se
+	-- ocultaba y le devolvía toda la vida). Si el ocultamiento lo pide, el jefe
+	-- se queda con una parte de su enojo: Vanish, la mitad.
 	CombatManager.InvisibilidadIniciada:Connect(function(c: Combatiente)
 		for _, npc in npcs do
-			npc.Amenaza[c] = nil
+			local amenaza = npc.Amenaza[c]
+			if not amenaza then
+				continue
+			end
+			if esJefe(npc) then
+				local factor = c.SigiloAmenazaJefe
+				if factor then
+					npc.Amenaza[c] = amenaza * factor
+				end
+			else
+				npc.Amenaza[c] = nil
+			end
 		end
 	end)
 
 	CombatManager.Murio:Connect(function(c: Combatiente)
-		-- Nadie guarda referencias a combatientes muertos en su tabla de amenaza.
+		-- Nadie guarda referencias a combatientes muertos en su tabla de amenaza
+		-- ni en la de confundidos. `Ignora` no se limpiaba: cada combatiente que
+		-- hubiera confundido a un NPC quedaba como clave viva en ese NPC, y al
+		-- morir y reaparecer el jugador estrena combatiente, con lo que el viejo
+		-- —con su Model y su Humanoid— se quedaba retenido ahí.
 		for _, otro in npcs do
 			otro.Amenaza[c] = nil
+			otro.Ignora[c] = nil
 		end
 		local npc = npcs[c]
 		if not npc or npc.Muerto then
@@ -485,11 +642,12 @@ function EnemyManager.Init(zona: string?)
 		end
 		npc.Muerto = true
 		npcs[c] = nil
+		EnemyManager.NpcMurio:Fire(npc)
 		local alMorir = npc.AlMorir
 		if alMorir then
 			task.spawn(alMorir, npc)
 		end
-		task.delay(3, function()
+		task.delay(npc.DemoraCadaver or 3, function()
 			npc.Modelo:Destroy()
 		end)
 	end)

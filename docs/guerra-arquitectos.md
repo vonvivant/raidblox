@@ -8,7 +8,7 @@ su castillo en 5 etapas. Gana el primero que coloca el Estandarte.
 ```mermaid
 stateDiagram-v2
     [*] --> Esperando
-    Esperando --> Cuenta: hay jugadores suficientes<br/>(2, o 1 en Studio)
+    Esperando --> Cuenta: hay jugadores suficientes<br/>(2, o 1 en Studio)<br/>y alcanzan para los dos equipos
     Cuenta --> Esperando: se fueron jugadores
     Cuenta --> EnCurso: termina la cuenta (5 s)<br/>reparto de equipos y respawn
     EnCurso --> Terminada: un equipo coloca el Estandarte
@@ -17,6 +17,14 @@ stateDiagram-v2
     EnCurso --> Esperando: no queda nadie
     Terminada --> Esperando: pausa de 15 s y reinicio del mapa
 ```
+
+**Solo cuentan los que van a jugar.** Quien apagó la Guerra en sus ajustes no entra en la cuenta para arrancar, y
+no se le respawnea el personaje cada vez que empieza una partida. Fuera de Studio además hacen falta jugadores para
+los **dos** equipos: si no, la partida arrancaba y `algunEquipoVacio` la cancelaba en el acto, en un ciclo de
+respawn forzado y "Partida cancelada" del que no se salía. Con todos los conectados del mismo bando pasaba siempre.
+
+**El estado se difunde solo cuando cambia.** Antes salía un `FireAll` por segundo incluso en "Esperando", sin
+novedades. Quien entra fuerza una difusión, porque necesita el estado aunque no haya cambiado.
 
 ## Etapas del castillo
 
@@ -46,7 +54,7 @@ Cada jugador lleva hasta **30 unidades** en total.
 flowchart TD
     subgraph Recoleccion[Recolección en un nodo]
         H[PromptButtonHoldBegan] --> HV{¿partida en curso, nodo disponible<br/>y jugador cerca?}
-        HV -- no --> HX[ignorar]
+        HV -- no --> HX[avisar el motivo]
         HV -- sí --> HT[guardar hora de inicio]
         HT --> TR[Triggered]
         TR --> TV{¿pasó entre 80% de la duración<br/>y duración + 1.5 s?}
@@ -120,6 +128,22 @@ Workspace.GuerraArquitectos
 Si una base no trae `Plano`, el castillo se genera en código. A los prompts de los nodos siempre se les fija la
 duración y la distancia que valida el servidor, aunque se hayan puesto a mano.
 
+### Los carteles siguen la fase
+
+Un ProximityPrompt encendido es una promesa: si aparece la E, apretarla tiene que hacer algo. Los nodos de la arena y
+los depósitos **solo sirven con la partida en curso**, así que fuera de ella se apagan. Toda la fase pasa por
+`setFase()`, que vuelve a calcular los carteles; así no pueden quedar desfasados al agregar una transición nueva. Un
+nodo que se agota se reenciende únicamente si la partida sigue.
+
+Antes quedaban prendidos siempre, y como la arena de prueba se genera al lado de la plaza, cualquiera se cruzaba un
+árbol, una roca o una veta con su E, la mantenía presionada y no recibía nada ni un motivo. Era el síntoma que se
+reportó como "los árboles tienen la E, los recolectás y no te dan el reward; lo mismo con las piedras y el hierro".
+Hoy cada rechazo dice su causa: partida no empezada, estás de espectador, nodo agotado o estás lejos. El arranque
+imprime `[Guerra] arena lista: N nodos de recursos (se encienden al empezar la partida)`.
+
+Ojo al probar en Studio: con un jugador alcanza para que arranque (`JugadoresMinimosEnStudio = 1`), pero recién
+después de la cuenta regresiva los nodos se encienden. En el servidor publicado hacen falta dos.
+
 ## Dónde corre el modo
 
 `ArchitectWarManager.DebeActivarse()` devuelve verdadero si:
@@ -127,3 +151,32 @@ duración y la distancia que valida el servidor, aunque se hayan puesto a mano.
 - el place es el de la Guerra (`ZoneConfig.Zonas.GuerraArquitectos.PlaceId`), o
 - el Workspace tiene la carpeta `GuerraArquitectos`, o
 - se está en Studio con `GuerraConfig.ProbarEnStudio = true`.
+
+## Editor de la piedra del castillo (pruebas)
+
+Al lado del castillo azul está el **Cantero** (solo en modo pruebas, y solo
+para el creador y `ConfigServidor.Probadores`). Abre una ventana para cambiar la
+piedra base del castillo (la skin "Ninguna"):
+
+- **Material** (adoquín, pizarra, ladrillo, granito, mármol, metal…), **color**
+  (deslizadores RGB y colores rápidos), **brillo/metálico** (Reflectance),
+  **transparencia** y **física** (densidad, fricción, rebote).
+- Los cambios se ven al instante solo en tu pantalla, en el castillo y en una
+  muestra (muro y torre) junto al NPC. **Guardar** los aplica para todos, a lo
+  ya construido y a lo que se construya, y los guarda en el DataStore
+  `ConfigMundo` (`_Studio` en Studio): al reiniciar, siguen. Los otros
+  servidores los toman al reiniciarse.
+- La sección **Código** trae la línea para dejarlo fijo en
+  `GuerraConfig.Skins.Ninguna`.
+- La metalicidad y la rugosidad "de verdad" son texturas de MaterialVariant que
+  solo se cambian en Studio (los scripts del juego no pueden).
+
+- **Tus materiales**: la ventana también lista los materiales propios
+  (MaterialVariant) que crees en Studio con el **Gestor de materiales** (Ventana →
+  3D → Material). Al elegir uno se usa su material base y su textura, y el
+  deslizador **Tamaño del dibujo** cambia sus "studs por mosaico". El color, el
+  brillo y la física se siguen aplicando encima. Para que exista en el juego
+  publicado, guardá el place (Archivo → Guardar/Publicar en Roblox): los
+  materiales viven en MaterialService, que Rojo no toca.
+
+Las partes con esta piedra llevan la etiqueta `PiedraCastillo`.

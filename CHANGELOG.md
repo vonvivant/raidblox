@@ -1,0 +1,569 @@
+# Changelog
+
+Qué cambió y por qué, de lo más nuevo a lo más viejo. Lo que está en una rama se dice que está en una rama: acá
+nada figura como fusionado, publicado o desplegado si no lo está.
+
+**Estado del repositorio:** se genera con `./tools/estado.sh` y se lee en `docs/estado-git.md` — rama, último commit, estado de los dos PR y sello de versión. Acá no se
+copia, para que no envejezca. Lo estable: PR #1 y #2 **abiertos, sin fusionar**; en `main` solo las fases 1 y 2;
+nada publicado desde la sesión de pruebas del 08/11.
+
+---
+
+## Sin fusionar — rama `fase-4-economia`
+
+### 2026-12-08 · Asesino, hito 6: consolidación técnica y preparación de QA
+
+Sin habilidades nuevas ni cambios de especificación. El Asesino queda completo
+en código y preparado para validarse en Studio; **no está validado**.
+
+- **Jefes por metadatos**: atributo `Rango` (Comun/Elite/Jefe/RaidBoss) en vez
+  de deducirlo de `ReduccionAturdir`. Los jefes de mazmorra reciben por fin las
+  reglas de jefe (inmovilizar, empujar, ceguera, silencio, amenaza, detección);
+  el aturdimiento no cambia. Afecta a todas las clases contra esos jefes: ver
+  `docs/combate.md`, «Quién es jefe».
+- `Invulnerable` rechaza también los controles.
+- Un minijuego a medias se cancela al morir o cambiar de clase.
+- Teclas del Asesino sin conflictos: B sigilo, N desarmar.
+- Venenos, política del Festín y golpe letal extraídos a `EfectosCombate` y
+  probados; cuatro contratos nuevos en la regla 12.
+- Integración ejecutada entre módulos (`tests/integracion-mecanismos.spec.luau`).
+- Nuevo `docs/qa-asesino.md`: niveles de prueba, matriz de 30 y procedimiento
+  de Studio. Tarea T-016, separada de T-015 (`HerreroGeneral`).
+- Documentación corregida: `combate.md` (las cuatro habilidades viejas), datos,
+  Chatarrero, talentos, interfaz, instalación, red y seguridad, mazmorras,
+  arquitectura, roadmap y README.
+- 282 pruebas de reglas puras, 12 reglas estáticas, 46 chequeos de autoprueba.
+
+### 2026-12-08 · Asesino, hito 5: Categorías III y IV — las 30 implementadas
+
+Habilitadas (implementadas sin verificar en Studio): Asesinato en Cadena,
+Sifón de Vida Oscuro, Sombra Persistente, Danza de Sombras Suprema,
+Asesinato Eclipse, Campo de Ejecución Oculto, Festín de los Mil Venenos,
+Dominio del Silencio Absoluto y El Legado del Asesino. Con esto, las 30
+habilidades del Asesino están implementadas en el servidor; **ninguna está
+validada en Studio**.
+
+- 5a, motor compartido: prevención de muerte dentro de `aplicarDanio`;
+  estados por tiempo (crítico garantizado, inmunidad a control, ataques
+  acelerados con piso `GCDMinimo`); `Silenciar` con opciones; `Curar`,
+  `DanioDirecto`, `ConsumirVenenos`, señuelos; atributo `Invulnerable`;
+  `MismaInstancia` (los NPC de mazmorra llevan el atributo `Instancia`).
+- 5b, habilidades: ver `docs/asesino.md`, 7quinto. Limpieza ante muerte,
+  cambio de clase y desconexión.
+- **Corrección de una decisión anterior**: el Sifón ya no cura con
+  «cualquier habilidad de Cat I», solo con ataques básicos explícitos
+  (`AtaqueBasico`: Estocada Rápida), como pide el documento maestro.
+- Eclipse pasa de «fracción y topes» a fracciones por categoría (común,
+  élite, jefe, Raid Boss, jugador).
+- Regla estática 12: contratos de seguridad de mecanismos y supremas
+  (incluye los managers del hito 4, que siguen sin prueba en Studio).
+- 270 pruebas de reglas puras y 46 chequeos de autoprueba de reglas.
+
+### 2026-12-07 · Asesino, hito 4: cerraduras, cofres y trampas
+
+Habilitadas (implementadas sin verificar en Studio): UNLOCK (Desbloqueo
+Maestro), UNTRAP (Desarme Táctico) y Cripto-Análisis.
+
+- Registros compartidos: `CerradurasManager` (puertas, cofres y mecanismos) y
+  `TrampasManager`, con las reglas en el módulo puro `Mecanismos`
+  (reservas, confirmación, reclamos una vez por jugador, fallos con espera y
+  tope, desarme, disparo único) y `MecanismosComun` (instancias, fallos,
+  receptores).
+- Minijuego de precisión: módulo puro `Ganzua` y `DesafiosGanzua` (desafíos
+  de un solo uso; el cliente manda instantes, nunca un «acerté»). Remotes
+  `CerraduraDesafio`, `CerraduraRespuesta`, `TrampasDetectadas`.
+- Motor: `CobroDiferido` (UNLOCK cobra maná y recarga al confirmar),
+  `CobrarDiferido`, `IntentarPorId` (los prompts lanzan la habilidad real),
+  `DanioEntorno`.
+- `MazmorraManager`: la Cripta del Guardián trae dos cofres, un arca
+  legendaria sellada por el jefe y dos trampas ocultas, todo opcional. Las
+  cerraduras requeridas sin vía sin Asesino se rechazan (`Mecanismos.Validar`).
+- Los cofres no entregan al abrirse: se reclaman y el botín lo da `LootManager`.
+- La Trampa de Oso del Chatarrero se registra como trampa de jugador: un
+  Asesino enemigo la puede desarmar. La Bomba de Humo del Chatarrero no cambió.
+- `TrueSight`: los Raid Bosses ven a los ocultos, incluso en Vanish
+  (`ClassConfig.DeteccionSigilo.TrueSight`, apagable por jefe).
+- Cliente: `GanzuaUI` (minijuego) y marcas locales de trampas en `AsesinoUI`
+  (tecla G para desarmar). Apariencia provisional.
+- 254 pruebas (concurrencia, recompensas, permisos, regresiones).
+
+### 2026-12-07 · Asesino, hito 3: control, venenos, Pozo y Vanish
+
+Habilitadas (implementadas sin verificar en Studio): Golpe Bajo, Corte
+Venenoso, Postura Evasiva, Reflejo Veloz, Toxina Paralizante, Bomba de Humo
+Táctica, Pozo de Ácido Corrosivo, Instinto Asesino, Vanish y Tormenta de
+Cuchillas Venenosas.
+
+- Motor: efectos `Ralentizar`, `Cegar`, `Bono` y `LimpiarRalentizaciones`;
+  venenos con nombre y dosis; probabilidades de crítico y esquiva con bonos y
+  tope (`CriticoMaximo`, `EsquivaMaximaTemporal`); `EntrarSigilo` con opciones
+  (`OpcionesSigilo`); `Invisible` acepta modo, amenaza de jefes e indetectable.
+- Corrección compartida: cualquier invisibilidad le borraba la amenaza a los
+  jefes (que se reiniciaban enteros). Ahora solo la pierden los comunes.
+- `Purificar` también quita ralentizaciones y ceguera.
+- Nuevo `ZonasCombate` (áreas que pulsan, con aviso visual temporal).
+- `Colmillo de la Reina` es una daga (`TipoArma = "Daga"`), confirmado por el
+  diseñador; sin otros cambios.
+- Módulo puro `EfectosCombate`; 228 pruebas.
+
+### 2026-12-07 · Asesino, hito 2: sigilo básico, combos y siete habilidades
+
+Habilitadas (implementadas sin verificar en Studio): Estocada Rápida, Paso
+Sombra, Arrojadiza de Daga, Golpe a Puntos Vitales, Corte de Tendón, Doble
+Daga Giratoria y Ejecución Sombría.
+
+- Motor: `GolpeResuelto`, `SigiloTerminado`, modificadores de golpe, factores
+  de velocidad combinables, sigilo con modo, multiplicador de espalda por
+  habilidad, chequeo de tipo de arma (`RequiereArma`).
+- Nuevo `AsesinoManager` (sigilo básico, combos, apertura, Paso Sombra,
+  finalizador, daga inicial) y `AccionesClase` (remote `AccionClase` con
+  límite de frecuencia y despacho por clase).
+- Los enemigos detectan a los ocultos por radio, cono y línea de visión.
+- `AsesinoUI.client`: tecla B / L3 / botón táctil, marcas de combo y estado
+  del sigilo (apariencia provisional).
+- Módulos puros `Geometria` y `Combos`; 221 pruebas.
+
+### 2026-12-07 · Asesino, hito 1: matriz, catálogo de 30 y barras por clase
+
+Llegó el documento maestro con las 30 habilidades. Primero la matriz, después
+el catálogo. **Ninguna habilidad está probada en Studio**; 29 de las 30 todavía
+las rechaza el servidor, con motivo, porque su mecánica no está escrita.
+
+- **`docs/asesino.md`**: la matriz de las 30 (3 soportadas por el motor, 6
+  parciales, 9 que piden extensión, 12 que piden mecánica nueva, ninguna
+  bloqueada), las trece incompatibilidades de integración y cómo se
+  resolvieron, el diseño del sigilo básico antes de escribirlo, y las once
+  decisiones que el documento no fijaba.
+- **Un bug real, el de tu punto 7.** Las barras se guardaban en una sola lista
+  para todas las clases. Un jugador que había acomodado sus barras de
+  Chatarrero y se cambiaba a Asesino conservaba esa lista, y como el servidor
+  no deja lanzar lo que no está en las barras, **no habría podido lanzar
+  nada**. La generalización de ayer solo había cubierto el default. Ahora se
+  guardan por clase; la lista vieja se sigue leyendo solo si todas sus
+  habilidades son de la clase actual. Campo opcional: sin migración ni cambio
+  de versión. De paso, al cambiar de clase el cliente no recibía las barras
+  nuevas hasta el próximo cambio cosmético.
+- **`BarraAlternar` salió de `ChatarreroManager`** a `BarrasManager`, que es de
+  todas las clases.
+- **El catálogo, en `AsesinoConfig`**: las 30 en el orden del documento, con
+  `Numero`, nombres completos, calidades, categorías, recargas y duraciones
+  exactas. Una prueba los compara uno por uno con el documento copiado a mano.
+  Costos de maná iniciales y configurables.
+- **Los nueve talentos, reapuntados sin perder progreso**: se guardan por id de
+  talento, así que alcanza con cambiar la config. Ninguno de recarga toca Cat II
+  a IV, y con el árbol lleno la Cat I queda en 2 s o más (verificado). **Sombra
+  larga cambia de efecto**: su sucesora, Vanish, tiene recarga exacta, así que
+  pasó de recarga a costo.
+- **`Deshabilitada`**: una habilidad del catálogo sin mecánica escrita se
+  rechaza con su motivo antes de cobrar, en vez de lanzarse sin hacer nada.
+  Manto de Sombras es la única disponible: el motor ya tenía `Reduccion`.
+- **Reglas 10 y 11.** La 10 exige que toda habilidad disponible con mecánica
+  especial la tenga registrada (si no, cobra y no hace nada). La 11 compara la
+  tabla de estado del documento con lo que el servidor rechaza: el documento ya
+  no puede decir "implementada" de algo que no anda. Sacar una habilidad de
+  pendientes dispara las dos a la vez.
+- **La regla 11 encontró un bug en sí misma al nacer**: su lector de la tabla
+  de pendientes cortaba en la `}` de la anotación de tipo y daba por
+  disponibles a las 29. Es la tercera vez que una herramienta nueva informa
+  "todo bien" porque no está mirando.
+
+### 2026-12-07 · Asesino: auditoría del motor y generalización de barras
+
+Primera parte del hito 1 de la clase Asesino. **Falta el insumo principal**: el
+prompt dice que el documento adjunto define las 30 habilidades, pero solo llegó
+la adaptación, y el catálogo no está en los documentos del proyecto. Sin esa
+lista no se puede hacer la matriz del punto 3. Lo que no dependía de él está
+hecho.
+
+- **`docs/auditoria-asesino.md`**: el inventario de lo que el motor ya sabe
+  hacer (17 tipos de efecto, más los ganchos `Especial` y `Pendiente`), el plan
+  de migración de las cuatro habilidades actuales, la comprobación de ids y la
+  matriz lista para llenar.
+- **El dato que más ahorra trabajo: el Chatarrero es el precedente.** Ya es una
+  clase de 30 habilidades en producción, con recurso propio, cuatro barras con
+  categorías, calidades, manager propio y persistencia de equipadas. El Asesino
+  no necesita un motor nuevo.
+- **Generalización de barras (punto 2), con un bug latente de regalo.** La regla
+  de las barras por defecto vivía en `ChatarreroConfig` y la leían el servidor y
+  la interfaz para **cualquier** clase. Como `CombatManager` no deja lanzar una
+  habilidad que no esté en las barras, el día que el Asesino tuviera 30
+  habilidades un jugador nuevo de esa clase habría recibido ids del Chatarrero y
+  **no habría podido lanzar nada propio, ni el ataque básico**. Ahora la regla se
+  deriva de la lista de la clase, así que una clase nueva con 30 funciona sin
+  agregar un dato. `Calidades` se fue a `HabilidadTipos`, donde corresponde: no
+  tienen nada del Chatarrero. Seis pruebas nuevas recorren todas las clases;
+  verificado que fallan si se restaura el comportamiento viejo.
+- **El sigilo del Asesino está en riesgo y lo confirmé.** Vive entero dentro de
+  `Sombras` (un efecto `Invisible`), es autoritativo en el servidor y los
+  enemigos ignoran al invisible al elegir objetivo. Si el catálogo nuevo
+  reemplaza las cuatro habilidades y ninguna lleva ese efecto, el Asesino pierde
+  su mecánica de identidad **sin que falle ninguna prueba**. Propuse cerrarlo con
+  una que lo exija.
+- **Los talentos obligan a migrar, no a reemplazar.** Los nueve talentos del
+  Asesino referencian las cuatro habilidades por id, así que cambiarlos deja el
+  árbol apuntando a habilidades que no existen. Recomendación: que las cuatro
+  sobrevivan con su id como las primeras del catálogo nuevo.
+- **UNLOCK y UNTRAP no tienen sobre qué operar:** en `MazmorrasConfig` no hay
+  cofres ni cerraduras ni trampas. No son dos habilidades: son dos habilidades
+  más el registro de objetos del mundo, con estado, concurrencia y persistencia.
+  Y como hoy las mazmorras no tienen puertas cerradas, si los mecanismos
+  obligatorios pasaran a exigir UNLOCK, las otras ocho clases no podrían
+  terminarlas.
+- **Sobre los ids `ASSASSIN_001` a `ASSASSIN_030`:** el prefijo está libre, así
+  que se puede. Pero el Chatarrero usa ids descriptivos, no hay un solo id
+  numerado en el proyecto, y `convenciones-nombres.md` pide descriptivos. Dejé
+  la recomendación y la decisión.
+
+### 2026-12-06 · Etapa F, hito 1: la apariencia de los NPC se puede reemplazar
+
+Primer paso de la integración de modelos. Al investigar resultó que el hito
+estaba más cerca de lo que parecía: **los NPC ya existían y funcionaban**.
+`NpcArquetiposConfig.DePrueba` ya crea más de veinte en la plaza de pruebas,
+entre ellos el herrero (`HerreroGeneral`) y el comerciante
+(`ComercianteExcedentes`), y `NpcFactory` ya era el único punto de apariencia,
+usado por seis sistemas. Lo que no existía era la forma de poner un modelo
+propio, que es lo que se construyó.
+
+- **Tres orígenes de apariencia, en orden:** un modelo tuyo en
+  `ServerStorage.ModelosRaidBlox.Npc` (buscando primero `<Arquetipo>_<Faccion>`
+  y después `<Arquetipo>`), el provisional R15 de siempre, y una `Part` sola
+  como último recurso. ServerStorage porque Rojo no tiene ninguna ruta ahí, así
+  que la sincronización no toca ni borra tus modelos: es la opción 2 que ya
+  estaba planificada en `placeholders.md` y verificada en T-009.
+- **Fallback seguro, que es el punto.** Tu modelo pasa por `ValidadorModelo`,
+  que lo rechaza **antes** de clonarlo si trae scripts, si no es archivable o
+  si el rig no sirve. Rechazado, se avisa con el motivo y el NPC aparece con el
+  provisional. Un NPC que no se ve es un NPC que nadie puede usar.
+- **Desacoplado de verdad:** la fábrica devuelve modelo, raíz y prompt, y la
+  conducta se engancha encima igual en los tres casos. El mismo herrero abre las
+  mismas recetas con tu modelo o con el provisional.
+- **Se puede auditar:** cada NPC lleva el atributo `OrigenApariencia`, y al
+  arrancar la consola informa cuántos salieron de cada origen y qué modelos se
+  rechazaron y por qué.
+- **Los NPC que colocás a mano no pasan por el resolutor**, a propósito: ya son
+  tu modelo, en el lugar que elegiste. El software les engancha la conducta y no
+  les toca la apariencia.
+- **Un costo que encontré al reestructurar:** la primera versión armaba el
+  provisional igual cuando ya había modelo tuyo, o sea una llamada a
+  `CreateHumanoidModelFromDescription` tirada por cada NPC. Ahora solo se arma
+  si hace falta.
+- **T-015** es la prueba en Studio: los tres NPC atendiendo, el reemplazo por un
+  modelo propio, y un modelo con un script adentro que tiene que ser rechazado
+  sin que el NPC desaparezca. Sin modificar Workspace, Terrain, Lighting ni
+  MaterialService de forma persistente: todo lo que se crea son instancias
+  temporales de la partida.
+
+### 2026-12-06 · Las tres correcciones de gameplay, con las reglas que las cierran
+
+Primer cambio de gameplay de esta tanda. Nueve reglas estáticas, 31 chequeos de
+autoprueba, 177 pruebas puras. Sin publicar nada ni fusionar nada.
+
+- **Cambista: la tasa y la fórmula viven en un solo lugar.** `OroDeLote` es
+  ahora la única fórmula, y de ella salen las tres cosas que tienen que
+  coincidir: la descripción que lee el jugador, la cotización que informa el
+  servidor al abrir la ventana, y el oro que entrega la operación. Las tres
+  descripciones se generan desde la constante y mantienen el importe visible.
+  Divergir dejó de ser posible, que es mejor que detectarlo. La cotización que
+  faltaba quedó registrada; para eso el registro ahora recibe el servicio, y
+  **las cinco cotizaciones que ya existían no hubo que tocarlas** porque Luau
+  acepta guardar una función de un parámetro donde se espera una de dos.
+- **MemoryStore de mazmorras: aislado por nombre.** Antes lo protegía solo el
+  `or RunService:IsStudio()` de `esLocal`, que es justo la condición que alguien
+  iba a querer sacar para probar servidores reservados desde Studio. En
+  producción el nombre no cambia: los datos reales no se tocaron.
+- **Autodiagnóstico de NPC: dos números en vez de uno.** Informa cuántos NPC
+  hay colocados a mano en el mapa y cuántos quedaron registrados, y avisa solo
+  cuando hay un modelo colocado que no llegó a registrarse. Cero colocados pasó
+  a ser información, no advertencia. `NpcArquetipo` salió de
+  `ETIQUETAS_ESPERADAS`, donde nunca correspondió: ningún sistema la pone.
+- **Regla 8 (cotizaciones completas)** y **regla 9 (almacenes conscientes de
+  Studio)**, las dos con casos positivos y negativos en la autoprueba y las dos
+  mutadas contra el repo real. La 9 convierte en permanente una auditoría que
+  hice a mano sobre nueve almacenes; acepta las cuatro formas que usa el
+  proyecto, incluida la de `AdminManager`, que tiene el condicional en la
+  constante y no en la llamada, y que me había hecho dar un falso hallazgo.
+- **`tests/cambista.spec.luau`**: 5 pruebas, los tres lotes a cinco tasas
+  distintas, con los valores calculados a mano y no con la expresión que se
+  prueba.
+- **Dos cosas que salieron distinto de lo planeado, y las anoto porque el plan
+  prometía otra cosa.** La prueba que comparaba la descripción con la fórmula
+  resultó ser una **tautología**: la muté bajando la tasa a 0.3 y no falló,
+  porque los dos valores salen de la misma expresión. Quedó, con su alcance
+  corregido: atrapa a quien escriba una descripción a mano con el número
+  equivocado. Y las tres combinaciones del autodiagnóstico **no se pueden
+  probar en el arnés**, porque vive en `ServerScriptService` y haría falta
+  inlinear unos cuarenta módulos de servidor; además la prueba ejercitaría tres
+  `if` sobre dos enteros mientras el riesgo real —si `NpcId` es el marcador
+  correcto, qué devuelve `GetTagged`— solo se ve en Roblox. Pasaron a ser los
+  criterios de **T-014**.
+- **La regla 7 encontró un error mío mientras implementaba esto.** Al armar los
+  tres servicios con una función escribí `Id = `Cambiar{lote}`` y los ids
+  dejaron de existir como texto en el repo. Tenía razón la regla: esos ids
+  viajan por la red, son la clave de `Costos` y aparecen en los logs. Quedaron
+  escritos; lo que no se repite es la fórmula.
+
+### 2026-12-06 · Regla 7: los identificadores que la documentación cita tienen que existir
+
+La regla que faltaba después del `ArbolRoble`. Corre en `./tools/verificar.sh`,
+sin GitHub Actions, y encontró dos errores el mismo día que se escribió.
+
+- **Dos chequeos, no uno.** El primero exige que todo token PascalCase entre
+  backticks exista en `src/`, `tests/` o `tools/`: de los 795 que hay en los
+  documentos, 23 no existían. El segundo exige que un valor dado como ejemplo
+  de una tabla de configuración sea clave **de esa tabla**, leyendo las claves
+  reales del archivo. El segundo existe porque el primero no alcanza:
+  `Herrero` existe —es un arquetipo de NPC— así que un documento que lo cite
+  como nodo de recolección pasaría limpio y le diría a una persona que ponga
+  un atributo que el juego rechaza. Hoy vigila 19 tablas.
+- **Encontró una zona inventada en una tabla de contrato.** `contratos-visuales.md`
+  daba `BosqueSusurrante` como ejemplo del atributo `Destino` de un portal, y
+  esa zona no existe. Mismo error que el `ArbolRoble`, mismo archivo, mismo
+  tipo de tabla: la que le dice a una persona qué escribir en Studio.
+  Corregido a `Bosque`, y ahora el documento lista las seis zonas reales.
+- **Y encontró un agujero en sí misma.** Su lector de configuraciones entendía
+  `Zonas = {` pero no `Config.Castillos = {`, la forma que usan diez de los
+  treinta y ocho configs: esas diez resolvían a "no existe" y el segundo
+  chequeo las salteaba **en silencio**. Lo encontró la autoprueba de la regla,
+  no yo. Es la peor clase de falla —una herramienta que informa cero problemas
+  porque no está mirando— y es la segunda vez en dos días que aparece.
+- **Falsos positivos: ninguno, y costó diseño.** La primera versión se quejaba
+  de `XxxConfig.luau` (un nombre de archivo) y de `NpcArquetiposConfig.Faccion`
+  (un campo de cada arquetipo): veinte quejas falsas. Una ruta que no resuelve
+  a una tabla de claves ahora se saltea sin chistar, porque un falso positivo
+  repetido enseña a ignorar la verificación.
+- **`tests/identificadores-documentados.txt`**: el registro de lo que los
+  documentos nombran y el código no tiene, con motivo obligatorio y en cuatro
+  categorías (planificados, históricos, contraejemplos, prosa). Terminó siendo
+  útil por sí solo: es la lista de lo que el proyecto promete y todavía no
+  escribió.
+- **`tests/autoprueba_estaticas.py`**: 22 casos que ejercitan la regla sobre
+  documentos inventados, en los dos sentidos. Integrada en `verificar.sh` como
+  paso propio, porque una regla que nunca se probó contra un caso que debería
+  fallar no es una regla, es una función que devuelve una lista vacía.
+- **Plan de las tres correcciones de gameplay**, en
+  `docs/plan-correcciones-gameplay.md`: Cambista, MemoryStore de mazmorras y
+  autodiagnóstico de NPC, con alcance, riesgo, la prueba que demuestra cada
+  una, prioridades y dependencias. Sin implementar. Verifiqué con el
+  verificador de tipos que ensanchar la firma de las cotizaciones no obliga a
+  tocar las cinco que ya existen, así que el arreglo del Cambista es chico y
+  no mediano. Propongo dos reglas estáticas más junto con esas correcciones:
+  cotizaciones completas, y almacenes conscientes de Studio.
+
+### 2026-12-05 · T-011 aprobada: la auditoría del Workspace está probada en Studio
+
+Solo documentación, más un comentario corregido en el auditor. Sin cambios de gameplay ni de Rojo.
+
+- **T-011 ✅.** Tres objetos plantados, tres detectados, con el diagnóstico correcto en cada uno: la parte bien
+  puesta limpia, la de sin atributo con `SIN_ATRIBUTO:Nodo`, la del id falso con `ID_INVALIDO`. El CSV salió con sus
+  tres filas y el nombre propuesto fue `NODE_VETA_HIERRO_001`, exactamente lo que predecía la regla de derivación de
+  PascalCase a `MAYUSCULA_CON_GUIONES` — la parte de la convención que no se había ejercido nunca. Con esto quedan
+  cubiertos **los seis criterios** de T-010, y la auditoría del Workspace es **la primera pieza del proyecto que
+  pasa de "validada localmente" a "probada funcionalmente"**.
+- **Error mío corregido en siete lugares:** la documentación usaba `ArbolRoble` como ejemplo de nodo válido y **ese
+  id no existe**. El auditor lo marcó `ID_INVALIDO` en la primera corrida y tenía razón. Peor: tampoco existe
+  ningún nodo de árbol ni de madera — las profesiones de recolección son tres (Minería, Herboristería, Pesca) y sus
+  siete nodos son vetas, hierbas, lino y orillas; la `Madera` sale del botín y de la arena de la Guerra, que es otro
+  sistema. Quedó una nota en los contratos para que nadie la busque donde no está.
+- **Cuatro hallazgos del punto 4, verificados en el código y documentados sin arreglar** (son gameplay):
+  el Cambista declara cotización en sus tres servicios y nadie la registra —la acción sí funciona, lo que falta es
+  el número calculado, y el riesgo de fondo es que las descripciones escritas a mano mientan si cambia
+  `OroPorHonor`—; el aviso de `NpcArquetipo` es correcto pero no distingue "nadie colocó NPC" de "la adopción
+  falló", así que es ruido; los datos de Play están aislados en **todos** los stores salvo el MemoryStore de
+  mazmorras, que no lleva sufijo y hoy está protegido solo por un `or IsStudio()` en el comportamiento y no por el
+  nombre; y el perfil de Studio persiste entre pruebas, lo que no es riesgo pero sí fuente de confusión.
+- **Propuesta anotada, no hecha:** una regla estática que verifique que todo identificador citado en `docs/` existe
+  en las configs. Es lo que habría atajado el `ArbolRoble` antes de que te costara una corrida.
+
+### 2026-12-05 · Primeras pruebas en Roblox Studio: T-001, T-009 y T-010
+
+Solo documentación: se registró la evidencia recibida. Ningún cambio de código, de configuración de Rojo ni de
+datos.
+
+- **T-001 ✅** PlaceId recibido: `124089919373231`. Queda una ambigüedad sin resolver, anotada como T-013: en la
+  cuenta hay dos experiencias y el auditor informa el id del place abierto, no su nombre, así que **no se sabe cuál
+  de las dos es**. No se supuso: escribir `servePlaceIds` con el id equivocado autorizaría justo el place que ese
+  campo existe para excluir.
+- **T-009 🟢 la mitad.** `ServerStorage.PRUEBA_PROTECCION` y su `Part` sobrevivieron al sync del commit `1c78982`:
+  queda confirmado que `ServerStorage` está fuera del alcance de Rojo, y con eso se habilita que los modelos
+  definitivos vivan ahí. Lo que **no** se probó: que la sincronización no haya modificado contenido visual (el
+  propietario informó que no hizo la comparación, que es mejor que suponerla) → T-012.
+- **T-010 🟢 corre, todavía no detecta.** El módulo se sincroniza, es alcanzable en la ruta documentada, corre en
+  modo edición sin errores, no se cuelga con un mundo sin objetos, la sección de versión funciona y las marcas del
+  CSV también. Pero con **0 objetos etiquetados no se detectó nada porque no había nada que detectar**, y ése es el
+  mismo resultado que daría un auditor roto: de los seis criterios de T-010, **cuatro siguen sin probar**
+  (detección, etiquetas y atributos, nombres propuestos, detección de problemas) → T-011, que son diez minutos con
+  tres cubos y no necesita arte.
+- **Place de desarrollo registrado** en `docs/registro-places.md` con su ficha completa, y explícitamente **sin
+  asociarlo a ninguna zona** de la config: no corresponde a ninguna, y por eso el juego corre ahí como `Pruebas`.
+  La decisión de si este place pasa a *ser* una zona queda abierta y no es de software.
+- **Deuda técnica, lección anotada:** una herramienta de inspección que no encuentra nada **no está probada**. Vale
+  para las que vengan, no solo para esta.
+
+### 2026-12-05 · Endurecimiento del validador de modelos
+
+Siete correcciones pedidas sobre `ValidadorModelo`. Las dos afirmaciones sobre la API de Roblox se verificaron
+contra la documentación antes de escribir código.
+
+- **Validación por categoría.** `Revisar(modelo, categoria)` con `NPC`/`MOB`/`BOSS`/`OBJETO`. A un personaje se le
+  exige `Humanoid`, `Animator`, articulaciones y ninguna parte anclada —el software le maneja la vida y el
+  movimiento por el `Humanoid`, así que sin eso no hay enemigo—; a un objeto, nada de eso. Sin categoría se deduce
+  de la presencia de un `Humanoid` y queda un aviso diciendo que se dedujo. Un objeto que igual trae `Humanoid` no
+  se rechaza: se informa como aviso.
+- **Clonación segura.** `Clone()` devuelve `nil` si la instancia no es `Archivable`, y **omite en silencio** los
+  descendientes que no lo sean: el clon se crea, parece bien y le faltan partes. Ahora se revisan las dos cosas
+  antes de clonar, y después de clonar se compara la cuenta de descendientes; si falta alguno la copia se descarta
+  y el resultado **no** queda aprobado. `Resultado.CopiaCompleta` solo lo puede afirmar `ClonarSiAprueba`, nunca
+  `Revisar`, que no clona.
+- **Rigs personalizados.** `Bone` hereda de `Attachment` y no de `Motor6D`, y un mesh con jerarquía de Bones anima
+  igual que un R15; además los rigs híbridos Bone+Motor6D existen y se usan. La exigencia pasó a ser "al menos un
+  mecanismo de articulación", y los nombres clásicos (`UpperTorso`, `Torso`) bajaron de rechazo a **aviso**: un rig
+  skinneado puede no tenerlos y funcionar perfecto.
+- **Seguridad de origen documentada.** El validador protege el camino de una carpeta de almacenamiento al mundo;
+  **no** protege la importación. Un modelo arrastrado del Creator Store directo al Workspace corre sus scripts ahí
+  mismo. De ahí que el procedimiento importe siempre a `ServerStorage` primero, donde los scripts no se ejecutan.
+- **Integración pendiente, escrita en tres lugares.** Ningún sistema de gameplay llama al validador: lo usa el
+  auditor, que solo informa. La etapa F tiene que integrarlo en **todas** las rutas de resolución, porque una ruta
+  que no pase por ahí es un agujero que nadie ve.
+- **25 pruebas automáticas** (`tests/validador-modelo.spec.luau`, total 172): rigs R15, R6 y skinneado con Bones;
+  objetos sin rig; la misma pieza aprobada como objeto y rechazada como mob; scripts de las tres clases, también
+  escondidos en un nieto; los cuatro tipos de canal; no archivable y descendiente no archivable; `Clone` que
+  devuelve nil; copia que sale incompleta sin que `Archivable` lo delatara; `Animator` ausente; sin articulación;
+  `Motor6D` suelto; parte anclada que no es la raíz; y una prueba que verifica que **no** se menciona ninguna
+  colisión, para que nadie reponga el falso positivo. Verificadas con cinco mutaciones deliberadas del validador:
+  cada una la atrapó la prueba correcta.
+- **Arreglo en el arnés de pruebas:** el `Enum` simulado creaba una tabla nueva en cada acceso, así que
+  `x == Enum.HumanoidRigType.R15` daba false siempre y cualquier prueba que dependiera de eso pasaba o fallaba por
+  el motivo equivocado. Ahora memoriza, como un Enum real.
+
+### 2026-12-05 · Correcciones de la etapa C
+
+Dos correcciones técnicas pedidas, más la separación de estados.
+
+- **`RIG_RAIZ_SIN_COLISION` eliminado: era un falso positivo.** En un rig lo normal es que
+  `HumanoidRootPart.CanCollide` sea false y que colisionen las otras partes, así que el código marcaba lo correcto
+  como error y recomendaba lo contrario. Peor: el motor **reescribe** `CanCollide` en las partes del personaje en
+  tiempo de ejecución, así que ninguna lectura en modo edición predice el comportamiento. El validador ya no mira
+  colisiones; en su lugar revisa `RIG_SIN_TORSO`, que sí es estructural, y la pregunta pasó a los diez criterios de
+  la prueba manual.
+- **`RIG_ANCLADO` generalizado a `RIG_PARTE_ANCLADA`:** se revisan todas las partes del rig y no solo la raíz, que
+  era otro agujero — con una sola parte anclada el modelo no camina.
+- **Rechazo antes de clonar, impuesto por la API.** `ReplicatedStorage/Modules/ValidadorModelo.luau`:
+  `ClonarSiAprueba(origen)` revisa el **origen** y devuelve `nil` si no aprueba, así que un modelo con código
+  adentro no llega a existir dentro de un contenedor que ejecuta. Nunca parentea. Sin yields entre revisión y clon.
+  Detecta además `RemoteEvent`/`RemoteFunction`/`BindableEvent` propios, que un modelo visual no necesita. El
+  auditor usa el mismo módulo: una sola implementación, así que lo que marca hoy es lo que rechazará mañana.
+- **Sexta regla estática:** toda ruta `require(game.ServerScriptService...)` que aparece en la documentación
+  corresponde a un archivo real. Es la ruta que una persona copia a la barra de comandos; si el archivo se mueve y
+  el documento no, la verificación lo avisa antes de que alguien se encuentre con el error. Verificado que falla
+  cuando debe.
+- **Dos estados separados en toda la documentación:** *implementado y validado localmente* (compila, linter, reglas
+  estáticas, 147 pruebas) vs. *probado funcionalmente en Roblox Studio* (alguien lo corrió y lo informó). El
+  primero no implica el segundo, y el proyecto entero vive en esa brecha.
+- Confirmada la ubicación del auditor: `src/ServerScriptService/Herramientas/AuditorWorkspace.luau` →
+  `game.ServerScriptService.Herramientas.AuditorWorkspace`, sincronizado porque el nodo `ServerScriptService` tiene
+  `$path` sobre la carpeta entera.
+
+### 2026-12-05 · Etapa C: auditoría del Workspace, de solo lectura
+
+- **`AuditorWorkspace.luau`**: inventario y validación del mundo colocado, corre desde la barra de comandos de
+  Studio **sin darle Play**. No crea, renombra, etiqueta, mueve, redimensiona ni borra nada; cuando encuentra un
+  script dentro de un modelo informa su clase y su nombre, **nunca su contenido**. Valida 19 contratos de etiqueta,
+  revisa la compatibilidad estructural de rigs (Animator, Motor6D, anclaje, tipo de rig declarado) y propone el
+  nombre técnico derivado del id lógico.
+- **Sello de versión** (`src/ReplicatedStorage/Version.luau` + `tools/sellar-version.sh`): qué código está
+  corriendo realmente un place. Distingue una versión sellada de una sincronización en vivo de Rojo, y marca
+  `+sucio` cuando se sella con cambios sin commitear. Sin esto un log de F9 no se puede interpretar.
+- **`tools/importar-inventario.py`**: trae la salida del auditor al repositorio, y detecta si la consola de Studio
+  cortó la salida comparando la cuenta con la marca de cierre.
+- **Quinta regla estática**: toda etiqueta de CollectionService que el código usa está en la tabla de contratos del
+  auditor. Tenía un punto ciego (las etiquetas definidas como campo de tabla sin punto, como `TagZonaPvP`) que se
+  cerró, y se verificó que la regla falla cuando debe.
+- **`tools/estado.sh`** → `docs/estado-git.md` generado: rama, commit, remoto, PR y sello. Ningún otro documento
+  repite esos datos, que era el origen de la inconsistencia detectada (el plan maestro citaba un commit que había
+  dejado de ser el último).
+
+### Correcciones de esta sesión
+
+- **Error mío, corregido:** `placeholders.md` decía que una carpeta creada a mano en `ReplicatedStorage` quedaba
+  fuera del alcance de Rojo. Es falso: ese nodo tiene `$path` y por lo tanto `$ignoreUnknownInstances` vale `false`,
+  así que Rojo borra lo que se agregue. El diseño corregido manda los modelos definitivos a `ServerStorage`, donde
+  Rojo **no tiene ninguna ruta**, con las tres opciones y sus riesgos documentados.
+- **Afirmación de más, corregida:** había escrito que cualquier modelo con `Humanoid` y `HumanoidRootPart` servía.
+  No alcanza: sin `Animator` no se anima, sin `Motor6D` se desliza, anclado no se mueve. De ahí el validador de
+  compatibilidad por capas.
+- **Bug encontrado en mi propia documentación:** `.gitignore` ignoraba `*.rbxmx`, así que el procedimiento de
+  respaldo visual que había documentado —exportar a `assets/mundo/` y commitear— **no habría agregado nada, en
+  silencio**. Dos excepciones explícitas lo arreglan, verificadas con `git check-ignore`. Los `.rbxl` siguen
+  ignorados.
+- **Distinción escrita:** generar, clonar, mover y destruir instancias **durante una partida** es ejecución normal
+  y está permitido; lo prohibido es la edición persistente del mundo. La prueba práctica: ¿sobrevive al apagado del
+  servidor?
+
+### 2026-12-05 · Planificación: integración visual y colaboración con Studio
+
+Sin ejecutar: solo documentación y planificación, por pedido explícito.
+
+- **Plan maestro** ([docs/plan-maestro.md](docs/plan-maestro.md)): las etapas B a J con sus dependencias, criterios
+  de aceptación, riesgos y el orden recomendado. Dice en la primera línea el dato que más importa del proyecto:
+  hay ~57.700 líneas de Luau que nunca se ejecutaron.
+- **Convención de nombres** ([docs/convenciones-nombres.md](docs/convenciones-nombres.md)): tres nombres con tres
+  trabajos distintos (identificador lógico, nombre técnico, nombre visible) y una gramática verificable
+  mecánicamente, porque el nombre técnico se deriva del id lógico con una regla fija.
+- **Modelos provisionales** ([docs/placeholders.md](docs/placeholders.md)): la cadena `ModelosRaidBlox` (del
+  propietario, fuera del alcance de Rojo) → `Plantillas` (del repo) → procedural; el contrato de modelo; el rechazo
+  de modelos con scripts; `EscalaFijada` para que el software no reescale arte ajeno.
+- **Tareas para Studio** ([docs/tareas-studio.md](docs/tareas-studio.md)): el formato de trece campos, las tres
+  tareas abiertas y cinco que todavía no corresponden.
+- Ampliados: contratos visuales (siete contratos de marcadores planificados), registro de places (ficha de doce
+  campos por place), y el índice de documentación.
+
+### 2026-12-05 · Fase A: el proyecto se puede verificar solo
+
+Sin tocar `src/`.
+
+- **`./tools/verificar.sh`**: una orden, seis pasos. Antes el portón de calidad vivía fuera del repo, con rutas a
+  una sola máquina: el propietario no podía verificar un cambio antes de seguir.
+- **`rokit.toml`** con las cuatro versiones fijadas, y las definiciones de la API de Roblox incluidas en el repo
+  para que el chequeo de tipos funcione sin red.
+- **Cuarta regla estática**: ningún place se declara creado con PlaceId 0. En su primera corrida atrapó cinco ids
+  de zona inventados en el registro.
+- **`tests/inventario.py`**: genera el inventario de contenido desde las configs.
+- Documentación nueva: auditoría de arquitectura, contratos visuales, respaldos visuales, registro de places,
+  plan de migración a Neutral, sincronización de Rojo, plan de interfaces, índice.
+
+### 2026-12-05 · Auditoría del núcleo: 5 altas, 6 medias, 11 bajas
+
+Tercera y última pasada, sobre lo que las dos anteriores no habían mirado. Lo más grave: `ElegirClase` era una cura
+completa gratis e ilimitada en el servidor publicado; un pergamino se podía usar infinitas veces moviéndolo de
+ranura durante su propio rezo; el pasaje del Guardián de Portales se cobraba y no volvía nunca si el jugador se
+desconectaba durante el teleport. Detalle completo en el commit y en
+[docs/deuda-tecnica.md](docs/deuda-tecnica.md).
+
+### 2026-12-05 · Invariante de `NpcManager` documentado
+
+Verificado y escrito en tres lugares: `NpcManager` valida distancia, facción y perfil antes de llamar a cualquier
+acción registrada, y el servicio se busca en el arquetipo de ese NPC. Seis sistemas dependían de eso sin que
+estuviera escrito en ninguna parte.
+
+### 2026-11-29 y 2026-12-04 · Auditorías 1 y 2
+
+Los once sistemas de la semana de la Fase 4 y los veinte que faltaban. Entre las tres auditorías: 4 críticos, 12
+altos, 19 medios y 32 bajos; todos arreglados menos ocho, anotados con su motivo. Resumen en
+[docs/auditoria-arquitectura.md](docs/auditoria-arquitectura.md) y en el doc de auditorías del proyecto.
+
+### 2026-11-08 al 2026-11-13 · Fases 3 a 7 y todo lo posterior al catálogo
+
+Combate, economía, voz, misiones, hermandades, mazmorras, monetización, interfaz y administración, más los 39 NPC,
+la bóveda global, el personalizador 3D, las razas, las parcelas y las pujas. El detalle por fase está en el doc de
+estado del proyecto.
+
+---
+
+## En `main`
+
+### 2026-11-08 · Fase 2: mundo y mapa pasivo
+
+### 2026-11-07 · Fase 1: core, datos y seguridad
+
+Probada en Studio el 08/11: la persistencia aguanta entre sesiones. **Es lo único que se probó en Roblox hasta
+hoy.**

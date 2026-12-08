@@ -17,15 +17,21 @@
 -- Todo se valida en el servidor: equipo, distancia, tiempo de recolección,
 -- capacidad y fase de la partida.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Pruebas = require(game:GetService("ReplicatedStorage").Modules.Pruebas)
 local Teams = game:GetService("Teams")
 
 local GuerraConfig = require(ReplicatedStorage.Configs.GuerraConfig)
+local ProgresionSocialConfig = require(ReplicatedStorage.Configs.ProgresionSocialConfig)
 local ZoneConfig = require(ReplicatedStorage.Configs.ZoneConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
+local Types = require(ReplicatedStorage.Shared.Types)
 local DataManager = require(script.Parent.Parent.DataManager)
+local BandoManager = require(script.Parent.Parent.BandoManager)
+local ProgresionSocialManager = require(script.Parent.Parent.ProgresionSocialManager)
 local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local ArenaGuerra = require(script.Parent.ArenaGuerra)
 
@@ -60,6 +66,37 @@ local nodosAgotados: { [BasePart]: boolean } = {}
 local inicioPresion: { [Player]: { [ProximityPrompt]: number } } = {}
 local ultimaRecoleccion: { [Player]: number } = {}
 local iniciado = false
+local arena: ArenaGuerra.Mapa? = nil
+
+-- Un ProximityPrompt encendido es una promesa: si aparece la E, apretarla tiene
+-- que hacer algo. Los nodos de la arena solo sirven con la partida en curso, así
+-- que fuera de ella se apagan. Antes quedaban prendidos siempre y recolectar un
+-- árbol, una piedra o una veta no daba nada ni decía por qué.
+local function actualizarPrompts()
+	local m = arena
+	if not m then
+		return
+	end
+	local jugable = fase == "EnCurso"
+	for _, nodo in m.Nodos do
+		local pp = nodo:FindFirstChildOfClass("ProximityPrompt")
+		if pp then
+			pp.Enabled = jugable and not nodosAgotados[nodo]
+		end
+	end
+	for _, estado in equipos do
+		local pp = estado.Base.Deposito:FindFirstChildOfClass("ProximityPrompt")
+		if pp then
+			pp.Enabled = jugable
+		end
+	end
+end
+
+-- Toda la fase pasa por acá: así los carteles nunca quedan desfasados.
+local function setFase(nueva: Fase)
+	fase = nueva
+	actualizarPrompts()
+end
 
 local TOTAL_ETAPAS = #GuerraConfig.Etapas
 
@@ -71,13 +108,18 @@ local function enStudio(): boolean
 	return RunService:IsStudio()
 end
 
+-- Studio o ModoPruebas: arena generada y requisitos reducidos.
+local function modoPrueba(): boolean
+	return Pruebas.Activas()
+end
+
 local function requisitos(etapa: number): { [string]: number }
 	local def = GuerraConfig.Etapas[etapa]
 	local resultado: { [string]: number } = {}
 	if not def then
 		return resultado
 	end
-	local divisor = if enStudio() then GuerraConfig.DivisorRequisitosEnStudio else 1
+	local divisor = if modoPrueba() then GuerraConfig.DivisorRequisitosEnStudio else 1
 	for recurso, cantidad in def.Requisitos do
 		resultado[recurso] = math.max(1, math.ceil(cantidad / divisor))
 	end
@@ -182,12 +224,25 @@ local function snapshot(): { [string]: any }
 		TotalEtapas = TOTAL_ETAPAS,
 		Equipos = listaEquipos,
 		Ganador = ganador,
-		JugadoresMinimos = if enStudio() then GuerraConfig.JugadoresMinimosEnStudio else GuerraConfig.JugadoresMinimos,
+		JugadoresMinimos = if modoPrueba()
+			then GuerraConfig.JugadoresMinimosEnStudio
+			else GuerraConfig.JugadoresMinimos,
 	}
 end
 
-local function difundir()
-	NetworkBridge.Server.FireAll("GuerraEstado", snapshot())
+-- Último estado difundido, serializado. En "Esperando" el estado no cambia de
+-- un segundo al otro, así que mandarlo igual era un remote por segundo a todos
+-- los jugadores del servidor para no decir nada.
+local ultimoEstado = ""
+
+local function difundir(forzar: boolean?)
+	local estado = snapshot()
+	local firma = HttpService:JSONEncode(estado)
+	if not forzar and firma == ultimoEstado then
+		return
+	end
+	ultimoEstado = firma
+	NetworkBridge.Server.FireAll("GuerraEstado", estado)
 end
 
 ------------------------------------------------------------------------
@@ -202,8 +257,37 @@ local function ponerEnEquipo(player: Player, estado: EstadoEquipo)
 	equipoPorUsuario[player.UserId] = estado.Def.Id
 end
 
+-- Equipo que corresponde por bando: Rojo y Azul juegan para su reino.
+local function equipoDeBando(player: Player): EstadoEquipo?
+	local bando = BandoManager.De(player)
+	return if bando ~= "Violeta" then equipos[bando] else nil
+end
+
+-- Ajuste "Ignorar Guerra de Arquitectos": el jugador no entra a ningún equipo.
+local function ignora(player: Player): boolean
+	local datos = DataManager.GetData(player)
+	return datos ~= nil and datos.Ajustes.IgnorarGuerra == true
+end
+
+local function sacarDeEquipo(player: Player)
+	player.Team = nil
+	player.Neutral = true
+	(player :: any).RespawnLocation = nil
+	equipoPorUsuario[player.UserId] = nil
+	cargas[player] = nil
+end
+
 local function asignarEquipo(player: Player)
-	-- Si ya jugaba esta partida y volvió a entrar, vuelve a su equipo.
+	if ignora(player) then
+		sacarDeEquipo(player)
+		return
+	end
+	local porBando = equipoDeBando(player)
+	if porBando then
+		ponerEnEquipo(player, porBando)
+		return
+	end
+	-- Violeta: si ya jugaba esta partida y volvió a entrar, vuelve a su equipo.
 	local previo = equipoPorUsuario[player.UserId]
 	if previo and equipos[previo] then
 		ponerEnEquipo(player, equipos[previo])
@@ -222,11 +306,21 @@ local function asignarEquipo(player: Player)
 end
 
 local function rebalancear()
-	-- Reparte en orden alternado para que los equipos queden parejos.
+	-- Rojos y azules van a su reino; los violetas se reparten para emparejar.
 	table.clear(equipoPorUsuario)
-	for i, player in Players:GetPlayers() do
-		local id = ordenEquipos[((i - 1) % #ordenEquipos) + 1]
-		ponerEnEquipo(player, equipos[id])
+	local violetas: { Player } = {}
+	for _, player in Players:GetPlayers() do
+		local porBando = equipoDeBando(player)
+		if ignora(player) then
+			sacarDeEquipo(player)
+		elseif porBando then
+			ponerEnEquipo(player, porBando)
+		else
+			table.insert(violetas, player)
+		end
+	end
+	for _, player in violetas do
+		asignarEquipo(player)
 	end
 end
 
@@ -239,7 +333,8 @@ local function restaurarNodo(nodo: BasePart)
 	nodo.Transparency = 0
 	local pp = nodo:FindFirstChildOfClass("ProximityPrompt")
 	if pp then
-		pp.Enabled = true
+		-- Solo vuelve a ofrecerse si la partida sigue en curso.
+		pp.Enabled = fase == "EnCurso"
 	end
 end
 
@@ -267,12 +362,25 @@ local function alRecolectar(player: Player, nodo: BasePart, pp: ProximityPrompt)
 	if presiones then
 		presiones[pp] = nil
 	end
+	-- Cada rechazo dice su motivo. Un golpe que no paga y no explica nada se lee
+	-- como un nodo roto, y así se reportó este sistema la primera vez.
 	if not puedeInteractuar(player, nodo) then
+		if fase ~= "EnCurso" then
+			avisar(player, "La partida todavía no empezó: esperá la cuenta regresiva.")
+		elseif equipoDe(player) == nil then
+			avisar(player, "Estás mirando la partida: vas a entrar a un equipo en la próxima.")
+		elseif nodosAgotados[nodo] then
+			avisar(player, "Ese nodo está agotado: esperá a que se recupere.")
+		else
+			avisar(player, "Estás demasiado lejos del nodo.")
+		end
 		return
 	end
 	local recurso = nodo:GetAttribute("Recurso")
 	local def = if typeof(recurso) == "string" then GuerraConfig.Recursos[recurso :: any] else nil
 	if not def or typeof(recurso) ~= "string" then
+		warn(`[Guerra] el nodo {nodo:GetFullName()} tiene Recurso = {tostring(recurso)}, que no está en GuerraConfig`)
+		avisar(player, "Ese nodo está mal configurado: avisale a un administrador.")
 		return
 	end
 
@@ -281,10 +389,16 @@ local function alRecolectar(player: Player, nodo: BasePart, pp: ProximityPrompt)
 	local ahora = os.clock()
 	if def.Duracion > 0 then
 		if not inicio then
+			warn(`[Guerra] {player.Name}: recolección sin inicio de presión registrado`)
+			avisar(player, "Mantené presionado hasta que se complete el círculo.")
 			return
 		end
 		local transcurrido = ahora - inicio
 		if transcurrido < def.Duracion * 0.8 or transcurrido > def.Duracion + 1.5 then
+			warn(
+				`[Guerra] {player.Name}: presión de {string.format("%.2f", transcurrido)} s (se esperaban {def.Duracion})`
+			)
+			avisar(player, "Mantené presionado hasta que se complete el círculo.")
 			return
 		end
 	end
@@ -331,6 +445,14 @@ local function darRecompensas(idGanador: string?)
 			if DataManager.AddHonor(player, premio.Honor) then
 				table.insert(partes, `+{premio.Honor} de honor`)
 			end
+			-- Reputación con el bando del jugador (el Emisario la pide).
+			ProgresionSocialManager.DarReputacion(
+				player,
+				if gano
+					then ProgresionSocialConfig.Reputacion.PorVictoriaGuerra
+					else ProgresionSocialConfig.Reputacion.PorDerrotaGuerra,
+				"Guerra de Arquitectos"
+			)
 			if #partes > 0 then
 				avisar(player, table.concat(partes, " y "))
 			end
@@ -346,7 +468,7 @@ local function terminarPartida(idGanador: string?, cancelada: boolean)
 	if fase == "Terminada" then
 		return
 	end
-	fase = "Terminada"
+	setFase("Terminada")
 	if cancelada then
 		ganador = "Cancelada"
 		avisarTodos("Partida cancelada: un equipo se quedó sin jugadores. No hay recompensas.")
@@ -433,6 +555,7 @@ end
 
 local function alDepositar(player: Player, estado: EstadoEquipo)
 	if fase ~= "EnCurso" then
+		avisar(player, "La partida todavía no empezó: esperá la cuenta regresiva.")
 		return
 	end
 	if player.Team ~= estado.Team then
@@ -440,6 +563,7 @@ local function alDepositar(player: Player, estado: EstadoEquipo)
 		return
 	end
 	if not cerca(player, estado.Base.Deposito) then
+		avisar(player, "Acercate más al depósito.")
 		return
 	end
 
@@ -456,6 +580,10 @@ local function alDepositar(player: Player, estado: EstadoEquipo)
 	if entregado == 0 then
 		avisar(player, "No llevás recursos. Recolectá en el centro del mapa.")
 		return
+	end
+	-- Un Violeta que aporta a un reino pasa a ese bando.
+	if BandoManager.De(player) == "Violeta" then
+		BandoManager.Unirse(player, estado.Def.Id :: any)
 	end
 	local uid = player.UserId
 	estado.AportesEtapa[uid] = (estado.AportesEtapa[uid] or 0) + entregado
@@ -495,16 +623,20 @@ end
 local function iniciarPartida()
 	reiniciar()
 	rebalancear()
-	fase = "EnCurso"
+	setFase("EnCurso")
 	finPartida = os.clock() + GuerraConfig.DuracionMaxima
 	for _, player in Players:GetPlayers() do
-		task.spawn(player.LoadCharacterAsync, player) -- aparecen en la base de su equipo
+		-- Solo a quien tiene equipo: a quien apagó la Guerra en sus ajustes no
+		-- se le respawnea el personaje cada vez que empieza una partida.
+		if equipoDe(player) then
+			task.spawn(player.LoadCharacterAsync, player) -- aparecen en la base de su equipo
+		end
 	end
 	avisarTodos("¡Empieza la Guerra de Arquitectos! Recolectá recursos y construí tu castillo.")
 end
 
 local function minimoJugadores(): number
-	return if enStudio() then GuerraConfig.JugadoresMinimosEnStudio else GuerraConfig.JugadoresMinimos
+	return if modoPrueba() then GuerraConfig.JugadoresMinimosEnStudio else GuerraConfig.JugadoresMinimos
 end
 
 local function algunEquipoVacio(): boolean
@@ -531,29 +663,60 @@ local function resolverPorTiempo()
 	terminarPartida(if mejor > segundo then mejorId else nil, false)
 end
 
+-- Cuántos jugadores van a jugar de verdad: los que no apagaron la Guerra en
+-- sus ajustes. Contar a todos hacía que la partida arrancara con gente que no
+-- quería jugar y se cancelara en el acto por equipo vacío, una y otra vez.
+local function interesados(): number
+	local cuenta = 0
+	for _, player in Players:GetPlayers() do
+		if not ignora(player) then
+			cuenta += 1
+		end
+	end
+	return cuenta
+end
+
+-- Fuera de Studio hace falta al menos uno por equipo, porque si no la partida
+-- arranca y `algunEquipoVacio` la cancela de inmediato: respawn forzado de
+-- todos y "Partida cancelada", en un ciclo del que no se sale. Con todos los
+-- conectados del mismo bando pasaba siempre.
+local function hayParaDosEquipos(): boolean
+	if modoPrueba() then
+		return true
+	end
+	return interesados() >= #ordenEquipos
+end
+
 local function tick(): nil
 	local ahora = os.clock()
-	local cantidad = #Players:GetPlayers()
+	local cantidad = interesados()
 	if fase == "Esperando" then
-		if cantidad >= minimoJugadores() then
-			fase = "Cuenta"
+		if cantidad >= minimoJugadores() and hayParaDosEquipos() then
+			setFase("Cuenta")
 			finCuenta = ahora + GuerraConfig.CuentaRegresiva
 		end
 	elseif fase == "Cuenta" then
-		if cantidad < minimoJugadores() then
-			fase = "Esperando"
+		if cantidad < minimoJugadores() or not hayParaDosEquipos() then
+			setFase("Esperando")
 		elseif ahora >= finCuenta then
 			iniciarPartida()
 		end
 	elseif fase == "EnCurso" then
 		if cantidad == 0 then
 			reiniciar()
-			fase = "Esperando"
-		elseif not enStudio() and algunEquipoVacio() then
+			setFase("Esperando")
+		elseif not modoPrueba() and algunEquipoVacio() then
 			-- Evita ganar solo (por ejemplo, con una cuenta alternativa que se va).
 			terminarPartida(nil, true)
 		elseif ahora >= finPartida then
 			resolverPorTiempo()
+		end
+	end
+	-- Marca quién está jugando la partida: ahí vale el PvP entre bandos.
+	for _, player in Players:GetPlayers() do
+		local jugando = fase == "EnCurso" and equipoDe(player) ~= nil
+		if player:GetAttribute("EnGuerra") ~= jugando then
+			player:SetAttribute("EnGuerra", jugando)
 		end
 	end
 	difundir()
@@ -573,7 +736,7 @@ function ArchitectWarManager.DebeActivarse(): boolean
 	if workspace:FindFirstChild(GuerraConfig.NombreCarpetaMapa) then
 		return true
 	end
-	return enStudio() and GuerraConfig.ProbarEnStudio
+	return modoPrueba() and GuerraConfig.ProbarEnStudio
 end
 
 local function conectarPrompts(m: ArenaGuerra.Mapa)
@@ -598,9 +761,10 @@ local function conectarPrompts(m: ArenaGuerra.Mapa)
 			local presiones = inicioPresion[player]
 			local visto = presiones and presiones[pp]
 			if presiones and visto then
-				-- Triggered puede llegar justo después: se limpia con margen, y solo
-				-- si nadie empezó una presión nueva mientras tanto.
-				task.delay(0.1, function()
+				-- Con latencia real, Triggered puede llegar un rato después que
+				-- HoldEnded: se limpia con margen amplio, y solo si nadie empezó una
+				-- presión nueva mientras tanto.
+				task.delay(1, function()
 					if presiones[pp] == visto then
 						presiones[pp] = nil
 					end
@@ -625,11 +789,12 @@ function ArchitectWarManager.Init()
 	assert(not iniciado, "ArchitectWarManager.Init() se llamó dos veces")
 	iniciado = true
 
-	local m = ArenaGuerra.Obtener(enStudio() and GuerraConfig.ProbarEnStudio)
+	local m = ArenaGuerra.Obtener(modoPrueba() and GuerraConfig.ProbarEnStudio)
 	if not m then
 		warn("[Guerra] No se encontró un mapa válido; la Guerra de Arquitectos queda desactivada.")
 		return
 	end
+	arena = m
 
 	for _, def in GuerraConfig.Equipos do
 		local team = Instance.new("Team")
@@ -652,11 +817,18 @@ function ArchitectWarManager.Init()
 
 	conectarPrompts(m)
 	reiniciar()
+	-- Arranca en "Esperando": los nodos nacen apagados hasta que haya partida.
+	actualizarPrompts()
+	print(`[Guerra] arena lista: {#m.Nodos} nodos de recursos (se encienden al empezar la partida)`)
 
 	local function alEntrar(player: Player)
 		asignarEquipo(player)
 		enviarCarga(player)
-		if player.Character then
+		-- El que entra necesita el estado aunque no haya cambiado nada: la
+		-- difusión se saltea los estados repetidos, así que se fuerza una.
+		difundir(true)
+		-- Igual que arriba: al que no juega no se lo mueve de donde está.
+		if player.Character and equipoDe(player) then
 			task.spawn(player.LoadCharacterAsync, player)
 		end
 	end
@@ -664,6 +836,39 @@ function ArchitectWarManager.Init()
 		alEntrar(player)
 	end
 	Players.PlayerAdded:Connect(alEntrar)
+	-- Si alguien cambia de bando (atacando o aportando), pasa al equipo de su reino.
+	DataManager.DatosCambiados:Connect(function(player: Player, seccion: Types.SeccionDatos)
+		if seccion == "Ajustes" then
+			-- Cambió "Ignorar Guerra": sale de su equipo o vuelve a entrar.
+			if ignora(player) then
+				if equipoDe(player) then
+					sacarDeEquipo(player)
+					enviarCarga(player)
+				end
+			elseif not equipoDe(player) then
+				asignarEquipo(player)
+			end
+			return
+		end
+		if seccion ~= "Faccion" then
+			return
+		end
+		local porBando = equipoDeBando(player)
+		if porBando and player.Team ~= porBando.Team and not ignora(player) then
+			ponerEnEquipo(player, porBando)
+		end
+	end)
+	-- El bando se conoce recién cuando carga el perfil: se reasigna entonces.
+	DataManager.PerfilCargado:Connect(function(player: Player)
+		if ignora(player) then
+			sacarDeEquipo(player)
+			return
+		end
+		local porBando = equipoDeBando(player)
+		if porBando and player.Team ~= porBando.Team then
+			ponerEnEquipo(player, porBando)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		cargas[player] = nil
 		inicioPresion[player] = nil
@@ -681,7 +886,7 @@ function ArchitectWarManager.Init()
 				task.wait(GuerraConfig.PausaEntrePartidas)
 				reiniciar()
 				table.clear(equipoPorUsuario)
-				fase = "Esperando"
+				setFase("Esperando")
 			else
 				task.wait(1)
 			end

@@ -13,6 +13,26 @@ Es la única puerta de red del juego.
 - **RemoteFunctions con timeout de 5 s**: siempre responden `{ Success, ErrorCode, Data }`.
 - Los remotes que solo van de servidor a cliente tienen un listener vacío en el servidor, para que los `FireServer`
   de un exploit no se acumulen en cola.
+- **Ningún rechazo es mudo.** Solo 6 de las 40 pantallas miran el `ErrorCode`, así que un handler que devolvía
+  `Fail(...)` sin avisar dejaba al jugador sin ninguna señal: apretó un botón y no pasó nada. Es el síntoma que se
+  reportó dos veces, y no se arregla handler por handler: si el handler no mandó ninguna notificación durante el
+  pedido, el puente manda una él, con el texto del código. Compara un contador de avisos antes y después, no un
+  booleano, porque los handlers ceden el hilo y dos pedidos del mismo jugador pueden solaparse.
+  - Avisan los códigos que significan "tu acción fue rechazada": `NOT_ALLOWED`, `INSUFFICIENT_FUNDS`,
+    `INVENTORY_FULL`, `RATE_LIMITED`, `TIMEOUT` e `INTERNAL_ERROR`.
+  - No avisan `NOT_FOUND` (respuesta normal de una consulta), `DATA_NOT_LOADED` (la pantalla ya muestra que está
+    cargando) ni `INVALID_ARGS` (pedido mal armado: bug nuestro o exploit, no algo que el jugador pueda resolver).
+    Están declarados en `CODIGOS_SILENCIOSOS` para que se vea que es una decisión, y
+    `python3 tests/estaticas.py` falla si alguien agrega un código y no lo clasifica.
+  - El aviso automático tiene un freno de 3 s por jugador: un cliente que martilla un remote recibiría un aviso por
+    rechazo, o sea el doble del tráfico que provocó.
+  - El rate limit, que antes solo dejaba un `warn` en el log del servidor, ahora también le dice al jugador.
+  - Hay un caso que el servidor no puede cubrir: el fallo que **el cliente arma solo** porque el servidor no
+    contestó, o contestó algo que no es una respuesta. Pasa cuando un sistema falló al arrancar y su remote quedó
+    sin handler. Ahí avisa el cliente, por un hook (`Client.SetAvisador`) que registra el script que ya atiende
+    "Notificacion": requerir `Avisos` desde el puente cerraría el ciclo
+    NetworkBridge → Avisos → Hud → EstadoCliente → NetworkBridge. Además queda un `warn` que nombra el remote, que
+    es la pista para ir a buscar el sistema que no arrancó en el informe `[RaidBlox]`.
 
 ### Recorrido de una petición
 
@@ -66,6 +86,27 @@ en silencio (sin darle información al exploiter).
 `TIMEOUT`, `RATE_LIMITED`, `INVALID_ARGS`, `NOT_FOUND`, `NOT_ALLOWED`, `INSUFFICIENT_FUNDS`, `INVENTORY_FULL`,
 `DATA_NOT_LOADED`, `INTERNAL_ERROR`.
 
+### Red contra el rechazo mudo
+
+Si un handler devuelve `Fail(...)` y no le dijo nada al jugador, el puente manda el aviso por él (texto por
+código en `TEXTO_RECHAZO`, o nada si el código está en `CODIGOS_SILENCIOSOS`), con un freno de 3 s por jugador.
+
+Lo que marca "este handler ya avisó" va **por hilo**, no por jugador. Con un contador por jugador, dos pedidos
+solapados se tapaban entre sí: si el pedido A avisaba durante su pausa, el B veía el contador cambiado y se
+callaba aunque su rechazo fuera por otro motivo — justo el rechazo mudo que el mecanismo existe para evitar.
+Límite conocido: un handler que avisa desde un hilo que él mismo lanzó no se ve desde acá y el jugador recibe un
+aviso de más. Un aviso repetido es ruido; un rechazo mudo es un bug reportable.
+
+`Server.FireClient` y `Server.FireList` no le mandan nada al jugador que ya se fue. No es solo cortesía: el mapa
+de avisos se indexaba por Player antes de ese chequeo, y un aviso emitido en los milisegundos que siguen al
+`PlayerRemoving` creaba una entrada con un Player retirado como clave, que mantenía viva esa instancia hasta que
+se cerrara el servidor.
+
+Un remote no puede tener dos handlers: `OnInvoke` y `OnEvent` lo asertan. `OnServerInvoke` se sobreescribe y el
+primer handler se pierde sin una palabra; `OnEvent` los acumula, con lo que un `UsarItem` se ejecutaría dos veces
+por disparo. `python3 tests/estaticas.py` lo ve sin arrancar nada (el assert solo salta si los dos registros
+llegan a correr), y el autodiagnóstico cubre la punta contraria: remotes **sin** handler.
+
 ## Anti-cheat de movimiento
 
 El cliente simula su propio personaje, así que el speedhack y el vuelo no se pueden impedir del todo: se detectan y se
@@ -99,10 +140,13 @@ flowchart TD
 - **Nunca se banea automáticamente.** El lag de los móviles también genera picos; solo se registra y se corrige.
 - Otros sistemas avisan cuando mueven al jugador a propósito: `AntiCheat.Gracia(player, segundos)` para teleports y
   empujones, y `AntiCheat.SetVelocidadPermitida(player, n)` para monturas y buffs.
-- Los atributos `Montado` y `Volando` los pone el servidor. Si el cliente los cambia, el cambio no se replica, así que no los puede falsear.
+- Los atributos `Montura` (el id de la montura activa) y `Volando` los pone el servidor. Si el cliente los cambia,
+  el cambio no se replica, así que no los puede falsear. La exención de vuelo miraba `Montado`, que ningún sistema
+  escribe: nunca se activaba, y la montura sube 1,8 studs de cadera, así que sobre un puente o un barranco el
+  jugador montado quedaba sin la excepción escrita para él.
 - No hay chequeo de atravesar paredes con rayos: da falsos positivos al doblar esquinas. Igual no aporta ventaja,
   porque toda acción valiosa valida la distancia en el servidor.
-- La señal `AntiCheat.Infraccion(player, tipo, detalle)` queda disponible para logs y el futuro panel de administración.
+- La señal `AntiCheat.Infraccion(player, tipo, detalle)` queda disponible para logs.
 
 ## Superficies de ataque cubiertas
 
@@ -116,5 +160,19 @@ flowchart TD
 | Hilos colgados por RemoteFunctions | Timeout de 5 s y nunca `InvokeClient` |
 | Tocar portales o prompts a distancia | Distancia validada en el servidor |
 | Saltear el tiempo de mantener presionado | Inicio y duración verificados en el servidor |
+| Golpear el minijuego de recolección antes de que empiece la barra | Se ignora sin gastar el intento; la zona verde la sortea el servidor con su reloj |
+| Recolectar en la arena de la Guerra fuera de partida o de espectador | La fase y el equipo se revalidan en el servidor; el prompt además se apaga |
 | Teletransportarse a una zona de mayor nivel | Nivel validado también al llegar |
 | Speedhack / vuelo | AntiCheat (rubberbanding y respawn) |
+| Cobrar una compra dos veces o no entregarla | `ProcessReceipt` idempotente: `PurchaseGranted` solo tras guardar |
+| Duplicar con subastas o el banco de hermandad | Diario en el perfil + reconciliación al entrar |
+| Usar el panel de admin sin serlo | Permiso decidido solo en el servidor y revalidado en cada acción |
+| Poner un texto ofensivo donde lo lean otros | Todo texto de un jugador que ven otros pasa por `TextService:FilterStringAsync`: nombre de hermandad, de parcela, de pestaña de bóveda y título personalizado |
+| Saltear una recarga larga muriendo o reconectando | Recargas de 60 s o más guardadas en el perfil |
+| Usar una ulti y cambiarla por otra lista | No se puede mover de barra una habilidad en recarga |
+| Mandar «acerté» en el minijuego de una cerradura | El cliente solo manda instantes (`CerraduraRespuesta`); el servidor recalcula, y el desafío es de un solo uso, atado al jugador y con vencimiento |
+| Leer dónde están las trampas ocultas | No tienen pieza en el Workspace; `TrampasDetectadas` va solo a quien las detectó y a su grupo en la misma instancia |
+| Reclamar un cofre dos veces, o el de otro grupo | Marca por jugador antes de generar el botín; solo miembros de la instancia |
+| Elegir qué trampa o cerradura forzar desde el cliente | `AccionClase` no lleva ids: el servidor elige la más cercana que corresponde |
+| Farmear materiales con muñecos de práctica | El Spoil no funciona en muñecos |
+| Leer el webhook o la lista de admins | Viven en `ConfigServidor` (ServerScriptService): no se replican |

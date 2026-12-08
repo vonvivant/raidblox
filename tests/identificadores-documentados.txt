@@ -1,0 +1,60 @@
+# Identificadores que la documentación nombra y el código no tiene.
+#
+# La regla 7 de tests/estaticas.py exige que todo token PascalCase entre
+# backticks en los documentos exista en algún lugar de src/, tests/ o tools/.
+# Un token que no existe es, casi siempre, un identificador inventado: así se
+# colaron siete menciones a `ArbolRoble`, un nodo de recolección que nunca
+# existió, hasta que la prueba T-011 las encontró en Studio.
+#
+# Pero hay cuatro motivos legítimos para nombrar algo que el código no tiene,
+# y este archivo es el registro de esos casos. Formato:
+#
+#     Token = motivo
+#
+# El motivo es obligatorio y la regla lo exige. No es burocracia: un token sin
+# motivo es indistinguible de un error, y el próximo que lea esto necesita
+# saber si falta escribir el código o falta corregir el documento.
+#
+# Antes de agregar una línea acá, preguntate si el documento está equivocado.
+# Este archivo es la excepción, no el lugar donde se silencian los hallazgos.
+
+[planificados]
+# Símbolos que todavía no existen por diseño, y que los documentos describen
+# como plan. Cuando se implementen, hay que borrar su línea de acá: la regla
+# no obliga a borrarla, pero una línea que sobra acá es una mentira al revés.
+FaccionesManager = módulo de la etapa E, todavía sin escribir (plan-maestro.md, plan-migracion-neutral.md)
+EscalaFijada = atributo propuesto para que el software no reescale un modelo tuyo (placeholders.md)
+SpawnEnemigo = etiqueta planificada; convenciones-nombres.md la lista como no implementada
+SpawnJefe = etiqueta planificada; convenciones-nombres.md la lista como no implementada
+PuntoLlegada = etiqueta planificada; convenciones-nombres.md la lista como no implementada
+ZonaSegura = etiqueta planificada; convenciones-nombres.md la lista como no implementada
+ActivadorMision = etiqueta planificada; convenciones-nombres.md la lista como no implementada
+Interactuable = etiqueta planificada para objetos sueltos con prompt (contratos-visuales.md)
+
+[historicos]
+# Nombres que existieron y se cambiaron. El documento los nombra justamente
+# para contar el cambio, así que tienen que seguir sin existir en el código.
+MonedasRobux = nombre viejo de MonedasPremium; se nombra al documentar el renombre
+Punalada = habilidad vieja del Asesino; salió del catálogo el 07/12 y se nombra al documentar la migración (asesino.md §3.3)
+Ejecucion = habilidad vieja del Asesino; salió del catálogo el 07/12 y se nombra al documentar la migración (asesino.md §3.3)
+Sombras = habilidad vieja del Asesino; salió del catálogo el 07/12 y se nombra al documentar la migración (asesino.md §3.3)
+
+[contraejemplos]
+# Citados a propósito como ejemplo de lo que NO hay que hacer. Si alguno de
+# estos empezara a existir en el código, el documento quedaría sin sentido.
+ArbolRoble = el nodo inexistente que encontró T-011; se nombra al documentar el error
+VetaDelCerroNorte = contraejemplo de nombre que describe el dónde en vez del qué
+HerreroQueNoExiste = arquetipo inválido a propósito en el paso 3 de T-014, para que el autodiagnóstico avise
+PruebaNodo2 = objeto de prueba de T-011, nombrado a propósito fuera de convención
+PruebaNodo3 = objeto de prueba de T-011, nombrado a propósito fuera de convención
+
+PunaladaTraicion = nombre inventado como ejemplo de id descriptivo en la auditoría del Asesino
+DanzaSombras = nombre inventado como ejemplo de id descriptivo en la auditoría del Asesino
+
+[prosa]
+PoisonService = nombre de servicio del documento maestro del Asesino; en RaidBlox no existe (asesino.md §3.13)
+DeathPreventionService = nombre de servicio del documento maestro del Asesino; en RaidBlox no existe (asesino.md §3.13)
+# Palabras que parecen identificadores y no lo son.
+PascalCase = el nombre de la convención de nombres, no un identificador
+Plantillas = carpeta de archivos .rbxmx, no un símbolo de código
+LoboN5 = ejemplo de nombre técnico derivado, no una clave de configuración
