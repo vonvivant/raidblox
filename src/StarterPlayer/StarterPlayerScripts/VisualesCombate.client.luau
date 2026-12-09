@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local VisualConfig = require(ReplicatedStorage.Configs.VisualConfig)
+local Balistica = require(ReplicatedStorage.Modules.Balistica)
 local EnemigosConfig = require(ReplicatedStorage.Configs.EnemigosConfig)
 
 local jugador = Players.LocalPlayer
@@ -648,6 +649,75 @@ local function proyectil(desde: Vector3, objetivo: Model?, destinoFijo: Vector3?
 	end)
 end
 
+-- Flechas que simula el servidor (ProyectilesManager): el cliente dibuja la
+-- misma parábola con los datos del evento y la borra cuando el servidor dice
+-- que terminó (o al vencer su vida). Solo visual: no decide ningún impacto.
+local balisticos: { [number]: { Cuerpo: Part, Conexion: RBXScriptConnection } } = {}
+
+local function quitarBalistico(id: number)
+	local b = balisticos[id]
+	if b then
+		balisticos[id] = nil
+		b.Conexion:Disconnect()
+		b.Cuerpo:Destroy()
+	end
+end
+
+local function flechaBalistica(habilidad: string, extra: any)
+	if typeof(extra) ~= "table" then
+		return
+	end
+	local id, origen, v0, g = extra.Id, extra.Origen, extra.Velocidad, extra.Gravedad
+	if
+		typeof(id) ~= "number"
+		or typeof(origen) ~= "Vector3"
+		or typeof(v0) ~= "Vector3"
+		or typeof(g) ~= "number"
+		or not Balistica.Finito(origen)
+		or not Balistica.Finito(v0)
+		or not Balistica.NumeroFinito(g)
+	then
+		return
+	end
+	local vida = if typeof(extra.Vida) == "number" then math.clamp(extra.Vida, 0.1, 6) else 4
+	local visual = VisualConfig[habilidad]
+	local color = if visual and visual.Balistico then visual.Balistico else Color3.fromRGB(240, 245, 255)
+	quitarBalistico(id)
+	local virote = extra.Estilo == "Virote"
+	local cuerpo = parteFx(if virote then Vector3.new(0.2, 0.2, 1.6) else Vector3.new(0.15, 0.15, 2.4), color)
+	cuerpo.Material = Enum.Material.SmoothPlastic
+	cuerpo.CFrame = CFrame.lookAt(origen, origen + v0)
+	cuerpo.Parent = carpeta
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0.12, 0)
+	a0.Parent = cuerpo
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -0.12, 0)
+	a1.Parent = cuerpo
+	local estela = Instance.new("Trail")
+	estela.Attachment0 = a0
+	estela.Attachment1 = a1
+	estela.Color = ColorSequence.new(color)
+	estela.LightEmission = 1
+	estela.Lifetime = 0.2
+	estela.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	estela.Parent = cuerpo
+	local inicio = os.clock()
+	local conexion = RunService.Heartbeat:Connect(function()
+		local t = os.clock() - inicio
+		if t > vida then
+			quitarBalistico(id)
+			return
+		end
+		local pos = Balistica.Posicion(origen, v0, g, t)
+		local vel = Balistica.Velocidad(v0, g, t)
+		if vel.Magnitude > 1e-3 then
+			cuerpo.CFrame = CFrame.lookAt(pos, pos + vel)
+		end
+	end)
+	balisticos[id] = { Cuerpo = cuerpo, Conexion = conexion }
+end
+
 local function haz(desde: Model, hasta: Model, color: Color3)
 	local mano, raiz = manoDe(desde), raizDe(hasta)
 	if not mano or not raiz then
@@ -1059,6 +1129,12 @@ NetworkBridge.Client.OnEvent("CombateEvento", function(tipo: any, modelo: any, v
 	end
 	if tipo == "Accion" and typeof(valor) == "string" then
 		alAccion(modelo, valor, extra)
+	elseif tipo == "Proyectil" and typeof(valor) == "string" then
+		flechaBalistica(valor, extra)
+	elseif tipo == "ProyectilFin" then
+		if typeof(extra) == "table" and typeof(extra.Id) == "number" then
+			quitarBalistico(extra.Id)
+		end
 	elseif tipo == "Casteo" and typeof(valor) == "string" then
 		local visual = VisualConfig[valor]
 		local duracion = if typeof(extra) == "table" and typeof(extra.Duracion) == "number" then extra.Duracion else 1.5

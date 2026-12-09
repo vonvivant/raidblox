@@ -190,29 +190,40 @@ Config.Arbol = {
 		},
 		{ Id = "MenteAhorrativa", Nombre = "Mente ahorrativa", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
 	} :: { Talento },
+	-- Reapuntados el 08/12 (Arquero, hito B): las 30 del documento maestro
+	-- reemplazaron a las cuatro de antes (docs/arquero.md, sección 4). Mismos
+	-- ids, así nadie pierde puntos. Ningún talento de recarga toca Cat II–IV
+	-- (y su recarga es exacta de todos modos); Cuerda tensa pasó de Disparo
+	-- a Disparo Preciso porque Disparo Rápido ya está en el piso de 2 s.
 	Arquero = {
-		{ Id = "CuerdaTensa", Nombre = "Cuerda tensa", Habilidad = "Disparo", Nivel = 1, Por = { Recarga = -0.04 } },
-		{ Id = "OjoFirme", Nombre = "Ojo firme", Habilidad = "DisparoCertero", Nivel = 1, Por = { Danio = 0.03 } },
+		{
+			Id = "CuerdaTensa",
+			Nombre = "Cuerda tensa",
+			Habilidad = "DisparoPreciso",
+			Nivel = 1,
+			Por = { Recarga = -0.04 },
+		},
+		{ Id = "OjoFirme", Nombre = "Ojo firme", Habilidad = "DisparoPreciso", Nivel = 1, Por = { Danio = 0.03 } },
 		{
 			Id = "PonzonaEspesa",
 			Nombre = "Ponzoña espesa",
-			Habilidad = "FlechaVenenosa",
+			Habilidad = "FlechaVenenoPersistente",
 			Nivel = 1,
 			Por = { Danio = 0.03 },
 		},
 		{ Id = "ArcoAlto", Nombre = "Arco alto", Habilidad = "LluviaFlechas", Nivel = 1, Por = { Rango = 0.05 } },
-		{ Id = "TiroLargo", Nombre = "Tiro largo", Habilidad = "Disparo", Nivel = 2, Por = { Rango = 0.06 } },
+		{ Id = "TiroLargo", Nombre = "Tiro largo", Habilidad = "DisparoRapido", Nivel = 2, Por = { Rango = 0.06 } },
 		{
 			Id = "PunteriaFria",
 			Nombre = "Puntería fría",
-			Habilidad = "DisparoCertero",
+			Habilidad = "DisparoPreciso",
 			Nivel = 2,
 			Por = { Danio = 0.04, Recarga = -0.03 },
 		},
 		{
 			Id = "VenenoPersistente",
 			Nombre = "Veneno persistente",
-			Habilidad = "FlechaVenenosa",
+			Habilidad = "FlechaVenenoPersistente",
 			Nivel = 2,
 			Por = { Danio = 0.04 },
 		},

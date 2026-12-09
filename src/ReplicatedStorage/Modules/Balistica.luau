@@ -1,0 +1,209 @@
+--!strict
+-- Balistica: la física de un proyectil con gravedad, sin Roblox.
+--
+-- Lo usa el servidor (ProyectilesManager) para simular y el cliente para
+-- dibujar la misma parábola. Es puro: recibe números y vectores y devuelve
+-- números y vectores, así que se prueba sin Studio (tests/balistica.spec).
+--
+-- Convención: la gravedad es un escalar positivo que tira hacia -Y.
+
+local Balistica = {}
+
+local ABAJO = Vector3.new(0, -1, 0)
+
+-- ¿Es un número de verdad? (ni NaN ni infinito)
+function Balistica.NumeroFinito(x: number): boolean
+	return x == x and x ~= math.huge and x ~= -math.huge
+end
+
+function Balistica.Finito(v: Vector3): boolean
+	return Balistica.NumeroFinito(v.X) and Balistica.NumeroFinito(v.Y) and Balistica.NumeroFinito(v.Z)
+end
+
+-- Posición y velocidad a los `t` segundos de salir desde `origen` con
+-- velocidad `v0` (cinemática exacta, sin error de integración).
+function Balistica.Posicion(origen: Vector3, v0: Vector3, gravedad: number, t: number): Vector3
+	return origen + v0 * t + ABAJO * (0.5 * gravedad * t * t)
+end
+
+function Balistica.Velocidad(v0: Vector3, gravedad: number, t: number): Vector3
+	return v0 + ABAJO * (gravedad * t)
+end
+
+-- Un paso de simulación de `dt` segundos: (posición nueva, velocidad nueva).
+function Balistica.Paso(pos: Vector3, vel: Vector3, gravedad: number, dt: number): (Vector3, Vector3)
+	return pos + vel * dt + ABAJO * (0.5 * gravedad * dt * dt), vel + ABAJO * (gravedad * dt)
+end
+
+-- Cuántos subpasos hacen falta para que ninguno dure más que `subpaso`.
+function Balistica.Subpasos(dt: number, subpaso: number): number
+	if not Balistica.NumeroFinito(dt) or dt <= 0 or subpaso <= 0 then
+		return 0
+	end
+	return math.clamp(math.ceil(dt / subpaso - 1e-9), 1, 16)
+end
+
+-- Una dirección pedida por el cliente: finita, no nula y a no más de
+-- `desvioMaximo` grados de `mirada` (hacia donde mira el personaje). Devuelve
+-- la dirección unitaria o nil con el motivo.
+function Balistica.DireccionValida(direccion: Vector3, mirada: Vector3, desvioMaximo: number): (Vector3?, string?)
+	if not Balistica.Finito(direccion) or not Balistica.Finito(mirada) then
+		return nil, "Dirección inválida."
+	end
+	local m = direccion.Magnitude
+	if m < 1e-3 then
+		return nil, "Dirección inválida."
+	end
+	local unidad = direccion / m
+	local planoMirada = Vector3.new(mirada.X, 0, mirada.Z)
+	local planoDir = Vector3.new(unidad.X, 0, unidad.Z)
+	-- Disparo casi vertical (arriba o abajo): no hay horizontal que comparar.
+	if planoMirada.Magnitude < 1e-3 or planoDir.Magnitude < 1e-3 then
+		return unidad, nil
+	end
+	local coseno = math.clamp(planoDir.Unit:Dot(planoMirada.Unit), -1, 1)
+	if math.deg(math.acos(coseno)) > desvioMaximo then
+		return nil, "No podés disparar hacia ahí."
+	end
+	return unidad, nil
+end
+
+-- Dirección de salida para que un proyectil con `velocidad` y `gravedad`
+-- pase por `punto` saliendo de `origen`: el ángulo bajo (el tiro tenso, no la
+-- parábola alta). Si el punto está fuera de alcance, el tiro de máximo alcance
+-- hacia él (45° sobre la horizontal o la línea, lo que sea más alto).
+function Balistica.DireccionHacia(origen: Vector3, punto: Vector3, velocidad: number, gravedad: number): Vector3?
+	local delta = punto - origen
+	if not Balistica.Finito(delta) or delta.Magnitude < 1e-3 or velocidad <= 0 then
+		return nil
+	end
+	local horizontal = Vector3.new(delta.X, 0, delta.Z)
+	local x = horizontal.Magnitude
+	if gravedad <= 0 or x < 1e-3 then
+		return delta.Unit
+	end
+	local y = delta.Y
+	local v2 = velocidad * velocidad
+	local disc = v2 * v2 - gravedad * (gravedad * x * x + 2 * y * v2)
+	local angulo: number
+	if disc < 0 then
+		angulo = math.max(math.rad(45), math.atan2(y, x))
+	else
+		angulo = math.atan((v2 - math.sqrt(disc)) / (gravedad * x))
+	end
+	local h = horizontal.Unit
+	return (h * math.cos(angulo) + Vector3.new(0, math.sin(angulo), 0)).Unit
+end
+
+-- Las `n` direcciones de un abanico de `apertura` grados alrededor del eje
+-- vertical, centrado en `direccion`. Con n = 1, la dirección misma.
+function Balistica.Abanico(direccion: Vector3, n: number, apertura: number): { Vector3 }
+	local salida: { Vector3 } = {}
+	if n <= 1 then
+		table.insert(salida, direccion)
+		return salida
+	end
+	local paso = math.rad(apertura) / (n - 1)
+	local inicio = -math.rad(apertura) / 2
+	for i = 0, n - 1 do
+		local a = inicio + paso * i
+		local c, s = math.cos(a), math.sin(a)
+		-- Rotación alrededor de Y.
+		table.insert(
+			salida,
+			Vector3.new(direccion.X * c + direccion.Z * s, direccion.Y, -direccion.X * s + direccion.Z * c)
+		)
+	end
+	return salida
+end
+
+-- Distancia mínima entre el segmento a→b (lo que recorrió la flecha en un
+-- subpaso) y el segmento c→d (el eje vertical de un personaje). Devuelve la
+-- distancia y la fracción (0..1) de a→b donde ocurre: con eso se sabe si el
+-- personaje se tocó ANTES que la pared del mismo subpaso.
+function Balistica.DistanciaSegmentos(a: Vector3, b: Vector3, c: Vector3, d: Vector3): (number, number)
+	local d1 = b - a
+	local d2 = d - c
+	local r = a - c
+	local aa = d1:Dot(d1)
+	local ee = d2:Dot(d2)
+	local f = d2:Dot(r)
+	local s, t
+	if aa <= 1e-9 and ee <= 1e-9 then
+		return (a - c).Magnitude, 0
+	end
+	if aa <= 1e-9 then
+		s = 0
+		t = math.clamp(f / ee, 0, 1)
+	else
+		local cc = d1:Dot(r)
+		if ee <= 1e-9 then
+			t = 0
+			s = math.clamp(-cc / aa, 0, 1)
+		else
+			local bb = d1:Dot(d2)
+			local den = aa * ee - bb * bb
+			s = if den > 1e-9 then math.clamp((bb * f - cc * ee) / den, 0, 1) else 0
+			t = (bb * s + f) / ee
+			if t < 0 then
+				t = 0
+				s = math.clamp(-cc / aa, 0, 1)
+			elseif t > 1 then
+				t = 1
+				s = math.clamp((bb - cc) / aa, 0, 1)
+			end
+		end
+	end
+	local p1 = a + d1 * s
+	local p2 = c + d2 * t
+	return (p1 - p2).Magnitude, s
+end
+
+-- Perfil del arma (ArqueroConfig.Balance.Perfiles) modificado por la
+-- habilidad y la tensión (0..1).
+export type Perfil = {
+	Velocidad: number,
+	Gravedad: number,
+	Efectivo: number,
+	Maximo: number,
+	CaidaMinima: number,
+	Tension: boolean,
+	TensionMinimaFactor: number,
+}
+export type Modificadores = { FactorVelocidad: number?, FactorGravedad: number? }
+export type Parametros = {
+	Velocidad: number,
+	Gravedad: number,
+	Efectivo: number,
+	Maximo: number,
+	CaidaMinima: number,
+}
+
+function Balistica.Parametros(perfil: Perfil, mods: Modificadores?, tension: number): Parametros
+	local t = if Balistica.NumeroFinito(tension) then math.clamp(tension, 0, 1) else 0
+	local porTension = if perfil.Tension then perfil.TensionMinimaFactor + (1 - perfil.TensionMinimaFactor) * t else 1
+	local fv = if mods and mods.FactorVelocidad then mods.FactorVelocidad else 1
+	local fg = if mods and mods.FactorGravedad then mods.FactorGravedad else 1
+	return {
+		Velocidad = perfil.Velocidad * fv * porTension,
+		Gravedad = perfil.Gravedad * fg,
+		Efectivo = perfil.Efectivo,
+		Maximo = perfil.Maximo,
+		CaidaMinima = perfil.CaidaMinima,
+	}
+end
+
+-- Multiplicador de daño según la distancia recorrida: 1 hasta `efectivo`,
+-- baja linealmente hasta `caidaMinima` en `maximo`.
+function Balistica.FactorDistancia(d: number, efectivo: number, maximo: number, caidaMinima: number): number
+	if not Balistica.NumeroFinito(d) or d <= efectivo then
+		return 1
+	end
+	if d >= maximo then
+		return caidaMinima
+	end
+	local f = (d - efectivo) / (maximo - efectivo)
+	return 1 - (1 - caidaMinima) * f
+end
+
+return Balistica

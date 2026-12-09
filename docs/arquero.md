@@ -86,10 +86,10 @@ habilidad que el servidor rechaza no puede figurar como implementada.
 <!-- estado-arquero:inicio -->
 | N.º | Id | Estado | Nota |
 | ---: | --- | --- | --- |
-| 1 | `DisparoRapido` | Pendiente | hito B |
+| 1 | `DisparoRapido` | Implementado sin verificar | flecha balística del servidor, 1 de munición, sin tensión; arco o ballesta |
 | 2 | `VolteretaEvasiva` | Pendiente | hito C |
 | 3 | `FlechaConmocion` | Pendiente | hito C |
-| 4 | `DisparoPreciso` | Pendiente | hito B |
+| 4 | `DisparoPreciso` | Implementado sin verificar | 0,8 s de tensión medidos por el servidor; quieto mientras tensa; con ballesta, la recarga de la ballesta |
 | 5 | `FlechaPerforanteMenor` | Pendiente | hito C |
 | 6 | `DisparoRetroceso` | Pendiente | hito C |
 | 7 | `AbanicoTresFlechas` | Pendiente | hito C |
@@ -129,9 +129,11 @@ El catálogo final tiene 30: las cuatro viejas no quedan como extras.
 | `FlechaVenenosa` | 013 `FlechaVenenoPersistente` | Veneno con nombre de 8 s (no los 6 s viejos); 120 s exactos |
 | `LluviaFlechas` | 017 `LluviaFlechas` (mismo id) | 600 s exactos, salvas durante 6 s en zona |
 
-El Arquero no tenía `Barras`, así que no hay barras guardadas que migrar: las
-cuatro barras de cuatro arrancan vacías y se arman con `BarraAlternar`, como
-las del Asesino. No hay migración de datos.
+El Arquero no tenía `Barras`, así que no hay barras por clase guardadas que
+migrar. Una lista vieja (`Barras` de antes de las barras por clase) con ids que
+ya no existen se descarta sola (`ClassConfig.BarrasDe`) y se usan las barras por
+defecto: las primeras cuatro de cada categoría, así que la barra I ya trae
+Disparo Rápido y Disparo Preciso. No hay migración de datos.
 
 Talentos: el progreso se guarda **por id de talento**, así que los nueve ids
 se conservan y solo cambia a qué habilidad apuntan.
@@ -180,25 +182,31 @@ clase cambia. Además, ningún talento de recarga apunta a Cat II–IV.
 
 Al entrar con la clase Arquero, un personaje que nunca recibió el kit recibe
 `ArcoCorto` + 60 `Flecha`, una sola vez: el recibo `kit:arquero:1` se guarda en
-el perfil (`MarcarRecibo`), así que reconectar no repite la entrega. Después,
-las flechas se compran (Herrero General) o se fabrican. Valores provisionales.
+el perfil (`MarcarRecibo`), así que reconectar no repite la entrega. Si no
+tenía arma en la mano, el arco se equipa solo. Si el inventario está lleno no
+se marca el recibo y se reintenta la próxima vez. Valores provisionales.
+
+**Pendiente de decisión del propietario:** de dónde salen las flechas después
+del kit (qué comerciante las vende y a qué precio, o qué receta las fabrica).
+No se tocó ningún comerciante: el Herrero General está en validación (T-015).
 
 ### 5.4 Tensión
 
 Estados por jugador en el servidor: `Idle`, `Drawing`, `Charged`, `Releasing`,
 `Cancelled`, `Recovering` (`Tension.luau`, puro y probado).
 
-- Empezar a tensar es una intención (`TensionArco`, acción `Tensar`); el
-  servidor anota la hora **suya**. Soltar es usar la habilidad: el servidor
+- Empezar a tensar es una intención: `AccionClase("Tensar", indice)` (el
+  remote genérico de acciones de clase; no hay remote nuevo). El servidor
+  anota la hora **suya**. Soltar la tecla sin disparar manda `Cancelar`. Soltar es usar la habilidad: el servidor
   mide cuánto pasó. Disparo Preciso exige 0,8 s; con menos, se rechaza sin
   cobrar y la tensión se pierde.
 - Un solo disparo por tensión: soltar dos veces, o soltar después de cancelar,
   no crea otro proyectil.
 - Se cancela por muerte, aturdimiento, silencio, cambio de arma o de clase,
   desconexión y por sostenerla más de `SostenMaximo` (6 s).
-- La ballesta no se tensa: tiene `Recarga` entre disparos y ninguna habilidad
-  le pide tensión (Disparo Preciso con ballesta dispara sin esperar los 0,8 s
-  porque su semántica es otra; ver `Tension.SoltarBallesta`).
+- La ballesta no se tensa: tiene `Recarga` (0,9 s) entre disparos, compartida
+  por todas sus habilidades (`Tension.SoltarBallesta`). Disparo Preciso con
+  ballesta no espera 0,8 s de tensión: la espera es la recarga de la ballesta.
 - Movimiento: cada habilidad dice `MovilEnTension`. Disparo Preciso, el
   Railgun y el Juicio exigen quedarse quieto mientras se tensa (moverse más
   de `MovimientoMaxCasteo` cancela la tensión); el resto se tira caminando.
@@ -230,6 +238,27 @@ El retroceso de 4 studs (006) es una **distancia pretendida**: el servidor
 calcula el destino, lo recorta contra paredes con un raycast y mueve por
 `AntiCheat.Mover` (hito C). No es el `Empujar.Fuerza` físico de otras clases.
 
+### 5.7 Decisiones del hito B
+
+- Una flecha **atraviesa** a aliados y a enemigos invisibles (no se los puede
+  apuntar, así que tampoco se los descubre de un flechazo perdido), y a las
+  piezas no colisionables (zonas, disparadores).
+- A un personaje se le pega por geometría (eje vertical de la raíz con
+  radio), no por sus piezas: las de R15 no colisionan.
+- El alcance de la habilidad (con talentos) es el alcance **efectivo**; la
+  flecha sigue hasta `Maximo/Efectivo` veces eso perdiendo daño (el doble con
+  el arco). Más allá, cae y se descarta.
+- El origen es siempre la raíz del tirador; el cliente solo manda el punto de
+  la mira y el servidor calcula el ángulo (tiro tenso que compensa la caída).
+- Una flecha no nace del otro lado de una pared pegada al tirador: el tramo
+  entre el pecho y el punto de salida se revisa antes de lanzar.
+- Si algo falla después de soltar la cuerda, se devuelve lo cobrado una sola
+  vez y el arco sale de Releasing; la ballesta solo gasta su recarga si salió
+  al menos una flecha.
+- Las acciones de clase aceptan un dato y pueden tener su propia espera
+  (`AccionesClase.Registrar(clase, accion, fn, espera)`); las del Asesino
+  siguen con la espera compartida de siempre.
+
 ## 6. Valores provisionales
 
 Todo lo de `ArqueroConfig.Balance` y los ítems nuevos (`ArcoCorto`,
@@ -237,6 +266,35 @@ Todo lo de `ArqueroConfig.Balance` y los ítems nuevos (`ArcoCorto`,
 velocidades, gravedad, alcances, precios, daños y maná. No hay AssetIds ni
 modelos nuevos: el arco usa el arte que ya existe para las flechas.
 
-## 7. Pendiente de validar en Studio
+## 7. Piezas del hito B
 
-Todo. Ver la sección 3 y `docs/deuda-tecnica.md`.
+| Pieza | Qué hace |
+| --- | --- |
+| `Modules/Balistica.luau` | física pura: posición, subpasos, dirección válida, ángulo hacia un punto, abanico, distancia flecha-personaje, caída de daño |
+| `Modules/Tension.luau` | máquina de estados de la cuerda (pura) |
+| `Modules/Municion.luau` | costo y libro de cobros con reembolso único (puro) |
+| `Combate/ProyectilesManager.luau` | simulación en el servidor, barridos contra el mundo, presupuesto, eventos visuales |
+| `Combate/ArqueroManager.luau` | kit inicial, tensión por jugador, cancelaciones, mecánica `Disparo` (Puede/Hacer) |
+| `CombatManager` | `ImpactoBalistico`, `Reembolsar`, `AlcanceDe`, `EmitirVisual`; las habilidades con `Balistica` no resuelven objetivo al lanzar |
+| `VisualesCombate` | dibuja la parábola del evento `Proyectil` y la borra con `ProyectilFin` |
+| `CombatClient` | mantener la tecla tensa, soltarla dispara; en botón táctil tensa y suelta solo |
+
+## 8. Cómo probarlo en Studio (pendiente, nada de esto está hecho)
+
+1. Personaje nuevo, elegir Arquero: tiene que aparecer el Arco Corto equipado y
+   60 flechas. Salir y volver a entrar: **no** tiene que volver a darlas.
+2. Ver que la barra I traiga Disparo Rápido (tecla 1) y Disparo Preciso (tecla 4).
+3. Disparo Rápido contra un enemigo a 20 studs: la flecha vuela, baja con la
+   gravedad, pega, descuenta 1 flecha.
+4. Disparar a una pared con un enemigo detrás: la flecha se clava en la pared,
+   el enemigo no recibe daño, igual descuenta 1 flecha.
+5. Disparo Preciso: tocar y soltar enseguida → «Soltaste antes de tiempo», sin
+   gastar maná ni flechas. Mantener ≥ 0,8 s quieto y soltar → dispara.
+   Mantener y caminar → se cancela.
+6. Quedarse sin flechas: «Te faltan municiones», sin gastar maná.
+7. Dos jugadores: la flecha de uno se ve igual en el otro cliente.
+8. Regresión: Asesino (sigilo con B, desarmar con N) y Mago (Bola de Fuego)
+   siguen igual.
+
+Hasta que no haya evidencia de esa ejecución, el estado sigue siendo
+«Implementado sin verificar».

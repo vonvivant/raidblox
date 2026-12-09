@@ -16,6 +16,9 @@
 --              Torbellino | Aura | Humo.
 -- Haz:         rayo de luz del que la usa al objetivo (curas, provocación).
 -- Casteo:      color del círculo mágico mientras castea.
+-- Balistico:   color de la flecha que simula el servidor (ProyectilesManager).
+--              El cliente dibuja la misma parábola que el servidor: no lleva
+--              `Proyectil`, porque el impacto no se conoce al lanzar.
 
 export type Visual = {
 	Anim: string?,
@@ -27,6 +30,7 @@ export type Visual = {
 	Area: { Estilo: string, Color: Color3 }?,
 	Haz: Color3?,
 	Casteo: Color3?,
+	Balistico: Color3?,
 }
 
 local BLANCO = Color3.fromRGB(240, 245, 255)
@@ -74,20 +78,10 @@ local VisualConfig: { [string]: Visual } = {
 		Impacto = { Estilo = "Hielo", Color = HIELO },
 	},
 	Meteoro = { AnimCasteo = "Rezo", Casteo = ROJO, Anim = "Lanzar", Area = { Estilo = "Meteoro", Color = FUEGO } },
-	-- Arquero
-	Disparo = { Anim = "Disparo", Proyectil = { Estilo = "Flecha", Color = BLANCO, Velocidad = 140 } },
-	DisparoCertero = {
-		AnimCasteo = "Apuntar",
-		Casteo = ORO,
-		Anim = "Disparo",
-		Proyectil = { Estilo = "Flecha", Color = ORO, Velocidad = 190 },
-		Impacto = { Estilo = "Chispas", Color = ORO },
-	},
-	FlechaVenenosa = {
-		Anim = "Disparo",
-		Proyectil = { Estilo = "Flecha", Color = VENENO, Velocidad = 140 },
-		Impacto = { Estilo = "Veneno", Color = VENENO },
-	},
+	-- Arquero: las habilidades balísticas no llevan `Proyectil` (el vuelo lo
+	-- dibuja el evento "Proyectil" del servidor, con la física real).
+	DisparoRapido = { Anim = "Disparo", Balistico = BLANCO },
+	DisparoPreciso = { Anim = "Disparo", Balistico = ORO },
 	LluviaFlechas = { Anim = "Disparo", Area = { Estilo = "Lluvia", Color = BLANCO } },
 	-- Asesino: las 30 del documento maestro. Solo estilos que ya existen en
 	-- VisualesCombate: no hay ningún asset nuevo ni inventado. Cuando subas

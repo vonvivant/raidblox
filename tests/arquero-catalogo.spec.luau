@@ -160,3 +160,68 @@ prueba("arquero: los perfiles de arma son coherentes", function()
 	exigir(A.Balance.Perfiles.Arco.Tension == true, "el arco se tensa")
 	exigir(A.Balance.Perfiles.Ballesta.Tension == false, "la ballesta no se tensa")
 end)
+
+------------------------------------------------------------------ conexión
+
+local ClassConfig = cargar("ReplicatedStorage/Configs/ClassConfig")
+local T = cargar("ReplicatedStorage/Configs/TalentosConfig")
+
+prueba("arquero: la clase usa las 30 de ArqueroConfig en cuatro barras", function()
+	local def = ClassConfig.Clases.Arquero
+	exigir(def.Barras == 4, "cuatro barras")
+	exigir(def.Habilidades == A.Habilidades, "las habilidades vienen de ArqueroConfig")
+	exigir(#def.Habilidades == 30, "30, sin las viejas como extras")
+	for _, vieja in { "Disparo", "DisparoCertero", "FlechaVenenosa" } do
+		exigir(buscar(vieja) == nil, `la vieja {vieja} no puede seguir en el catálogo`)
+	end
+end)
+
+prueba("arquero: los nueve talentos conservan sus ids (nadie pierde puntos)", function()
+	local IDS = {
+		"CuerdaTensa",
+		"OjoFirme",
+		"PonzonaEspesa",
+		"ArcoAlto",
+		"TiroLargo",
+		"PunteriaFria",
+		"VenenoPersistente",
+		"LluviaCerrada",
+		"AljabaLigera",
+	}
+	local arbol = T.Arbol.Arquero
+	exigir(#arbol == 9, `el árbol tiene {#arbol}`)
+	for i, id in IDS do
+		exigir(arbol[i].Id == id, `talento {i}: {arbol[i].Id}, era {id}`)
+	end
+end)
+
+prueba("arquero: ningún talento de recarga toca Cat II a IV", function()
+	for _, t in T.Arbol.Arquero do
+		if t.Por.Recarga then
+			exigir(t.Habilidad ~= "*", `{t.Id} acorta todas las recargas`)
+			exigir(buscar(t.Habilidad).Categoria == 1, `{t.Id} acorta una recarga exacta`)
+		end
+	end
+end)
+
+prueba("arquero: con el árbol lleno, la Cat I sigue en 2 s o más", function()
+	local lleno = {}
+	for _, t in T.Arbol.Arquero do
+		lleno[t.Id] = T.MaximoPorTalento
+	end
+	for _, h in A.Habilidades do
+		if h.Categoria == 1 then
+			local m = T.Modificadores("Arquero", lleno, h.Id)
+			local recarga = h.Cooldown * m.Recarga
+			exigir(recarga >= 2 - 1e-9, `{h.Id}: {recarga} s con el árbol lleno`)
+		end
+	end
+end)
+
+prueba("arquero: solo 001 y 004 están habilitadas en este hito", function()
+	for _, h in A.Habilidades do
+		local habilitada = h.Deshabilitada == nil
+		local esperada = h.Id == "DisparoRapido" or h.Id == "DisparoPreciso"
+		exigir(habilitada == esperada, `{h.Id}: habilitada={habilitada}`)
+	end
+end)

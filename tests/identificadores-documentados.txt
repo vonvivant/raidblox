@@ -30,12 +30,6 @@ PuntoLlegada = etiqueta planificada; convenciones-nombres.md la lista como no im
 ZonaSegura = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 ActivadorMision = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 Interactuable = etiqueta planificada para objetos sueltos con prompt (contratos-visuales.md)
-Drawing = estado de la tensión del arco, llega en el hito B del Arquero (arquero.md §5.4)
-Charged = estado de la tensión del arco, llega en el hito B del Arquero (arquero.md §5.4)
-Recovering = estado de la tensión del arco, llega en el hito B del Arquero (arquero.md §5.4)
-TensionArco = remote de intención de tensión, llega en el hito B del Arquero (arquero.md §5.4)
-Tensar = acción del remote TensionArco, llega en el hito B del Arquero (arquero.md §5.4)
-BallestaLigera = ítem de ballesta, llega en el hito B del Arquero (arquero.md §6)
 
 [historicos]
 # Nombres que existieron y se cambiaron. El documento los nombra justamente
@@ -44,6 +38,8 @@ MonedasRobux = nombre viejo de MonedasPremium; se nombra al documentar el renomb
 Punalada = habilidad vieja del Asesino; salió del catálogo el 07/12 y se nombra al documentar la migración (asesino.md §3.3)
 Ejecucion = habilidad vieja del Asesino; salió del catálogo el 07/12 y se nombra al documentar la migración (asesino.md §3.3)
 Sombras = habilidad vieja del Asesino; salió del catálogo el 07/12 y se nombra al documentar la migración (asesino.md §3.3)
+DisparoCertero = habilidad vieja del Arquero; salió del catálogo el 08/12 (sucesora DisparoPreciso; arquero.md §4)
+FlechaVenenosa = habilidad vieja del Arquero; salió del catálogo el 08/12 (sucesora FlechaVenenoPersistente; arquero.md §4)
 
 [contraejemplos]
 # Citados a propósito como ejemplo de lo que NO hay que hacer. Si alguno de

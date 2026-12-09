@@ -1,0 +1,415 @@
+--!strict
+-- ProyectilesManager: proyectiles simulados en el servidor (flechas, virotes,
+-- y en el futuro cualquier clase que dispare).
+--
+-- Autoridad: el servidor elige el origen (la raíz del tirador), integra la
+-- trayectoria con gravedad en subpasos y decide qué tocó. El cliente solo
+-- pidió una dirección y recibe un evento visual para dibujar la misma
+-- parábola (`CombateEvento` tipo "Proyectil" / "ProyectilFin").
+--
+-- Qué detiene a una flecha:
+--   * una pieza colisionable del mundo (pared, suelo, obstáculo registrado);
+--     las piezas no colisionables (zonas, disparadores, accesorios) se ignoran;
+--   * un enemigo, si no le quedan penetraciones;
+--   * la distancia máxima del perfil o la vida máxima.
+-- A un personaje se le pega por geometría (eje vertical con radio), no por
+-- sus piezas: las de R15 no colisionan y se escaparían del raycast.
+--
+-- A quién se le puede pegar y qué le pasa lo decide CombatManager en el
+-- momento del impacto (ImpactoBalistico): hostilidad, invisibilidad,
+-- instancia, invulnerabilidad, escudos y prevención de muerte. Acá no hay
+-- fórmulas de daño.
+--
+-- Presupuesto: `PorJugador` vivos por tirador y `PorServidor` en total; si no
+-- hay lugar, Lanzar devuelve nil y quien cobró devuelve (Municion.Libro).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Balistica = require(ReplicatedStorage.Modules.Balistica)
+local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
+local CombatManager = require(script.Parent.CombatManager)
+
+type Combatiente = CombatManager.Combatiente
+type Habilidad = ClassConfig.Habilidad
+
+local ProyectilesManager = {}
+
+-- Geometría del personaje para el impacto: eje vertical desde la raíz.
+local EJE_ABAJO = 2.6
+local EJE_ARRIBA = 2.2
+local RADIO_PERSONAJE = 1.3
+-- Reintentos por subpaso al atravesar piezas no colisionables.
+local MAX_ATRAVESADAS = 4
+-- Tope de la lista de excluidos de un proyectil (se copia en cada cambio).
+local MAX_EXCLUIDOS = 24
+
+export type Opciones = {
+	Fuente: Combatiente,
+	Habilidad: Habilidad,
+	Direccion: Vector3, -- unitaria, ya validada
+	Velocidad: number,
+	Gravedad: number,
+	Efectivo: number,
+	Maximo: number,
+	CaidaMinima: number,
+	Penetracion: number?, -- enemigos extra que atraviesa
+	Radio: number?, -- radio del barrido contra el mundo
+	Estilo: string?, -- para el cliente ("Flecha", "Virote")
+	-- Al tocar a un enemigo, después del daño (empuje, explosión...). Si
+	-- falta, solo se aplica la habilidad por CombatManager.
+	AlImpactar: ((p: Proyectil, objetivo: Combatiente) -> ())?,
+	-- Al terminar por cualquier motivo ("Pared", "Alcance", "Vida", "Objetivo",
+	-- "Fuente", "Limpieza").
+	AlTerminar: ((p: Proyectil, motivo: string) -> ())?,
+}
+
+export type Proyectil = {
+	Id: number,
+	Fuente: Combatiente,
+	Habilidad: Habilidad,
+	Origen: Vector3,
+	Pos: Vector3,
+	Vel: Vector3,
+	Gravedad: number,
+	Recorrido: number,
+	Efectivo: number,
+	Maximo: number,
+	CaidaMinima: number,
+	Penetracion: number,
+	Golpeados: { [Combatiente]: boolean },
+	Impactos: number,
+	Nace: number,
+	Radio: number,
+	Params: RaycastParams,
+	Excluir: { Instance },
+	AlImpactar: ((p: Proyectil, objetivo: Combatiente) -> ())?,
+	AlTerminar: ((p: Proyectil, motivo: string) -> ())?,
+}
+
+local balance = {
+	PorJugador = 12,
+	PorServidor = 300,
+	VidaMaxima = 4,
+	Subpaso = 1 / 60,
+	Radio = 0.6,
+}
+
+local vivos: { Proyectil } = {}
+local porFuente: { [Combatiente]: number } = {}
+local contador = 0
+local iniciado = false
+
+-- El presupuesto lo fija la clase (ArqueroConfig.Balance.Proyectiles).
+function ProyectilesManager.Configurar(b: {
+	PorJugador: number,
+	PorServidor: number,
+	VidaMaxima: number,
+	Subpaso: number,
+	Radio: number,
+})
+	balance.PorJugador = b.PorJugador
+	balance.PorServidor = b.PorServidor
+	balance.VidaMaxima = b.VidaMaxima
+	balance.Subpaso = b.Subpaso
+	balance.Radio = b.Radio
+end
+
+function ProyectilesManager.Activos(): number
+	return #vivos
+end
+
+function ProyectilesManager.ActivosDe(c: Combatiente): number
+	return porFuente[c] or 0
+end
+
+-- ¿Hay lugar para `n` proyectiles más de `c`?
+function ProyectilesManager.HayLugar(c: Combatiente, n: number): boolean
+	return #vivos + n <= balance.PorServidor and (porFuente[c] or 0) + n <= balance.PorJugador
+end
+
+local function terminar(p: Proyectil, indice: number, motivo: string)
+	local ultimo = #vivos
+	vivos[indice] = vivos[ultimo]
+	vivos[ultimo] = nil
+	porFuente[p.Fuente] = math.max(0, (porFuente[p.Fuente] or 1) - 1)
+	if porFuente[p.Fuente] == 0 then
+		porFuente[p.Fuente] = nil
+	end
+	CombatManager.EmitirVisual(p.Pos, "ProyectilFin", p.Fuente.Modelo, p.Habilidad.Id, { Id = p.Id, Pos = p.Pos })
+	local alTerminar = p.AlTerminar
+	if alTerminar then
+		local ok, err = pcall(function(): nil
+			alTerminar(p, motivo)
+			return nil
+		end)
+		if not ok then
+			warn(`[Proyectiles] AlTerminar de {p.Habilidad.Id}: {err}`)
+		end
+	end
+end
+
+-- Lanza un proyectil. Devuelve su id, o nil y el motivo (presupuesto,
+-- parámetros inválidos, tirador muerto). No cobra nada: el que cobró decide
+-- qué devolver si esto falla.
+function ProyectilesManager.Lanzar(o: Opciones): (number?, string?)
+	local c = o.Fuente
+	if not CombatManager.EstaVivo(c) then
+		return nil, "Fuente"
+	end
+	local dir = o.Direccion
+	if not Balistica.Finito(dir) or dir.Magnitude < 0.5 then
+		return nil, "Direccion"
+	end
+	for _, x in { o.Velocidad, o.Gravedad, o.Efectivo, o.Maximo, o.CaidaMinima } do
+		if not Balistica.NumeroFinito(x) or x < 0 then
+			return nil, "Parametros"
+		end
+	end
+	if o.Velocidad <= 0 or o.Maximo <= 0 then
+		return nil, "Parametros"
+	end
+	if not ProyectilesManager.HayLugar(c, 1) then
+		return nil, "Presupuesto"
+	end
+	contador += 1
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = false
+	local excluir: { Instance } = { c.Modelo }
+	params.FilterDescendantsInstances = excluir
+	-- Sale un poco adelante y a la altura del pecho: no nace dentro de su
+	-- propia raíz ni del suelo. Ese tramo se revisa contra el mundo: pegado a
+	-- una puerta, la flecha no puede nacer del otro lado (el barrido ignora lo
+	-- que ya contiene a la esfera al empezar).
+	local pecho = c.Raiz.Position + Vector3.new(0, 1.2, 0)
+	local adelanto = dir.Unit * 1.5
+	local paramsSalida = RaycastParams.new()
+	paramsSalida.FilterType = Enum.RaycastFilterType.Exclude
+	paramsSalida.FilterDescendantsInstances = { c.Modelo }
+	paramsSalida.RespectCanCollide = true
+	if Workspace:Raycast(pecho, adelanto + dir.Unit * (o.Radio or balance.Radio), paramsSalida) then
+		return nil, "Pared"
+	end
+	local origen = pecho + adelanto
+	local p: Proyectil = {
+		Id = contador,
+		Fuente = c,
+		Habilidad = o.Habilidad,
+		Origen = origen,
+		Pos = origen,
+		Vel = dir.Unit * o.Velocidad,
+		Gravedad = o.Gravedad,
+		Recorrido = 0,
+		Efectivo = o.Efectivo,
+		Maximo = o.Maximo,
+		CaidaMinima = o.CaidaMinima,
+		Penetracion = math.max(0, math.floor(o.Penetracion or 0)),
+		Golpeados = {},
+		Impactos = 0,
+		Nace = os.clock(),
+		Radio = o.Radio or balance.Radio,
+		Params = params,
+		Excluir = excluir,
+		AlImpactar = o.AlImpactar,
+		AlTerminar = o.AlTerminar,
+	}
+	table.insert(vivos, p)
+	porFuente[c] = (porFuente[c] or 0) + 1
+	CombatManager.EmitirVisual(origen, "Proyectil", c.Modelo, o.Habilidad.Id, {
+		Id = p.Id,
+		Origen = origen,
+		Velocidad = p.Vel,
+		Gravedad = p.Gravedad,
+		Vida = balance.VidaMaxima,
+		Maximo = p.Maximo,
+		Estilo = o.Estilo or "Flecha",
+	})
+	return p.Id, nil
+end
+
+-- Primera pieza colisionable del mundo entre `desde` y `desde + delta`.
+-- Atraviesa (y recuerda) las no colisionables y las de combatientes: a esos
+-- se les pega por geometría, no por pieza.
+local function pared(p: Proyectil, desde: Vector3, delta: Vector3): RaycastResult?
+	for _ = 1, MAX_ATRAVESADAS do
+		local r = Workspace:Spherecast(desde, p.Radio, delta, p.Params)
+		if not r then
+			return nil
+		end
+		local pieza = r.Instance
+		local modelo = pieza:FindFirstAncestorOfClass("Model")
+		local esCombatiente = modelo ~= nil and CombatManager.Obtener(modelo) ~= nil
+		if pieza:IsA("BasePart") and pieza.CanCollide and not esCombatiente then
+			return r
+		end
+		if #p.Excluir >= MAX_EXCLUIDOS then
+			return r -- demasiadas cosas atravesadas: se trata como pared
+		end
+		table.insert(p.Excluir, if esCombatiente and modelo then modelo else pieza)
+		p.Params.FilterDescendantsInstances = p.Excluir
+	end
+	-- Se agotaron los reintentos en un solo subpaso: una última consulta que
+	-- solo mira lo colisionable, para no pasar una pared escondida detrás de
+	-- follaje o zonas.
+	local soloSolido = RaycastParams.new()
+	soloSolido.FilterType = Enum.RaycastFilterType.Exclude
+	soloSolido.FilterDescendantsInstances = p.Excluir
+	soloSolido.RespectCanCollide = true
+	local r = Workspace:Spherecast(desde, p.Radio, delta, soloSolido)
+	if r then
+		local modelo = r.Instance:FindFirstAncestorOfClass("Model")
+		if not (modelo and CombatManager.Obtener(modelo)) then
+			return r
+		end
+	end
+	return nil
+end
+
+-- Enemigos cuyo eje pasa a menos de RADIO_PERSONAJE del segmento, ordenados
+-- por la fracción del segmento donde se tocan.
+local function tocados(
+	p: Proyectil,
+	a: Vector3,
+	b: Vector3,
+	candidatos: { Combatiente }
+): { { C: Combatiente, S: number } }
+	local lista: { { C: Combatiente, S: number } } = {}
+	for _, o in candidatos do
+		if p.Golpeados[o] or not CombatManager.EstaVivo(o) then
+			continue
+		end
+		local raiz = o.Raiz.Position
+		local d, s = Balistica.DistanciaSegmentos(
+			a,
+			b,
+			raiz - Vector3.new(0, EJE_ABAJO, 0),
+			raiz + Vector3.new(0, EJE_ARRIBA, 0)
+		)
+		if d <= RADIO_PERSONAJE + p.Radio then
+			table.insert(lista, { C = o, S = s })
+		end
+	end
+	table.sort(lista, function(x, y)
+		return x.S < y.S
+	end)
+	return lista
+end
+
+-- Avanza un proyectil `dt` segundos. Devuelve el motivo si terminó.
+local function avanzar(p: Proyectil, dt: number, ahora: number): string?
+	if not CombatManager.EstaVivo(p.Fuente) then
+		return "Fuente"
+	end
+	if ahora - p.Nace > balance.VidaMaxima then
+		return "Vida"
+	end
+	local n = Balistica.Subpasos(dt, balance.Subpaso)
+	if n == 0 then
+		return nil
+	end
+	local h = dt / n
+	-- Una sola consulta de candidatos por frame: los enemigos cerca del tramo
+	-- entero que va a recorrer.
+	local finFrame = Balistica.Posicion(p.Pos, p.Vel, p.Gravedad, dt)
+	local centro = (p.Pos + finFrame) * 0.5
+	local alcance = (finFrame - p.Pos).Magnitude * 0.5 + EJE_ABAJO + RADIO_PERSONAJE + p.Radio
+	local candidatos = CombatManager.EnemigosEnRadio(p.Fuente, centro, alcance)
+	for _ = 1, n do
+		local nuevaPos, nuevaVel = Balistica.Paso(p.Pos, p.Vel, p.Gravedad, h)
+		local delta = nuevaPos - p.Pos
+		local largo = delta.Magnitude
+		-- Alcance máximo: recorta el último tramo.
+		local resta = p.Maximo - p.Recorrido
+		local corte = 1
+		if largo > resta then
+			corte = if largo > 0 then resta / largo else 0
+		end
+		local tramo = delta * corte
+		local golpe = pared(p, p.Pos, tramo)
+		local fraccionPared = if golpe then (golpe.Position - p.Pos).Magnitude / math.max(tramo.Magnitude, 1e-6) else 2
+		for _, t in tocados(p, p.Pos, p.Pos + tramo, candidatos) do
+			if t.S > fraccionPared then
+				break -- la pared estaba antes
+			end
+			p.Golpeados[t.C] = true
+			local enPunto = p.Pos + tramo * t.S
+			local recorrido = p.Recorrido + tramo.Magnitude * t.S
+			local mult = Balistica.FactorDistancia(recorrido, p.Efectivo, p.Maximo, p.CaidaMinima)
+			if CombatManager.ImpactoBalistico(p.Fuente, p.Habilidad, t.C, mult) then
+				p.Impactos += 1
+				local alImpactar = p.AlImpactar
+				if alImpactar then
+					local objetivo = t.C
+					local ok, err = pcall(function(): nil
+						alImpactar(p, objetivo)
+						return nil
+					end)
+					if not ok then
+						warn(`[Proyectiles] AlImpactar de {p.Habilidad.Id}: {err}`)
+					end
+				end
+				if p.Impactos > p.Penetracion then
+					p.Pos = enPunto
+					p.Recorrido = recorrido
+					return "Objetivo"
+				end
+			end
+		end
+		if golpe then
+			p.Recorrido += (golpe.Position - p.Pos).Magnitude
+			p.Pos = golpe.Position
+			return "Pared"
+		end
+		p.Pos = p.Pos + tramo
+		p.Recorrido += tramo.Magnitude
+		p.Vel = nuevaVel
+		if corte < 1 or p.Recorrido >= p.Maximo - 1e-6 then
+			return "Alcance"
+		end
+	end
+	return nil
+end
+
+local function paso(dt: number)
+	if #vivos == 0 then
+		return
+	end
+	local ahora = os.clock()
+	-- De atrás para adelante: terminar() mueve el último al hueco.
+	for i = #vivos, 1, -1 do
+		local p = vivos[i]
+		local ok, motivo = pcall(avanzar, p, dt, ahora)
+		if not ok then
+			warn(`[Proyectiles] {p.Habilidad.Id}: {motivo}`)
+			terminar(p, i, "Error")
+		elseif motivo then
+			terminar(p, i, motivo)
+		end
+	end
+end
+
+-- Termina todos los proyectiles de un tirador (desconexión, cambio de clase).
+function ProyectilesManager.TerminarDe(c: Combatiente)
+	for i = #vivos, 1, -1 do
+		if vivos[i].Fuente == c then
+			terminar(vivos[i], i, "Limpieza")
+		end
+	end
+end
+
+function ProyectilesManager.Init()
+	assert(not iniciado, "ProyectilesManager.Init() se llamó dos veces")
+	iniciado = true
+	RunService.Heartbeat:Connect(paso)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		local c = CombatManager.DeJugador(player)
+		if c then
+			ProyectilesManager.TerminarDe(c)
+		end
+	end)
+end
+
+return ProyectilesManager

@@ -12,7 +12,7 @@ export type TipoHerramienta = "Pico" | "Hoz" | "Cana"
 -- Tipo de un arma. Lo miran las habilidades que piden un arma concreta
 -- (Habilidad.RequiereArma): las del Asesino piden Daga o DagaDoble. Un arma
 -- sin tipo sirve para las habilidades que no piden ninguno.
-export type TipoArma = "Daga" | "DagaDoble" | "Espada" | "Baculo"
+export type TipoArma = "Daga" | "DagaDoble" | "Espada" | "Baculo" | "Arco" | "Ballesta"
 
 export type DefinicionItem = {
 	Nombre: string,
@@ -436,6 +436,46 @@ local ItemCatalog: { [string]: DefinicionItem } = {
 		PrecioVenta = 500,
 		Atributos = { Fuerza = 6, Agilidad = 3, Inteligencia = 6 },
 		SoloRaidBlox = true,
+	},
+	-- Arquero (hito B, 08/12). Valores provisionales: precio, atributos y
+	-- munición no los fijó el propietario. Sin modelo propio todavía: el arma
+	-- es un registro del inventario, no una Tool (la Tool nunca es la fuente
+	-- de verdad del arma).
+	ArcoCorto = {
+		Nombre = "Arco Corto",
+		Tipo = "Equipo",
+		Apilable = false,
+		SlotEquipo = "ArmaPrincipal",
+		TipoArma = "Arco",
+		PrecioVenta = 20,
+		Atributos = { Agilidad = 4, Fuerza = 1 },
+		Descripcion = "Arco de madera flexible. Dispara flechas; se tensa.",
+	},
+	BallestaLigera = {
+		Nombre = "Ballesta Ligera",
+		Tipo = "Equipo",
+		Apilable = false,
+		SlotEquipo = "ArmaPrincipal",
+		TipoArma = "Ballesta",
+		PrecioVenta = 35,
+		Atributos = { Agilidad = 3, Fuerza = 3 },
+		Descripcion = "Dispara virotes. No se tensa: se recarga entre disparos.",
+	},
+	Flecha = {
+		Nombre = "Flecha",
+		Tipo = "Material",
+		Apilable = true,
+		MaxStack = 200,
+		PrecioVenta = 1,
+		Descripcion = "Munición de arco. Cada disparo confirmado gasta las suyas.",
+	},
+	Virote = {
+		Nombre = "Virote",
+		Tipo = "Material",
+		Apilable = true,
+		MaxStack = 200,
+		PrecioVenta = 1,
+		Descripcion = "Munición de ballesta.",
 	},
 	ColmilloReina = {
 		Nombre = "Colmillo de la Reina",

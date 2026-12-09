@@ -126,15 +126,27 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
-### Arquero, hito A (08/12)
+### Arquero, hitos A y B (08/12)
 
-- Las 30 habilidades del Arquero existen en `ArqueroConfig` pero todas están
-  Pendientes y la config no está conectada a `ClassConfig`: hasta el hito B el
-  Arquero juega con sus cuatro habilidades viejas (hitscan).
-- Todo `ArqueroConfig.Balance` es provisional (daños, maná, velocidades,
-  alcances, kit inicial). Ningún valor lo fijó el propietario.
-- La «visión» de Instinto de Cazador (008) no tiene significado de servidor;
-  se tratará como zoom de cámara del cliente (sin ventaja verificable).
+- Nada del Arquero está probado en Studio. 001 y 004 están «Implementado sin
+  verificar»; las otras 28 Pendientes. Procedimiento: docs/arquero.md §8.
+- **Fuente de flechas después del kit**: sin decidir. No se tocó ningún
+  comerciante (el Herrero General está en T-015). Hasta que el propietario
+  decida, las 60 del kit son todas las que hay.
+- Todo `ArqueroConfig.Balance` y los ítems nuevos son provisionales.
+- El barrido usa `Workspace:Spherecast` y la geometría de personaje es un eje
+  con radio fijo: sin medir en Studio contra personajes R6/R15 y NPC grandes.
+- La recarga larga persistida no se devuelve en `CombatManager.Reembolsar`
+  (hoy solo la usan disparos de Cat I, sin recarga larga).
+- Tocar el botón táctil de Disparo Preciso tensa y suelta solo a los 0,8 s:
+  en móvil no hay «mantener».
+- `disparar` todavía ignora `Rafaga` y `Guiado` de `Balistica` (sí respeta
+  `Proyectiles` y `Abanico`). Las habilidades que los usan (012, 022) están
+  Deshabilitadas; habilitarlas sin escribir eso cobraría 5 flechas por 1.
+- El origen y la mirada del personaje son del cliente (física de Roblox): el
+  límite de 100° de desvío no frena a quien gira la raíz con un exploit.
+  Es la misma deuda de anti-cheat de todo el juego.
+- La «visión» de Instinto de Cazador (008) no tiene significado de servidor.
 - Desarme (024), cadenas (019), campo repelente (027) y barricada (020) son
   piezas nuevas sin equivalente en el motor.
 

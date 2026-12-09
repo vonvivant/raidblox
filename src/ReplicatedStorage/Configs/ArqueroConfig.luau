@@ -735,10 +735,8 @@ local Habilidades: { Habilidad } = {
 -- motivo antes de cobrar. Una regla estática compara esta lista con la tabla
 -- de estado de docs/arquero.md.
 local PENDIENTES: { [string]: string } = {
-	DisparoRapido = "hito B",
 	VolteretaEvasiva = "hito C",
 	FlechaConmocion = "hito C",
-	DisparoPreciso = "hito B",
 	FlechaPerforanteMenor = "hito C",
 	DisparoRetroceso = "hito C",
 	AbanicoTresFlechas = "hito C",

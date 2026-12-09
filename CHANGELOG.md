@@ -11,6 +11,35 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-08 · Arquero, hito B: balística, munición y tensión
+
+El Arquero pasa a sus 30 habilidades (cuatro barras); **dos habilitadas**,
+Disparo Rápido (001) y Disparo Preciso (004), «Implementado sin verificar».
+Las otras 28 siguen Pendientes y el servidor las rechaza antes de cobrar.
+
+- **Proyectiles del servidor** (`ProyectilesManager`, genérico): gravedad,
+  subpasos, barridos contra el mundo (las paredes paran flechas), impacto
+  por geometría, penetración deduplicada, alcance y vida máximos,
+  presupuesto por jugador y por servidor. El daño pasa por
+  `CombatManager.ImpactoBalistico`, que revalida en el momento del impacto.
+- **Munición**: `Flecha` y `Virote`; se cobra al confirmar el disparo, un
+  rechazo previo no cobra, un fallo después de cobrar devuelve una sola vez
+  (`Municion.Libro`).
+- **Tensión real**: estados Idle/Drawing/Charged/Releasing/Cancelled/
+  Recovering con tiempos del servidor; Disparo Preciso exige 0,8 s quieto;
+  una sola flecha por tensión; se cancela por muerte, aturdimiento,
+  silencio, cambio de arma o clase, movimiento y expiración. La ballesta
+  usa su recarga.
+- **Armas**: `ArcoCorto` y `BallestaLigera` (`TipoArma` Arco y Ballesta).
+  Kit inicial único por recibo persistido (arco + 60 flechas).
+- Habilidades con `Balistica` no resuelven objetivo al lanzar; el cliente
+  dibuja la parábola del evento `Proyectil` (sin remote nuevo: `CombateEvento`).
+- `AccionClase` acepta un dato y esperas propias por acción (tensar y
+  cancelar); las acciones del Asesino no cambian.
+- Talentos del Arquero reapuntados con los mismos ids.
+- Pruebas: balística, tensión y munición (27), conexión y talentos del
+  Arquero (5); seis contratos nuevos en la regla 12.
+
 ### 2026-12-08 · Arquero, hito A: auditoría y compatibilidad
 
 Sin habilidades jugables nuevas: el Arquero sigue usando sus cuatro

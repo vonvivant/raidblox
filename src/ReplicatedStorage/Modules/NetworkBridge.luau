@@ -220,7 +220,7 @@ local DEFINICIONES: { [string]: Definicion } = {
 	-- Acciones de clase que no son habilidades del catálogo (el sigilo básico
 	-- del Asesino). Genérico a propósito: la próxima clase que necesite una
 	-- acción propia la registra en AccionesClase sin agregar otro remote.
-	AccionClase = { Tipo = "Event", Critico = true }, -- (accion)
+	AccionClase = { Tipo = "Event", Critico = true }, -- (accion, dato?)
 	-- Minijuego de precisión de UNLOCK y UNTRAP (DesafiosGanzua). El servidor
 	-- manda el desafío y su final; el cliente responde solo instantes.
 	CerraduraDesafio = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (desafio | { Id, Fin, Motivo })

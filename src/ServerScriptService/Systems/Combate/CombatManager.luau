@@ -158,10 +158,12 @@ type ModificadorGolpe = (fuente: Combatiente, objetivo: Combatiente, hab: Habili
 
 -- Mecánica propia de una habilidad (Habilidad.Especial). `Puede` devuelve el
 -- motivo por el que no se puede usar (o nil); `Hacer` corre al ejecutarla,
--- después de cobrar el recurso y aplicar los efectos normales.
+-- después de cobrar el recurso y aplicar los efectos normales. `apunte`: el
+-- punto del mundo hacia donde se apuntó (solo habilidades con `Balistica`;
+-- es la intención del cliente, ya con números finitos, no un impacto).
 export type Especial = {
-	Puede: ((c: Combatiente, hab: Habilidad, objetivo: Combatiente?) -> string?)?,
-	Hacer: (c: Combatiente, hab: Habilidad, objetivo: Combatiente?) -> (),
+	Puede: ((c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?) -> string?)?,
+	Hacer: (c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?) -> (),
 }
 
 local CombatManager = {}
@@ -188,6 +190,10 @@ local especiales: { [string]: Especial } = {}
 type PrevencionMuerte = (Combatiente, Combatiente?, number) -> number?
 local prevencionesMuerte: { PrevencionMuerte } = {}
 local modificadoresGolpe: { ModificadorGolpe } = {}
+-- Multiplicador del impacto balístico en curso (caída por distancia). Solo
+-- vale distinto de 1 dentro de CombatManager.ImpactoBalistico, que es
+-- sincrónico: lo pone, aplica los efectos y lo vuelve a 1.
+local multiplicadorImpacto = 1
 -- Factores de velocidad por combatiente: la velocidad real es la base por el
 -- producto de los factores vigentes. Inmovilizar es un factor 0, ralentizar es
 -- 0.65, el sigilo del Asesino es 0.7. Antes cada efecto guardaba y devolvía
@@ -527,6 +533,12 @@ function CombatManager.Revelar(c: Combatiente, motivo: string)
 	end
 end
 
+-- Evento visual para los clientes cercanos (proyectiles del servidor). Usa el
+-- mismo remote que el resto del combate (`CombateEvento`): no hay otro canal.
+function CombatManager.EmitirVisual(posicion: Vector3, tipo: string, modelo: Model, valor: any, extra: any?)
+	emitir(posicion, tipo, modelo, valor, extra)
+end
+
 -- Texto flotante sobre un combatiente (ej. el aviso antes de un golpe).
 function CombatManager.Anunciar(c: Combatiente, texto: string)
 	emitir(c.Raiz.Position, "Estado", c.Modelo, texto)
@@ -741,7 +753,7 @@ local function calcularDanio(
 ): (number, boolean, boolean)
 	local bruto = base + statEfectivo(fuente, escala) * factor
 	local critico = math.random() < probabilidad(fuente, "Critico")
-	local mult = fuente.MultiplicadorDanio
+	local mult = fuente.MultiplicadorDanio * multiplicadorImpacto
 
 	-- Por la espalda: una habilidad con multiplicador propio (Ejecución
 	-- Sombría, x3) multiplica exactamente eso y el crítico se tira normal; si
@@ -1650,7 +1662,8 @@ local function ejecutar(
 	indice: number,
 	objetivo: Combatiente?,
 	centroForzado: Vector3?,
-	listaForzada: { Combatiente }?
+	listaForzada: { Combatiente }?,
+	apunte: Vector3?
 )
 	local t = ahora()
 	local m = mods(c, hab.Id)
@@ -1760,7 +1773,7 @@ local function ejecutar(
 	if especial then
 		local hacer = especial.Hacer
 		local okEspecial, err = pcall(function(): nil
-			hacer(c, hab, objetivo)
+			hacer(c, hab, objetivo, apunte)
 			return nil
 		end)
 		if not okEspecial then
@@ -1819,6 +1832,18 @@ local function completarCasteo(c: Combatiente, id: number, hab: Habilidad, _play
 	local lista: { Combatiente }? = nil
 	if (c.Raiz.Position - casteo.PosInicio).Magnitude > ClassConfig.MovimientoMaxCasteo then
 		cancelar = "Te moviste: se canceló el hechizo."
+	elseif hab.Balistica then
+		-- Un disparo balístico no resuelve objetivo al terminar el casteo: el
+		-- impacto lo decide el vuelo (ProyectilesManager). Solo se re-chequea
+		-- la mecánica (arma, munición, tensión).
+		local especial = if hab.Especial then especiales[hab.Especial] else nil
+		local puede = especial and especial.Puede
+		local impedimento = if puede then puede(c, hab, nil, casteo.Punto) else nil
+		if impedimento then
+			cancelar = impedimento
+		else
+			casteo.Objetivo = nil
+		end
 	else
 		local okFinal, objetivoFinal, motivoFinal
 		local punto = casteo.Punto
@@ -1837,7 +1862,7 @@ local function completarCasteo(c: Combatiente, id: number, hab: Habilidad, _play
 		cancelarCasteo(c, cancelar)
 		return nil
 	end
-	ejecutar(c, hab, casteo.Indice, casteo.Objetivo, centro, lista)
+	ejecutar(c, hab, casteo.Indice, casteo.Objetivo, centro, lista, if hab.Balistica then casteo.Punto else nil)
 	return nil
 end
 
@@ -1846,6 +1871,8 @@ local NOMBRES_ARMA: { [string]: string } = {
 	DagaDoble = "dagas dobles",
 	Espada = "una espada",
 	Baculo = "un báculo",
+	Arco = "un arco",
+	Ballesta = "una ballesta",
 }
 
 -- Motivo por el que el arma equipada no sirve para esta habilidad, o nil.
@@ -1863,6 +1890,19 @@ local function armaInvalida(arma: Types.ItemInstancia?, requiere: { string }): s
 		return "Tu arma está rota: repárala antes de usarla."
 	end
 	return nil
+end
+
+-- Hacia dónde apunta un disparo balístico. El punto del cliente ya llega
+-- finito (lo filtra el remote); si falta, el objetivo seleccionado (si se le
+-- puede pegar y se lo ve) y si no, el frente del personaje a su alcance.
+local function apunteBalistico(c: Combatiente, hab: Habilidad, pedido: Combatiente?, punto: Vector3?): Vector3
+	if punto then
+		return punto
+	end
+	if pedido and vivo(pedido) and puedeAtacar(c, pedido) and not CombatManager.EsInvisible(pedido) then
+		return pedido.Raiz.Position
+	end
+	return c.Raiz.Position + c.Raiz.CFrame.LookVector * math.max(rangoDe(c, hab), 10)
 end
 
 local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combatiente?, punto: Vector3?)
@@ -1920,7 +1960,15 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 		return
 	end
 	local ok, objetivo, motivo, centro, lista
-	if punto then
+	-- Disparo balístico: no se resuelve a quién le pega (eso lo decide el
+	-- vuelo). Solo se fija hacia dónde apunta: el punto de la mira o, sin
+	-- mira, el objetivo seleccionado o el frente del personaje.
+	local apunte: Vector3? = nil
+	if hab.Balistica then
+		apunte = apunteBalistico(c, hab, pedido, punto)
+		ok = true
+		punto = apunte
+	elseif punto then
 		ok, objetivo, motivo, centro, lista = resolverApuntado(c, hab, punto, nil)
 	else
 		ok, objetivo, motivo = resolverObjetivo(c, hab, pedido)
@@ -1931,7 +1979,7 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	end
 	local especial = if hab.Especial then especiales[hab.Especial] else nil
 	if especial and especial.Puede then
-		local impedimento = especial.Puede(c, hab, objetivo)
+		local impedimento = especial.Puede(c, hab, objetivo, apunte)
 		if impedimento then
 			avisar(player, impedimento)
 			return
@@ -1939,7 +1987,7 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	end
 
 	if hab.TiempoCasteo <= 0 then
-		ejecutar(c, hab, indice, objetivo, centro, lista)
+		ejecutar(c, hab, indice, objetivo, centro, lista, apunte)
 		return
 	end
 
@@ -2223,6 +2271,11 @@ function CombatManager.Ahora(): number
 	return ahora()
 end
 
+-- Alcance real de una habilidad para `c` (con talentos).
+function CombatManager.AlcanceDe(c: Combatiente, hab: Habilidad): number
+	return rangoDe(c, hab)
+end
+
 function CombatManager.EnemigosEnRadio(c: Combatiente, centro: Vector3, radio: number): { Combatiente }
 	return enemigosEnRadio(c, centro, radio)
 end
@@ -2364,6 +2417,70 @@ function CombatManager.DanioDirecto(
 		return 0
 	end
 	return aplicarDanio(fuente, objetivo, cantidad, escuela, critico, false)
+end
+
+-- Un proyectil de `c` tocó a `objetivo` (ProyectilesManager): aplica los
+-- efectos de la habilidad como un golpe directo, por la misma tubería que
+-- cualquier habilidad (fórmula, crítico, esquiva, escudos, invulnerabilidad,
+-- prevención de muerte, modificadores de clase). Revalida en el momento del
+-- impacto, no del disparo: que siga vivo, que se le pueda pegar, que se lo
+-- vea y que esté en la misma instancia. `multiplicador` es la caída por
+-- distancia (estado del módulo, por eso esto no cede el hilo: aplicarEfecto
+-- no espera y las señales del motor corren sus manejadores en task.spawn).
+-- Devuelve si aplicó algo.
+function CombatManager.ImpactoBalistico(
+	c: Combatiente,
+	hab: Habilidad,
+	objetivo: Combatiente,
+	multiplicador: number
+): boolean
+	if not vivo(c) or not vivo(objetivo) or objetivo == c then
+		return false
+	end
+	if not puedeAtacar(c, objetivo) or CombatManager.EsInvisible(objetivo) then
+		return false
+	end
+	if not CombatManager.MismaInstancia(c, objetivo) then
+		return false
+	end
+	local pc, po = c.Player, objetivo.Player
+	if pc and po then
+		BandoManager.AlAtacar(pc, po)
+	end
+	marcarCombate(c)
+	local m = if multiplicador == multiplicador then math.clamp(multiplicador, 0, 1) else 0
+	multiplicadorImpacto = m
+	local ok, err = pcall(function(): nil
+		for _, efecto in hab.Efectos do
+			if vivo(objetivo) then
+				aplicarEfecto(c, objetivo, efecto, hab.Id, hab, true)
+			end
+		end
+		return nil
+	end)
+	multiplicadorImpacto = 1
+	if not ok then
+		warn(`[Combate] Error en el impacto de {hab.Id}: {err}`)
+	end
+	return ok
+end
+
+-- Devuelve el maná y la recarga cobrados por `hab` cuando la mecánica no
+-- llegó a ocurrir después de cobrar (p. ej. el proyectil no se pudo crear).
+-- Quien llama garantiza que sea una sola vez por uso (Municion.Libro). Una
+-- recarga larga ya persistida en el perfil no se borra acá: hoy solo la usan
+-- disparos de Cat I (recarga corta, sin persistir).
+function CombatManager.Reembolsar(c: Combatiente, hab: Habilidad)
+	c.Mana = math.min(c.Stats.ManaMax, c.Mana + costoDe(c, hab))
+	sincronizarMana(c)
+	c.Cooldowns[hab.Id] = nil
+	local player = c.Player
+	if player then
+		local largos = cooldownsLargos[player]
+		if largos then
+			largos[hab.Id] = nil
+		end
+	end
 end
 
 -- Saca los venenos con nombre de un objetivo que cumplan `filtro(fuente)` y

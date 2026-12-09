@@ -842,6 +842,26 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "el Sifón solo cura daño real de ataques básicos"),
     ("Combate/AsesinoManager.luau", "cadena", ["MismaInstancia", "Workspace:Raycast", "AntiCheat.Mover", "golpeados"], [],
      "la Cadena valida instancia y paredes, mueve por el anti-cheat y no repite golpes"),
+    # Arquero, hito B: tensión, munición y proyectiles.
+    ("Combate/ArqueroManager.luau", "puedeDisparar", ["armaDe", "DireccionValida", "HasItem", "HayLugar"],
+     ["RemoveItem", "AddItem", "Tension.Soltar", "Lanzar("],
+     "revisar antes de cobrar no gasta munición, no suelta la cuerda ni dispara"),
+    ("Combate/ArqueroManager.luau", "disparar",
+     ["Tension.Soltar", "pcall", "cobrarYLanzar", "Tension.Confirmar", "if not estado.Devuelto", "devolver"], [],
+     "se suelta una vez, la cuerda sale siempre de Releasing y un error devuelve una sola vez"),
+    ("Combate/ArqueroManager.luau", "cobrarYLanzar",
+     ["DataManager.RemoveItem", "Municion.Anotar", "estado.Id", "ProyectilesManager.Lanzar", "lanzados == 0", "elseif listaBallesta"], [],
+     "se cobra al confirmar, se anota el cobro y la ballesta solo gasta su recarga si salió una flecha"),
+    ("Combate/ProyectilesManager.luau", "ProyectilesManager.Lanzar", ["paramsSalida.RespectCanCollide", "Workspace:Raycast(pecho", "table.insert(vivos"], [],
+     "una flecha no nace del otro lado de una pared pegada al tirador"),
+    ("Combate/ArqueroManager.luau", "devolver", ["Municion.Reembolsar", "DataManager.AddItem"], [],
+     "la munición se devuelve solo a través del libro (una vez por disparo)"),
+    ("Combate/ProyectilesManager.luau", "ProyectilesManager.Lanzar", ["EstaVivo", "Balistica.Finito", "HayLugar", "c.Raiz.Position"], [],
+     "el origen es la raíz del tirador y se respeta el presupuesto"),
+    ("Combate/ProyectilesManager.luau", "avanzar", ["Golpeados", "CombatManager.ImpactoBalistico"], ["aplicarDanio", "Humanoid", "TakeDamage"],
+     "el impacto pasa por CombatManager y no se repite sobre el mismo objetivo"),
+    ("Combate/CombatManager.luau", "CombatManager.ImpactoBalistico", ["puedeAtacar", "EsInvisible", "MismaInstancia", "aplicarEfecto"], [],
+     "el impacto revalida hostilidad, visibilidad e instancia en el momento"),
 ]
 
 

@@ -255,6 +255,28 @@ end
 -- Acciones
 ------------------------------------------------------------------------
 
+-- Suelta una habilidad (o la usa directamente si no se tensa).
+local function soltarHabilidad(indice: number)
+	-- Modo apuntado: va el punto bajo la mira y el servidor decide a quién le pega.
+	local punto = if Apuntado.Activo then Apuntado.Punto() else nil
+	NetworkBridge.Client.Fire("UsarHabilidad", indice, if punto then nil else objetivo, punto)
+end
+
+-- Tiempo de tensión que pide una habilidad del arco (nil si no se tensa).
+local function tensionDe(indice: number): number?
+	local def = claseActual()
+	local hab = def and def.Habilidades[indice]
+	local bal = hab and hab.Balistica
+	local requisito = bal and bal.Tension
+	return if requisito then requisito.Requerida else nil
+end
+
+-- Pide al servidor empezar a tensar. El tiempo lo mide el servidor: el
+-- cliente solo dice cuándo empieza y cuándo suelta.
+local function tensar(indice: number)
+	NetworkBridge.Client.Fire("AccionClase", "Tensar", indice)
+end
+
 local function usarHabilidad(indice: number)
 	local def = claseActual()
 	if not def then
@@ -265,9 +287,15 @@ local function usarHabilidad(indice: number)
 	if not hab then
 		return
 	end
-	-- Modo apuntado: va el punto bajo la mira y el servidor decide a quién le pega.
-	local punto = if Apuntado.Activo then Apuntado.Punto() else nil
-	NetworkBridge.Client.Fire("UsarHabilidad", indice, if punto then nil else objetivo, punto)
+	-- Sin tecla que mantener (botón táctil, clic en la barra): tensa y suelta
+	-- solo al completar la tensión. Con teclado se mantiene la tecla.
+	local requerida = tensionDe(indice)
+	if requerida then
+		tensar(indice)
+		task.delay(requerida + 0.05, soltarHabilidad, indice)
+		return
+	end
+	soltarHabilidad(indice)
 end
 
 local function parry()
@@ -718,13 +746,34 @@ end
 for b = 1, 4 do
 	for p = 1, 4 do
 		local botonGamepad = if b == 1 then BOTONES[p] else nil
+		-- Habilidad del arco que se está tensando con esta tecla: se suelta al
+		-- levantarla.
+		local tensando: number? = nil
 		local function alPulsar(_: string, estado: Enum.UserInputState): Enum.ContextActionResult
+			if estado == Enum.UserInputState.End or estado == Enum.UserInputState.Cancel then
+				local indice = tensando
+				tensando = nil
+				if indice then
+					if estado == Enum.UserInputState.End then
+						soltarHabilidad(indice)
+					else
+						NetworkBridge.Client.Fire("AccionClase", "Cancelar")
+					end
+					return Enum.ContextActionResult.Sink
+				end
+				return Enum.ContextActionResult.Pass
+			end
 			if estado ~= Enum.UserInputState.Begin or UserInputService:GetFocusedTextBox() ~= nil then
 				return Enum.ContextActionResult.Pass
 			end
 			for _, r in ranuras do
 				if r.Tipo == "Habilidad" and r.Barra == b and r.Pos == p then
-					usarRanura(r)
+					if tensionDe(r.Indice) then
+						tensando = r.Indice
+						tensar(r.Indice)
+					else
+						usarRanura(r)
+					end
 					return Enum.ContextActionResult.Sink
 				end
 			end

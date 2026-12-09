@@ -15,6 +15,7 @@
 local HabilidadTipos = require(script.Parent.HabilidadTipos)
 local ChatarreroConfig = require(script.Parent.ChatarreroConfig)
 local AsesinoConfig = require(script.Parent.AsesinoConfig)
+local ArqueroConfig = require(script.Parent.ArqueroConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -259,69 +260,16 @@ local Clases: { [string]: DefinicionClase } = {
 	Arquero = {
 		Nombre = "Arquero",
 		Rol = "Daño físico a distancia",
-		Descripcion = "Precisión desde lejos y venenos que desgastan.",
+		Descripcion = "Flechas reales que vuelan con gravedad: tensá el arco, cuidá la munición y mantené la distancia. 30 habilidades en 4 barras.",
 		Base = stats(95, 80, 3, 15, 4, 6, 0.15),
 		PorNivel = stats(10, 6, 0.2, 2.3, 0.4, 0.9, 0),
 		MultiplicadorAmenaza = 1,
-		Habilidades = {
-			{
-				Id = "Disparo",
-				Nombre = "Disparo",
-				Descripcion = "Flecha básica.",
-				CostoMana = 0,
-				Cooldown = 1.5,
-				Rango = 45,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 11, Escala = "Ataque", Factor = 0.9 } },
-			},
-			{
-				Id = "DisparoCertero",
-				Nombre = "Disparo Certero",
-				Descripcion = "Apuntás un segundo y hacés mucho daño.",
-				CostoMana = 15,
-				Cooldown = 6,
-				Rango = 50,
-				TiempoCasteo = 1,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 28, Escala = "Ataque", Factor = 1.5 } },
-			},
-			{
-				Id = "FlechaVenenosa",
-				Nombre = "Flecha Venenosa",
-				Descripcion = "Daño inicial y veneno durante 6 s.",
-				CostoMana = 15,
-				Cooldown = 10,
-				Rango = 45,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = {
-					{ Tipo = "Danio", Escuela = "Fisico", Base = 6, Escala = "Ataque", Factor = 0.4 },
-					{
-						Tipo = "DanioTiempo",
-						Escuela = "Fisico",
-						Base = 5,
-						Escala = "Ataque",
-						Factor = 0.3,
-						Duracion = 6,
-						Intervalo = 1,
-					},
-				},
-			},
-			{
-				Id = "LluviaFlechas",
-				Nombre = "Lluvia de Flechas",
-				Descripcion = "Llueven flechas sobre el objetivo y los que lo rodean.",
-				CostoMana = 30,
-				Cooldown = 15,
-				Rango = 45,
-				TiempoCasteo = 0,
-				Objetivo = "AreaEnemigos",
-				Centro = "Objetivo",
-				Radio = 12,
-				Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 18, Escala = "Ataque", Factor = 1.0 } },
-			},
-		},
+		Barras = 4,
+		-- Sus 30 habilidades viven en ArqueroConfig. Las cuatro de antes
+		-- (Disparo, DisparoCertero, FlechaVenenosa y la vieja LluviaFlechas)
+		-- salieron o cambiaron: ver docs/arquero.md, sección 4.
+		Categorias = ArqueroConfig.Categorias,
+		Habilidades = ArqueroConfig.Habilidades,
 	},
 
 	Asesino = {
