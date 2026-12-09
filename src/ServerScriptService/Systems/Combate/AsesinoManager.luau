@@ -381,7 +381,9 @@ local function cadena(c: Combatiente, hab: Habilidad, primero: Combatiente)
 		if Workspace:Raycast(desde, hacia - desde, paramsEscena) then
 			continue
 		end
-		AntiCheat.Mover(player, destino :: CFrame, 1)
+		-- Gracia anclada: en la ventana del salto, el cliente no puede aparecer
+		-- en otro lado (cada salto de la cadena reemplaza el ancla anterior).
+		AntiCheat.MoverAnclado(player, destino :: CFrame, 1)
 		golpeados[o] = true
 		CombatManager.AplicarEfecto(c, o, golpe, hab.Id)
 		if n < #camino then
@@ -621,8 +623,9 @@ local function registrarEspeciales()
 			local destino = lugarDetras(c, objetivo)
 			if destino then
 				-- Mover a un jugador pasa siempre por el anti-cheat: si no, el
-				-- salto se ve como teletransporte ilegal.
-				AntiCheat.Mover(player, destino, 1)
+				-- salto se ve como teletransporte ilegal. Anclado: durante la
+				-- gracia no puede aparecer lejos del destino.
+				AntiCheat.MoverAnclado(player, destino, 1)
 			end
 		end,
 	})

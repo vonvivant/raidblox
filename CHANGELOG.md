@@ -11,6 +11,19 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-08 · Seguridad: gracia anclada para los desplazamientos cortos (hito D.0)
+
+- El Paso Sombra y el Asesinato en Cadena del Asesino pasan de
+  `AntiCheat.Mover` a `AntiCheat.MoverAnclado`: durante el segundo de gracia
+  el jugador solo puede estar a lo que se camina desde el destino que eligió
+  el servidor; si aparece más lejos, vuelve al destino. Mismos destinos y
+  mismas condiciones que antes.
+- La regla pasó a un módulo puro (`Modules/Ancla`, 5 pruebas). Una gracia
+  común (reaparición, viaje) borra el ancla; cada salto reemplaza al
+  anterior.
+- Sin tocar: piedras, pergaminos, viajes entre zonas, empujón de asedios,
+  reaparición (auditoría aparte). Documentado en `docs/red-y-seguridad.md`.
+
 ### 2026-12-08 · Arquero, hito C: Categoría I completa y munición a la venta
 
 Las ocho habilidades de Cat I quedan «Implementado sin verificar»; las 22 de

@@ -28,6 +28,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Ancla = require(ReplicatedStorage.Modules.Ancla)
 local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local Signal = require(ReplicatedStorage.Modules.Signal)
 
@@ -49,7 +50,7 @@ type Estado = {
 	-- Movimiento decidido por el servidor (MoverAnclado): durante la gracia,
 	-- el personaje tiene que quedarse cerca de `Pos` (se acepta lo que pueda
 	-- caminar desde ahí); si aparece lejos, se lo devuelve.
-	ancla: { Pos: Vector3, Desde: number, Hasta: number }?,
+	ancla: Ancla.Ancla?,
 }
 
 local AntiCheat = {}
@@ -106,6 +107,10 @@ function AntiCheat.Gracia(player: Player, segundos: number)
 		return
 	end
 	estado.graciaHasta = math.max(estado.graciaHasta, os.clock() + segundos)
+	-- Un movimiento nuevo (teletransporte, reaparición) reemplaza al ancla de
+	-- un desplazamiento anterior: si no, la reaparición lo devolvería al
+	-- destino viejo. MoverAnclado vuelve a anclar justo después.
+	estado.ancla = nil
 	estado.ultimaPosValida = nil
 	estado.ultimaPosSuelo = nil -- no devolverlo a un punto de antes del teleport
 	estado.ultimaY = nil
@@ -145,16 +150,18 @@ end
 -- Como Mover, pero el servidor sabe a dónde lo mandó: durante la gracia no
 -- acepta cualquier posición (la gracia común borra la última válida y
 -- aceptaría un teletransporte del cliente en esa ventana), sino lo que se
--- pueda caminar desde el destino. Para desplazamientos cortos decididos por
--- el servidor (Voltereta y Retroceso del Arquero). No cambia `Mover`.
+-- pueda caminar desde el destino (regla pura en Modules/Ancla). Para
+-- desplazamientos cortos decididos por el servidor: Voltereta y Retroceso
+-- del Arquero, Paso Sombra y Asesinato en Cadena del Asesino. Los viajes
+-- largos (piedras, portales, zonas, reaparición) siguen con `Mover`.
+-- Desplazamientos seguidos: cada uno reemplaza el ancla del anterior.
 function AntiCheat.MoverAnclado(player: Player, destino: CFrame, segundos: number?): boolean
 	if not AntiCheat.Mover(player, destino, segundos) then
 		return false
 	end
 	local estado = estadoDe(player)
 	if estado then
-		local ahora = os.clock()
-		estado.ancla = { Pos = destino.Position, Desde = ahora, Hasta = ahora + (segundos or 2) }
+		estado.ancla = Ancla.Nueva(destino.Position, os.clock(), segundos or 2)
 	end
 	return true
 end
@@ -376,19 +383,26 @@ local function muestrear(): nil
 			continue
 		end
 		local ancla = estado.ancla
-		if ancla and ahora < ancla.Hasta then
+		if ancla then
 			-- Gracia anclada: lo que pudo caminar desde el destino, con margen.
 			local velocidad = math.max(humanoid.WalkSpeed, estado.velocidadExtra or 0)
-			local permitido = CFG.ToleranciaFijaStuds + velocidad * CFG.MultiplicadorTolerancia * (ahora - ancla.Desde)
-			if (raiz.Position - ancla.Pos).Magnitude > permitido then
+			local r = Ancla.Revisar(
+				ancla,
+				raiz.Position,
+				ahora,
+				velocidad,
+				CFG.ToleranciaFijaStuds,
+				CFG.MultiplicadorTolerancia
+			)
+			if r == "Fuera" then
 				registrar(player, estado, "Velocidad", "se alejó del destino de un desplazamiento del servidor")
 				devolverA(raiz, ancla.Pos)
 				estado.ultimaPosValida = ancla.Pos
 				estado.ultimaY = ancla.Pos.Y
 				continue
+			elseif r == "Vencida" then
+				estado.ancla = nil
 			end
-		elseif ancla then
-			estado.ancla = nil
 		end
 		if ahora < estado.graciaHasta then
 			estado.ultimaPosValida = raiz.Position

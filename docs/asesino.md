@@ -421,7 +421,7 @@ por el motor compartido; lo propio del Asesino vive en `AsesinoManager`.
 | Combos | `Combos` + `GolpeResuelto` | Atados a un objetivo, tope 5, vencen a los 10 s, se pierden si muere el objetivo, el Asesino, o cambia de clase. Solo el objetivo principal, solo si pega. |
 | Apertura | modificador de golpe | ×1,5 al primer golpe desde el sigilo. |
 | Finalizador | `Combos.Multiplicador` | +40 % por punto y crítico forzado; consume solo si pega. |
-| Paso Sombra | especial `PasoSombra` | 4 puntos candidatos detrás; descarta pared en medio, sin suelo o lugar ocupado; mueve vía `AntiCheat.Mover`. Si no hay lugar, no se lanza ni cobra. |
+| Paso Sombra | especial `PasoSombra` | 4 puntos candidatos detrás; descarta pared en medio, sin suelo o lugar ocupado; mueve vía `AntiCheat.MoverAnclado` (gracia anclada al destino, desde el 08/12). Si no hay lugar, no se lanza ni cobra. |
 | Daga inicial | `AsesinoManager` | Un Asesino sin daga recibe `DagaHierro` (equipada si la mano está vacía). Idempotente. |
 | Interfaz | `AsesinoUI.client` | Cinco marcas de combo y el estado del sigilo. Provisional: el diseño es tuyo. |
 

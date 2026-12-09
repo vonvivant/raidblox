@@ -140,6 +140,15 @@ flowchart TD
 - **Nunca se banea automáticamente.** El lag de los móviles también genera picos; solo se registra y se corrige.
 - Otros sistemas avisan cuando mueven al jugador a propósito: `AntiCheat.Gracia(player, segundos)` para teleports y
   empujones, y `AntiCheat.SetVelocidadPermitida(player, n)` para monturas y buffs.
+- **Gracia anclada** (`AntiCheat.MoverAnclado`, regla pura en `Modules/Ancla`, 08/12): la gracia común acepta
+  cualquier posición durante la ventana, y un cliente tramposo podía aprovechar ese segundo para aparecer detrás de
+  una pared. La anclada recuerda el destino que eligió el servidor y solo acepta lo que se camina desde ahí; si el
+  cliente aparece más lejos, se lo devuelve al destino y se anota una infracción. La usan los desplazamientos cortos
+  decididos por el servidor: Voltereta y Retroceso del Arquero, Paso Sombra y Asesinato en Cadena del Asesino. Cada
+  desplazamiento reemplaza el ancla del anterior; cualquier `Gracia` común (reaparición, viaje) la borra.
+- **Sin migrar a propósito:** piedras de viaje y pergaminos (`PergaminoManager`), viajes entre zonas
+  (`ExploracionManager`), el empujón de los asedios (`AsedioManager`), el comando de Studio (`DebugStudio`) y la
+  reaparición siguen con la gracia común. Necesitan una auditoría propia (destinos lejanos, cargas de zona).
 - Los atributos `Montura` (el id de la montura activa) y `Volando` los pone el servidor. Si el cliente los cambia,
   el cambio no se replica, así que no los puede falsear. La exención de vuelo miraba `Montado`, que ningún sistema
   escribe: nunca se activaba, y la montura sube 1,8 studs de cadera, así que sobre un puente o un barranco el

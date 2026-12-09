@@ -136,10 +136,10 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Desplazamiento: la caja de barrido (80 % del ancho, 60 % del alto del
   cuerpo), la caída máxima (6) y la subida (3) no están medidas en Studio.
   El retroceso a un NPC por `PivotTo` no avisa a su IA.
-- `AntiCheat.MoverAnclado` es nuevo y solo lo usan la Voltereta y el
-  Retroceso; el resto de los teletransportes siguen con la gracia común
-  (`Mover`), que acepta cualquier posición durante la ventana. Pasarlos al
-  anclado es una decisión aparte.
+- Gracia anclada: la usan los desplazamientos cortos del Arquero y del
+  Asesino (Paso Sombra, Cadena). Piedras, pergaminos, viajes de zona, el
+  empujón de asedios y la reaparición siguen con la gracia común (aceptan
+  cualquier posición durante la ventana): auditoría aparte pendiente.
 - Instinto: la «visión» es la distancia máxima de cámara del cliente; no
   tiene efecto de servidor (no hay niebla ni detección por distancia).
 - Todo `ArqueroConfig.Balance` y los ítems nuevos son provisionales.

@@ -840,8 +840,15 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "el Festín consume todos los venenos antes de dañar"),
     ("Combate/AsesinoManager.luau", "alResolverGolpe", ["hab.AtaqueBasico", "r.Danio > 0"], [],
      "el Sifón solo cura daño real de ataques básicos"),
-    ("Combate/AsesinoManager.luau", "cadena", ["MismaInstancia", "Workspace:Raycast", "AntiCheat.Mover", "golpeados"], [],
+    ("Combate/AsesinoManager.luau", "cadena", ["MismaInstancia", "Workspace:Raycast", "AntiCheat.MoverAnclado", "golpeados"], ["AntiCheat.Mover("],
      "la Cadena valida instancia y paredes, mueve por el anti-cheat y no repite golpes"),
+    # Gracia anclada (hito D.0): los desplazamientos cortos del Asesino.
+    ("Combate/AsesinoManager.luau", "registrarEspeciales", ["lugarDetras(c, objetivo)", "AntiCheat.MoverAnclado"], ["AntiCheat.Mover("],
+     "el Paso Sombra mueve con gracia anclada, al destino validado"),
+    ("AntiCheat.luau", "AntiCheat.Gracia", ["estado.ancla = nil"], [],
+     "un movimiento nuevo (reaparición, viaje) reemplaza el ancla de un desplazamiento anterior"),
+    ("AntiCheat.luau", "AntiCheat.MoverAnclado", ["AntiCheat.Mover(", "Ancla.Nueva"], [],
+     "anclar después de mover (Mover borra el ancla anterior)"),
     # Arquero, hito B: tensión, munición y proyectiles.
     ("Combate/ArqueroManager.luau", "puedeDisparar", ["armaDe", "DireccionValida", "HasItem", "HayLugar"],
      ["RemoveItem", "AddItem", "Tension.Soltar", "Lanzar("],
