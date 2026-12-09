@@ -158,8 +158,9 @@ local Balance = {
 	-- desplazables (no jefes) de esa misma zona hasta `Radio + Margen +
 	-- Afuera`, fuera de ella. No frena hechizos, flechas ni daño ambiental.
 	Dominio = { Duracion = 12, Margen = 1, Afuera = 1, Intervalo = 0.25 },
-	-- El Legado del Bosque Eterno (030): ventana de protección provisional de
-	-- 15 s (el documento no la fija). Ante un golpe letal: ~30 studs a un
+	-- El Legado del Bosque Eterno (030): ventana de protección de 15 s,
+	-- aprobada por el dueño (09/12) como balance inicial; puede ajustarse
+	-- tras las pruebas de balance en Studio. Ante un golpe letal: ~30 studs a un
 	-- lugar seguro de la misma sala (con línea de visión), 100 % de vida e
 	-- invisible 5 s. Sin lugar seguro: no se mueve (se registra).
 	Legado = { Ventana = 15, Distancias = { 30, 24, 18 }, Direcciones = 12, Invisibilidad = 5, Vida = 1 },

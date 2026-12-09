@@ -115,7 +115,7 @@ habilidad que el servidor rechaza no puede figurar como implementada.
 | 27 | `DominioDistancia` | Implementado sin verificar | 12 s, 8 studs: rechaza golpes cuerpo a cuerpo de atacantes dentro del radio y empuja afuera a los enemigos desplazables con destinos seguros; nunca jefes ni Raid Bosses; no frena hechizos, flechas ni daño ambiental |
 | 28 | `RafagaMilSoles` | Implementado sin verificar | cono de 25 studs y 50° a cada lado; fuego (daño + quemadura), hielo (daño + inmovilizar 2 s), electricidad (daño + aturdir 0,75 s), cada uno con su resistencia; línea de visión, altura, instancia; una vez por enemigo |
 | 29 | `OjoCazaDioses` | Implementado sin verificar | 15 s: las flechas lanzadas llevan crítico forzado, defensa ignorada (solo la mitigación) y guiado; la potencia se fija al lanzar y viaja con la flecha |
-| 30 | `LegadoBosqueEterno` | Implementado sin verificar | protección de 15 s (provisional) por `RegistrarPrevencionMuerte`: ante un golpe letal, una sola vez, ~30 studs a un lugar seguro de la misma sala (o se queda si no hay: registrado), 100 % de vida, invisible 5 s |
+| 30 | `LegadoBosqueEterno` | Implementado sin verificar | protección de 15 s (aprobada como balance inicial) por `RegistrarPrevencionMuerte`: ante un golpe letal, una sola vez, ~30 studs a un lugar seguro de la misma sala (o se queda si no hay: registrado), 100 % de vida, invisible 5 s |
 <!-- estado-arquero:fin -->
 
 ## 4. Migración de las cuatro habilidades viejas y de los talentos
@@ -428,14 +428,15 @@ lo devuelve (la gracia común aceptaba cualquier posición). A un NPC, con
   `Desplazamiento.LugarSeguro` (no cruza paredes ni cae por precipicios; un
   paso más corto si no hay lugar, nada si no hay ninguno) y
   `Desplazamiento.Mover` (jugadores por el anti-cheat). **Nunca** rechaza el
-  golpe de un jefe o un Raid Boss ni lo empuja: no los saca de su arena, y
-  12 s inmune al golpe de un jefe sería otra habilidad (decisión del
-  implementador; **pendiente de confirmar por el dueño**).
+  golpe de un jefe o un Raid Boss ni lo empuja: sus golpes cuerpo a cuerpo
+  siguen haciendo daño y no salen de su arena (**decisión del dueño,
+  09/12**).
   Respeta la inmunidad al empuje y las reglas de PvP (`PuedeImpactar`).
   Termina al vencer, al morir, al cambiar de clase o al desconectarse.
 - **El Legado del Bosque Eterno (030):** al activar arma una protección de
-  **15 s (provisional: el documento no fija la ventana; decisión de balance
-  pendiente del dueño)**. Usa `CombatManager.RegistrarPrevencionMuerte`: el
+  **15 s (aprobada por el dueño el 09/12 como balance inicial; puede
+  ajustarse tras las pruebas de balance en Studio)**, con 5 s de
+  invisibilidad y el 100 % de la vida. Usa `CombatManager.RegistrarPrevencionMuerte`: el
   motor la consulta dentro del golpe letal, antes de tocar la vida, así que
   el Humanoid nunca llega a 0 (no hay revivir, ni personaje nuevo, ni
   reaparición). Se consume una sola vez (`ConsumirProteccion`): un segundo
@@ -449,9 +450,10 @@ lo devuelve (la gracia común aceptaba cualquier posición). A un NPC, con
   evita la muerte, cura e invisibiliza, no se mueve y lo registra
   (`warn`). Morir, cambiar de clase o desconectarse desarma la protección;
   reconectar no la vuelve a armar (la recarga sí sigue).
-  **Límite:** solo cubre muertes por la tubería de combate. Caer al vacío,
-  `Reset`, el `Health = 0` de otro sistema o la zona de muerte del mapa no
-  pasan por ahí y no se previenen.
+  **Alcance (decisión del dueño, 09/12):** solo cubre muertes por la
+  tubería de combate. Caer al vacío, `Reset`, la zona de muerte del mapa y
+  la eliminación administrativa del personaje (`Health = 0` de otro sistema)
+  no pasan por ahí y no se previenen, a propósito.
 
 ## 6. Valores provisionales
 

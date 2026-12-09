@@ -130,12 +130,14 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 
 - Nada del Arquero está probado en Studio ni en multijugador. Las 30 están
   «Implementado sin verificar». **El Arquero no está listo para producción.**
-- Legado (030): ventana de 15 s provisional (decisión de balance del dueño);
-  no previene muertes fuera de la tubería de combate (vacío, `Reset`, zonas
-  de muerte, `Health = 0` de otros sistemas). Con varios sistemas de
+- Legado (030): la ventana de 15 s está aprobada (09/12) como balance
+  inicial; se revisa después de las pruebas de balance en Studio. Por
+  decisión del dueño solo previene muertes de la tubería de combate: no
+  protege de caídas al vacío, `Reset`, zonas de muerte ni de la eliminación
+  administrativa del personaje (`Health = 0` de otros sistemas). Con varios sistemas de
   prevención registrados (Asesino y Arquero) gana el primero que responde.
-- Dominio (027): no rechaza los golpes de jefes ni Raid Bosses (decisión
-  del implementador, pendiente de confirmar por el dueño); el empujón a un
+- Dominio (027): no rechaza los golpes de jefes ni Raid Bosses ni los
+  empuja (decisión del dueño, 09/12); el empujón a un
   NPC por `PivotTo` no avisa a su IA. «Cuerpo a cuerpo» se deduce de la
   habilidad (sin proyectil, sin daño solo mágico, alcance o giro ≤ 10): una
   marca explícita de golpe cuerpo a cuerpo en el catálogo sería más clara.

@@ -11,6 +11,17 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-09 · Arquero, hito G.1: decisiones del dueño
+
+- **Legado (030):** la ventana de 15 s queda aprobada como balance inicial
+  (ajustable después de probar en Studio), con 5 s de invisibilidad y el
+  100 % de la vida. Solo previene muertes de la tubería de combate: no
+  vacío, `Reset`, zonas de muerte ni eliminación administrativa.
+- **Dominio (027):** los golpes cuerpo a cuerpo de jefes y Raid Bosses
+  siguen haciendo daño y no se los empuja; rechazo y repulsión para los
+  enemigos elegibles con las reglas de PvP. Sin cambios de código: ya era
+  el comportamiento; deja de figurar como pendiente.
+
 ### 2026-12-09 · Arquero, hito F.3: Dominio de la Distancia y Legado del Bosque Eterno
 
 - **027 Dominio de la Distancia:** campo de 12 s y 8 studs. Rechaza golpes
