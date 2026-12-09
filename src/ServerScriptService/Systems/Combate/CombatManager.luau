@@ -204,6 +204,20 @@ local potenciaImpacto: { Critico: boolean, IgnorarArmadura: boolean }? = nil
 local desarmados: { [Combatiente]: number } = {}
 local inmunesEmpuje: { [Combatiente]: number } = {}
 local barreras: { Instance } = {}
+-- Campos que rechazan golpes cuerpo a cuerpo (Dominio de la Distancia):
+-- dicen si el ataque de `atacante` contra `objetivo` se rechaza.
+type RechazoCuerpoACuerpo = (atacante: Combatiente, objetivo: Combatiente) -> boolean
+local rechazosCuerpoACuerpo: { RechazoCuerpoACuerpo } = {}
+
+local function rechazaCuerpoACuerpo(atacante: Combatiente, objetivo: Combatiente): boolean
+	for _, fn in rechazosCuerpoACuerpo do
+		local ok, si = pcall(fn, atacante, objetivo)
+		if ok and si == true then
+			return true
+		end
+	end
+	return false
+end
 -- Modificadores de alcance de las clases (Instinto de Cazador: ×1,2 solo al
 -- ataque básico). Devuelven un factor; 1 = sin cambio.
 type ModificadorAlcance = (c: Combatiente, hab: Habilidad) -> number
@@ -950,6 +964,21 @@ local function aplicarEfecto(
 	principal: boolean?
 )
 	local t = ahora()
+	-- Un golpe cuerpo a cuerpo (habilidad «Enemigo» de alcance corto, sin
+	-- proyectil) contra alguien con un campo que lo rechaza (Dominio de la
+	-- Distancia): no pega. Los hechizos a distancia, las flechas y el daño
+	-- ambiental no pasan por acá.
+	if
+		hab
+		and EfectosCombate.EsHostil(efecto.Tipo)
+		and hab.Objetivo == "Enemigo"
+		and not hab.Balistica
+		and hab.Rango <= ClassConfig.RangoCuerpoACuerpo
+		and rechazaCuerpoACuerpo(fuente, objetivo)
+	then
+		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Repelido")
+		return
+	end
 	-- Fase protegida de un encuentro: rechaza todo lo que daña o controla
 	-- (aplicarDanio ya anulaba el daño; esto cubre también los controles).
 	if objetivo.Modelo:GetAttribute("Invulnerable") == true and EfectosCombate.EsHostil(efecto.Tipo) then
@@ -2436,6 +2465,11 @@ function CombatManager.InmuneEmpuje(c: Combatiente, duracion: number)
 	end
 end
 
+-- Registra un campo que rechaza golpes cuerpo a cuerpo (Dominio).
+function CombatManager.RegistrarRechazoCuerpoACuerpo(fn: RechazoCuerpoACuerpo)
+	table.insert(rechazosCuerpoACuerpo, fn)
+end
+
 -- Barrera temporal (Muro de Estacas): frena la línea de visión de las
 -- habilidades a distancia (como cualquier obstáculo) y el golpe cuerpo a
 -- cuerpo de los NPC a través de ella. Sale sola al destruirse la pieza.
@@ -2854,6 +2888,11 @@ function CombatManager.AtaqueNpc(npc: Combatiente, objetivo: Combatiente, multip
 	end
 	if hayBarrera(npc.Raiz.Position, objetivo.Raiz.Position) then
 		emitir(npc.Raiz.Position, "Estado", npc.Modelo, "Bloqueado")
+		return
+	end
+	-- Un campo repelente (Dominio de la Distancia) rechaza el golpe.
+	if rechazaCuerpoACuerpo(npc, objetivo) then
+		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Repelido")
 		return
 	end
 	if golpeEvitado(npc, objetivo, "Fisico") then

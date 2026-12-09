@@ -112,10 +112,10 @@ habilidad que el servidor rechaza no puede figurar como implementada.
 | 24 | `DisparoDesarme` | Implementado sin verificar | estado de desarme del motor 3 s al impactar: el servidor rechaza habilidades con arma, ataques básicos y parry; un NPC no golpea cuerpo a cuerpo; jefes e inmunes no; el equipo no se toca |
 | 25 | `GranBombardeo` | Implementado sin verificar | zona lógica de 20 s y 30 studs (`ZonasCombate`): oleada cada 2 s, máx. 25 enemigos por oleada y 10 golpes a cada uno; línea de visión, franja de altura e instancia en cada oleada; 20 flechas por activación (provisional); sin flechas físicas |
 | 26 | `FlechaJuicioCelestial` | Implementado sin verificar | 1,5 s de casteo quieto; flecha real de 100 studs; daño supremo por el motor; al impactar ejecuta a un élite con ≤10 % de vida (umbral provisional) por la tubería de muerte normal; nunca jefes, Raid Bosses ni jugadores |
-| 27 | `DominioDistancia` | Pendiente | hito F |
+| 27 | `DominioDistancia` | Implementado sin verificar | 12 s, 8 studs: rechaza golpes cuerpo a cuerpo de atacantes dentro del radio y empuja afuera a los enemigos desplazables con destinos seguros; nunca jefes ni Raid Bosses; no frena hechizos, flechas ni daño ambiental |
 | 28 | `RafagaMilSoles` | Implementado sin verificar | cono de 25 studs y 50° a cada lado; fuego (daño + quemadura), hielo (daño + inmovilizar 2 s), electricidad (daño + aturdir 0,75 s), cada uno con su resistencia; línea de visión, altura, instancia; una vez por enemigo |
 | 29 | `OjoCazaDioses` | Implementado sin verificar | 15 s: las flechas lanzadas llevan crítico forzado, defensa ignorada (solo la mitigación) y guiado; la potencia se fija al lanzar y viaja con la flecha |
-| 30 | `LegadoBosqueEterno` | Pendiente | hito F |
+| 30 | `LegadoBosqueEterno` | Implementado sin verificar | protección de 15 s (provisional) por `RegistrarPrevencionMuerte`: ante un golpe letal, una sola vez, ~30 studs a un lugar seguro de la misma sala (o se queda si no hay: registrado), 100 % de vida, invisible 5 s |
 <!-- estado-arquero:fin -->
 
 ## 4. Migración de las cuatro habilidades viejas y de los talentos

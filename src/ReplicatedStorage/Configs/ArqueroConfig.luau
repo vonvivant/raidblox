@@ -152,6 +152,17 @@ local Balance = {
 	-- objetivo elegido, se guía al enemigo más cercano a la mira dentro de
 	-- `Adquirir` studs.
 	OjoCazaDioses = { Duracion = 15, Giro = 180, Adquisicion = 40, Adquirir = 12 },
+	-- Dominio de la Distancia (027): campo de 12 s y 8 studs alrededor del
+	-- Arquero. Rechaza golpes cuerpo a cuerpo de atacantes dentro del radio
+	-- (+`Margen`) y empuja hacia afuera, a `Radio + Afuera`, a los enemigos
+	-- desplazables (no jefes) cada `Intervalo` s. No frena hechizos, flechas
+	-- ni daño ambiental.
+	Dominio = { Duracion = 12, Margen = 2, Afuera = 2, Intervalo = 0.25 },
+	-- El Legado del Bosque Eterno (030): ventana de protección provisional de
+	-- 15 s (el documento no la fija). Ante un golpe letal: ~30 studs a un
+	-- lugar seguro de la misma sala (con línea de visión), 100 % de vida e
+	-- invisible 5 s. Sin lugar seguro: no se mueve (se registra).
+	Legado = { Ventana = 15, Distancias = { 30, 24, 18 }, Direcciones = 12, Invisibilidad = 5, Vida = 1 },
 	-- Instinto de Cazador (008): ×1,2 al alcance del ataque básico y de la
 	-- visión (cámara) durante 6 s.
 	Instinto = { Duracion = 6, Factor = 1.2 },
@@ -859,10 +870,7 @@ local Habilidades: { Habilidad } = {
 -- Las que todavía no tienen su mecánica: el servidor las rechaza con el
 -- motivo antes de cobrar. Una regla estática compara esta lista con la tabla
 -- de estado de docs/arquero.md.
-local PENDIENTES: { [string]: string } = {
-	DominioDistancia = "hito F",
-	LegadoBosqueEterno = "hito F",
-}
+local PENDIENTES: { [string]: string } = {}
 
 for _, h in Habilidades do
 	local hito = PENDIENTES[h.Id]

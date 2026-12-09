@@ -221,6 +221,24 @@ function EfectosCombate.PuedeEjecutar(
 	return vida <= vidaMax * math.clamp(umbral, 0, 1)
 end
 
+-- Dominio de la Distancia: ¿el campo rechaza este ataque? Solo ataques
+-- cuerpo a cuerpo (no mágicos a distancia, proyectiles ni daño ambiental),
+-- de un atacante dentro del radio (con margen), y nunca los de un jefe o un
+-- Raid Boss: el campo no los saca de su arena ni anula sus golpes.
+function EfectosCombate.RechazaCuerpoACuerpo(
+	rangoAtacante: Rango,
+	esCuerpoACuerpo: boolean,
+	distancia: number,
+	radio: number,
+	margen: number
+): boolean
+	if not esCuerpoACuerpo or EfectosCombate.EsJefe(rangoAtacante) then
+		return false
+	end
+	-- NaN compara falso: no rechaza.
+	return distancia <= radio + margen
+end
+
 -- Recarga que cobra una habilidad. `exacta` (HabilidadTipos.RecargaExacta,
 -- Arquero Cat II–IV: 120/600/1200 s del documento) ignora talentos de recarga
 -- y prisa; el resto de las clases no lleva la marca y sigue igual.

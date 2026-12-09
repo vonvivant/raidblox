@@ -218,14 +218,17 @@ prueba("arquero: con el árbol lleno, la Cat I sigue en 2 s o más", function()
 	end
 end)
 
-prueba("arquero: Cat I a III habilitadas; Cat IV habilitada a medida que llega (hito F)", function()
+prueba("arquero: tras el hito F, las 30 habilitadas y ninguna pendiente", function()
 	for _, h in A.Habilidades do
-		local habilitada = h.Deshabilitada == nil
-		if h.Categoria <= 3 then
-			exigir(habilitada, `{h.Id} tendría que estar habilitada`)
-		else
-			exigir(habilitada == (A.Pendientes[h.Id] == nil), `{h.Id}: habilitada={habilitada}`)
-		end
+		exigir(h.Deshabilitada == nil, `{h.Id} sigue deshabilitada`)
 	end
+	exigir(next(A.Pendientes) == nil, "no queda ninguna pendiente")
 	exigir(#A.Habilidades == 30, "30")
+end)
+
+prueba("arquero: ninguna habilidad cobra sin hacer nada (efectos, mecánica o zona)", function()
+	for _, h in A.Habilidades do
+		local hace = #h.Efectos > 0 or h.Especial ~= nil or h.Zona ~= nil
+		exigir(hace, `{h.Id} no tiene efectos ni mecánica`)
+	end
 end)

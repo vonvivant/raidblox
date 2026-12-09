@@ -175,3 +175,73 @@ prueba("029 ojo: el crítico es forzado por golpe; el tope del 75 % no cambia", 
 	local p = E.Probabilidad(0.5, {}, "Critico", 100, ClassConfig.CriticoMaximo)
 	exigir(p <= ClassConfig.CriticoMaximo, "la probabilidad no se infla")
 end)
+
+------------------------------------------------------------------ 027
+
+prueba("027 dominio: 12 s y 8 studs", function()
+	local h = hab("DominioDistancia")
+	exigir(h.Radio == 8 and A.Balance.Dominio.Duracion == 12, "documento")
+end)
+
+prueba("027 dominio: rechaza cuerpo a cuerpo desde adentro; no desde afuera, a distancia ni de jefes", function()
+	local R, M = 8, A.Balance.Dominio.Margen
+	exigir(E.RechazaCuerpoACuerpo("Comun", true, 3, R, M), "golpe desde adentro: rechazado")
+	exigir(E.RechazaCuerpoACuerpo("Elite", true, R + M, R, M), "en el borde (con margen): rechazado")
+	exigir(not E.RechazaCuerpoACuerpo("Comun", true, R + M + 1, R, M), "desde afuera: pasa")
+	exigir(
+		not E.RechazaCuerpoACuerpo("Comun", false, 3, R, M),
+		"a distancia o mágico: pasa (no es inmunidad absoluta)"
+	)
+	exigir(not E.RechazaCuerpoACuerpo("Jefe", true, 3, R, M), "jefe de mazmorra: pasa")
+	exigir(not E.RechazaCuerpoACuerpo("RaidBoss", true, 3, R, M), "Raid Boss: pasa")
+	exigir(not E.RechazaCuerpoACuerpo("Comun", true, 0 / 0, R, M), "distancia NaN: no rechaza")
+end)
+
+prueba("027 dominio: empuja hasta afuera del radio con destinos seguros escalonados", function()
+	local d = A.Balance.Dominio
+	local lista = G.DestinosRetroceso(Vector3.new(3, 0, 0), Vector3.new(1, 0, 0), 8 + d.Afuera - 3, 1, 1)
+	exigir(#lista == 7, `{#lista} candidatos`)
+	exigir(cerca(lista[1].X, 10), "el primero, afuera del radio")
+end)
+
+------------------------------------------------------------------ 030
+
+prueba("030 legado: ventana provisional de 15 s, 100 % de vida, 5 s invisible", function()
+	local L = A.Balance.Legado
+	exigir(L.Ventana == 15 and L.Vida == 1 and L.Invisibilidad == 5, "documento + ventana provisional")
+	exigir(L.Distancias[1] == 30, "~30 studs primero")
+end)
+
+prueba("030 legado: dos golpes letales en el mismo frame consumen una sola protección", function()
+	local p = { Hasta = 115, Usada = false }
+	exigir(E.ConsumirProteccion(p, 100), "el primero la consume")
+	exigir(not E.ConsumirProteccion(p, 100), "el segundo, simultáneo, no")
+	exigir(not E.ConsumirProteccion({ Hasta = 115, Usada = false }, 115), "vencida: no")
+	exigir(not E.ConsumirProteccion(nil, 100), "sin protección: no")
+	-- El golpe letal con prevención no baja la vida a 0: la deja en el máximo.
+	local vida, prevenido = E.ResolverGolpe(30, 200, 999, {
+		function()
+			return 200
+		end,
+		function()
+			return 1 -- otro prevenidor: no actúa, ya actuó uno
+		end,
+	})
+	exigir(prevenido and vida == 200, `vida {vida}`)
+end)
+
+prueba("030 legado: destinos en anillos de 30, 24 y 18 studs, primero hacia el frente", function()
+	local L = A.Balance.Legado
+	local c = G.Anillos(Vector3.zero, Vector3.new(0, 0, -1), L.Distancias, L.Direcciones)
+	exigir(#c == 3 * L.Direcciones, `{#c}`)
+	exigir(cerca(c[1].Z, -30) and cerca(c[1].X, 0), "el primero, 30 studs al frente")
+	for i, p in c do
+		local r = Vector3.new(p.X, 0, p.Z).Magnitude
+		exigir(cerca(r, L.Distancias[math.floor((i - 1) / L.Direcciones) + 1], 1e-6), `candidato {i} a {r}`)
+	end
+	-- Las direcciones de un anillo son todas distintas (cubren la vuelta).
+	local opuesto = c[1 + L.Direcciones // 2]
+	exigir(cerca(opuesto.Z, 30) and math.abs(opuesto.X) < 1e-6, "la mitad del anillo, detrás")
+	exigir(#G.Anillos(Vector3.zero, Vector3.new(0, 1, 0), { 30 }, 4) == 4, "mirando al cielo: igual hay candidatos")
+	exigir(#G.Anillos(Vector3.zero, Vector3.new(0, 0, -1), { 30 }, 0) == 0, "sin direcciones: ninguno")
+end)

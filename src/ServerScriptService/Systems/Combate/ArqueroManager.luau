@@ -68,6 +68,11 @@ type Marca = { Duenio: Player, Hasta: number, Bono: number }
 local marcas: { [Combatiente]: Marca } = {}
 -- El Ojo del Caza-Dioses: hasta cuándo (hora del servidor).
 local ojo: { [Player]: number } = {}
+-- Dominio de la Distancia: hasta cuándo y con qué radio, por jugador.
+type Dominio = { Hasta: number, Radio: number, Proximo: number }
+local dominios: { [Player]: Dominio } = {}
+-- Legado del Bosque Eterno: la protección armada (un solo uso).
+local legados: { [Combatiente]: EfectosCombate.Proteccion } = {}
 -- Muros de Estacas vivos por jugador.
 local muros: { [Player]: { BasePart } } = {}
 local contadorDisparos = 0
@@ -181,8 +186,11 @@ end
 
 -- Cada frame, solo para quien está tensando: muerte, aturdimiento, silencio,
 -- arma cambiada o movimiento (si la habilidad no deja moverse) cancelan.
+local repeler: (t: number) -> ()
+
 local function vigilar()
 	local t = CombatManager.Ahora()
+	repeler(t)
 	-- Marcas vencidas o de jefes que ya no están (muertos o quitados al
 	-- cerrarse una instancia): fuera, aunque nadie les vuelva a pegar.
 	for objetivo, m in marcas do
@@ -1210,6 +1218,156 @@ local function terminarOjo(player: Player)
 end
 
 ------------------------------------------------------------------------
+-- Dominio de la Distancia (027) y Legado del Bosque Eterno (030)
+------------------------------------------------------------------------
+
+local function terminarDominio(player: Player)
+	dominios[player] = nil
+	player:SetAttribute("DominioHasta", nil)
+end
+
+local function dominio(c: Combatiente, hab: Habilidad)
+	local player = c.Player
+	if not player then
+		return
+	end
+	local hasta = CombatManager.Ahora() + BALANCE.Dominio.Duracion
+	dominios[player] = { Hasta = hasta, Radio = CombatManager.RadioDe(c, hab), Proximo = 0 }
+	player:SetAttribute("DominioHasta", hasta)
+	CombatManager.Anunciar(c, "Dominio de la Distancia")
+end
+
+-- Campo vigente de un combatiente (nil si no tiene o venció).
+local function dominioDe(c: Combatiente): Dominio?
+	local player = c.Player
+	local d = if player then dominios[player] else nil
+	if not d or not player then
+		return nil
+	end
+	if CombatManager.Ahora() >= d.Hasta or CombatManager.DeJugador(player) ~= c then
+		terminarDominio(player)
+		return nil
+	end
+	return d
+end
+
+-- El motor pregunta esto antes de cada golpe cuerpo a cuerpo.
+local function rechazoDominio(atacante: Combatiente, objetivo: Combatiente): boolean
+	local d = dominioDe(objetivo)
+	if not d then
+		return false
+	end
+	local distancia = (atacante.Raiz.Position - objetivo.Raiz.Position).Magnitude
+	return EfectosCombate.RechazaCuerpoACuerpo(
+		CombatManager.Jerarquia(atacante) :: any,
+		true,
+		distancia,
+		d.Radio,
+		BALANCE.Dominio.Margen
+	)
+end
+
+-- Cada `Intervalo`: a los enemigos desplazables dentro del radio (nunca
+-- jefes ni Raid Bosses, nunca inmunes al empuje; las reglas de PvP las dice
+-- PuedeImpactar), un empujón validado hacia afuera, a un lugar seguro (sin
+-- cruzar paredes ni caer por precipicios; más corto si no hay lugar).
+repeler = function(t: number)
+	for player, d in dominios do
+		if t < d.Proximo then
+			continue
+		end
+		d.Proximo = t + BALANCE.Dominio.Intervalo
+		local c = CombatManager.DeJugador(player)
+		if not c or not dominioDe(c) then
+			continue
+		end
+		local centro = c.Raiz.Position
+		for _, e in CombatManager.EnemigosEnRadio(c, centro, d.Radio) do
+			if EfectosCombate.EsJefe(CombatManager.Jerarquia(e) :: any) then
+				continue
+			end
+			if not CombatManager.PuedeImpactar(c, e) or not CombatManager.Desplazable(e) then
+				continue
+			end
+			local desde = e.Raiz.Position
+			local hacia = Vector3.new(desde.X - centro.X, 0, desde.Z - centro.Z)
+			if hacia.Magnitude < 0.1 then
+				hacia = c.Raiz.CFrame.LookVector
+			end
+			local falta = d.Radio + BALANCE.Dominio.Afuera - hacia.Magnitude
+			if falta <= 0.5 then
+				continue
+			end
+			local frente = e.Raiz.CFrame.LookVector
+			for _, punto in Geometria.DestinosRetroceso(desde, hacia, falta, 1, 1) do
+				local destino = Desplazamiento.LugarSeguro(e, desde, punto, punto + frente)
+				if destino then
+					Desplazamiento.Mover(e, destino)
+					break
+				end
+			end
+		end
+	end
+end
+
+local function legado(c: Combatiente)
+	legados[c] = { Hasta = CombatManager.Ahora() + BALANCE.Legado.Ventana, Usada = false }
+	local player = c.Player
+	if player then
+		player:SetAttribute("LegadoBosqueHasta", CombatManager.Ahora() + BALANCE.Legado.Ventana)
+	end
+	CombatManager.Anunciar(c, "Legado del Bosque Eterno")
+end
+
+-- Destino del Legado: el primer lugar seguro de los anillos (~30 studs y
+-- más cerca), en la misma sala (línea de visión desde donde está: no salta
+-- paredes a la sala de al lado). Todo sincrónico: corre dentro del golpe.
+local function destinoLegado(c: Combatiente): CFrame?
+	local L = BALANCE.Legado
+	local desde = c.Raiz.Position
+	local frente = c.Raiz.CFrame.LookVector
+	paramsVision.FilterDescendantsInstances = { c.Modelo }
+	for _, punto in Geometria.Anillos(desde, frente, L.Distancias, L.Direcciones) do
+		local alto = Vector3.new(0, 1.5, 0)
+		if Workspace:Raycast(desde + alto, (punto - desde), paramsVision) then
+			continue
+		end
+		local destino = Desplazamiento.LugarSeguro(c, desde, punto, punto + frente)
+		if destino then
+			return destino
+		end
+	end
+	return nil
+end
+
+-- Prevención de muerte (la llama el motor dentro del golpe letal, antes de
+-- tocar la vida): consume la protección UNA vez (dos golpes letales en el
+-- mismo frame: el segundo ya la encuentra usada), mueve a un lugar seguro
+-- si lo hay (si no, no se mueve: degradación registrada), deja invisible
+-- 5 s y devuelve la vida nueva (100 %). No revive a nadie: el Humanoid
+-- nunca llegó a 0.
+local function prevenirMuerte(objetivo: Combatiente, _fuente: Combatiente?, _danio: number): number?
+	local p = legados[objetivo]
+	if not EfectosCombate.ConsumirProteccion(p, CombatManager.Ahora()) then
+		return nil
+	end
+	legados[objetivo] = nil
+	local player = objetivo.Player
+	if player then
+		player:SetAttribute("LegadoBosqueHasta", nil)
+	end
+	local destino = destinoLegado(objetivo)
+	if destino then
+		Desplazamiento.Mover(objetivo, destino)
+	else
+		warn(`[Arquero] Legado sin lugar seguro para {objetivo.Modelo.Name}: se queda donde está.`)
+	end
+	CombatManager.EntrarSigilo(objetivo, BALANCE.Legado.Invisibilidad, { Modo = "Legado", Indetectable = true })
+	CombatManager.Anunciar(objetivo, "¡El Bosque te protege!")
+	return objetivo.Humanoid.MaxHealth * BALANCE.Legado.Vida
+end
+
+------------------------------------------------------------------------
 -- Muro de Estacas (020) y Concentración Zen (021)
 ------------------------------------------------------------------------
 
@@ -1452,6 +1610,18 @@ function ArqueroManager.Init()
 	CombatManager.RegistrarEspecial("LluviaFlechas", { Puede = puedeLluvia, Hacer = lluvia })
 	-- El Gran Bombardeo es la misma zona lógica, más grande y más larga.
 	CombatManager.RegistrarEspecial("GranBombardeo", { Puede = puedeLluvia, Hacer = lluvia })
+	CombatManager.RegistrarEspecial("DominioDistancia", {
+		Hacer = function(c: Combatiente, hab: Habilidad)
+			dominio(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("LegadoBosque", {
+		Hacer = function(c: Combatiente)
+			legado(c)
+		end,
+	})
+	CombatManager.RegistrarRechazoCuerpoACuerpo(rechazoDominio)
+	CombatManager.RegistrarPrevencionMuerte(prevenirMuerte)
 	CombatManager.RegistrarEspecial("OjoCazaDioses", {
 		Hacer = function(c: Combatiente)
 			ojoCazaDioses(c)
@@ -1503,10 +1673,13 @@ function ArqueroManager.Init()
 	end)
 	CombatManager.Murio:Connect(function(muerto: Combatiente)
 		marcas[muerto] = nil
+		legados[muerto] = nil
 		local player = muerto.Player
 		if player then
 			cancelar(player, "Muerte")
 			terminarOjo(player)
+			terminarDominio(player)
+			player:SetAttribute("LegadoBosqueHasta", nil)
 			instinto[player] = nil
 			player:SetAttribute("InstintoCazadorHasta", nil)
 		end
@@ -1516,6 +1689,7 @@ function ArqueroManager.Init()
 			cancelar(player, "Clase")
 			cancelarRafaga(player)
 			terminarOjo(player)
+			terminarDominio(player)
 			-- Lo del Arquero no sigue en otra clase: sus trampas y el Ojo de
 			-- Halcón se van (el bono es temporal y nunca tocó las stats base).
 			TrampasManager.QuitarDe(player)
@@ -1525,6 +1699,8 @@ function ArqueroManager.Init()
 				ZonasCombate.TerminarDe(c)
 				terminarZen(c)
 				ProyectilesManager.TerminarDe(c)
+				legados[c] = nil
+				player:SetAttribute("LegadoBosqueHasta", nil)
 			end
 			quitarMuros(player)
 			for objetivo, m in marcas do
@@ -1561,10 +1737,12 @@ function ArqueroManager.Init()
 		rafagas[player] = nil
 		libros[player] = nil
 		ojo[player] = nil
+		dominios[player] = nil
 		local c = CombatManager.DeJugador(player)
 		if c then
 			ZonasCombate.TerminarDe(c)
 			terminarZen(c)
+			legados[c] = nil
 		end
 		quitarMuros(player)
 		for objetivo, m in marcas do

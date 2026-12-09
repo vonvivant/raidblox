@@ -112,6 +112,26 @@ function Geometria.DestinosRetroceso(
 	return lista
 end
 
+-- Legado del Bosque Eterno: candidatos de destino en anillos alrededor de
+-- `pos` (de `radios[1]` hacia adentro), `n` direcciones por anillo,
+-- empezando por `frente`. El servidor se queda con el primero seguro.
+function Geometria.Anillos(pos: Vector3, frente: Vector3, radios: { number }, n: number): { Vector3 }
+	local lista: { Vector3 } = {}
+	local f = plano(frente) or Vector3.new(0, 0, -1)
+	if n < 1 then
+		return lista
+	end
+	for _, r in radios do
+		for i = 0, n - 1 do
+			local a = (i / n) * math.pi * 2
+			local c, s = math.cos(a), math.sin(a)
+			local d = Vector3.new(f.X * c - f.Z * s, 0, f.X * s + f.Z * c)
+			table.insert(lista, pos + d * r)
+		end
+	end
+	return lista
+end
+
 -- ¿`pos` está en el cono frontal de `origen`? `medioAngulo` en grados a cada
 -- lado del frente (convención del motor: `Habilidad.Cono`). Muy cerca
 -- (menos de `cerca` studs en el plano) siempre cuenta, como en el motor.
