@@ -122,7 +122,7 @@ places → escribir sus PlaceId → recién entonces apagar `ModoPruebas`.**
 
 La regla es **una tanda, un commit**: nunca un place solo.
 
-1. Verificar: `./tools/verificar.sh` tiene que terminar en `Todo verificado.`
+1. Verificar: `./tools/verificar.sh` tiene que terminar en `RESULTADO: APROBADO`
 2. Etiquetar el commit: `git tag -a v1.2.3 -m "..."` y `git push --tags`.
 3. Sincronizar y publicar **todos** los places desde ese tag, uno por uno.
 4. Anotar el tag en la descripción de cada place y actualizar este registro.

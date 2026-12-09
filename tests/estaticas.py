@@ -1067,7 +1067,9 @@ def main() -> int:
                 print(f"    {f}")
         else:
             print(f"ok {nombre}")
-    return 1 if total else 0
+    # Línea para máquinas: el verificador la lee junto con el código de salida.
+    print(f"RESULTADO_ESTATICAS reglas={len(reglas)} fallas={total}")
+    return 1 if total or not reglas else 0
 
 
 if __name__ == "__main__":

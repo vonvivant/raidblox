@@ -339,5 +339,5 @@ if fallas:
     for f in fallas:
         print(f"    {f}")
     sys.exit(1)
-print("ok autoprueba de las reglas 7 a 12 (50 chequeos)")
+print("ok autoprueba de las reglas 7 a 12")
 sys.exit(0)

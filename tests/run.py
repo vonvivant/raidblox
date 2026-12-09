@@ -210,8 +210,13 @@ def ejecutar(partes, capturar=False):
 
 def main():
     partes = base()
+    # Cada archivo de pruebas corre en su propia función protegida: un error de
+    # carga (fuera de `prueba`) cuenta como falla de ese archivo y no corta los
+    # demás. Un archivo que no registra ninguna prueba también es una falla:
+    # una prueba que no se ejecuta nunca puede figurar como aprobada.
     partes.append(
         "local PRUEBAS, FALLAS = 0, {}\n"
+        "local ARCHIVOS, VACIOS = 0, {}\n"
         "local function prueba(nombre, fn)\n"
         "\tPRUEBAS += 1\n"
         "\tlocal ok, err = pcall(fn)\n"
@@ -220,16 +225,26 @@ def main():
         "local function exigir(condicion, mensaje)\n"
         "\tif not condicion then error(mensaje, 2) end\n"
         "end\n"
+        "local function archivo(nombre, fn)\n"
+        "\tARCHIVOS += 1\n"
+        "\tlocal antes = PRUEBAS\n"
+        "\tlocal ok, err = pcall(fn)\n"
+        "\tif not ok then table.insert(FALLAS, 'carga de ' .. nombre .. ': ' .. tostring(err)) end\n"
+        "\tif PRUEBAS == antes then table.insert(VACIOS, nombre) end\n"
+        "end\n"
     )
     carpeta_pruebas = os.path.join(RAIZ, "tests")
     for nombre in sorted(os.listdir(carpeta_pruebas)):
         if nombre.endswith(".spec.luau"):
             with open(os.path.join(carpeta_pruebas, nombre), encoding="utf-8") as f:
-                partes.append(f"do -- {nombre}\n{f.read()}\nend\n")
+                partes.append(f'archivo("{nombre}", function() -- {nombre}\n{f.read()}\nend)\n')
     partes.append(
         "for _, falla in FALLAS do print('FALLA  ' .. falla) end\n"
+        "for _, v in VACIOS do print('VACIO  ' .. v .. ' no registró ninguna prueba') end\n"
         "print(string.format('%d pruebas, %d fallas', PRUEBAS, #FALLAS))\n"
-        "if #FALLAS > 0 then error('hay pruebas que fallan') end\n"
+        # Línea para máquinas: el verificador la lee junto con el código de salida.
+        "print(string.format('RESULTADO_PRUEBAS archivos=%d pruebas=%d fallas=%d vacios=%d', ARCHIVOS, PRUEBAS, #FALLAS, #VACIOS))\n"
+        "if #FALLAS > 0 or #VACIOS > 0 or PRUEBAS == 0 then error('pruebas fallidas o incompletas') end\n"
     )
     resultado = ejecutar(partes)
     sys.exit(resultado.returncode)

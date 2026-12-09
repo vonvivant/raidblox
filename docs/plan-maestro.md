@@ -21,7 +21,7 @@ Lo que sí es estable y vale escribir:
 | PR #1 | `fase-3-combate` → `main`, **abierto, sin fusionar** |
 | En `main` | las fases 1 y 2 nada más |
 | Nada publicado | la última publicación fue antes de la sesión de pruebas del 08/11 |
-| Verificación | `./tools/verificar.sh` → `Todo verificado.` |
+| Verificación | `./tools/verificar.sh` → `RESULTADO: APROBADO` |
 | Probado en Roblox | la persistencia de la Fase 1, el 08/11. **Nada más** |
 
 Esa última línea es el riesgo más grande del proyecto y conviene no perderla de vista: **hay unas 57.700 líneas de

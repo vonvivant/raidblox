@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Hook de git: no deja empujar si la verificación no sale APROBADO.
+# Se activa una vez por clon:  git config core.hooksPath tools/hooks
+#
+# Con cambios sin commitear la verificación no correspondería a lo que se
+# empuja, así que también se detiene.
+RAIZ="$(git rev-parse --show-toplevel)"
+cd "$RAIZ" || exit 1
+if [ -n "$(git status --porcelain)" ]; then
+	echo "pre-push: hay cambios sin commitear; la verificación no correspondería a lo que se empuja."
+	exit 1
+fi
+./tools/verificar.sh >/tmp/raidblox-pre-push.log 2>&1
+RC=$?
+tail -3 /tmp/raidblox-pre-push.log
+if [ "$RC" -ne 0 ]; then
+	echo "pre-push: verificación con código $RC (1 = FALLIDO, 3 = INCOMPLETO). Push cancelado."
+	exit 1
+fi

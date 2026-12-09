@@ -150,7 +150,7 @@ Cuando crees los places de las zonas, cada PlaceId nuevo se agrega a esa lista y
 
 ## Verificación después de aplicar
 
-1. `./tools/verificar.sh` → `Todo verificado.`
+1. `./tools/verificar.sh` → `RESULTADO: APROBADO`
 2. `./rojo.exe serve` + Connect en Studio, y confirmar que **conecta** (si `servePlaceIds` tiene el id equivocado,
    Rojo se niega: ese es el comportamiento buscado, pero hay que distinguirlo de un error).
 3. Poner a mano un script cualquiera en `StarterCharacterScripts` dentro de Studio, sincronizar, y confirmar que

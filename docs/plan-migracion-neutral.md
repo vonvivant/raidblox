@@ -210,7 +210,7 @@ Más: que `SonHostiles` sea simétrica, y que el neutral que ataca termine en el
 
 ### Criterios de aceptación
 
-- `./tools/verificar.sh` → `Todo verificado.`
+- `./tools/verificar.sh` → `RESULTADO: APROBADO`
 - `grep -rn "Violeta" src/` devuelve **solo** la migración v3→v4 y su comentario. Nada más.
 - Una regla estática nueva que lo mantenga: si "Violeta" aparece en `src/` fuera de `MIGRACIONES`, falla.
 - `Teams` tiene exactamente tres equipos: `Azul` (Really blue), `Rojo` (Really red), `Neutral` (White), los tres
