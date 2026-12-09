@@ -515,8 +515,13 @@ local Habilidades: { Habilidad } = {
 		Centro = "Objetivo",
 		RequiereArma = ARCOS,
 		MismaInstancia = true,
+		UsaApunte = true,
+		-- Zona lógica de 6 s (ZonasCombate): un pulso por segundo, como mucho
+		-- 6 golpes a cada enemigo; cobra 6 flechas por activación (no por
+		-- flecha visual). Las flechas que caen son solo visuales.
+		Zona = { Duracion = 6, Intervalo = 1, MaxImpactos = 6, Municion = 6 },
 		Especial = "LluviaFlechas",
-		Efectos = {},
+		Efectos = { danio(9, 0.45) },
 	},
 	{
 		Numero = 18,
@@ -534,7 +539,18 @@ local Habilidades: { Habilidad } = {
 		Objetivo = "Enemigo",
 		ObjetivoOpcional = true,
 		RequiereArma = ARCOS,
-		Balistica = { Municion = 1, Penetracion = 8, FactorVelocidad = 2, FactorGravedad = 0, MovilEnTension = false },
+		-- Línea recta (sin gravedad), el doble de rápida, atraviesa hasta 9
+		-- enemigos distintos y solo las piezas marcadas `AtravesablePorFlechas`
+		-- (nunca paredes, puertas ni límites sin marca). 1,2 s de preparación
+		-- quieto (el casteo del motor: moverse lo cancela).
+		Balistica = {
+			Municion = 1,
+			Penetracion = 8,
+			FactorVelocidad = 2,
+			FactorGravedad = 0,
+			MovilEnTension = false,
+			Atravesar = true,
+		},
 		Especial = "Disparo",
 		Efectos = { danio(40, 2.2) },
 	},
@@ -554,9 +570,14 @@ local Habilidades: { Habilidad } = {
 		Objetivo = "Enemigo",
 		ObjetivoOpcional = true,
 		RequiereArma = ARCOS,
-		Balistica = { Municion = 1, MovilEnTension = true },
+		-- Primer golpe: la flecha. Después salta a otros enemigos (5 en total,
+		-- 12 studs entre uno y otro, con línea de visión, misma instancia).
+		Balistica = { Municion = 1, MovilEnTension = true, Cadena = { Total = 5, Radio = 12 } },
 		Especial = "Disparo",
-		Efectos = {},
+		Efectos = {
+			{ Tipo = "Danio", Escuela = "Magico", Base = 18, Escala = "Ataque", Factor = 0.9, Elemento = "Electrico" },
+			{ Tipo = "Aturdir", Duracion = 0.75 },
+		},
 	},
 	{
 		Numero = 20,
@@ -775,12 +796,8 @@ local Habilidades: { Habilidad } = {
 -- motivo antes de cobrar. Una regla estática compara esta lista con la tabla
 -- de estado de docs/arquero.md.
 local PENDIENTES: { [string]: string } = {
-	LluviaFlechas = "hito E",
-	DisparoPerforanteSupremo = "hito E",
-	FlechaElectricaCadena = "hito E",
 	MuroEstacas = "hito E",
 	ConcentracionZen = "hito E",
-	FlechaSombraPerseguidora = "hito E",
 	BalizaMarcaje = "hito E",
 	DisparoDesarme = "hito E",
 	GranBombardeo = "hito F",

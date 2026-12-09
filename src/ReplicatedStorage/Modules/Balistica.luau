@@ -266,4 +266,102 @@ function Balistica.HayLugar(
 	return activos + n <= porServidor and propios + n <= porJugador
 end
 
+-- Guiado: gira la velocidad `vel` hacia `hacia` como mucho `maxRad`
+-- radianes, sin cambiar su módulo (la flecha no acelera ni se teletransporta:
+-- solo corrige el rumbo de a poco). Si `hacia` es inválido, no gira.
+function Balistica.Girar(vel: Vector3, hacia: Vector3, maxRad: number): Vector3
+	local rapidez = vel.Magnitude
+	if rapidez < 1e-6 or not Balistica.Finito(hacia) or hacia.Magnitude < 1e-6 then
+		return vel
+	end
+	if not Balistica.NumeroFinito(maxRad) or maxRad <= 0 then
+		return vel
+	end
+	local a = vel / rapidez
+	local b = hacia.Unit
+	local coseno = math.clamp(a:Dot(b), -1, 1)
+	local angulo = math.acos(coseno)
+	if angulo <= maxRad then
+		return b * rapidez
+	end
+	-- Interpolación esférica de `a` hacia `b` por `maxRad`.
+	local seno = math.sin(angulo)
+	if seno < 1e-6 then
+		-- Exactamente opuestos: cualquier eje perpendicular sirve.
+		local eje = if math.abs(a.Y) < 0.9 then Vector3.new(0, 1, 0) else Vector3.new(1, 0, 0)
+		local perp = (eje - a * a:Dot(eje)).Unit
+		return (a * math.cos(maxRad) + perp * math.sin(maxRad)) * rapidez
+	end
+	local t = maxRad / angulo
+	local w1 = math.sin((1 - t) * angulo) / seno
+	local w2 = math.sin(t * angulo) / seno
+	return (a * w1 + b * w2).Unit * rapidez
+end
+
+-- Cadena eléctrica: el próximo salto desde `desde`: el candidato más cercano
+-- a no más de `radio` que no fue alcanzado y para el que `valido(id)` (el
+-- servidor: atacable, visible, misma instancia, línea de visión) dice que sí.
+export type Candidato = { Id: any, Pos: Vector3 }
+function Balistica.SiguienteSalto(
+	desde: Vector3,
+	candidatos: { Candidato },
+	alcanzados: { [any]: boolean },
+	radio: number,
+	valido: (any) -> boolean
+): any?
+	local mejor, mejorD = nil, math.huge
+	for _, k in candidatos do
+		if alcanzados[k.Id] then
+			continue
+		end
+		local d = (k.Pos - desde).Magnitude
+		if d <= radio and d < mejorD and valido(k.Id) then
+			mejor, mejorD = k.Id, d
+		end
+	end
+	return mejor
+end
+
+-- La cadena completa desde `primero`: como mucho `total` enemigos distintos
+-- (contando el primero). `vecinos(id)` da los candidatos alrededor de `id` y
+-- su posición; `posicion(id)` la de un alcanzado. Devuelve el orden.
+function Balistica.Cadena(
+	primero: any,
+	total: number,
+	radio: number,
+	posicion: (any) -> Vector3,
+	vecinos: (any) -> { Candidato },
+	valido: (desde: any, id: any) -> boolean
+): { any }
+	local orden = { primero }
+	local alcanzados = { [primero] = true }
+	local actual = primero
+	while #orden < total do
+		local siguiente = Balistica.SiguienteSalto(posicion(actual), vecinos(actual), alcanzados, radio, function(id)
+			return valido(actual, id)
+		end)
+		if siguiente == nil then
+			break
+		end
+		alcanzados[siguiente] = true
+		table.insert(orden, siguiente)
+		actual = siguiente
+	end
+	return orden
+end
+
+-- Pulsos de una zona de `duracion` s con un pulso cada `intervalo` (el
+-- primero al instante): 6 s cada 1 s son 6 pulsos (0, 1, ..., 5).
+function Balistica.PulsosZona(duracion: number, intervalo: number): number
+	if
+		not Balistica.NumeroFinito(duracion)
+		or not Balistica.NumeroFinito(intervalo)
+		or duracion <= 0
+		or intervalo <= 0
+	then
+		return 0
+	end
+	return math.ceil(duracion / intervalo - 1e-9)
+end
+
 return Balistica

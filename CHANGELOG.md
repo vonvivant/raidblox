@@ -11,6 +11,24 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-09 · Arquero, hito E.1: Lluvia, Railgun, Cadena y Guiado
+
+- **017 Lluvia de Flechas:** zona lógica de 6 s en `ZonasCombate` (pulso por
+  segundo, máx. 6 golpes por enemigo, revalidación en cada pulso), costo de 6
+  flechas por activación, sin proyectiles físicos; conserva el id y los
+  talentos.
+- **018 Disparo Perforante Supremo:** casteo quieto de 1,2 s, línea recta al
+  doble de velocidad, hasta 9 enemigos; atraviesa solo piezas con
+  `AtravesablePorFlechas = true` (política explícita en `ProyectilesManager`).
+- **019 Flecha Eléctrica en Cadena:** flecha real + saltos hasta 5 enemigos
+  distintos (`Balistica.Cadena`, puro), con línea de visión e instancia; daño
+  eléctrico y aturdir 0,75 s del motor.
+- **022 Flecha de Sombra:** `Balistica.Guiado` real en `ProyectilesManager`
+  (giro limitado `Balistica.Girar`, se pierde si el objetivo deja de ser
+  elegible); el cliente recibe la trayectoria autorizada cada 0,1 s.
+- Motor: `Zona` (no aplica nada al lanzar), `RadioDe`.
+- Pruebas puras: 376 (11 nuevas). Studio: sin ejecutar.
+
 ### 2026-12-08 · Arquero, hito D: Categoría II completa
 
 Las 16 de Cat I y II quedan «Implementado sin verificar»; las 14 de Cat III y

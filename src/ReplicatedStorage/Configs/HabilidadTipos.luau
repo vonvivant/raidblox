@@ -150,6 +150,11 @@ export type Habilidad = {
 	-- Disparo balístico del servidor (ProyectilesManager): el impacto no se
 	-- resuelve al lanzar, sino cuando el proyectil simulado toca algo.
 	Balistica: Balistica?,
+	-- Zona de daño en el tiempo (ZonasCombate): no aplica nada al lanzar; los
+	-- efectos van en cada pulso a los enemigos de la zona, como mucho
+	-- `MaxImpactos` veces a cada uno. `Municion`: costo por activación (no por
+	-- flecha visual). La Lluvia de Flechas.
+	Zona: { Duracion: number, Intervalo: number, MaxImpactos: number, Municion: number? }?,
 }
 
 -- Parámetros de un disparo balístico. El perfil del arma (ArqueroConfig.
@@ -173,6 +178,14 @@ export type Balistica = {
 	-- habilidad se aplican a los enemigos en `Radio` con línea de visión desde
 	-- la explosión (no al impactado directo por separado).
 	Explosion: { Radio: number }?,
+	-- Atraviesa las piezas del mapa marcadas con el atributo
+	-- `AtravesablePorFlechas = true` (y solo esas: nunca paredes, puertas ni
+	-- límites de encuentro, que no se marcan). El Railgun.
+	Atravesar: boolean?,
+	-- Al impactar, la electricidad salta a otros enemigos: hasta `Total`
+	-- enemigos distintos contando el primero, a no más de `Radio` del último
+	-- y con línea de visión. La Flecha Eléctrica.
+	Cadena: { Total: number, Radio: number }?,
 }
 
 return {

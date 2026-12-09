@@ -37,6 +37,7 @@ local CombatManager = require(script.Parent.CombatManager)
 local ProyectilesManager = require(script.Parent.ProyectilesManager)
 local Desplazamiento = require(script.Parent.Desplazamiento)
 local TrampasManager = require(script.Parent.Parent.Mecanismos.TrampasManager)
+local ZonasCombate = require(script.Parent.ZonasCombate)
 local DataManager = require(script.Parent.Parent.DataManager)
 
 type Combatiente = CombatManager.Combatiente
@@ -62,6 +63,7 @@ local rafagas: { [Player]: Rafaga } = {}
 local contadorDisparos = 0
 local retroceder: (objetivo: Combatiente, direccion: Vector3, distancia: number) -> ()
 local cerrarRafaga: (player: Player, libro: Municion.Libro, id: string) -> ()
+local encadenar: (c: Combatiente, hab: Habilidad, primero: Combatiente, total: number, radio: number) -> ()
 local iniciado = false
 
 local function avisar(player: Player?, texto: string)
@@ -342,6 +344,46 @@ local function explotar(c: Combatiente, hab: Habilidad, centro: Vector3, radio: 
 	CombatManager.EmitirVisual(centro, "Explosion", c.Modelo, hab.Id, { Centro = centro, Radio = radio })
 end
 
+-- Flecha Eléctrica (019): desde el primer impactado (que ya recibió la flecha)
+-- la electricidad salta al enemigo más cercano no alcanzado, a no más de
+-- `radio`, con línea de visión desde el anterior, atacable, visible y de la
+-- misma instancia; hasta `total` enemigos distintos (Balistica.Cadena, puro).
+-- Cada salto aplica los efectos de la habilidad por el motor (daño eléctrico
+-- con ResistenciaElectrico, aturdimiento con sus reglas). Nunca sale de la
+-- instancia ni busca objetivos globales: solo vecinos de EnemigosEnRadio.
+encadenar = function(c: Combatiente, hab: Habilidad, primero: Combatiente, total: number, radio: number)
+	local function vecinos(id: any): { Balistica.Candidato }
+		local desde = id :: Combatiente
+		local lista: { Balistica.Candidato } = {}
+		for _, e in CombatManager.EnemigosEnRadio(c, desde.Raiz.Position, radio) do
+			table.insert(lista, { Id = e, Pos = e.Raiz.Position })
+		end
+		return lista
+	end
+	local function valido(desdeId: any, id: any): boolean
+		local desde, e = desdeId :: Combatiente, id :: Combatiente
+		if not CombatManager.PuedeImpactar(c, e) then
+			return false
+		end
+		paramsVision.FilterDescendantsInstances = { c.Modelo, desde.Modelo, e.Modelo }
+		local a = desde.Raiz.Position
+		return Workspace:Raycast(a, e.Raiz.Position - a, paramsVision) == nil
+	end
+	local orden = Balistica.Cadena(primero, total, radio, function(id: any): Vector3
+		return (id :: Combatiente).Raiz.Position
+	end, vecinos, valido)
+	local anterior = primero
+	for i = 2, #orden do
+		local e = orden[i] :: Combatiente
+		CombatManager.ImpactoBalistico(c, hab, e, 1)
+		CombatManager.EmitirVisual(e.Raiz.Position, "Cadena", c.Modelo, hab.Id, {
+			Desde = anterior.Raiz.Position,
+			Hasta = e.Raiz.Position,
+		})
+		anterior = e
+	end
+end
+
 -- Opciones de una flecha (comunes a disparos, abanicos y ráfagas).
 local function opcionesFlecha(
 	c: Combatiente,
@@ -349,7 +391,8 @@ local function opcionesFlecha(
 	perfil: ArqueroConfig.PerfilArma,
 	bal: HabilidadTipos.Balistica,
 	params: Balistica.Parametros,
-	dir: Vector3
+	dir: Vector3,
+	objetivo: Combatiente?
 ): ProyectilesManager.Opciones
 	-- Alcance: el de la habilidad (con talentos) es el efectivo; la flecha
 	-- sigue hasta el doble perdiendo daño, como dice el perfil del arma.
@@ -357,6 +400,8 @@ local function opcionesFlecha(
 	local maximo = efectivo * (params.Maximo / math.max(params.Efectivo, 1))
 	local empuje = bal.Empuje
 	local explosion = bal.Explosion
+	local cadena = bal.Cadena
+	local guiado = bal.Guiado
 	return {
 		Fuente = c,
 		Habilidad = hab,
@@ -370,9 +415,15 @@ local function opcionesFlecha(
 		Estilo = if perfil.Tension then "Flecha" else "Virote",
 		-- La explosiva no aplica nada al tocar: solo se detiene, y explota.
 		SoloDetener = explosion ~= nil,
+		Atravesar = bal.Atravesar,
+		-- Guiada: sigue al objetivo elegido (validado por el motor al lanzar).
+		Guiado = if guiado and objetivo then { Objetivo = objetivo, Giro = guiado.Giro } else nil,
 		AlImpactar = if empuje
-			then function(p: ProyectilesManager.Proyectil, objetivo: Combatiente)
-				retroceder(objetivo, p.Vel, empuje)
+			then function(p: ProyectilesManager.Proyectil, alcanzado: Combatiente)
+				retroceder(alcanzado, p.Vel, empuje)
+			end
+			elseif cadena then function(_p: ProyectilesManager.Proyectil, alcanzado: Combatiente)
+				encadenar(c, hab, alcanzado, cadena.Total, cadena.Radio)
 			end
 			else nil,
 		AlTerminar = if explosion
@@ -403,7 +454,7 @@ local function flechaHacia(
 	if not dir then
 		return false
 	end
-	return ProyectilesManager.Lanzar(opcionesFlecha(c, hab, perfil, bal, params, dir)) ~= nil
+	return ProyectilesManager.Lanzar(opcionesFlecha(c, hab, perfil, bal, params, dir, objetivo)) ~= nil
 end
 
 -- ¿Sigue valiendo la ráfaga para la próxima flecha? Revalida todo: tirador
@@ -568,7 +619,7 @@ local function cobrarYLanzar(
 	-- golpeados: en el abanico, dos flechas pueden pegarle al mismo enemigo.
 	local opciones: { ProyectilesManager.Opciones } = {}
 	for _, d in Balistica.Abanico(dir, bal.Proyectiles or 1, bal.Abanico or 0) do
-		table.insert(opciones, opcionesFlecha(c, hab, perfil, bal, params, d))
+		table.insert(opciones, opcionesFlecha(c, hab, perfil, bal, params, d, objetivo))
 	end
 	local ids = ProyectilesManager.LanzarGrupo(opciones)
 	if not ids then
@@ -830,6 +881,101 @@ local function gancho(c: Combatiente, hab: Habilidad, apunte: Vector3?)
 end
 
 ------------------------------------------------------------------------
+-- Lluvia de Flechas (017)
+------------------------------------------------------------------------
+
+-- Centro de la lluvia: el objetivo elegido o el punto de la mira, dentro del
+-- alcance (con talentos: Arco alto), apoyado en el suelo. nil y motivo si no.
+local function centroLluvia(
+	c: Combatiente,
+	hab: Habilidad,
+	objetivo: Combatiente?,
+	apunte: Vector3?
+): (Vector3?, string?)
+	local punto = if objetivo then objetivo.Raiz.Position else apunte
+	if not punto or not Balistica.Finito(punto) then
+		return nil, "Elegí dónde."
+	end
+	if (punto - c.Raiz.Position).Magnitude > CombatManager.AlcanceDe(c, hab) + 1 then
+		return nil, "Fuera de alcance."
+	end
+	return ZonasCombate.AlSuelo(punto, { c.Modelo }), nil
+end
+
+local function puedeLluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?): string?
+	local player = c.Player
+	local zona = hab.Zona
+	if not player or not zona then
+		return "Solo los jugadores."
+	end
+	local _, perfil, motivoArma = armaDe(player)
+	if not perfil then
+		return motivoArma
+	end
+	local _, motivo = centroLluvia(c, hab, objetivo, apunte)
+	if motivo then
+		return motivo
+	end
+	if not DataManager.HasItem(player, perfil.Municion, Municion.Costo(zona.Municion)) then
+		return "Te faltan municiones."
+	end
+	return nil
+end
+
+-- La zona: un pulso por segundo durante 6 s. En cada pulso, a cada enemigo de
+-- la zona que el motor deja impactar (vivo, atacable, visible, instancia; la
+-- invulnerabilidad y los escudos los resuelve el daño), los efectos de la
+-- habilidad, como mucho `MaxImpactos` veces por enemigo. Ningún proyectil
+-- físico: las flechas que caen las dibuja el cliente con un evento por pulso.
+local function lluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?)
+	local player = c.Player
+	local zona = hab.Zona
+	local centro = centroLluvia(c, hab, objetivo, apunte)
+	local _, perfil = if player then armaDe(player) else nil, nil
+	if not player or not zona or not centro or not perfil then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	local costo = Municion.Costo(zona.Municion)
+	if not DataManager.RemoveItem(player, perfil.Municion, costo) then
+		CombatManager.Reembolsar(c, hab)
+		avisar(player, "Te faltan municiones.")
+		return
+	end
+	local radio = CombatManager.RadioDe(c, hab)
+	local golpes: { [Combatiente]: number } = {}
+	local ok, err = pcall(function(): nil
+		ZonasCombate.Crear({
+			Duenio = c,
+			Centro = centro,
+			Radio = radio,
+			Duracion = zona.Duracion,
+			Intervalo = zona.Intervalo,
+			Nombre = "LluviaFlechas",
+			Color = Color3.fromRGB(230, 230, 210),
+			AlPulso = function(enemigos: { Combatiente })
+				for _, e in enemigos do
+					local n = golpes[e] or 0
+					if n >= zona.MaxImpactos or not CombatManager.PuedeImpactar(c, e) then
+						continue
+					end
+					if CombatManager.ImpactoBalistico(c, hab, e, 1) then
+						golpes[e] = n + 1
+					end
+				end
+				CombatManager.EmitirVisual(centro, "LluviaPulso", c.Modelo, hab.Id, { Centro = centro, Radio = radio })
+			end,
+		})
+		return nil
+	end)
+	if not ok then
+		warn(`[Arquero] Lluvia de {player.Name}: {err}`)
+		CombatManager.Reembolsar(c, hab)
+		DataManager.AddItem(player, perfil.Municion, costo)
+	end
+end
+
+------------------------------------------------------------------------
 -- Kit inicial
 ------------------------------------------------------------------------
 
@@ -894,6 +1040,7 @@ function ArqueroManager.Init()
 		end,
 	})
 	CombatManager.RegistrarModificadorAlcance(factorInstinto)
+	CombatManager.RegistrarEspecial("LluviaFlechas", { Puede = puedeLluvia, Hacer = lluvia })
 	CombatManager.RegistrarEspecial("TrampaRedRaiz", {
 		Puede = function(c: Combatiente): string?
 			return puedeTrampa(c)
@@ -937,6 +1084,7 @@ function ArqueroManager.Init()
 			local c = CombatManager.DeJugador(player)
 			if c then
 				CombatManager.QuitarBonos(c, "OjoHalcon")
+				ZonasCombate.TerminarDe(c)
 			end
 			darKit(player)
 		elseif seccion == "Equipamiento" then
@@ -966,6 +1114,10 @@ function ArqueroManager.Init()
 		end
 		rafagas[player] = nil
 		libros[player] = nil
+		local c = CombatManager.DeJugador(player)
+		if c then
+			ZonasCombate.TerminarDe(c)
+		end
 		instinto[player] = nil
 	end)
 end

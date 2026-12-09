@@ -96,6 +96,9 @@ local VisualConfig: { [string]: Visual } = {
 	SaltoPendulo = { Anim = "Lanzar" },
 	OjoHalcon = { Anim = "Grito", Impacto = { Estilo = "Chispas", Color = ORO } },
 	FlechaSilenciadora = { Anim = "Disparo", Balistico = ARCANO },
+	DisparoPerforanteSupremo = { Anim = "Disparo", AnimCasteo = "Apuntar", Casteo = ORO, Balistico = ORO },
+	FlechaElectricaCadena = { Anim = "Disparo", Balistico = AZUL },
+	FlechaSombraPerseguidora = { Anim = "Disparo", Balistico = SOMBRA },
 	LluviaFlechas = { Anim = "Disparo", Area = { Estilo = "Lluvia", Color = BLANCO } },
 	-- Asesino: las 30 del documento maestro. Solo estilos que ya existen en
 	-- VisualesCombate: no hay ningún asset nuevo ni inventado. Cuando subas

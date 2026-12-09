@@ -102,12 +102,12 @@ habilidad que el servidor rechaza no puede figurar como implementada.
 | 14 | `SaltoPendulo` | Implementado sin verificar | gancho a pared o suelo al alcance (35), nunca techo ni personaje; destino seguro con hasta 14 de subida; rechazo antes de cobrar; gracia anclada |
 | 15 | `OjoHalcon` | Implementado sin verificar | `Bono Critico` +35 pp 10 s con el tope de crítico del motor; se va al morir o cambiar de clase |
 | 16 | `FlechaSilenciadora` | Implementado sin verificar | al impactar: interrumpe y silencia 3 s (reglas de jefes del motor); fallar no hace nada |
-| 17 | `LluviaFlechas` | Pendiente | hito E |
-| 18 | `DisparoPerforanteSupremo` | Pendiente | hito E |
-| 19 | `FlechaElectricaCadena` | Pendiente | hito E |
+| 17 | `LluviaFlechas` | Implementado sin verificar | zona lógica de 6 s (`ZonasCombate`): un pulso por segundo, como mucho 6 golpes por enemigo, revalidando en cada pulso; 6 flechas por activación; sin proyectiles físicos; talentos Arco alto y Lluvia cerrada |
+| 18 | `DisparoPerforanteSupremo` | Implementado sin verificar | 1,2 s de casteo quieto; línea recta al doble de velocidad; hasta 9 enemigos distintos; solo atraviesa piezas `AtravesablePorFlechas` |
+| 19 | `FlechaElectricaCadena` | Implementado sin verificar | flecha real; salta a 5 enemigos distintos en total (12 studs, línea de visión, instancia); daño eléctrico y aturdir 0,75 s del motor |
 | 20 | `MuroEstacas` | Pendiente | hito E |
 | 21 | `ConcentracionZen` | Pendiente | hito E |
-| 22 | `FlechaSombraPerseguidora` | Pendiente | hito E |
+| 22 | `FlechaSombraPerseguidora` | Implementado sin verificar | `Balistica.Guiado` real: gira como mucho 240°/s hacia el objetivo mientras sea elegible; sin teletransporte; trayectoria sincronizada al cliente cada 0,1 s |
 | 23 | `BalizaMarcaje` | Pendiente | hito E |
 | 24 | `DisparoDesarme` | Pendiente | hito E |
 | 25 | `GranBombardeo` | Pendiente | hito F |

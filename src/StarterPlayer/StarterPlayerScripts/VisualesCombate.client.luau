@@ -652,7 +652,16 @@ end
 -- Flechas que simula el servidor (ProyectilesManager): el cliente dibuja la
 -- misma parábola con los datos del evento y la borra cuando el servidor dice
 -- que terminó (o al vencer su vida). Solo visual: no decide ningún impacto.
-local balisticos: { [number]: { Cuerpo: Part, Conexion: RBXScriptConnection } } = {}
+type Balistico = {
+	Cuerpo: Part,
+	Conexion: RBXScriptConnection,
+	Origen: Vector3,
+	V0: Vector3,
+	G: number,
+	Inicio: number,
+	Vida: number,
+}
+local balisticos: { [number]: Balistico } = {}
 
 local function quitarBalistico(id: number)
 	local b = balisticos[id]
@@ -702,20 +711,85 @@ local function flechaBalistica(habilidad: string, extra: any)
 	estela.Lifetime = 0.2
 	estela.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
 	estela.Parent = cuerpo
-	local inicio = os.clock()
+	local nace = os.clock()
+	local b: Balistico
 	local conexion = RunService.Heartbeat:Connect(function()
-		local t = os.clock() - inicio
-		if t > vida then
+		if os.clock() - nace > vida then
 			quitarBalistico(id)
 			return
 		end
-		local pos = Balistica.Posicion(origen, v0, g, t)
-		local vel = Balistica.Velocidad(v0, g, t)
+		-- Trayectoria desde la última corrección del servidor (las guiadas
+		-- reciben una cada 0,1 s; las demás, ninguna).
+		local t = os.clock() - b.Inicio
+		local pos = Balistica.Posicion(b.Origen, b.V0, b.G, t)
+		local vel = Balistica.Velocidad(b.V0, b.G, t)
 		if vel.Magnitude > 1e-3 then
 			cuerpo.CFrame = CFrame.lookAt(pos, pos + vel)
 		end
 	end)
-	balisticos[id] = { Cuerpo = cuerpo, Conexion = conexion }
+	b = { Cuerpo = cuerpo, Conexion = conexion, Origen = origen, V0 = v0, G = g, Inicio = nace, Vida = vida }
+	balisticos[id] = b
+end
+
+-- Lluvia de Flechas: un puñado de flechas que caen por pulso (el daño ya lo
+-- resolvió el servidor con la zona; esto es solo para verla).
+local function lluviaPulso(extra: any)
+	if typeof(extra) ~= "table" or typeof(extra.Centro) ~= "Vector3" or not Balistica.Finito(extra.Centro) then
+		return
+	end
+	local radio = if typeof(extra.Radio) == "number" then math.clamp(extra.Radio, 1, 40) else 12
+	for _ = 1, 8 do
+		local a = math.random() * math.pi * 2
+		local r = math.sqrt(math.random()) * radio
+		local suelo = extra.Centro + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		local flecha = parteFx(Vector3.new(0.15, 0.15, 2.2), Color3.fromRGB(235, 235, 220))
+		flecha.CFrame = CFrame.lookAt(suelo + Vector3.new(0, 18, 0), suelo)
+		flecha.Parent = carpeta
+		local tw = TweenService:Create(flecha, TweenInfo.new(0.35, Enum.EasingStyle.Linear), {
+			CFrame = CFrame.lookAt(suelo + Vector3.new(0, 1, 0), suelo),
+		})
+		tw:Play()
+		task.delay(0.6, function()
+			flecha:Destroy()
+		end)
+	end
+end
+
+-- Flecha Eléctrica: un rayo entre dos puntos de la cadena.
+local function rayoCadena(extra: any)
+	if typeof(extra) ~= "table" or typeof(extra.Desde) ~= "Vector3" or typeof(extra.Hasta) ~= "Vector3" then
+		return
+	end
+	if not Balistica.Finito(extra.Desde) or not Balistica.Finito(extra.Hasta) then
+		return
+	end
+	local largo = (extra.Hasta - extra.Desde).Magnitude
+	if largo < 0.1 or largo > 60 then
+		return
+	end
+	local rayo = parteFx(Vector3.new(0.25, 0.25, largo), Color3.fromRGB(150, 200, 255))
+	rayo.CFrame = CFrame.lookAt((extra.Desde + extra.Hasta) / 2, extra.Hasta)
+	rayo.Parent = carpeta
+	TweenService:Create(rayo, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+	task.delay(0.35, function()
+		rayo:Destroy()
+	end)
+end
+
+-- Corrección de rumbo de una flecha guiada (evento "ProyectilRumbo").
+local function rumboBalistico(extra: any)
+	if typeof(extra) ~= "table" or typeof(extra.Id) ~= "number" then
+		return
+	end
+	local b = balisticos[extra.Id]
+	local pos, vel, g = extra.Pos, extra.Velocidad, extra.Gravedad
+	if not b or typeof(pos) ~= "Vector3" or typeof(vel) ~= "Vector3" or typeof(g) ~= "number" then
+		return
+	end
+	if not Balistica.Finito(pos) or not Balistica.Finito(vel) or not Balistica.NumeroFinito(g) then
+		return
+	end
+	b.Origen, b.V0, b.G, b.Inicio = pos, vel, g, os.clock()
 end
 
 local function haz(desde: Model, hasta: Model, color: Color3)
@@ -1136,6 +1210,12 @@ NetworkBridge.Client.OnEvent("CombateEvento", function(tipo: any, modelo: any, v
 		-- esto solo la dibuja.
 		local radio = if typeof(extra.Radio) == "number" then math.clamp(extra.Radio, 1, 30) else 6
 		explosion(extra.Centro, Color3.fromRGB(255, 120, 30), radio)
+	elseif tipo == "LluviaPulso" then
+		lluviaPulso(extra)
+	elseif tipo == "Cadena" then
+		rayoCadena(extra)
+	elseif tipo == "ProyectilRumbo" then
+		rumboBalistico(extra)
 	elseif tipo == "ProyectilFin" then
 		if typeof(extra) == "table" and typeof(extra.Id) == "number" then
 			quitarBalistico(extra.Id)

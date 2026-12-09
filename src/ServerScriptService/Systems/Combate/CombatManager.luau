@@ -1770,7 +1770,7 @@ local function ejecutar(
 	-- Un Violeta que ataca a un jugador toma el bando contrario al de su víctima.
 	local pc = c.Player
 	-- (Un disparo balístico cambia el bando recién al impactar: ImpactoBalistico.)
-	if pc and esOfensiva(hab) and not hab.Balistica then
+	if pc and esOfensiva(hab) and not hab.Balistica and not hab.Zona then
 		for _, o in objetivos do
 			local po = o.Player
 			if po then
@@ -1781,7 +1781,7 @@ local function ejecutar(
 
 	-- Un disparo balístico no aplica nada al lanzar: sus efectos los aplica
 	-- el impacto real (ImpactoBalistico), aunque se haya elegido un objetivo.
-	if hab.Balistica then
+	if hab.Balistica or hab.Zona then
 		table.clear(objetivos)
 	end
 	for _, o in objetivos do
@@ -2324,6 +2324,11 @@ end
 -- API para otros sistemas.
 function CombatManager.Ahora(): number
 	return ahora()
+end
+
+-- Radio real de una habilidad de área para `c` (con talentos).
+function CombatManager.RadioDe(c: Combatiente, hab: Habilidad): number
+	return (hab.Radio or 0) * mods(c, hab.Id).Radio
 end
 
 -- Alcance real de una habilidad para `c` (con talentos y bonos de clase).

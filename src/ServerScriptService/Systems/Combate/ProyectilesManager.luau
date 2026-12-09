@@ -61,6 +61,14 @@ export type Opciones = {
 	-- Solo se detiene al tocar a un enemigo atacable, sin aplicarle nada (la
 	-- flecha explosiva: los efectos los pone la explosión, a todos por igual).
 	SoloDetener: boolean?,
+	-- Atraviesa piezas con el atributo `AtravesablePorFlechas = true`. Nada
+	-- más: una pared, puerta o límite sin la marca la para igual.
+	Atravesar: boolean?,
+	-- Guiado (Flecha de Sombra; reutilizable por las legendarias): sigue a
+	-- `Objetivo` girando como mucho `Giro` grados por segundo. Si el objetivo
+	-- deja de ser elegible (muere, se vuelve invisible, cambia de instancia,
+	-- deja de ser atacable), la flecha sigue de largo sin guiado.
+	Guiado: { Objetivo: Combatiente, Giro: number }?,
 	-- Al tocar a un enemigo, después del daño (empuje, explosión...). Si
 	-- falta, solo se aplica la habilidad por CombatManager.
 	AlImpactar: ((p: Proyectil, objetivo: Combatiente) -> ())?,
@@ -91,6 +99,9 @@ export type Proyectil = {
 	AlImpactar: ((p: Proyectil, objetivo: Combatiente) -> ())?,
 	AlTerminar: ((p: Proyectil, motivo: string) -> ())?,
 	SoloDetener: boolean,
+	Atravesar: boolean,
+	Guiado: { Objetivo: Combatiente, Giro: number }?,
+	UltimoRumbo: number,
 }
 
 local balance = {
@@ -222,6 +233,9 @@ local function crear(o: Opciones, origen: Vector3): number
 		AlImpactar = o.AlImpactar,
 		AlTerminar = o.AlTerminar,
 		SoloDetener = o.SoloDetener == true,
+		Atravesar = o.Atravesar == true,
+		Guiado = o.Guiado,
+		UltimoRumbo = 0,
 	}
 	table.insert(vivos, p)
 	porFuente[c] = (porFuente[c] or 0) + 1
@@ -295,7 +309,8 @@ local function pared(p: Proyectil, desde: Vector3, delta: Vector3): RaycastResul
 		local pieza = r.Instance
 		local modelo = pieza:FindFirstAncestorOfClass("Model")
 		local esCombatiente = modelo ~= nil and CombatManager.Obtener(modelo) ~= nil
-		if pieza:IsA("BasePart") and pieza.CanCollide and not esCombatiente then
+		local atravesable = p.Atravesar and pieza:GetAttribute("AtravesablePorFlechas") == true
+		if pieza:IsA("BasePart") and pieza.CanCollide and not esCombatiente and not atravesable then
 			return r
 		end
 		if #p.Excluir >= MAX_EXCLUIDOS then
@@ -366,6 +381,18 @@ local function avanzar(p: Proyectil, dt: number, ahora: number): string?
 	local alcance = (finFrame - p.Pos).Magnitude * 0.5 + EJE_ABAJO + RADIO_PERSONAJE + p.Radio
 	local candidatos = CombatManager.EnemigosEnRadio(p.Fuente, centro, alcance)
 	for _ = 1, n do
+		-- Guiado: corrige el rumbo hacia el objetivo, de a poco (Giro °/s),
+		-- mientras siga siendo elegible. Si deja de serlo, se pierde para
+		-- siempre (no se re-adquiere otro).
+		local guiado = p.Guiado
+		if guiado then
+			local o = guiado.Objetivo
+			if CombatManager.PuedeImpactar(p.Fuente, o) then
+				p.Vel = Balistica.Girar(p.Vel, o.Raiz.Position - p.Pos, math.rad(guiado.Giro) * h)
+			else
+				p.Guiado = nil
+			end
+		end
 		local nuevaPos, nuevaVel = Balistica.Paso(p.Pos, p.Vel, p.Gravedad, h)
 		local delta = nuevaPos - p.Pos
 		local largo = delta.Magnitude
@@ -450,6 +477,20 @@ local function paso(dt: number)
 	for i = #vivos, 1, -1 do
 		local p = vivos[i]
 		local ok, motivo = pcall(avanzar, p, dt, ahora)
+		-- Una flecha guiada cambia de rumbo: el cliente recibe la trayectoria
+		-- autorizada cada 0,1 s para dibujar lo mismo que simula el servidor.
+		if ok and not motivo and p.Guiado and ahora - p.UltimoRumbo >= 0.1 then
+			p.UltimoRumbo = ahora
+			pcall(function(): nil
+				CombatManager.EmitirVisual(p.Pos, "ProyectilRumbo", p.Fuente.Modelo, p.Habilidad.Id, {
+					Id = p.Id,
+					Pos = p.Pos,
+					Velocidad = p.Vel,
+					Gravedad = p.Gravedad,
+				})
+				return nil
+			end)
+		end
 		if not ok then
 			warn(`[Proyectiles] {p.Habilidad.Id}: {motivo}`)
 			terminar(p, i, "Error")
