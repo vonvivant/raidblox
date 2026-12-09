@@ -112,6 +112,21 @@ function Geometria.DestinosRetroceso(
 	return lista
 end
 
+-- ¿`pos` está en el cono frontal de `origen`? `medioAngulo` en grados a cada
+-- lado del frente (convención del motor: `Habilidad.Cono`). Muy cerca
+-- (menos de `cerca` studs en el plano) siempre cuenta, como en el motor.
+function Geometria.EnCono(origen: Vector3, frente: Vector3, pos: Vector3, medioAngulo: number, cerca: number): boolean
+	local f = plano(frente)
+	local v = Vector3.new(pos.X - origen.X, 0, pos.Z - origen.Z)
+	if v.Magnitude < cerca then
+		return true
+	end
+	if not f then
+		return false
+	end
+	return v.Unit:Dot(f) >= math.cos(math.rad(medioAngulo))
+end
+
 -- Muro de Estacas: centro y orientación de una barricada de `tamano` (X
 -- ancho, Y alto, Z grosor) apoyada en `suelo`, de frente a donde se mira
 -- (atraviesa el camino de quien viene de frente). (centro, frente plano) o

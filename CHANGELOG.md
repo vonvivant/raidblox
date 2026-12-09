@@ -11,6 +11,21 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-09 · Arquero, hito F.1: Gran Bombardeo y Ráfaga de Mil Soles
+
+- **025 Gran Bombardeo:** zona lógica de 20 s y 30 studs reutilizando la de
+  la Lluvia: oleada cada 2 s, presupuesto de 25 enemigos por oleada (los más
+  cercanos, `Balistica.MasCercanos`), 10 golpes como máximo a cada uno, línea
+  de visión, franja de altura e instancia en cada oleada; 20 flechas por
+  activación (provisional); sin flechas físicas.
+- **028 Ráfaga de Mil Soles:** cono de 25 studs y 50° a cada lado (medio
+  ángulo, convención del motor); fuego, hielo y electricidad con sus
+  controles; cada componente con su resistencia (`AdmiteElemento`: los
+  controles elementales los frena la inmunidad a su elemento); línea de
+  visión, altura, instancia, una vez por enemigo.
+- Motor: `ResuelveEspecial`, `Zona.MaxObjetivos`, `Elemento` en Aturdir e
+  Inmovilizar.
+
 ### 2026-12-09 · Arquero, hito E.2: Muro, Zen, Baliza y Desarme
 
 Las 24 de Cat I a III quedan «Implementado sin verificar»; las 6 de Cat IV

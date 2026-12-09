@@ -192,6 +192,15 @@ function EfectosCombate.MultiplicadorMarca(
 	return 1 + math.clamp(if bono == bono then bono else 0, 0, 1)
 end
 
+-- Efectos que respetan la resistencia elemental: los daños (la reducen) y los
+-- controles elementales (congelar, electrocutar: solo la inmunidad total los
+-- frena; una resistencia parcial no acorta el control).
+local ADMITEN_ELEMENTO: { [string]: boolean } = { Danio = true, DanioTiempo = true, Inmovilizar = true, Aturdir = true }
+
+function EfectosCombate.AdmiteElemento(tipo: string): boolean
+	return ADMITEN_ELEMENTO[tipo] == true
+end
+
 -- Recarga que cobra una habilidad. `exacta` (HabilidadTipos.RecargaExacta,
 -- Arquero Cat II–IV: 120/600/1200 s del documento) ignora talentos de recarga
 -- y prisa; el resto de las clases no lleva la marca y sigue igual.

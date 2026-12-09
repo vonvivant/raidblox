@@ -364,4 +364,26 @@ function Balistica.PulsosZona(duracion: number, intervalo: number): number
 	return math.ceil(duracion / intervalo - 1e-9)
 end
 
+-- Presupuesto de una oleada: los `n` candidatos más cercanos a `centro`
+-- (los demás no reciben en esta oleada). Sin duplicados: cada id una vez.
+function Balistica.MasCercanos(candidatos: { Candidato }, centro: Vector3, n: number?): { any }
+	local vistos: { [any]: boolean } = {}
+	local unicos: { Candidato } = {}
+	for _, k in candidatos do
+		if not vistos[k.Id] then
+			vistos[k.Id] = true
+			table.insert(unicos, k)
+		end
+	end
+	table.sort(unicos, function(a, b)
+		return (a.Pos - centro).Magnitude < (b.Pos - centro).Magnitude
+	end)
+	local salida: { any } = {}
+	local tope = if n and n == n and n >= 0 then math.floor(n) else #unicos
+	for i = 1, math.min(tope, #unicos) do
+		table.insert(salida, unicos[i].Id)
+	end
+	return salida
+end
+
 return Balistica

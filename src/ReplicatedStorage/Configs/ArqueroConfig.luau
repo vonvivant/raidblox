@@ -712,8 +712,14 @@ local Habilidades: { Habilidad } = {
 		Centro = "Objetivo",
 		RequiereArma = ARCOS,
 		MismaInstancia = true,
+		UsaApunte = true,
+		-- Zona lógica de 20 s (ZonasCombate): una oleada cada 2 s, como mucho
+		-- 25 enemigos por oleada y 10 golpes a cada uno; línea de visión y
+		-- franja de altura en cada oleada. Costo por activación: 20 flechas
+		-- (provisional). Ninguna flecha física: el cliente dibuja las oleadas.
+		Zona = { Duracion = 20, Intervalo = 2, MaxImpactos = 10, Municion = 20, MaxObjetivos = 25 },
 		Especial = "GranBombardeo",
-		Efectos = {},
+		Efectos = { { Tipo = "Danio", Escuela = "Magico", Base = 20, Escala = "Ataque", Factor = 0.8 } },
 	},
 	{
 		Numero = 26,
@@ -772,8 +778,30 @@ local Habilidades: { Habilidad } = {
 		Centro = "Propio",
 		RequiereArma = ARCOS,
 		MismaInstancia = true,
+		-- `Cono` es el MEDIO ángulo (convención del motor): 50° a cada lado del
+		-- frente. La mecánica propia elige a quién: cono, línea de visión,
+		-- franja de altura, instancia; una vez por enemigo.
+		ResuelveEspecial = true,
 		Especial = "RafagaMilSoles",
-		Efectos = {},
+		-- Tres componentes, cada uno con su resistencia e inmunidad propias.
+		-- Duraciones y magnitudes: provisionales (el documento no las fija).
+		Efectos = {
+			{ Tipo = "Danio", Escuela = "Magico", Base = 30, Escala = "Ataque", Factor = 1.2, Elemento = "Fuego" },
+			{
+				Tipo = "DanioTiempo",
+				Escuela = "Magico",
+				Base = 6,
+				Escala = "Ataque",
+				Factor = 0.3,
+				Duracion = 5,
+				Intervalo = 1,
+				Elemento = "Fuego",
+			},
+			{ Tipo = "Danio", Escuela = "Magico", Base = 25, Escala = "Ataque", Factor = 1, Elemento = "Hielo" },
+			{ Tipo = "Inmovilizar", Duracion = 2, Elemento = "Hielo" },
+			{ Tipo = "Danio", Escuela = "Magico", Base = 25, Escala = "Ataque", Factor = 1, Elemento = "Electrico" },
+			{ Tipo = "Aturdir", Duracion = 0.75, Elemento = "Electrico" },
+		},
 	},
 	{
 		Numero = 29,
@@ -817,10 +845,8 @@ local Habilidades: { Habilidad } = {
 -- motivo antes de cobrar. Una regla estática compara esta lista con la tabla
 -- de estado de docs/arquero.md.
 local PENDIENTES: { [string]: string } = {
-	GranBombardeo = "hito F",
 	FlechaJuicioCelestial = "hito F",
 	DominioDistancia = "hito F",
-	RafagaMilSoles = "hito F",
 	OjoCazaDioses = "hito F",
 	LegadoBosqueEterno = "hito F",
 }

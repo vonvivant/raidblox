@@ -1029,11 +1029,23 @@ local function lluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, ap
 			Radio = radio,
 			Duracion = zona.Duracion,
 			Intervalo = zona.Intervalo,
-			Nombre = "LluviaFlechas",
+			Nombre = hab.Id,
 			Color = Color3.fromRGB(230, 230, 210),
 			AlPulso = function(enemigos: { Combatiente })
 				local alto = centro + Vector3.new(0, 1.5, 0)
-				for _, e in enemigos do
+				-- Presupuesto por oleada (el Gran Bombardeo: 25 los más cercanos).
+				local lista = enemigos
+				if zona.MaxObjetivos then
+					local candidatos: { Balistica.Candidato } = {}
+					for _, e in enemigos do
+						table.insert(candidatos, { Id = e, Pos = e.Raiz.Position })
+					end
+					lista = {}
+					for _, id in Balistica.MasCercanos(candidatos, centro, zona.MaxObjetivos) do
+						table.insert(lista, id :: Combatiente)
+					end
+				end
+				for _, e in lista do
 					local n = golpes[e] or 0
 					if n >= zona.MaxImpactos or not CombatManager.PuedeImpactar(c, e) then
 						continue
@@ -1057,7 +1069,7 @@ local function lluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, ap
 		return nil
 	end)
 	if not ok then
-		warn(`[Arquero] Lluvia de {player.Name}: {err}`)
+		warn(`[Arquero] {hab.Id} de {player.Name}: {err}`)
 		CombatManager.Reembolsar(c, hab)
 		local okAdd, codigo = DataManager.AddItem(player, perfil.Municion, costo)
 		if not okAdd then
@@ -1065,6 +1077,48 @@ local function lluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, ap
 			avisar(player, "No había lugar para devolverte las flechas.")
 		end
 	end
+end
+
+------------------------------------------------------------------------
+-- Ráfaga de Mil Soles (028)
+------------------------------------------------------------------------
+
+-- Cono frontal de 25 studs y 50° a cada lado (convención del motor). Elige el
+-- servidor: enemigos que el motor deja impactar, dentro del cono, en la
+-- misma franja de altura y con línea de visión desde el pecho del Arquero.
+-- Cada uno una sola vez (el conjunto `alcanzados`): ni el cono ni el visual
+-- pueden repetir. Los efectos son los de la habilidad: tres daños
+-- elementales y sus controles, cada uno con su propia resistencia.
+local function milSoles(c: Combatiente, hab: Habilidad)
+	local radio = CombatManager.RadioDe(c, hab)
+	local medio = hab.Cono or 50
+	local origen = origenDe(c)
+	local frente = c.Raiz.CFrame.LookVector
+	local alcanzados: { [Combatiente]: boolean } = {}
+	for _, e in CombatManager.EnemigosEnRadio(c, c.Raiz.Position, radio) do
+		if alcanzados[e] or not CombatManager.PuedeImpactar(c, e) then
+			continue
+		end
+		local pos = e.Raiz.Position
+		if math.abs(pos.Y - c.Raiz.Position.Y) > ALTURA_ZONA then
+			continue
+		end
+		if not Geometria.EnCono(c.Raiz.Position, frente, pos, medio, 2.5) then
+			continue
+		end
+		paramsVision.FilterDescendantsInstances = { c.Modelo, e.Modelo }
+		if Workspace:Raycast(origen, pos - origen, paramsVision) then
+			continue
+		end
+		alcanzados[e] = true
+		CombatManager.ImpactoBalistico(c, hab, e, 1)
+	end
+	CombatManager.EmitirVisual(origen, "MilSoles", c.Modelo, hab.Id, {
+		Origen = origen,
+		Frente = Vector3.new(frente.X, 0, frente.Z),
+		Radio = radio,
+		Medio = medio,
+	})
 end
 
 ------------------------------------------------------------------------
@@ -1308,6 +1362,13 @@ function ArqueroManager.Init()
 	})
 	CombatManager.RegistrarModificadorAlcance(factorInstinto)
 	CombatManager.RegistrarEspecial("LluviaFlechas", { Puede = puedeLluvia, Hacer = lluvia })
+	-- El Gran Bombardeo es la misma zona lógica, más grande y más larga.
+	CombatManager.RegistrarEspecial("GranBombardeo", { Puede = puedeLluvia, Hacer = lluvia })
+	CombatManager.RegistrarEspecial("RafagaMilSoles", {
+		Hacer = function(c: Combatiente, hab: Habilidad)
+			milSoles(c, hab)
+		end,
+	})
 	CombatManager.RegistrarEspecial("MuroEstacas", {
 		Puede = function(c: Combatiente): string?
 			return puedeMuro(c)

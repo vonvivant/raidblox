@@ -218,14 +218,14 @@ prueba("arquero: con el árbol lleno, la Cat I sigue en 2 s o más", function()
 	end
 end)
 
-prueba("arquero: tras el hito E, habilitadas las 24 de Cat I a III; ninguna de IV", function()
-	local n = 0
+prueba("arquero: Cat I a III habilitadas; Cat IV habilitada a medida que llega (hito F)", function()
 	for _, h in A.Habilidades do
 		local habilitada = h.Deshabilitada == nil
-		exigir(habilitada == (h.Categoria <= 3), `{h.Id} (Cat {h.Categoria}): habilitada={habilitada}`)
-		if habilitada then
-			n += 1
+		if h.Categoria <= 3 then
+			exigir(habilitada, `{h.Id} tendría que estar habilitada`)
+		else
+			exigir(habilitada == (A.Pendientes[h.Id] == nil), `{h.Id}: habilitada={habilitada}`)
 		end
 	end
-	exigir(n == 24 and #A.Habilidades == 30, `{n} habilitadas de {#A.Habilidades}`)
+	exigir(#A.Habilidades == 30, "30")
 end)

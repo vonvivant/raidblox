@@ -776,6 +776,30 @@ local function rayoCadena(extra: any)
 	end)
 end
 
+-- Ráfaga de Mil Soles: tres haces (fuego, hielo, electricidad) en abanico.
+-- El daño ya lo resolvió el servidor; esto es solo para verlo.
+local function milSoles(extra: any)
+	if typeof(extra) ~= "table" or typeof(extra.Origen) ~= "Vector3" or typeof(extra.Frente) ~= "Vector3" then
+		return
+	end
+	if not Balistica.Finito(extra.Origen) or not Balistica.Finito(extra.Frente) or extra.Frente.Magnitude < 1e-3 then
+		return
+	end
+	local radio = if typeof(extra.Radio) == "number" then math.clamp(extra.Radio, 1, 40) else 25
+	local medio = if typeof(extra.Medio) == "number" then math.clamp(extra.Medio, 0, 90) else 50
+	local colores = { Color3.fromRGB(255, 120, 30), Color3.fromRGB(150, 220, 255), Color3.fromRGB(255, 240, 120) }
+	local dirs = Balistica.Abanico(extra.Frente.Unit, 3, medio * 2)
+	for i, d in dirs do
+		local haz = parteFx(Vector3.new(0.6, 0.6, radio), colores[i])
+		haz.CFrame = CFrame.lookAt(extra.Origen + d * (radio / 2), extra.Origen + d * radio)
+		haz.Parent = carpeta
+		TweenService:Create(haz, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+		task.delay(0.45, function()
+			haz:Destroy()
+		end)
+	end
+end
+
 -- Corrección de rumbo de una flecha guiada (evento "ProyectilRumbo").
 local function rumboBalistico(extra: any)
 	if typeof(extra) ~= "table" or typeof(extra.Id) ~= "number" then
@@ -1210,6 +1234,8 @@ NetworkBridge.Client.OnEvent("CombateEvento", function(tipo: any, modelo: any, v
 		-- esto solo la dibuja.
 		local radio = if typeof(extra.Radio) == "number" then math.clamp(extra.Radio, 1, 30) else 6
 		explosion(extra.Centro, Color3.fromRGB(255, 120, 30), radio)
+	elseif tipo == "MilSoles" then
+		milSoles(extra)
 	elseif tipo == "LluviaPulso" then
 		lluviaPulso(extra)
 	elseif tipo == "Cadena" then

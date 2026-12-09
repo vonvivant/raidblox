@@ -948,7 +948,9 @@ local function aplicarEfecto(
 	local potencia = mods(fuente, idHabilidad).Danio
 	-- Daño elemental: la resistencia del objetivo (atributo del modelo) lo
 	-- reduce; con resistencia total es inmune y no recibe nada (ni el tick).
-	local elemento = if efecto.Tipo == "Danio" or efecto.Tipo == "DanioTiempo" then efecto.Elemento else nil
+	-- Los controles con elemento (congelar, electrocutar) solo los frena la
+	-- inmunidad a su elemento; una resistencia parcial no acorta el control.
+	local elemento = if EfectosCombate.AdmiteElemento(efecto.Tipo) then (efecto :: any).Elemento else nil
 	if elemento then
 		local factor = EfectosCombate.FactorElemental(objetivo.Modelo:GetAttribute(`Resistencia{elemento}`))
 		if factor <= 0 then
@@ -1778,7 +1780,7 @@ local function ejecutar(
 	-- Un Violeta que ataca a un jugador toma el bando contrario al de su víctima.
 	local pc = c.Player
 	-- (Un disparo balístico cambia el bando recién al impactar: ImpactoBalistico.)
-	if pc and esOfensiva(hab) and not hab.Balistica and not hab.Zona then
+	if pc and esOfensiva(hab) and not hab.Balistica and not hab.Zona and not hab.ResuelveEspecial then
 		for _, o in objetivos do
 			local po = o.Player
 			if po then
@@ -1789,7 +1791,7 @@ local function ejecutar(
 
 	-- Un disparo balístico no aplica nada al lanzar: sus efectos los aplica
 	-- el impacto real (ImpactoBalistico), aunque se haya elegido un objetivo.
-	if hab.Balistica or hab.Zona then
+	if hab.Balistica or hab.Zona or hab.ResuelveEspecial then
 		table.clear(objetivos)
 	end
 	for _, o in objetivos do

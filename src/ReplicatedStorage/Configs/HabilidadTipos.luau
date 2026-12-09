@@ -35,7 +35,7 @@ export type Efecto =
 		MaxStacks: number?,
 		Elemento: Elemento?,
 	}
-	| { Tipo: "Aturdir", Duracion: number }
+	| { Tipo: "Aturdir", Duracion: number, Elemento: Elemento? }
 	| { Tipo: "Provocar", Duracion: number }
 	-- Porcentaje negativo = debilita (se muestra como debuff).
 	| { Tipo: "Aura", Stat: Stat, Porcentaje: number, Duracion: number }
@@ -67,7 +67,7 @@ export type Efecto =
 	-- El NPC (no jefe) deja de perseguir a quien lanza.
 	| { Tipo: "PerderAgro", Duracion: number }
 	-- No se puede mover (sí atacar).
-	| { Tipo: "Inmovilizar", Duracion: number }
+	| { Tipo: "Inmovilizar", Duracion: number, Elemento: Elemento? }
 	-- Camina `Porcentaje` % más lento (35 = al 65 % de su velocidad).
 	| { Tipo: "Ralentizar", Porcentaje: number, Duracion: number }
 	-- Los golpes directos del cegado fallan con alta probabilidad. No son
@@ -158,7 +158,18 @@ export type Habilidad = {
 	-- efectos van en cada pulso a los enemigos de la zona, como mucho
 	-- `MaxImpactos` veces a cada uno. `Municion`: costo por activación (no por
 	-- flecha visual). La Lluvia de Flechas.
-	Zona: { Duracion: number, Intervalo: number, MaxImpactos: number, Municion: number? }?,
+	Zona: {
+		Duracion: number,
+		Intervalo: number,
+		MaxImpactos: number,
+		Municion: number?,
+		-- Presupuesto por pulso: como mucho tantos enemigos (los más cercanos al
+		-- centro). Sin esto, todos los de la zona.
+		MaxObjetivos: number?,
+	}?,
+	-- La mecánica propia resuelve a quién afecta (Ráfaga de Mil Soles: cono con
+	-- línea de visión y altura): el motor no aplica `Efectos` al lanzar.
+	ResuelveEspecial: boolean?,
 }
 
 -- Parámetros de un disparo balístico. El perfil del arma (ArqueroConfig.
