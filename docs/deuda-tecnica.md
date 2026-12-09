@@ -138,7 +138,7 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
   del implementador, pendiente de confirmar por el dueño); el empujón a un
   NPC por `PivotTo` no avisa a su IA. «Cuerpo a cuerpo» se deduce de la
   habilidad (sin proyectil, sin daño solo mágico, alcance o giro ≤ 10): una
-  marca explícita `CuerpoACuerpo` en el catálogo sería más clara.
+  marca explícita de golpe cuerpo a cuerpo en el catálogo sería más clara.
 - Legado (030): si algo fallara después de consumir la protección y antes
   de devolver la vida, el `pcall` del motor lo tragaría y el jugador moriría
   con la protección gastada. La revisión no encontró cómo provocarlo.
