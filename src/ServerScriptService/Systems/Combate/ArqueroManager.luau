@@ -878,10 +878,14 @@ local function puedeVoltereta(c: Combatiente): string?
 	return nil
 end
 
-local function voltereta(c: Combatiente)
+local function voltereta(c: Combatiente, hab: Habilidad)
 	local destino = destinoVoltereta(c)
 	if destino then
 		Desplazamiento.Mover(c, destino)
+	else
+		-- `Puede` acaba de encontrar lugar en el mismo frame; si igual no hay,
+		-- no se cobra una voltereta que no ocurrió.
+		CombatManager.Reembolsar(c, hab)
 	end
 end
 
@@ -1171,11 +1175,8 @@ local function lluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, ap
 	if not ok then
 		warn(`[Arquero] {hab.Id} de {player.Name}: {err}`)
 		CombatManager.Reembolsar(c, hab)
-		local okAdd, codigo = DataManager.AddItem(player, perfil.Municion, costo)
-		if not okAdd then
-			warn(`[Arquero] No se pudo devolver {costo} {perfil.Municion} a {player.Name}: {codigo}`)
-			avisar(player, "No había lugar para devolverte las flechas.")
-		end
+		contadorDisparos += 1
+		devolverMunicion(player, perfil.Municion, costo, `zona:{player.UserId}:{contadorDisparos}`)
 	end
 end
 
@@ -1654,8 +1655,8 @@ function ArqueroManager.Init()
 		Puede = function(c: Combatiente): string?
 			return puedeVoltereta(c)
 		end,
-		Hacer = function(c: Combatiente)
-			voltereta(c)
+		Hacer = function(c: Combatiente, hab: Habilidad)
+			voltereta(c, hab)
 		end,
 	})
 	CombatManager.RegistrarEspecial("InstintoCazador", {

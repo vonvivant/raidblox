@@ -11,6 +11,15 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-09 · Arquero, hito G.3: auditoría de las 30 habilidades
+
+- `tests/arquero-auditoria.spec.luau`: una fila por habilidad con los
+  valores del documento (categoría, recarga exacta, arma, munición y el
+  número que la define); lista todas las que difieran.
+- Defectos menores corregidos: Voltereta (002) reembolsa si el destino
+  desaparece entre `Puede` y `Hacer`; Lluvia/Gran Bombardeo devuelven las
+  flechas con respaldo al buzón si la zona no se crea.
+
 ### 2026-12-09 · Arquero, hito G.4/G.5: ciclo de vida y rendimiento
 
 - **Legado (030):** `EfectosCombate.ResolverLegado` consume la protección
