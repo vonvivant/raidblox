@@ -71,8 +71,16 @@ local ojo: { [Player]: number } = {}
 -- Dominio de la Distancia: hasta cuándo y con qué radio, por jugador.
 type Dominio = { Hasta: number, Radio: number, Proximo: number }
 local dominios: { [Player]: Dominio } = {}
--- Legado del Bosque Eterno: la protección armada (un solo uso).
-local legados: { [Combatiente]: EfectosCombate.Proteccion } = {}
+-- Legado del Bosque Eterno: la protección armada (un solo uso), por
+-- jugador y atada al combatiente que la activó: si el personaje se reemplaza
+-- sin morir (reaparición forzada), la del viejo no vale para el nuevo.
+type Legado = { C: Combatiente, Hasta: number, Usada: boolean }
+local legados: { [Player]: Legado } = {}
+
+local function quitarLegado(player: Player)
+	legados[player] = nil
+	player:SetAttribute("LegadoBosqueHasta", nil)
+end
 -- Muros de Estacas vivos por jugador.
 local muros: { [Player]: { BasePart } } = {}
 local contadorDisparos = 0
@@ -81,7 +89,7 @@ local cerrarRafaga: (player: Player, libro: Municion.Libro, id: string) -> ()
 local encadenar: (c: Combatiente, hab: Habilidad, primero: Combatiente, total: number, radio: number) -> ()
 local marcar: (c: Combatiente, objetivo: Combatiente, m: { Duracion: number, Bono: number }) -> ()
 local ejecutar: (c: Combatiente, objetivo: Combatiente, rango: string, umbral: number) -> ()
-local adquirir: (c: Combatiente, apunte: Vector3) -> Combatiente?
+local adquirir: (c: Combatiente, hab: Habilidad, apunte: Vector3) -> Combatiente?
 local iniciado = false
 
 local function avisar(player: Player?, texto: string)
@@ -470,12 +478,21 @@ ejecutar = function(c: Combatiente, objetivo: Combatiente, rango: string, umbral
 end
 
 -- Objetivo del guiado del Ojo cuando no se eligió ninguno: el enemigo
--- atacable más cercano al punto de la mira, a no más de `Adquirir` studs.
-adquirir = function(c: Combatiente, apunte: Vector3): Combatiente?
+-- atacable más cercano al punto de la mira, a no más de `Adquirir` studs,
+-- al alcance de la habilidad y con línea de visión desde el arco: la mira
+-- detrás de una columna no fija a quien el Arquero no ve.
+adquirir = function(c: Combatiente, hab: Habilidad, apunte: Vector3): Combatiente?
 	local mejor: Combatiente? = nil
 	local mejorD = math.huge
+	local origen = origenDe(c)
+	local alcance = CombatManager.AlcanceDe(c, hab)
 	for _, e in CombatManager.EnemigosEnRadio(c, apunte, BALANCE.OjoCazaDioses.Adquirir) do
-		if CombatManager.PuedeImpactar(c, e) then
+		local pos = e.Raiz.Position
+		if (pos - origen).Magnitude > alcance or not CombatManager.PuedeImpactar(c, e) then
+			continue
+		end
+		paramsVision.FilterDescendantsInstances = { c.Modelo, e.Modelo }
+		if not Workspace:Raycast(origen, pos - origen, paramsVision) then
 			local d = (e.Raiz.Position - apunte).Magnitude
 			if d < mejorD then
 				mejor, mejorD = e, d
@@ -510,7 +527,8 @@ local function opcionesFlecha(
 	local guia: { Objetivo: Combatiente, Giro: number, Adquisicion: number? }? = nil
 	if guiado and objetivo then
 		guia = { Objetivo = objetivo, Giro = guiado.Giro, Adquisicion = guiado.Adquisicion }
-	elseif potencia and objetivo then
+	elseif potencia and objetivo and not bal.Atravesar then
+		-- El Railgun (atraviesa) sigue en línea recta: el Ojo no lo curva.
 		guia = { Objetivo = objetivo, Giro = O.Giro, Adquisicion = O.Adquisicion }
 	end
 	return {
@@ -744,8 +762,8 @@ local function cobrarYLanzar(
 	-- elegido, la flecha se guía al enemigo atacable más cercano a la mira.
 	local potencia = Balistica.PotenciaAlLanzar(ojo[player], ahora)
 	local guiarA = objetivo
-	if potencia and not guiarA then
-		guiarA = adquirir(c, apunte)
+	if potencia and not guiarA and not bal.Atravesar then
+		guiarA = adquirir(c, hab, apunte)
 	end
 	local opciones: { ProyectilesManager.Opciones } = {}
 	for _, d in Balistica.Abanico(dir, bal.Proyectiles or 1, bal.Abanico or 0) do
@@ -1282,7 +1300,8 @@ repeler = function(t: number)
 			continue
 		end
 		local centro = c.Raiz.Position
-		for _, e in CombatManager.EnemigosEnRadio(c, centro, d.Radio) do
+		local zona = d.Radio + BALANCE.Dominio.Margen
+		for _, e in CombatManager.EnemigosEnRadio(c, centro, zona) do
 			if EfectosCombate.EsJefe(CombatManager.Jerarquia(e) :: any) then
 				continue
 			end
@@ -1294,7 +1313,7 @@ repeler = function(t: number)
 			if hacia.Magnitude < 0.1 then
 				hacia = c.Raiz.CFrame.LookVector
 			end
-			local falta = d.Radio + BALANCE.Dominio.Afuera - hacia.Magnitude
+			local falta = zona + BALANCE.Dominio.Afuera - hacia.Magnitude
 			if falta <= 0.5 then
 				continue
 			end
@@ -1311,11 +1330,13 @@ repeler = function(t: number)
 end
 
 local function legado(c: Combatiente)
-	legados[c] = { Hasta = CombatManager.Ahora() + BALANCE.Legado.Ventana, Usada = false }
 	local player = c.Player
-	if player then
-		player:SetAttribute("LegadoBosqueHasta", CombatManager.Ahora() + BALANCE.Legado.Ventana)
+	if not player then
+		return
 	end
+	local hasta = CombatManager.Ahora() + BALANCE.Legado.Ventana
+	legados[player] = { C = c, Hasta = hasta, Usada = false }
+	player:SetAttribute("LegadoBosqueHasta", hasta)
 	CombatManager.Anunciar(c, "Legado del Bosque Eterno")
 end
 
@@ -1347,15 +1368,22 @@ end
 -- 5 s y devuelve la vida nueva (100 %). No revive a nadie: el Humanoid
 -- nunca llegó a 0.
 local function prevenirMuerte(objetivo: Combatiente, _fuente: Combatiente?, _danio: number): number?
-	local p = legados[objetivo]
+	-- Un Humanoid ya muerto no se cura (no hay revivir).
+	if objetivo.Humanoid.Health <= 0 then
+		return nil
+	end
+	local player = objetivo.Player
+	if not player then
+		return nil
+	end
+	local p = legados[player]
+	if not p or p.C ~= objetivo or CombatManager.DeJugador(player) ~= objetivo then
+		return nil
+	end
 	if not EfectosCombate.ConsumirProteccion(p, CombatManager.Ahora()) then
 		return nil
 	end
-	legados[objetivo] = nil
-	local player = objetivo.Player
-	if player then
-		player:SetAttribute("LegadoBosqueHasta", nil)
-	end
+	quitarLegado(player)
 	local destino = destinoLegado(objetivo)
 	if destino then
 		Desplazamiento.Mover(objetivo, destino)
@@ -1669,17 +1697,20 @@ function ArqueroManager.Init()
 
 	CombatManager.JugadorListo:Connect(function(player: Player)
 		cancelar(player, "Reaparición")
+		-- Personaje nuevo (también sin morir: reaparición forzada): ni campo
+		-- ni protección del anterior.
+		terminarDominio(player)
+		quitarLegado(player)
 		darKit(player)
 	end)
 	CombatManager.Murio:Connect(function(muerto: Combatiente)
 		marcas[muerto] = nil
-		legados[muerto] = nil
 		local player = muerto.Player
 		if player then
 			cancelar(player, "Muerte")
 			terminarOjo(player)
 			terminarDominio(player)
-			player:SetAttribute("LegadoBosqueHasta", nil)
+			quitarLegado(player)
 			instinto[player] = nil
 			player:SetAttribute("InstintoCazadorHasta", nil)
 		end
@@ -1699,9 +1730,8 @@ function ArqueroManager.Init()
 				ZonasCombate.TerminarDe(c)
 				terminarZen(c)
 				ProyectilesManager.TerminarDe(c)
-				legados[c] = nil
-				player:SetAttribute("LegadoBosqueHasta", nil)
 			end
+			quitarLegado(player)
 			quitarMuros(player)
 			for objetivo, m in marcas do
 				if m.Duenio == player then
@@ -1738,11 +1768,11 @@ function ArqueroManager.Init()
 		libros[player] = nil
 		ojo[player] = nil
 		dominios[player] = nil
+		legados[player] = nil
 		local c = CombatManager.DeJugador(player)
 		if c then
 			ZonasCombate.TerminarDe(c)
 			terminarZen(c)
-			legados[c] = nil
 		end
 		quitarMuros(player)
 		for objetivo, m in marcas do

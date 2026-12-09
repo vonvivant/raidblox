@@ -154,10 +154,10 @@ local Balance = {
 	OjoCazaDioses = { Duracion = 15, Giro = 180, Adquisicion = 40, Adquirir = 12 },
 	-- Dominio de la Distancia (027): campo de 12 s y 8 studs alrededor del
 	-- Arquero. Rechaza golpes cuerpo a cuerpo de atacantes dentro del radio
-	-- (+`Margen`) y empuja hacia afuera, a `Radio + Afuera`, a los enemigos
-	-- desplazables (no jefes) cada `Intervalo` s. No frena hechizos, flechas
-	-- ni daño ambiental.
-	Dominio = { Duracion = 12, Margen = 2, Afuera = 2, Intervalo = 0.25 },
+	-- (+`Margen` por latencia) y empuja cada `Intervalo` s a los enemigos
+	-- desplazables (no jefes) de esa misma zona hasta `Radio + Margen +
+	-- Afuera`, fuera de ella. No frena hechizos, flechas ni daño ambiental.
+	Dominio = { Duracion = 12, Margen = 1, Afuera = 1, Intervalo = 0.25 },
 	-- El Legado del Bosque Eterno (030): ventana de protección provisional de
 	-- 15 s (el documento no la fija). Ante un golpe letal: ~30 studs a un
 	-- lugar seguro de la misma sala (con línea de visión), 100 % de vida e

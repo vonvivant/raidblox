@@ -199,9 +199,11 @@ end)
 
 prueba("027 dominio: empuja hasta afuera del radio con destinos seguros escalonados", function()
 	local d = A.Balance.Dominio
-	local lista = G.DestinosRetroceso(Vector3.new(3, 0, 0), Vector3.new(1, 0, 0), 8 + d.Afuera - 3, 1, 1)
+	-- Desde 3 studs hasta Radio + Margen + Afuera (10): fuera de la zona de rechazo.
+	local zona = 8 + d.Margen
+	local lista = G.DestinosRetroceso(Vector3.new(3, 0, 0), Vector3.new(1, 0, 0), zona + d.Afuera - 3, 1, 1)
 	exigir(#lista == 7, `{#lista} candidatos`)
-	exigir(cerca(lista[1].X, 10), "el primero, afuera del radio")
+	exigir(cerca(lista[1].X, 10) and lista[1].X > zona, "el primero, afuera de la zona de rechazo")
 end)
 
 ------------------------------------------------------------------ 030
@@ -244,4 +246,61 @@ prueba("030 legado: destinos en anillos de 30, 24 y 18 studs, primero hacia el f
 	exigir(cerca(opuesto.Z, 30) and math.abs(opuesto.X) < 1e-6, "la mitad del anillo, detrás")
 	exigir(#G.Anillos(Vector3.zero, Vector3.new(0, 1, 0), { 30 }, 4) == 4, "mirando al cielo: igual hay candidatos")
 	exigir(#G.Anillos(Vector3.zero, Vector3.new(0, 0, -1), { 30 }, 0) == 0, "sin direcciones: ninguno")
+end)
+
+prueba("027 dominio: qué es cuerpo a cuerpo (revisión: giros alrededor del atacante)", function()
+	local R = 10
+	local function h(t)
+		t.Efectos = t.Efectos or {}
+		return t :: any
+	end
+	local fis = { { Tipo = "Danio", Escuela = "Fisico", Base = 1, Escala = "Fuerza", Factor = 1 } }
+	local mag = { { Tipo = "Danio", Escuela = "Magico", Base = 1, Escala = "Inteligencia", Factor = 1 } }
+	exigir(E.EsCuerpoACuerpo(h({ Objetivo = "Enemigo", Rango = 6, Efectos = fis }), R), "golpe a un enemigo cercano")
+	exigir(
+		E.EsCuerpoACuerpo(h({ Objetivo = "AreaEnemigos", Centro = "Propio", Rango = 0, Radio = 10, Efectos = fis }), R),
+		"Torbellino: giro físico alrededor del atacante"
+	)
+	exigir(
+		not E.EsCuerpoACuerpo(
+			h({ Objetivo = "AreaEnemigos", Centro = "Propio", Rango = 0, Radio = 8, Efectos = mag }),
+			R
+		),
+		"nova mágica alrededor del mago: no (no es inmunidad a la magia)"
+	)
+	exigir(
+		not E.EsCuerpoACuerpo(
+			h({ Objetivo = "AreaEnemigos", Centro = "Objetivo", Rango = 30, Radio = 6, Efectos = fis }),
+			R
+		),
+		"área a distancia: no"
+	)
+	exigir(not E.EsCuerpoACuerpo(h({ Objetivo = "Enemigo", Rango = 30, Efectos = fis }), R), "a distancia: no")
+	exigir(not E.EsCuerpoACuerpo(h({ Objetivo = "Enemigo", Rango = 6, Efectos = mag }), R), "toque mágico: no")
+	exigir(
+		not E.EsCuerpoACuerpo(h({ Objetivo = "Enemigo", Rango = 6, Balistica = {}, Efectos = fis }), R),
+		"flecha: no"
+	)
+	-- Las del catálogo real: el Torbellino y la Doble Daga cuentan.
+	local C = ClassConfig
+	local As = cargar("ReplicatedStorage/Configs/AsesinoConfig")
+	local function buscar(lista, id)
+		for _, x in lista do
+			if x.Id == id then
+				return x
+			end
+		end
+		return nil
+	end
+	local giros = 0
+	for _, clase in C.Clases or {} do
+		for _, x in clase.Habilidades or {} do
+			if x.Objetivo == "AreaEnemigos" and x.Centro == "Propio" and E.EsCuerpoACuerpo(x, R) then
+				giros += 1
+			end
+		end
+	end
+	local daga = buscar(As.Habilidades, "DobleDagaGiratoria")
+	exigir(daga == nil or E.EsCuerpoACuerpo(daga, R), "Doble Daga Giratoria")
+	exigir(giros >= 1, "algún giro del catálogo (Torbellino)")
 end)

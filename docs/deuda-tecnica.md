@@ -126,10 +126,24 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
-### Arquero, hitos A a E (08–09/12)
+### Arquero, hitos A a F (08–09/12)
 
-- Nada del Arquero está probado en Studio. Las 24 de Cat I a III están
-  «Implementado sin verificar»; las 6 de Cat IV, Pendientes.
+- Nada del Arquero está probado en Studio ni en multijugador. Las 30 están
+  «Implementado sin verificar». **El Arquero no está listo para producción.**
+- Legado (030): ventana de 15 s provisional (decisión de balance del dueño);
+  no previene muertes fuera de la tubería de combate (vacío, `Reset`, zonas
+  de muerte, `Health = 0` de otros sistemas). Con varios sistemas de
+  prevención registrados (Asesino y Arquero) gana el primero que responde.
+- Dominio (027): no rechaza los golpes de jefes ni Raid Bosses (decisión
+  del implementador, pendiente de confirmar por el dueño); el empujón a un
+  NPC por `PivotTo` no avisa a su IA. «Cuerpo a cuerpo» se deduce de la
+  habilidad (sin proyectil, sin daño solo mágico, alcance o giro ≤ 10): una
+  marca explícita `CuerpoACuerpo` en el catálogo sería más clara.
+- Legado (030): si algo fallara después de consumir la protección y antes
+  de devolver la vida, el `pcall` del motor lo tragaría y el jugador moriría
+  con la protección gastada. La revisión no encontró cómo provocarlo.
+- Gran Bombardeo (20 flechas por activación) y el umbral de ejecución del
+  Juicio (10 %) son provisionales.
 - Sin pruebas de integración con managers reales: el ejecutor solo carga
   `ReplicatedStorage`. Haría falta un entorno con el motor (Studio o un
   ejecutor tipo Lune con simulación de Workspace) para correrlas.
@@ -160,8 +174,6 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Todo `ArqueroConfig.Balance` y los ítems nuevos son provisionales.
 - El barrido usa `Workspace:Spherecast` y la geometría de personaje es un eje
   con radio fijo: sin medir en Studio contra personajes R6/R15 y NPC grandes.
-- La recarga larga persistida no se devuelve en `CombatManager.Reembolsar`
-  (hoy solo la usan disparos de Cat I, sin recarga larga).
 - Tocar el botón táctil de Disparo Preciso tensa y suelta solo a los 0,8 s:
   en móvil no hay «mantener».
 - El origen y la mirada del personaje son del cliente (física de Roblox): el

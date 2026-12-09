@@ -154,6 +154,11 @@ flowchart TD
   en el golpe de los NPC, no ocultando botones. Las barricadas (Muro de Estacas) son piezas temporales en
   `Workspace.BarrerasTemporales`: las coloca el servidor, no se meten en paredes ni atrapan a nadie, no van en puertas
   ni en zonas `SinBarreras`, vencen solas y se borran al cambiar de clase o desconectarse.
+- **Arquero, hito F:** el campo de Dominio (027) y la protección del Legado (030) viven solo en el servidor
+  (`dominios`/`legados` en `ArqueroManager`); los atributos `DominioHasta` y `LegadoBosqueHasta` son informativos y el
+  cliente no puede armarlos. El rechazo cuerpo a cuerpo se decide en `aplicarEfecto` y `AtaqueNpc`; el empujón y el
+  traslado del Legado usan `Desplazamiento` (lugar seguro + anti-cheat). La protección se consume una vez y no se
+  persiste: reconectar no la rearma; la recarga de 1200 s sí se guarda.
 - **Sin migrar a propósito:** piedras de viaje y pergaminos (`PergaminoManager`), viajes entre zonas
   (`ExploracionManager`), el empujón de los asedios (`AsedioManager`), el comando de Studio (`DebugStudio`) y la
   reaparición siguen con la gracia común. Necesitan una auditoría propia (destinos lejanos, cargas de zona).

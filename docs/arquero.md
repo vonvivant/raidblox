@@ -396,6 +396,63 @@ lo devuelve (la gracia común aceptaba cualquier posición). A un NPC, con
   Railgun) y una ráfaga a mitad. Los hechizos sin arma siguen. Jefes e inmunes a
   control no se desarman. No toca el equipo, las mejoras ni las gemas.
 
+### 5.11 Decisiones del hito F (legendarias, Cat IV)
+
+- **Recarga:** 1200 s exactos (`RecargaExacta`), sin prisa ni talentos;
+  empieza al activar, se guarda en el perfil (≥ `CooldownLargo`) y sobrevive
+  a la muerte, la desconexión y el cambio de servidor.
+- **Gran Bombardeo (025):** zona lógica de 20 s y 30 studs en
+  `ZonasCombate`: una oleada cada 2 s, como mucho 25 enemigos por oleada y
+  10 golpes a cada uno; en cada oleada se revalida línea de visión, franja
+  de altura e instancia. Cobra 20 flechas (provisional). Sin flechas físicas.
+- **Juicio Celestial (026):** casteo quieto de 1,5 s, flecha real de 100
+  studs. La ejecución (élite con ≤10 % de vida, umbral provisional) va por
+  la tubería de muerte normal; nunca jefes, Raid Bosses ni jugadores.
+- **Ráfaga de Mil Soles (028):** cono de 25 studs y 50° a cada lado; cada
+  enemigo recibe los tres elementos una sola vez, con su resistencia.
+- **Ojo del Caza-Dioses (029):** 15 s; la potencia (crítico forzado, defensa
+  ignorada, guiado) se fija al lanzar y viaja con la flecha: una flecha
+  lanzada en el segundo 14,9 la conserva; una lanzada después, no. Sin
+  objetivo elegido, se guía al enemigo más cercano a la mira que esté al
+  alcance de la habilidad y a la vista del arco. El Railgun (018) no se
+  curva: recibe el crítico y la defensa ignorada, no el guiado.
+- **Dominio de la Distancia (027):** campo de 12 s y 8 studs. Rechaza el
+  golpe cuerpo a cuerpo de un atacante que está dentro del radio (+1 de
+  margen por latencia): el golpe de un NPC (`AtaqueNpc`) y las habilidades
+  sin proyectil ni daño mágico que pegan a un enemigo a ≤
+  `RangoCuerpoACuerpo` o giran alrededor del atacante con ese radio
+  (Torbellino, Doble Daga Giratoria; `EfectosCombate.EsCuerpoACuerpo`). No
+  es inmunidad: hechizos (aunque sean un área alrededor del mago), flechas y
+  daño ambiental pegan igual. Cada 0,25 s empuja a los enemigos desplazables
+  de esa misma zona (9 studs) hasta 10 studs, fuera de ella, con
+  `Desplazamiento.LugarSeguro` (no cruza paredes ni cae por precipicios; un
+  paso más corto si no hay lugar, nada si no hay ninguno) y
+  `Desplazamiento.Mover` (jugadores por el anti-cheat). **Nunca** rechaza el
+  golpe de un jefe o un Raid Boss ni lo empuja: no los saca de su arena, y
+  12 s inmune al golpe de un jefe sería otra habilidad (decisión del
+  implementador; **pendiente de confirmar por el dueño**).
+  Respeta la inmunidad al empuje y las reglas de PvP (`PuedeImpactar`).
+  Termina al vencer, al morir, al cambiar de clase o al desconectarse.
+- **El Legado del Bosque Eterno (030):** al activar arma una protección de
+  **15 s (provisional: el documento no fija la ventana; decisión de balance
+  pendiente del dueño)**. Usa `CombatManager.RegistrarPrevencionMuerte`: el
+  motor la consulta dentro del golpe letal, antes de tocar la vida, así que
+  el Humanoid nunca llega a 0 (no hay revivir, ni personaje nuevo, ni
+  reaparición). Se consume una sola vez (`ConsumirProteccion`): un segundo
+  golpe letal en el mismo frame la encuentra usada. El destino se busca sin
+  ceder el hilo en anillos de 30, 24 y 18 studs (12 direcciones, primero al
+  frente), con línea de visión desde donde está (misma sala, misma
+  instancia) y `LugarSeguro`; mueve por el anti-cheat. La protección es por
+  jugador y atada al personaje que la activó: si el personaje se reemplaza
+  sin morir (reaparición forzada del anti-cheat o de un admin), se pierde. Devuelve el 100 % de
+  la vida y deja invisible 5 s (`EntrarSigilo`). Sin lugar seguro: igual
+  evita la muerte, cura e invisibiliza, no se mueve y lo registra
+  (`warn`). Morir, cambiar de clase o desconectarse desarma la protección;
+  reconectar no la vuelve a armar (la recarga sí sigue).
+  **Límite:** solo cubre muertes por la tubería de combate. Caer al vacío,
+  `Reset`, el `Health = 0` de otro sistema o la zona de muerte del mapa no
+  pasan por ahí y no se previenen.
+
 ## 6. Valores provisionales
 
 Todo lo de `ArqueroConfig.Balance` y los ítems nuevos (`ArcoCorto`,
@@ -403,7 +460,7 @@ Todo lo de `ArqueroConfig.Balance` y los ítems nuevos (`ArcoCorto`,
 velocidades, gravedad, alcances, precios, daños y maná. No hay AssetIds ni
 modelos nuevos: el arco usa el arte que ya existe para las flechas.
 
-## 7. Piezas de los hitos B a E
+## 7. Piezas de los hitos B a F
 
 | Pieza | Qué hace |
 | --- | --- |
@@ -424,6 +481,9 @@ modelos nuevos: el arco usa el arte que ya existe para las flechas.
 | `Modules/Ancla.luau` (hito D.0) | gracia anclada del anti-cheat |
 | `Balistica.Girar` / `Cadena` (hito E) | guiado y cadena eléctrica (puros) |
 | `CombatManager.Desarmar` / `InmuneEmpuje` / `RegistrarBarrera` (hito E) | estados y barreras compartidos |
+| `Balistica.PotenciaAlLanzar`, `EfectosCombate.PuedeEjecutar` (hito F) | potencia del Ojo fijada al lanzar; ejecución del Juicio (puros) |
+| `CombatManager.RegistrarRechazoCuerpoACuerpo` (hito F) | campos que rechazan golpes cuerpo a cuerpo (Dominio) |
+| `EfectosCombate.RechazaCuerpoACuerpo`, `Geometria.Anillos` (hito F) | regla del rechazo y candidatos de destino del Legado (puros) |
 
 ## 8. Cómo probarlo en Studio (pendiente, nada de esto está hecho)
 
@@ -509,6 +569,27 @@ Hito E:
 35. Desarme a un jugador: 3 s sin habilidades de arma ni parry; sus hechizos
     siguen; el arma sigue equipada.
 36. Las de Cat III quedan 600 s, también al reconectar.
+37. Gran Bombardeo en una sala con enemigos detrás de una pared y en el piso
+    de abajo: solo pegan las oleadas a los de la sala; nadie recibe más de 10.
+38. Juicio Celestial a un élite al 9 % y a un jefe al 5 %: el élite muere
+    (un botín), el jefe solo recibe daño.
+39. Ojo del Caza-Dioses: flechas lanzadas a los 14,9 s siguen críticas y
+    guiadas aunque peguen después; las lanzadas a los 15,1 s, no.
+40. Dominio rodeado de tres esqueletos y un jefe: los esqueletos no pegan y
+    salen empujados sin atravesar paredes ni caer de una cornisa; el jefe pega
+    y no se mueve; un mago a distancia sí pega.
+41. Dominio en PvP: un jugador que no se puede atacar (zona segura, mismo
+    grupo) no se empuja.
+42. Legado: activarlo y recibir un golpe letal: queda a ~30 studs en la misma
+    sala, con toda la vida e invisible 5 s; un segundo golpe letal después
+    sí mata. Probar en un pasillo cerrado (sin lugar: no se mueve, aviso en
+    la consola del servidor) y con dos golpes letales en el mismo frame
+    (dos jefes): se consume una vez.
+43. Legado y reconexión: activarlo, salir y volver: la protección no está y
+    la recarga de 1200 s sigue corriendo.
+44. Multijugador (dos clientes): el Dominio de uno empuja al NPC sin mover al
+    otro jugador del grupo; la invisibilidad del Legado se ve en el otro
+    cliente.
 
 Hasta que no haya evidencia de esa ejecución, el estado sigue siendo
 «Implementado sin verificar».
@@ -521,3 +602,4 @@ Hasta que no haya evidencia de esa ejecución, el estado sigue siendo
 | Estáticas (`tests/estaticas.py`) | contratos de seguridad del disparo, del grupo, de la explosión, de la ráfaga, de las trampas, del gancho, de los desplazamientos, del anti-cheat y de la compra | pasan |
 | Integración ejecutada | — | no hay. El ejecutor de pruebas (`tests/run.py`) carga solo módulos de `ReplicatedStorage` con un `Vector3` simulado; los managers del servidor necesitan el motor de Roblox (Workspace, raycasts, Humanoid, señales), así que no se pueden correr con managers reales fuera de Studio. Por eso la lógica que decide (guiado, cadena, toques, desplazamientos, munición, marcas) está en módulos puros probados, y el cableado está fijado por contratos estáticos |
 | Roblox Studio | sección 8 | **sin ejecutar** |
+| Multijugador | sección 8, paso 44 | **sin ejecutar** |

@@ -5,6 +5,8 @@
 -- esquiva, ceguera y venenos acumulables. Están acá, puras, para poder
 -- probarlas sin instancias (tests/efectos-combate.spec.luau).
 
+local HabilidadTipos = require(script.Parent.Parent.Configs.HabilidadTipos)
+
 local EfectosCombate = {}
 
 -- Prefijo de los factores de velocidad que son ralentizaciones. Reflejo Veloz
@@ -237,6 +239,37 @@ function EfectosCombate.RechazaCuerpoACuerpo(
 	end
 	-- NaN compara falso: no rechaza.
 	return distancia <= radio + margen
+end
+
+-- ¿La habilidad es un golpe cuerpo a cuerpo (para el Dominio)? Sin
+-- proyectil, y o bien a un enemigo al alcance corto, o bien un área
+-- alrededor del que la lanza (Torbellino, Doble Daga Giratoria) de radio
+-- corto. Un hechizo (su daño es mágico) no es un golpe cuerpo a cuerpo,
+-- aunque sea un área alrededor del mago.
+function EfectosCombate.EsCuerpoACuerpo(hab: HabilidadTipos.Habilidad, alcance: number): boolean
+	if hab.Balistica then
+		return false
+	end
+	local fisico, magico = false, false
+	for _, e in hab.Efectos do
+		if e.Tipo == "Danio" then
+			if e.Escuela == "Magico" then
+				magico = true
+			else
+				fisico = true
+			end
+		end
+	end
+	if magico and not fisico then
+		return false
+	end
+	if hab.Objetivo == "Enemigo" then
+		return hab.Rango <= alcance
+	end
+	if hab.Objetivo == "AreaEnemigos" and hab.Centro == "Propio" and fisico then
+		return (hab.Radio or math.huge) <= alcance
+	end
+	return false
 end
 
 -- Recarga que cobra una habilidad. `exacta` (HabilidadTipos.RecargaExacta,

@@ -684,7 +684,7 @@ aplicarDanio = function(
 	local h = objetivo.Humanoid
 	final = math.min(final, math.ceil(h.Health)) -- lo que realmente le saca
 	-- Golpe letal: antes de tocar la vida, los que previenen la muerte (el
-	-- Legado del Asesino). Corren en el mismo paso, sin ceder el hilo: el
+	-- Legado del Asesino, el del Arquero). Corren en el mismo paso, sin ceder el hilo: el
 	-- Humanoid nunca llega a 0 y no hay nada que revivir. Uno solo actúa.
 	local intentos: { () -> number? } = {}
 	for i, prevenir in prevencionesMuerte do
@@ -964,16 +964,14 @@ local function aplicarEfecto(
 	principal: boolean?
 )
 	local t = ahora()
-	-- Un golpe cuerpo a cuerpo (habilidad «Enemigo» de alcance corto, sin
-	-- proyectil) contra alguien con un campo que lo rechaza (Dominio de la
-	-- Distancia): no pega. Los hechizos a distancia, las flechas y el daño
-	-- ambiental no pasan por acá.
+	-- Un golpe cuerpo a cuerpo (a un enemigo al alcance corto o un giro
+	-- alrededor del atacante, sin proyectil ni daño mágico) contra alguien con
+	-- un campo que lo rechaza (Dominio de la Distancia): no pega. Los hechizos,
+	-- las flechas y el daño ambiental no pasan por acá.
 	if
 		hab
 		and EfectosCombate.EsHostil(efecto.Tipo)
-		and hab.Objetivo == "Enemigo"
-		and not hab.Balistica
-		and hab.Rango <= ClassConfig.RangoCuerpoACuerpo
+		and EfectosCombate.EsCuerpoACuerpo(hab, ClassConfig.RangoCuerpoACuerpo)
 		and rechazaCuerpoACuerpo(fuente, objetivo)
 	then
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Repelido")

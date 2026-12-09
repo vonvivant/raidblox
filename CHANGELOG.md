@@ -11,6 +11,31 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-09 · Arquero, hito F.3: Dominio de la Distancia y Legado del Bosque Eterno
+
+- **027 Dominio de la Distancia:** campo de 12 s y 8 studs. Rechaza golpes
+  cuerpo a cuerpo de atacantes dentro del radio (`RegistrarRechazoCuerpoACuerpo`,
+  en `AtaqueNpc` y `aplicarEfecto`) y empuja hacia afuera, con destinos
+  seguros, a los enemigos desplazables. Nunca jefes ni Raid Bosses; respeta
+  inmunidad al empuje y PvP. No frena hechizos, flechas ni daño ambiental.
+- **030 El Legado del Bosque Eterno:** protección de 15 s (provisional) por
+  `RegistrarPrevencionMuerte`, consumida una vez; ~30 studs a un lugar
+  seguro de la misma sala sin ceder el hilo (o se queda, registrado), 100 %
+  de vida e invisible 5 s. Sin revivir ni reaparecer.
+- **Revisión de seguridad independiente del hito F** (corregido, con
+  pruebas de regresión): el Dominio ahora también rechaza los giros cuerpo
+  a cuerpo alrededor del atacante (Torbellino, Doble Daga Giratoria) en PvP,
+  pero no los hechizos (`EfectosCombate.EsCuerpoACuerpo`); la zona de
+  rechazo y la de empuje coinciden (9 studs, empuja a 10); el Legado es por
+  jugador y atado al personaje que lo activó (una reaparición forzada sin
+  muerte no deja una protección huérfana) y se limpia al reaparecer y al
+  desconectarse sin depender del orden de los manejadores; el guiado del
+  Ojo sin objetivo exige alcance y línea de visión desde el arco, y el
+  Railgun no se curva. Pendiente de confirmar por el dueño: el Dominio no
+  rechaza el golpe de jefes ni Raid Bosses.
+- Las 30 habilidades del Arquero habilitadas, todas «Implementado sin
+  verificar». El Arquero no está listo para producción.
+
 ### 2026-12-09 · Arquero, hito F.2: Juicio Celestial y Ojo del Caza-Dioses
 
 - **026 Flecha del Juicio Celestial:** casteo quieto de 1,5 s, flecha real
