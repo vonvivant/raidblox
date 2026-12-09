@@ -11,6 +11,20 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-09 · Arquero, hito F.2: Juicio Celestial y Ojo del Caza-Dioses
+
+- **026 Flecha del Juicio Celestial:** casteo quieto de 1,5 s, flecha real
+  de 100 studs, daño supremo por el motor. Al impactar, si es un élite con
+  ≤10 % de vida (umbral provisional), lo ejecuta con daño directo por la
+  tubería normal (escudos, fases, prevención de muerte, una muerte y un
+  botín). Nunca jefes, Raid Bosses ni jugadores (`PuedeEjecutar`, puro).
+- **029 El Ojo del Caza-Dioses:** 15 s en los que cada flecha lanzada lleva
+  crítico forzado (sin tocar la probabilidad ni el tope del 75 %), defensa
+  ignorada (solo la mitigación) y guiado (al objetivo elegido o al enemigo
+  más cercano a la mira). La potencia se fija al lanzar y viaja con la
+  flecha (`Balistica.PotenciaAlLanzar`).
+- Motor: `ImpactoBalistico` con potencia por impacto, `Jerarquia` pública.
+
 ### 2026-12-09 · Arquero, hito F.1: Gran Bombardeo y Ráfaga de Mil Soles
 
 - **025 Gran Bombardeo:** zona lógica de 20 s y 30 studs reutilizando la de

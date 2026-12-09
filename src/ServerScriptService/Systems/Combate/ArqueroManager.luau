@@ -66,6 +66,8 @@ local rafagas: { [Player]: Rafaga } = {}
 -- Marcas de la Baliza: una por jefe (la última reemplaza a la anterior).
 type Marca = { Duenio: Player, Hasta: number, Bono: number }
 local marcas: { [Combatiente]: Marca } = {}
+-- El Ojo del Caza-Dioses: hasta cuándo (hora del servidor).
+local ojo: { [Player]: number } = {}
 -- Muros de Estacas vivos por jugador.
 local muros: { [Player]: { BasePart } } = {}
 local contadorDisparos = 0
@@ -73,6 +75,8 @@ local retroceder: (objetivo: Combatiente, direccion: Vector3, distancia: number)
 local cerrarRafaga: (player: Player, libro: Municion.Libro, id: string) -> ()
 local encadenar: (c: Combatiente, hab: Habilidad, primero: Combatiente, total: number, radio: number) -> ()
 local marcar: (c: Combatiente, objetivo: Combatiente, m: { Duracion: number, Bono: number }) -> ()
+local ejecutar: (c: Combatiente, objetivo: Combatiente, rango: string, umbral: number) -> ()
+local adquirir: (c: Combatiente, apunte: Vector3) -> Combatiente?
 local iniciado = false
 
 local function avisar(player: Player?, texto: string)
@@ -436,6 +440,43 @@ local function modificadorMarca(fuente: Combatiente, objetivo: Combatiente, _hab
 	return mult, false
 end
 
+-- Flecha del Juicio Celestial (026): después del daño normal del impacto, si
+-- el objetivo sigue vivo, es un ÉLITE (nunca jefe, Raid Boss ni jugador) y le
+-- queda el umbral de vida o menos, se lo ejecuta con daño directo por la
+-- tubería del motor: escudos, invulnerabilidad de fases y prevención de
+-- muerte siguen valiendo, y la muerte, las recompensas y el botín los
+-- resuelve el motor una sola vez (nada de destruir el modelo). Todo se
+-- revisa al impactar.
+ejecutar = function(c: Combatiente, objetivo: Combatiente, rango: string, umbral: number)
+	if not CombatManager.EstaVivo(objetivo) or not CombatManager.PuedeImpactar(c, objetivo) then
+		return
+	end
+	local h = objetivo.Humanoid
+	local esJugador = objetivo.Player ~= nil
+	local jerarquia = CombatManager.Jerarquia(objetivo)
+	if jerarquia ~= rango or not EfectosCombate.PuedeEjecutar(jerarquia, esJugador, h.Health, h.MaxHealth, umbral) then
+		return
+	end
+	CombatManager.Anunciar(objetivo, "¡Juicio!")
+	CombatManager.DanioDirecto(c, objetivo, math.ceil(h.Health) + 1, "Magico", false)
+end
+
+-- Objetivo del guiado del Ojo cuando no se eligió ninguno: el enemigo
+-- atacable más cercano al punto de la mira, a no más de `Adquirir` studs.
+adquirir = function(c: Combatiente, apunte: Vector3): Combatiente?
+	local mejor: Combatiente? = nil
+	local mejorD = math.huge
+	for _, e in CombatManager.EnemigosEnRadio(c, apunte, BALANCE.OjoCazaDioses.Adquirir) do
+		if CombatManager.PuedeImpactar(c, e) then
+			local d = (e.Raiz.Position - apunte).Magnitude
+			if d < mejorD then
+				mejor, mejorD = e, d
+			end
+		end
+	end
+	return mejor
+end
+
 -- Opciones de una flecha (comunes a disparos, abanicos y ráfagas).
 local function opcionesFlecha(
 	c: Combatiente,
@@ -444,7 +485,8 @@ local function opcionesFlecha(
 	bal: HabilidadTipos.Balistica,
 	params: Balistica.Parametros,
 	dir: Vector3,
-	objetivo: Combatiente?
+	objetivo: Combatiente?,
+	potencia: Balistica.Potencia?
 ): ProyectilesManager.Opciones
 	-- Alcance: el de la habilidad (con talentos) es el efectivo; la flecha
 	-- sigue hasta el doble perdiendo daño, como dice el perfil del arma.
@@ -454,6 +496,15 @@ local function opcionesFlecha(
 	local explosion = bal.Explosion
 	local cadena = bal.Cadena
 	local guiado = bal.Guiado
+	local ejecucion = bal.Ejecucion
+	local O = BALANCE.OjoCazaDioses
+	-- Guiado: el de la habilidad, o el del Ojo si la flecha sale potenciada.
+	local guia: { Objetivo: Combatiente, Giro: number, Adquisicion: number? }? = nil
+	if guiado and objetivo then
+		guia = { Objetivo = objetivo, Giro = guiado.Giro, Adquisicion = guiado.Adquisicion }
+	elseif potencia and objetivo then
+		guia = { Objetivo = objetivo, Giro = O.Giro, Adquisicion = O.Adquisicion }
+	end
 	return {
 		Fuente = c,
 		Habilidad = hab,
@@ -469,9 +520,8 @@ local function opcionesFlecha(
 		SoloDetener = explosion ~= nil,
 		Atravesar = bal.Atravesar,
 		-- Guiada: sigue al objetivo elegido (validado por el motor al lanzar).
-		Guiado = if guiado and objetivo
-			then { Objetivo = objetivo, Giro = guiado.Giro, Adquisicion = guiado.Adquisicion }
-			else nil,
+		Guiado = guia,
+		Potencia = potencia,
 		AlImpactar = if empuje
 			then function(p: ProyectilesManager.Proyectil, alcanzado: Combatiente)
 				retroceder(alcanzado, p.Vel, empuje)
@@ -481,6 +531,9 @@ local function opcionesFlecha(
 			end
 			elseif bal.Marca then function(_p: ProyectilesManager.Proyectil, alcanzado: Combatiente)
 				marcar(c, alcanzado, bal.Marca :: { Duracion: number, Bono: number })
+			end
+			elseif ejecucion then function(_p: ProyectilesManager.Proyectil, alcanzado: Combatiente)
+				ejecutar(c, alcanzado, ejecucion.Rango, ejecucion.Umbral)
 			end
 			else nil,
 		AlTerminar = if explosion
@@ -511,7 +564,9 @@ local function flechaHacia(
 	if not dir then
 		return false
 	end
-	return ProyectilesManager.Lanzar(opcionesFlecha(c, hab, perfil, bal, params, dir, objetivo)) ~= nil
+	local player = c.Player
+	local potencia = if player then Balistica.PotenciaAlLanzar(ojo[player], CombatManager.Ahora()) else nil
+	return ProyectilesManager.Lanzar(opcionesFlecha(c, hab, perfil, bal, params, dir, objetivo, potencia)) ~= nil
 end
 
 -- ¿Sigue valiendo la ráfaga para la próxima flecha? Revalida todo: tirador
@@ -677,9 +732,16 @@ local function cobrarYLanzar(
 	-- no sale ninguna: LanzarGrupo valida el grupo entero y el presupuesto
 	-- antes de crear la primera. Cada flecha tiene su propio registro de
 	-- golpeados: en el abanico, dos flechas pueden pegarle al mismo enemigo.
+	-- Ojo del Caza-Dioses: la potencia se fija ahora, al lanzar. Sin objetivo
+	-- elegido, la flecha se guía al enemigo atacable más cercano a la mira.
+	local potencia = Balistica.PotenciaAlLanzar(ojo[player], ahora)
+	local guiarA = objetivo
+	if potencia and not guiarA then
+		guiarA = adquirir(c, apunte)
+	end
 	local opciones: { ProyectilesManager.Opciones } = {}
 	for _, d in Balistica.Abanico(dir, bal.Proyectiles or 1, bal.Abanico or 0) do
-		table.insert(opciones, opcionesFlecha(c, hab, perfil, bal, params, d, objetivo))
+		table.insert(opciones, opcionesFlecha(c, hab, perfil, bal, params, d, guiarA, potencia))
 	end
 	local ids = ProyectilesManager.LanzarGrupo(opciones)
 	if not ids then
@@ -965,11 +1027,11 @@ local function centroLluvia(
 	end
 	-- Con línea de visión desde el Arquero: apuntar detrás de una pared deja
 	-- la zona del lado de acá (donde pega la mira), no en la otra sala.
-	local ojo = origenDe(c)
+	local vista = origenDe(c)
 	paramsVision.FilterDescendantsInstances = { c.Modelo }
-	local choque = Workspace:Raycast(ojo, punto - ojo, paramsVision)
+	local choque = Workspace:Raycast(vista, punto - vista, paramsVision)
 	if choque then
-		local atras = (punto - ojo).Unit
+		local atras = (punto - vista).Unit
 		punto = choque.Position - atras * 1
 	end
 	local suelo = ZonasCombate.AlSuelo(punto, { c.Modelo })
@@ -1119,6 +1181,32 @@ local function milSoles(c: Combatiente, hab: Habilidad)
 		Radio = radio,
 		Medio = medio,
 	})
+end
+
+------------------------------------------------------------------------
+-- El Ojo del Caza-Dioses (029)
+------------------------------------------------------------------------
+
+-- 15 s en los que cada flecha que se LANZA sale con crítico garantizado
+-- (forzado en ese golpe: no toca la probabilidad ni su tope del 75 %),
+-- defensa ignorada (solo la mitigación por defensa: escudos, reducciones,
+-- inmunidades e invulnerabilidad siguen) y guiado. Política al vencer: la
+-- potencia viaja con la flecha (Balistica.PotenciaAlLanzar); las flechas
+-- lanzadas después de vencer, nada. Munición y recargas: las de siempre.
+local function ojoCazaDioses(c: Combatiente)
+	local player = c.Player
+	if not player then
+		return
+	end
+	local hasta = CombatManager.Ahora() + BALANCE.OjoCazaDioses.Duracion
+	ojo[player] = hasta
+	player:SetAttribute("OjoCazaDiosesHasta", hasta)
+	CombatManager.Anunciar(c, "El Ojo del Caza-Dioses")
+end
+
+local function terminarOjo(player: Player)
+	ojo[player] = nil
+	player:SetAttribute("OjoCazaDiosesHasta", nil)
 end
 
 ------------------------------------------------------------------------
@@ -1364,6 +1452,11 @@ function ArqueroManager.Init()
 	CombatManager.RegistrarEspecial("LluviaFlechas", { Puede = puedeLluvia, Hacer = lluvia })
 	-- El Gran Bombardeo es la misma zona lógica, más grande y más larga.
 	CombatManager.RegistrarEspecial("GranBombardeo", { Puede = puedeLluvia, Hacer = lluvia })
+	CombatManager.RegistrarEspecial("OjoCazaDioses", {
+		Hacer = function(c: Combatiente)
+			ojoCazaDioses(c)
+		end,
+	})
 	CombatManager.RegistrarEspecial("RafagaMilSoles", {
 		Hacer = function(c: Combatiente, hab: Habilidad)
 			milSoles(c, hab)
@@ -1413,6 +1506,7 @@ function ArqueroManager.Init()
 		local player = muerto.Player
 		if player then
 			cancelar(player, "Muerte")
+			terminarOjo(player)
 			instinto[player] = nil
 			player:SetAttribute("InstintoCazadorHasta", nil)
 		end
@@ -1421,6 +1515,7 @@ function ArqueroManager.Init()
 		if seccion == "Clase" then
 			cancelar(player, "Clase")
 			cancelarRafaga(player)
+			terminarOjo(player)
 			-- Lo del Arquero no sigue en otra clase: sus trampas y el Ojo de
 			-- Halcón se van (el bono es temporal y nunca tocó las stats base).
 			TrampasManager.QuitarDe(player)
@@ -1465,6 +1560,7 @@ function ArqueroManager.Init()
 		end
 		rafagas[player] = nil
 		libros[player] = nil
+		ojo[player] = nil
 		local c = CombatManager.DeJugador(player)
 		if c then
 			ZonasCombate.TerminarDe(c)

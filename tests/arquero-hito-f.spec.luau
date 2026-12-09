@@ -118,3 +118,60 @@ prueba("Cat IV: legendarias de 1200 s exactos, persistidas, sin talentos ni pris
 	end
 	exigir(n == 6, "seis legendarias")
 end)
+
+------------------------------------------------------------------ 026
+
+prueba("026 juicio: flecha real de 100 studs con 1,5 s de casteo quieto", function()
+	local h = hab("FlechaJuicioCelestial")
+	exigir(h.Rango == 100 and h.TiempoCasteo == 1.5, "documento")
+	exigir(h.Balistica ~= nil and h.Especial == "Disparo", "proyectil balístico, no daño al elegir")
+	exigir(not h.ObjetivoOpcional, "objetivo validado por el motor")
+	exigir(
+		h.Balistica.Ejecucion.Rango == "Elite" and h.Balistica.Ejecucion.Umbral == 0.10,
+		"élites al 10 % (provisional)"
+	)
+end)
+
+prueba("026 juicio: ejecuta solo élites debilitados", function()
+	local U = 0.10
+	exigir(E.PuedeEjecutar("Elite", false, 9, 100, U), "élite al 9 %: sí")
+	exigir(E.PuedeEjecutar("Elite", false, 10, 100, U), "élite al 10 % justo: sí")
+	exigir(not E.PuedeEjecutar("Elite", false, 11, 100, U), "élite al 11 %: no")
+	exigir(not E.PuedeEjecutar("Jefe", false, 1, 100, U), "jefe de mazmorra: nunca")
+	exigir(not E.PuedeEjecutar("RaidBoss", false, 1, 100, U), "Raid Boss: nunca")
+	exigir(not E.PuedeEjecutar("Comun", false, 1, 100, U), "común: no (no es élite)")
+	exigir(not E.PuedeEjecutar("Elite", true, 1, 100, U), "jugador: nunca")
+	exigir(not E.PuedeEjecutar("Elite", false, 0, 100, U), "ya muerto: no")
+	exigir(not E.PuedeEjecutar("Elite", false, 0 / 0, 100, U), "vida NaN: no")
+	exigir(not E.PuedeEjecutar("Elite", false, 5, 0, U), "vida máxima 0: no")
+end)
+
+------------------------------------------------------------------ 029
+
+prueba("029 ojo: 15 s; la potencia se fija al lanzar", function()
+	local O = A.Balance.OjoCazaDioses
+	exigir(O.Duracion == 15 and O.Giro > 0, "15 s y guiado")
+	local p = B.PotenciaAlLanzar(115, 100)
+	exigir(p and p.Critico and p.IgnorarArmadura, "durante el buff: crítico y defensa ignorada")
+	exigir(B.PotenciaAlLanzar(115, 115) == nil, "lanzada al vencer: nada")
+	exigir(B.PotenciaAlLanzar(nil, 100) == nil, "sin buff: nada")
+	exigir(B.PotenciaAlLanzar(115, 0 / 0) == nil, "hora inválida: nada")
+end)
+
+prueba("029 ojo: una flecha lanzada durante el buff conserva la potencia aunque pegue después", function()
+	-- Política determinista: la potencia viaja con la flecha. Se simula una
+	-- flecha lanzada a los 114,9 s (buff hasta 115) que pega a los 116.
+	local enVuelo = B.PotenciaAlLanzar(115, 114.9)
+	exigir(enVuelo ~= nil, "salió potenciada")
+	-- Al pegar no se vuelve a consultar el buff: la flecha usa lo que lleva.
+	exigir(enVuelo.Critico, "pega a los 116 s con crítico")
+	-- Una lanzada antes del buff no lo gana al pegar durante el buff.
+	local antes = B.PotenciaAlLanzar(nil, 99)
+	exigir(antes == nil, "lanzada antes: nunca potenciada")
+end)
+
+prueba("029 ojo: el crítico es forzado por golpe; el tope del 75 % no cambia", function()
+	exigir(ClassConfig.CriticoMaximo <= 0.75 + 1e-9, "el tope sigue en 75 %")
+	local p = E.Probabilidad(0.5, {}, "Critico", 100, ClassConfig.CriticoMaximo)
+	exigir(p <= ClassConfig.CriticoMaximo, "la probabilidad no se infla")
+end)

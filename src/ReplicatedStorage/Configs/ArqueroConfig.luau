@@ -147,6 +147,11 @@ local Balance = {
 	-- Concentración Zen (021): 4 s quieto, inmune al empuje, recargas de los
 	-- disparos a la mitad (con el piso de velocidad del motor).
 	Zen = { Duracion = 4, FactorRecarga = 0.5 },
+	-- El Ojo del Caza-Dioses (029): 15 s; las flechas lanzadas en ese lapso
+	-- llevan crítico, defensa ignorada y guiado (fijado al lanzar). Sin
+	-- objetivo elegido, se guía al enemigo más cercano a la mira dentro de
+	-- `Adquirir` studs.
+	OjoCazaDioses = { Duracion = 15, Giro = 180, Adquisicion = 40, Adquirir = 12 },
 	-- Instinto de Cazador (008): ×1,2 al alcance del ataque básico y de la
 	-- visión (cámara) durante 6 s.
 	Instinto = { Duracion = 6, Factor = 1.2 },
@@ -736,9 +741,19 @@ local Habilidades: { Habilidad } = {
 		TiempoCasteo = 1.5,
 		Objetivo = "Enemigo",
 		RequiereArma = ARCOS,
-		Balistica = { Municion = 1, FactorVelocidad = 1.5, FactorGravedad = 0.3, MovilEnTension = false },
+		-- Flecha real (1,5 s de casteo quieto; moverse lo cancela). Daño por el
+		-- motor; además, al impactar, ejecuta a un ÉLITE con 10 % de vida o
+		-- menos (umbral provisional: el documento no lo fija). Nunca jefes,
+		-- Raid Bosses ni jugadores.
+		Balistica = {
+			Municion = 1,
+			FactorVelocidad = 1.5,
+			FactorGravedad = 0.3,
+			MovilEnTension = false,
+			Ejecucion = { Rango = "Elite", Umbral = 0.10 },
+		},
 		Especial = "Disparo",
-		Efectos = {},
+		Efectos = { { Tipo = "Danio", Escuela = "Magico", Base = 80, Escala = "Ataque", Factor = 3 } },
 	},
 	{
 		Numero = 27,
@@ -845,9 +860,7 @@ local Habilidades: { Habilidad } = {
 -- motivo antes de cobrar. Una regla estática compara esta lista con la tabla
 -- de estado de docs/arquero.md.
 local PENDIENTES: { [string]: string } = {
-	FlechaJuicioCelestial = "hito F",
 	DominioDistancia = "hito F",
-	OjoCazaDioses = "hito F",
 	LegadoBosqueEterno = "hito F",
 }
 

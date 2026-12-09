@@ -194,6 +194,10 @@ local modificadoresGolpe: { ModificadorGolpe } = {}
 -- vale distinto de 1 dentro de CombatManager.ImpactoBalistico, que es
 -- sincrónico: lo pone, aplica los efectos y lo vuelve a 1.
 local multiplicadorImpacto = 1
+-- Potencia del impacto balístico en curso (Ojo del Caza-Dioses): crítico
+-- forzado y defensa ignorada para ESE golpe. Igual que el multiplicador: solo
+-- vale dentro de ImpactoBalistico, que es sincrónico.
+local potenciaImpacto: { Critico: boolean, IgnorarArmadura: boolean }? = nil
 -- Desarmados (Disparo de Desarme): hasta cuándo. Inmunes al empuje
 -- (Concentración Zen): hasta cuándo. Barreras temporales que frenan el
 -- ataque cuerpo a cuerpo de los NPC (Muro de Estacas).
@@ -797,6 +801,12 @@ local function calcularDanio(
 	if fuente.CriticoGarantizadoHasta > ahora() then
 		critico = true
 	end
+	-- Flecha potenciada (Ojo del Caza-Dioses): crítico forzado para este
+	-- golpe; no toca la probabilidad ni su tope.
+	local potencia = potenciaImpacto
+	if potencia and potencia.Critico then
+		critico = true
+	end
 	if critico then
 		mult *= ClassConfig.MultiplicadorCritico
 	end
@@ -809,7 +819,10 @@ local function calcularDanio(
 	end
 
 	local defensa = statEfectivo(objetivo, "Defensa")
-	local mitigacion = if fuente.IgnoraArmaduraHasta > ahora() then 0 else defensa / (defensa + 100)
+	-- Ignorar armadura solo quita la mitigación por defensa: escudos,
+	-- reducciones, inmunidades e invulnerabilidad se aplican después igual.
+	local ignora = fuente.IgnoraArmaduraHasta > ahora() or (potencia ~= nil and potencia.IgnorarArmadura)
+	local mitigacion = if ignora then 0 else defensa / (defensa + 100)
 	return bruto * mult * (1 - mitigacion), critico, espalda
 end
 
@@ -2352,6 +2365,12 @@ function CombatManager.Ahora(): number
 	return ahora()
 end
 
+-- Rango del combatiente para las reglas de jefes ("Comun", "Elite", "Jefe",
+-- "RaidBoss"; un jugador es siempre "Comun").
+function CombatManager.Jerarquia(c: Combatiente): string
+	return jerarquiaDe(c)
+end
+
 -- Radio real de una habilidad de área para `c` (con talentos).
 function CombatManager.RadioDe(c: Combatiente, hab: Habilidad): number
 	return (hab.Radio or 0) * mods(c, hab.Id).Radio
@@ -2598,7 +2617,8 @@ function CombatManager.ImpactoBalistico(
 	c: Combatiente,
 	hab: Habilidad,
 	objetivo: Combatiente,
-	multiplicador: number
+	multiplicador: number,
+	potencia: { Critico: boolean, IgnorarArmadura: boolean }?
 ): boolean
 	if not CombatManager.PuedeImpactar(c, objetivo) then
 		return false
@@ -2610,6 +2630,7 @@ function CombatManager.ImpactoBalistico(
 	marcarCombate(c)
 	local m = if multiplicador == multiplicador then math.clamp(multiplicador, 0, 1) else 0
 	multiplicadorImpacto = m
+	potenciaImpacto = potencia
 	local ok, err = pcall(function(): nil
 		for _, efecto in hab.Efectos do
 			if vivo(objetivo) then
@@ -2619,6 +2640,7 @@ function CombatManager.ImpactoBalistico(
 		return nil
 	end)
 	multiplicadorImpacto = 1
+	potenciaImpacto = nil
 	if not ok then
 		warn(`[Combate] Error en el impacto de {hab.Id}: {err}`)
 	end

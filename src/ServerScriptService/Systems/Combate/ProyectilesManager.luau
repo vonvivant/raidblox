@@ -71,6 +71,8 @@ export type Opciones = {
 	-- `Adquisicion`: el guiado empieza a corregir cuando el objetivo está a
 	-- esa distancia o menos (antes vuela como cualquier flecha).
 	Guiado: { Objetivo: Combatiente, Giro: number, Adquisicion: number? }?,
+	-- Potencia fijada al lanzar (Ojo del Caza-Dioses): viaja con la flecha.
+	Potencia: { Critico: boolean, IgnorarArmadura: boolean }?,
 	-- Al tocar a un enemigo, después del daño (empuje, explosión...). Si
 	-- falta, solo se aplica la habilidad por CombatManager.
 	AlImpactar: ((p: Proyectil, objetivo: Combatiente) -> ())?,
@@ -103,6 +105,7 @@ export type Proyectil = {
 	SoloDetener: boolean,
 	Atravesar: boolean,
 	Guiado: { Objetivo: Combatiente, Giro: number, Adquisicion: number? }?,
+	Potencia: { Critico: boolean, IgnorarArmadura: boolean }?,
 	UltimoRumbo: number,
 }
 
@@ -237,6 +240,7 @@ local function crear(o: Opciones, origen: Vector3): number
 		SoloDetener = o.SoloDetener == true,
 		Atravesar = o.Atravesar == true,
 		Guiado = o.Guiado,
+		Potencia = o.Potencia,
 		UltimoRumbo = 0,
 	}
 	table.insert(vivos, p)
@@ -422,7 +426,7 @@ local function avanzar(p: Proyectil, dt: number, ahora: number): string?
 			if p.SoloDetener then
 				return CombatManager.PuedeImpactar(p.Fuente, objetivo)
 			end
-			if not CombatManager.ImpactoBalistico(p.Fuente, p.Habilidad, objetivo, mult) then
+			if not CombatManager.ImpactoBalistico(p.Fuente, p.Habilidad, objetivo, mult, p.Potencia) then
 				return false
 			end
 			local alImpactar = p.AlImpactar

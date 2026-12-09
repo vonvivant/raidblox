@@ -111,10 +111,10 @@ habilidad que el servidor rechaza no puede figurar como implementada.
 | 23 | `BalizaMarcaje` | Implementado sin verificar | solo a un jefe (antes de cobrar) y solo si la flecha pega; marca 12 s; +15 % al grupo del Arquero en la misma instancia, revalidado en cada golpe; una marca por jefe, no suman |
 | 24 | `DisparoDesarme` | Implementado sin verificar | estado de desarme del motor 3 s al impactar: el servidor rechaza habilidades con arma, ataques básicos y parry; un NPC no golpea cuerpo a cuerpo; jefes e inmunes no; el equipo no se toca |
 | 25 | `GranBombardeo` | Implementado sin verificar | zona lógica de 20 s y 30 studs (`ZonasCombate`): oleada cada 2 s, máx. 25 enemigos por oleada y 10 golpes a cada uno; línea de visión, franja de altura e instancia en cada oleada; 20 flechas por activación (provisional); sin flechas físicas |
-| 26 | `FlechaJuicioCelestial` | Pendiente | hito F |
+| 26 | `FlechaJuicioCelestial` | Implementado sin verificar | 1,5 s de casteo quieto; flecha real de 100 studs; daño supremo por el motor; al impactar ejecuta a un élite con ≤10 % de vida (umbral provisional) por la tubería de muerte normal; nunca jefes, Raid Bosses ni jugadores |
 | 27 | `DominioDistancia` | Pendiente | hito F |
 | 28 | `RafagaMilSoles` | Implementado sin verificar | cono de 25 studs y 50° a cada lado; fuego (daño + quemadura), hielo (daño + inmovilizar 2 s), electricidad (daño + aturdir 0,75 s), cada uno con su resistencia; línea de visión, altura, instancia; una vez por enemigo |
-| 29 | `OjoCazaDioses` | Pendiente | hito F |
+| 29 | `OjoCazaDioses` | Implementado sin verificar | 15 s: las flechas lanzadas llevan crítico forzado, defensa ignorada (solo la mitigación) y guiado; la potencia se fija al lanzar y viaja con la flecha |
 | 30 | `LegadoBosqueEterno` | Pendiente | hito F |
 <!-- estado-arquero:fin -->
 

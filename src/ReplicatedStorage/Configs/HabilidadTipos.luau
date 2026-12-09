@@ -206,6 +206,9 @@ export type Balistica = {
 	-- Al impactar a un jefe, lo marca `Duracion` s: los del grupo del tirador
 	-- le hacen `Bono` más de daño (una marca por jefe; no se acumulan).
 	Marca: { Duracion: number, Bono: number }?,
+	-- Ejecución (Juicio Celestial): al impactar, si el objetivo es de ese
+	-- rango y le queda `Umbral` de vida o menos, muere por la tubería normal.
+	Ejecucion: { Rango: string, Umbral: number }?,
 }
 
 return {

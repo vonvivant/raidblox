@@ -364,6 +364,19 @@ function Balistica.PulsosZona(duracion: number, intervalo: number): number
 	return math.ceil(duracion / intervalo - 1e-9)
 end
 
+-- El Ojo del Caza-Dioses: la potencia de un disparo se fija AL LANZARLO. Si
+-- el buff está vigente en ese instante, la flecha lleva crítico garantizado,
+-- penetración de armadura total y guiado, aunque pegue después de que el
+-- buff venza; una flecha lanzada antes del buff no lo gana nunca. nil = sin
+-- potencia.
+export type Potencia = { Critico: boolean, IgnorarArmadura: boolean }
+function Balistica.PotenciaAlLanzar(hasta: number?, ahora: number): Potencia?
+	if not hasta or not Balistica.NumeroFinito(ahora) or ahora >= hasta then
+		return nil
+	end
+	return { Critico = true, IgnorarArmadura = true }
+end
+
 -- Presupuesto de una oleada: los `n` candidatos más cercanos a `centro`
 -- (los demás no reciben en esta oleada). Sin duplicados: cada id una vez.
 function Balistica.MasCercanos(candidatos: { Candidato }, centro: Vector3, n: number?): { any }

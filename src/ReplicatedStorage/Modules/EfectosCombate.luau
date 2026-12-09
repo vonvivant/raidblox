@@ -201,6 +201,26 @@ function EfectosCombate.AdmiteElemento(tipo: string): boolean
 	return ADMITEN_ELEMENTO[tipo] == true
 end
 
+-- Flecha del Juicio Celestial: ¿se puede ejecutar a este objetivo ahora?
+-- Solo élites (nunca jefes de mazmorra, Raid Bosses, comunes ni jugadores),
+-- vivos y con la vida en `umbral` o menos (fracción de la máxima). Se revisa
+-- al impactar, no al disparar.
+function EfectosCombate.PuedeEjecutar(
+	rango: string,
+	esJugador: boolean,
+	vida: number,
+	vidaMax: number,
+	umbral: number
+): boolean
+	if esJugador or rango ~= "Elite" then
+		return false
+	end
+	if vida ~= vida or vidaMax ~= vidaMax or vidaMax <= 0 or vida <= 0 then
+		return false
+	end
+	return vida <= vidaMax * math.clamp(umbral, 0, 1)
+end
+
 -- Recarga que cobra una habilidad. `exacta` (HabilidadTipos.RecargaExacta,
 -- Arquero Cat II–IV: 120/600/1200 s del documento) ignora talentos de recarga
 -- y prisa; el resto de las clases no lleva la marca y sigue igual.
