@@ -127,6 +127,9 @@ src/
 │       │   ├── LootManager.luau       Rarezas y botín personal
 │       │   ├── ChatarreroManager.luau Spoil y construcciones del Chatarrero
 │       │   ├── AsesinoManager.luau    Sigilo, combos y las especiales del Asesino
+│       │   ├── ArqueroManager.luau    Arma, munición, tensión y las especiales del Arquero
+│       │   ├── ProyectilesManager.luau Proyectiles simulados en el servidor (gravedad, guiado, penetración)
+│       │   ├── Desplazamiento.luau    Destino seguro y movimiento por tipo (voltereta, retroceso, gancho)
 │       │   ├── AccionesClase.luau     Acciones de clase fuera de las barras (sigilo, desarmar)
 │       │   ├── BarrasManager.luau     Barras por clase (Asesino y Chatarrero)
 │       │   ├── ZonasCombate.luau      Áreas que pulsan (Pozo de Ácido, Campo de Ejecución)
@@ -239,6 +242,15 @@ flowchart TD
         AsesinoManager --> ZonasCombate
         AsesinoManager --> CerradurasManager
         AsesinoManager --> TrampasManager
+        ArqueroManager --> CombatManager
+        ArqueroManager --> ProyectilesManager
+        ArqueroManager --> ZonasCombate
+        ArqueroManager --> TrampasManager
+        ArqueroManager --> CerradurasManager
+        ArqueroManager --> GrupoManager
+        ArqueroManager --> Desplazamiento
+        ProyectilesManager --> CombatManager
+        Desplazamiento --> AntiCheat
     end
     subgraph Economia
         InventarioManager

@@ -105,11 +105,11 @@ habilidad que el servidor rechaza no puede figurar como implementada.
 | 17 | `LluviaFlechas` | Implementado sin verificar | zona lógica de 6 s (`ZonasCombate`): un pulso por segundo, como mucho 6 golpes por enemigo, revalidando en cada pulso; 6 flechas por activación; sin proyectiles físicos; talentos Arco alto y Lluvia cerrada |
 | 18 | `DisparoPerforanteSupremo` | Implementado sin verificar | 1,2 s de casteo quieto; línea recta al doble de velocidad; hasta 9 enemigos distintos; solo atraviesa piezas `AtravesablePorFlechas` |
 | 19 | `FlechaElectricaCadena` | Implementado sin verificar | flecha real; salta a 5 enemigos distintos en total (12 studs, línea de visión, instancia); daño eléctrico y aturdir 0,75 s del motor |
-| 20 | `MuroEstacas` | Pendiente | hito E |
-| 21 | `ConcentracionZen` | Pendiente | hito E |
+| 20 | `MuroEstacas` | Implementado sin verificar | barricada temporal real (pieza temporal en `Workspace.BarrerasTemporales`, 10 s, 1 por Arquero); lugar del servidor con suelo, sin meterse en nada ni atrapar a nadie, lejos de puertas y de zonas `SinBarreras`, sin cornisa encima; frena la línea de visión y el golpe cuerpo a cuerpo de los NPC |
+| 21 | `ConcentracionZen` | Implementado sin verificar | 4 s: inmovilidad voluntaria (factor propio, no purificable ni hostil), inmune al empuje, recargas de los ataques a la mitad con el piso del motor; se termina al cambiar de clase o desconectarse |
 | 22 | `FlechaSombraPerseguidora` | Implementado sin verificar | `Balistica.Guiado` real: gira como mucho 240°/s hacia el objetivo mientras sea elegible; sin teletransporte; trayectoria sincronizada al cliente cada 0,1 s |
-| 23 | `BalizaMarcaje` | Pendiente | hito E |
-| 24 | `DisparoDesarme` | Pendiente | hito E |
+| 23 | `BalizaMarcaje` | Implementado sin verificar | solo a un jefe (antes de cobrar) y solo si la flecha pega; marca 12 s; +15 % al grupo del Arquero en la misma instancia, revalidado en cada golpe; una marca por jefe, no suman |
+| 24 | `DisparoDesarme` | Implementado sin verificar | estado de desarme del motor 3 s al impactar: el servidor rechaza habilidades con arma, ataques básicos y parry; un NPC no golpea cuerpo a cuerpo; jefes e inmunes no; el equipo no se toca |
 | 25 | `GranBombardeo` | Pendiente | hito F |
 | 26 | `FlechaJuicioCelestial` | Pendiente | hito F |
 | 27 | `DominioDistancia` | Pendiente | hito F |
@@ -333,8 +333,8 @@ lo devuelve (la gracia común aceptaba cualquier posición). A un NPC, con
   visible, en la instancia y a 1,5× el alcance. Maná y recarga son de la
   activación: solo vuelven si no sale ni la primera.
 - **Veneno (013):** `ToxinaArquero`, 2 dosis por Arquero, aislado por fuente.
-  Con la política «Grupo» del Festín, un Asesino del mismo grupo puede
-  detonarlo (es la regla compartida de venenos, no una excepción).
+  El Festín del Asesino está en «Propios» (decisión del propietario del
+  09/12): un Asesino solo detona sus venenos, nunca la toxina del Arquero.
 - **Gancho (014):** usa la mira (`UsaApunte`). Raycast a la primera superficie
   colisionable al alcance; pared o suelo, nunca techo ni personaje; destino
   seguro con hasta 14 studs de subida y 8 de caída; todo antes de cobrar.
@@ -346,6 +346,56 @@ lo devuelve (la gracia común aceptaba cualquier posición). A un NPC, con
   validan el objetivo como cualquier habilidad, pero tampoco aplican nada al
   lanzar: todo va por el impacto real.
 
+### 5.10 Decisiones del hito E
+
+- **Propietario (09/12):** la Trampa de Red Raíz la ven su dueño y los
+  enemigos que la descubren con UNTRAP, nunca el grupo; el Festín queda en
+  «Propios»; los 600 s de la Cat III son exactos.
+- **Lluvia (017):** zona lógica en `ZonasCombate`, sin proyectiles: un pulso
+  por segundo durante 6 s, como mucho 6 golpes por enemigo, y en cada pulso
+  se revalida vida, hostilidad, visibilidad, instancia y posición (la zona
+  vuelve a buscar quién está adentro), con línea de visión desde el centro
+  y en la misma franja de altura (±8 studs): no pega en la sala de al lado
+  ni en el piso de abajo. Apuntar detrás de una pared deja la zona del lado
+  de acá. Cobra 6 flechas por activación. El
+  cliente dibuja ocho flechas por pulso. Termina al vencer, al morir el
+  Arquero, al cambiar de clase o al desconectarse.
+- **Railgun (018):** casteo del motor de 1,2 s (moverse lo cancela), flecha
+  sin gravedad al doble de velocidad, 9 enemigos distintos. Política de
+  obstáculos: solo atraviesa piezas con `AtravesablePorFlechas = true`; una
+  pared, puerta o límite sin la marca la para. Hoy ninguna pieza del mapa
+  tiene la marca: la pone el diseño de niveles cuando haga falta.
+- **Cadena (019):** el primer golpe es la flecha; después, el enemigo más
+  cercano no alcanzado a 12 studs, con línea de visión desde el anterior,
+  atacable, visible y de la misma instancia; 5 en total. Cada uno recibe
+  daño eléctrico (`ResistenciaElectrico`) y aturdir 0,75 s con las reglas de
+  aturdimiento del motor.
+- **Muro (020):** pieza temporal real (`Workspace.BarrerasTemporales`), 10 s,
+  una por Arquero. El servidor la pone 5 studs delante, con suelo; se rechaza
+  antes de cobrar si se mete en algo colisionable, si atrapa a alguien, si
+  queda a menos de 8 studs de una puerta registrada o en una zona
+  `SinBarreras`, si tiene una cornisa encima (no sirve de escalón) o si no
+  deja 3 studs de paso a ningún costado (no sella pasillos). Frena la
+  línea de visión y el golpe cuerpo a cuerpo de los NPC a través de ella. Se
+  borra al vencer, al cambiar de clase o al desconectarse.
+- **Zen (021):** inmovilidad voluntaria con un factor de velocidad propio (no
+  es el `Inmovilizar` hostil ni una ralentización purificable), inmunidad al
+  empuje y recargas de los ataques a la mitad con el piso del motor (solo
+  ataques). Se termina sola o al cambiar de clase o desconectarse.
+- **Guiado (022):** `Balistica.Girar` corrige el rumbo como mucho 240°/s,
+  sin cambiar la rapidez, con gravedad y vida máxima; empieza a corregir
+  cuando el objetivo está a 30 studs o menos (`Adquisicion`). Si deja de
+  ser elegible, la flecha sigue de largo sin guiado. Las paredes la paran
+  igual. El cliente recibe la trayectoria autorizada cada 0,1 s. Las
+  legendarias del hito F reutilizan `Guiado` desde las opciones del proyectil.
+- **Baliza (023):** solo a un jefe (antes de cobrar) y solo si la flecha le
+  pega; ver `docs/grupos.md`.
+- **Desarme (024):** estado del motor de 3 s. Bloquea en el servidor las
+  habilidades con arma, los ataques básicos y el parry; un NPC desarmado no
+  golpea cuerpo a cuerpo. También corta un casteo con arma en curso (el
+  Railgun) y una ráfaga a mitad. Los hechizos sin arma siguen. Jefes e inmunes a
+  control no se desarman. No toca el equipo, las mejoras ni las gemas.
+
 ## 6. Valores provisionales
 
 Todo lo de `ArqueroConfig.Balance` y los ítems nuevos (`ArcoCorto`,
@@ -353,7 +403,7 @@ Todo lo de `ArqueroConfig.Balance` y los ítems nuevos (`ArcoCorto`,
 velocidades, gravedad, alcances, precios, daños y maná. No hay AssetIds ni
 modelos nuevos: el arco usa el arte que ya existe para las flechas.
 
-## 7. Piezas de los hitos B, C y D
+## 7. Piezas de los hitos B a E
 
 | Pieza | Qué hace |
 | --- | --- |
@@ -372,6 +422,8 @@ modelos nuevos: el arco usa el arte que ya existe para las flechas.
 | `Municion.Usar` / `Cerrar` (hito D) | cobro parcial de la ráfaga, devolución única |
 | `EfectosCombate.FactorElemental` (hito D) | resistencia elemental |
 | `Modules/Ancla.luau` (hito D.0) | gracia anclada del anti-cheat |
+| `Balistica.Girar` / `Cadena` (hito E) | guiado y cadena eléctrica (puros) |
+| `CombatManager.Desarmar` / `InmuneEmpuje` / `RegistrarBarrera` (hito E) | estados y barreras compartidos |
 
 ## 8. Cómo probarlo en Studio (pendiente, nada de esto está hecho)
 
@@ -437,6 +489,27 @@ Hito D:
 27. Anti-cheat: después de un Paso Sombra o una Voltereta, un cliente que se
     mueve lejos en ese segundo vuelve al destino.
 
+Hito E:
+
+28. Lluvia sobre un grupo de enemigos: 6 pulsos en 6 s, se descuentan 6
+    flechas. Un enemigo que sale de la zona deja de recibir.
+29. Railgun quieto 1,2 s contra una fila: pega a todos (hasta 9); moverse
+    cancela; una pared sin marca lo para.
+30. Flecha Eléctrica en un grupo apretado: salta a 5 distintos; un enemigo
+    detrás de una pared o lejos no recibe.
+31. Muro delante del Arquero: un enemigo cuerpo a cuerpo no le pega a través
+    de él; dura 10 s. En una puerta, contra una pared o encima de alguien:
+    rechazo sin gastar maná.
+32. Zen: 4 s sin poder caminar, el Disparo Rápido sale el doble de seguido y
+    el Retroceso enemigo no lo mueve.
+33. Flecha de Sombra contra un enemigo que corre: lo sigue y le pega; si se
+    vuelve invisible, la flecha sigue recta.
+34. Baliza a un jefe con dos del grupo y uno de afuera: los del grupo le
+    hacen +15 %, el de afuera no; una segunda baliza no suma.
+35. Desarme a un jugador: 3 s sin habilidades de arma ni parry; sus hechizos
+    siguen; el arma sigue equipada.
+36. Las de Cat III quedan 600 s, también al reconectar.
+
 Hasta que no haya evidencia de esa ejecución, el estado sigue siendo
 «Implementado sin verificar».
 
@@ -446,5 +519,5 @@ Hasta que no haya evidencia de esa ejecución, el estado sigue siendo
 | --- | --- | --- |
 | Puras (`tests/run.py`) | física, tensión, munición (incluida la ráfaga cortada en cada flecha), toques/penetración, desplazamientos, gancho, presupuesto, instinto, elementos, trampas (instancia, alcance, desarme), gracia anclada, catálogo, economía, regresiones de barras/talentos/Asesino/Chatarrero/monturas | pasan (ver CHANGELOG) |
 | Estáticas (`tests/estaticas.py`) | contratos de seguridad del disparo, del grupo, de la explosión, de la ráfaga, de las trampas, del gancho, de los desplazamientos, del anti-cheat y de la compra | pasan |
-| Integración ejecutada | — | no hay: nada del Arquero corre fuera de Roblox |
+| Integración ejecutada | — | no hay. El ejecutor de pruebas (`tests/run.py`) carga solo módulos de `ReplicatedStorage` con un `Vector3` simulado; los managers del servidor necesitan el motor de Roblox (Workspace, raycasts, Humanoid, señales), así que no se pueden correr con managers reales fuera de Studio. Por eso la lógica que decide (guiado, cadena, toques, desplazamientos, munición, marcas) está en módulos puros probados, y el cableado está fijado por contratos estáticos |
 | Roblox Studio | sección 8 | **sin ejecutar** |

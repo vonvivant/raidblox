@@ -213,3 +213,87 @@ prueba("Cat III: 600 s exactos, persistidos y sin talentos de recarga", function
 		end
 	end
 end)
+
+------------------------------------------------------------------ E.2
+
+local G = cargar("ReplicatedStorage/Modules/Geometria")
+local AsesinoConfig = cargar("ReplicatedStorage/Configs/AsesinoConfig")
+local ChatarreroConfig = cargar("ReplicatedStorage/Configs/ChatarreroConfig")
+
+prueba("020 muro: barricada temporal, una por Arquero, de frente al camino", function()
+	local M = A.Balance.Muro
+	exigir(M.Duracion > 0 and M.Duracion < 600, "temporal (vence mucho antes de la recarga)")
+	exigir(M.Max == 1, "una por Arquero")
+	exigir(M.LejosDePuertas > 0 and M.Libre > 0, "lejos de puertas y sin cornisa encima")
+	local centro, f = G.CajaMuro(Vector3.new(0, 0, 0), Vector3.new(0, 0.3, -2), M.Tam)
+	exigir(centro and cerca(centro.Y, M.Tam.Y / 2), "apoyado en el suelo")
+	exigir(f and cerca(f.Z, -1) and cerca(f.Y, 0), "de frente a donde se mira, en el plano (atraviesa el camino)")
+	exigir(G.CajaMuro(Vector3.zero, Vector3.new(0, 1, 0), M.Tam) == nil, "mirando al cielo no hay muro")
+end)
+
+prueba("021 zen: 4 s, recargas de ataque a la mitad con el piso del motor", function()
+	local Z = A.Balance.Zen
+	exigir(Z.Duracion == 4 and Z.FactorRecarga == 0.5, "4 s, velocidad de disparo ×2")
+	exigir(
+		cerca(E.Acelerado(2, Z.FactorRecarga, ClassConfig.GCDMinimo), math.max(1, ClassConfig.GCDMinimo)),
+		"2 s → 1 s (o el piso)"
+	)
+	exigir(
+		E.Acelerado(0.4, Z.FactorRecarga, ClassConfig.GCDMinimo) >= ClassConfig.GCDMinimo - 1e-9,
+		"nunca por debajo del piso"
+	)
+	exigir(not E.EsRalentizacion("ConcentracionZen"), "la inmovilidad del Zen no es una ralentización purificable")
+end)
+
+prueba("023 baliza: solo jefes, 12 s, +15 % al grupo, nunca acumulable", function()
+	local h = hab("BalizaMarcaje")
+	exigir(h.Balistica.SoloJefes and h.Balistica.Marca.Duracion == 12 and h.Balistica.Marca.Bono == 0.15, "documento")
+	exigir(cerca(E.MultiplicadorMarca(true, true, true, 0.15), 1.15), "del grupo, en la instancia: +15 %")
+	exigir(E.MultiplicadorMarca(true, false, true, 0.15) == 1, "ajeno al grupo: nada")
+	exigir(E.MultiplicadorMarca(true, true, false, 0.15) == 1, "otra instancia: nada")
+	exigir(E.MultiplicadorMarca(false, true, true, 0.15) == 1, "marca vencida: nada")
+	exigir(E.MultiplicadorMarca(true, true, true, 50) == 2, "un bono absurdo se acota")
+	exigir(E.MultiplicadorMarca(true, true, true, 0 / 0) == 1, "bono NaN: nada")
+end)
+
+prueba("024 desarme: 3 s al impactar; bloquea acciones de arma, no hechizos", function()
+	local h = hab("DisparoDesarme")
+	local d
+	for _, e in h.Efectos do
+		if e.Tipo == "Desarmar" then
+			d = e
+		end
+	end
+	exigir(d and d.Duracion == 3, "Desarmar 3 s")
+	exigir(E.EsHostil("Desarmar"), "es hostil (la invulnerabilidad lo frena)")
+	exigir(
+		E.InmunePorRango("Jefe", "Desarmar") and not E.InmunePorRango("Normal", "Desarmar"),
+		"los jefes no se desarman"
+	)
+	exigir(E.BloqueadaPorDesarme({ RequiereArma = { "Daga" } }), "una habilidad con arma: bloqueada")
+	exigir(E.BloqueadaPorDesarme({ AtaqueBasico = true }), "un ataque básico: bloqueado")
+	exigir(not E.BloqueadaPorDesarme({}), "un hechizo sin arma: sigue")
+end)
+
+prueba("024 desarme: compatible con otras clases (solo frena lo que usa arma)", function()
+	local def = ClassConfig.Clases
+	local bloqueadas, libres = 0, 0
+	for _, h in def.Mago.Habilidades do
+		if E.BloqueadaPorDesarme(h) then
+			bloqueadas += 1
+		else
+			libres += 1
+		end
+	end
+	exigir(libres > 0, "el Mago conserva sus hechizos")
+	local conArma = 0
+	for _, h in AsesinoConfig.Habilidades do
+		if h.RequiereArma then
+			conArma += 1
+			exigir(E.BloqueadaPorDesarme(h), `{h.Id}: usa dagas, el desarme la frena`)
+		end
+	end
+	exigir(conArma > 0, "el Asesino tiene habilidades de dagas")
+	exigir(#ChatarreroConfig.Habilidades == 30, "el Chatarrero no cambió")
+	exigir(bloqueadas >= 0, "sin errores")
+end)

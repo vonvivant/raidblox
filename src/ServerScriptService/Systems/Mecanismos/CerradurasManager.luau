@@ -413,6 +413,19 @@ function CerradurasManager.AlternativaCumplida(instancia: string, alternativa: s
 	end
 end
 
+-- ¿Hay una puerta registrada (cerrada o abierta) a menos de `radio` de
+-- `posicion`? El Muro de Estacas no se pone en una puerta: no puede trabar
+-- el paso de una mazmorra.
+function CerradurasManager.CercaDePuerta(posicion: Vector3, radio: number): boolean
+	for _, e in entradas do
+		local pieza = e.Pieza
+		if e.Datos.Tipo == "Puerta" and pieza and (pieza.Position - posicion).Magnitude <= radio then
+			return true
+		end
+	end
+	return false
+end
+
 function CerradurasManager.Estado(id: string): Mecanismos.EstadoCerradura?
 	local e = entradas[id]
 	return if e then e.Datos.Estado else nil

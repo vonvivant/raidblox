@@ -41,3 +41,9 @@ sequenceDiagram
 `MismoGrupo(a, b)`, `Formar(lider, miembros)` y la señal `Cambio`. El jugador
 lleva el atributo `GrupoId`. Lo van a usar el canal de voz de grupo y las
 mazmorras.
+
+**Baliza de Marcaje** (Arquero, hito E): un jefe marcado recibe +15 % de daño
+de quien lo marcó y de los de su grupo (`MismoGrupo`), revalidado en cada
+golpe junto con la instancia. Una marca por jefe (no se acumulan); vence a los
+12 s, al morir el jefe o al irse quien marcó. Solo cambia el daño: la amenaza
+sigue al daño real y no hay recompensas ni contribuciones extra.

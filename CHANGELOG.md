@@ -11,6 +11,36 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-09 · Arquero, hito E.2: Muro, Zen, Baliza y Desarme
+
+Las 24 de Cat I a III quedan «Implementado sin verificar»; las 6 de Cat IV
+siguen Pendientes. Nada probado en Studio.
+
+- **020 Muro de Estacas:** barricada temporal real (10 s, una por Arquero),
+  colocada por el servidor con suelo; no se mete en paredes, no atrapa a
+  nadie, no va en puertas ni zonas `SinBarreras`, no sirve de escalón y no
+  sella pasillos. Frena la línea de visión y el golpe cuerpo a cuerpo de los
+  NPC (`CombatManager.RegistrarBarrera`).
+- **021 Concentración Zen:** 4 s de inmovilidad voluntaria (no purificable),
+  inmunidad al empuje (`CombatManager.InmuneEmpuje`) y recargas de ataque a
+  la mitad con el piso del motor.
+- **023 Baliza de Marcaje:** solo a jefes, solo si pega; marca 12 s; +15 %
+  al grupo en la misma instancia, revalidado en cada golpe; no se acumula.
+- **024 Disparo de Desarme:** estado compartido `Desarmar` (3 s): el servidor
+  rechaza habilidades con arma, ataques básicos, parry, casteos y ráfagas en
+  curso; un NPC desarmado no golpea; jefes e inmunes no; el equipo intacto.
+- Decisiones del propietario registradas: trampa visible solo para su dueño
+  y enemigos con UNTRAP; Festín en «Propios»; 600 s exactos.
+- Revisión de seguridad independiente, corregido: la Lluvia pegaba a través
+  de paredes y pisos (ahora línea de visión y franja de altura, y la zona
+  queda del lado de acá de la pared); el Muro podía sellar un pasillo; el
+  desarme no cortaba casteos ni ráfagas en curso; marcas y flechas
+  sobrevivían a un cambio de clase y las marcas de jefes quitados quedaban
+  colgadas; la devolución de la Lluvia era silenciosa; el guiado ignoraba la
+  distancia de adquisición.
+- Pruebas puras: 381. Integración con managers reales: no viable con el
+  ejecutor actual (documentado). Studio: sin ejecutar.
+
 ### 2026-12-09 · Arquero, hito E.1: Lluvia, Railgun, Cadena y Guiado
 
 - **017 Lluvia de Flechas:** zona lógica de 6 s en `ZonasCombate` (pulso por

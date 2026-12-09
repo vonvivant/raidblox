@@ -149,6 +149,11 @@ flowchart TD
 - **Montar y desmontar** (`MonturaManager`) usan `AntiCheat.GraciaEnSitio`: conservan el ancla vigente o anclan en
   el lugar. Antes daban una gracia común de 1 s, a pedido del cliente y sin límite: montar justo después de un
   desplazamiento borraba el ancla, y en cualquier momento abría un segundo para aparecer en otro lado.
+- **Estados de combate nuevos (Arquero, hito E):** el desarme y la inmunidad al empuje viven en el servidor
+  (`CombatManager.Desarmar`/`InmuneEmpuje`); el desarme se aplica antes de cobrar en `intentarHabilidad`, en el parry y
+  en el golpe de los NPC, no ocultando botones. Las barricadas (Muro de Estacas) son piezas temporales en
+  `Workspace.BarrerasTemporales`: las coloca el servidor, no se meten en paredes ni atrapan a nadie, no van en puertas
+  ni en zonas `SinBarreras`, vencen solas y se borran al cambiar de clase o desconectarse.
 - **Sin migrar a propósito:** piedras de viaje y pergaminos (`PergaminoManager`), viajes entre zonas
   (`ExploracionManager`), el empujón de los asedios (`AsedioManager`), el comando de Studio (`DebugStudio`) y la
   reaparición siguen con la gracia común. Necesitan una auditoría propia (destinos lejanos, cargas de zona).

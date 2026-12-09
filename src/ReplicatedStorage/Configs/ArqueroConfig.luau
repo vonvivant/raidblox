@@ -129,6 +129,24 @@ local Balance = {
 	-- techo) dentro del alcance de la habilidad; el destino pasa por
 	-- Desplazamiento con más subida que una voltereta.
 	Gancho = { Subida = 14, Caida = 8, Separacion = 1.5 },
+	-- Muro de Estacas (020): barricada temporal delante del Arquero.
+	-- `Tam` = ancho × alto × grosor. `Libre` = studs sobre el muro que tienen
+	-- que estar despejados (no sirve de escalón para subir a una cornisa).
+	-- `LejosDePuertas` = no se pone a menos de eso de una puerta registrada.
+	-- `Paso` = studs libres que tiene que dejar a al menos un costado (no sella
+	-- pasillos).
+	Muro = {
+		Tam = Vector3.new(10, 4.5, 1.2),
+		Distancia = 5,
+		Duracion = 10,
+		Max = 1,
+		Libre = 6,
+		LejosDePuertas = 8,
+		Paso = 3,
+	},
+	-- Concentración Zen (021): 4 s quieto, inmune al empuje, recargas de los
+	-- disparos a la mitad (con el piso de velocidad del motor).
+	Zen = { Duracion = 4, FactorRecarga = 0.5 },
 	-- Instinto de Cazador (008): ×1,2 al alcance del ataque básico y de la
 	-- visión (cámara) durante 6 s.
 	Instinto = { Duracion = 6, Factor = 1.2 },
@@ -648,7 +666,9 @@ local Habilidades: { Habilidad } = {
 		TiempoCasteo = 0,
 		Objetivo = "Enemigo",
 		RequiereArma = ARCOS,
-		Balistica = { Municion = 1, MovilEnTension = true },
+		-- Solo a un jefe (se valida antes de cobrar). Al impactar: marca 12 s;
+		-- el grupo del Arquero le hace +15 %. Una marca por jefe, no suman.
+		Balistica = { Municion = 1, MovilEnTension = true, SoloJefes = true, Marca = { Duracion = 12, Bono = 0.15 } },
 		Especial = "Disparo",
 		Efectos = {},
 	},
@@ -669,7 +689,8 @@ local Habilidades: { Habilidad } = {
 		RequiereArma = ARCOS,
 		Balistica = { Municion = 1, MovilEnTension = true },
 		Especial = "Disparo",
-		Efectos = {},
+		-- Estado de desarme del motor (3 s): solo si la flecha pega.
+		Efectos = { danio(12, 0.8), { Tipo = "Desarmar", Duracion = 3 } },
 	},
 
 	-- CATEGORÍA IV — ULTIS BALÍSTICAS SUPREMAS (1200 s exactos)
@@ -796,10 +817,6 @@ local Habilidades: { Habilidad } = {
 -- motivo antes de cobrar. Una regla estática compara esta lista con la tabla
 -- de estado de docs/arquero.md.
 local PENDIENTES: { [string]: string } = {
-	MuroEstacas = "hito E",
-	ConcentracionZen = "hito E",
-	BalizaMarcaje = "hito E",
-	DisparoDesarme = "hito E",
 	GranBombardeo = "hito F",
 	FlechaJuicioCelestial = "hito F",
 	DominioDistancia = "hito F",

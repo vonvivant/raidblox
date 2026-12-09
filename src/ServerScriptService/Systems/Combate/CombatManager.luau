@@ -194,6 +194,12 @@ local modificadoresGolpe: { ModificadorGolpe } = {}
 -- vale distinto de 1 dentro de CombatManager.ImpactoBalistico, que es
 -- sincrónico: lo pone, aplica los efectos y lo vuelve a 1.
 local multiplicadorImpacto = 1
+-- Desarmados (Disparo de Desarme): hasta cuándo. Inmunes al empuje
+-- (Concentración Zen): hasta cuándo. Barreras temporales que frenan el
+-- ataque cuerpo a cuerpo de los NPC (Muro de Estacas).
+local desarmados: { [Combatiente]: number } = {}
+local inmunesEmpuje: { [Combatiente]: number } = {}
+local barreras: { Instance } = {}
 -- Modificadores de alcance de las clases (Instinto de Cazador: ×1,2 solo al
 -- ataque básico). Devuelven un factor; 1 = sin cambio.
 type ModificadorAlcance = (c: Combatiente, hab: Habilidad) -> number
@@ -1118,6 +1124,8 @@ local function aplicarEfecto(
 		end
 	elseif efecto.Tipo == "Inmovilizar" then
 		CombatManager.Inmovilizar(objetivo, efecto.Duracion)
+	elseif efecto.Tipo == "Desarmar" then
+		CombatManager.Desarmar(objetivo, efecto.Duracion)
 	elseif (efecto.Tipo == "Ralentizar" or efecto.Tipo == "Cegar") and inmuneControl(objetivo) then
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
 	elseif efecto.Tipo == "Ralentizar" then
@@ -1864,7 +1872,10 @@ local function completarCasteo(c: Combatiente, id: number, hab: Habilidad, _play
 	local cancelar: string? = nil
 	local centro: Vector3? = nil
 	local lista: { Combatiente }? = nil
-	if (c.Raiz.Position - casteo.PosInicio).Magnitude > ClassConfig.MovimientoMaxCasteo then
+	if CombatManager.Desarmado(c) and EfectosCombate.BloqueadaPorDesarme(hab) then
+		-- Desarmado a mitad del casteo (el Railgun): no sale.
+		cancelar = "Estás desarmado."
+	elseif (c.Raiz.Position - casteo.PosInicio).Magnitude > ClassConfig.MovimientoMaxCasteo then
 		cancelar = "Te moviste: se canceló el hechizo."
 	elseif hab.Balistica then
 		-- Un disparo balístico no resuelve objetivo al terminar el casteo: el
@@ -1956,6 +1967,12 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	local deshabilitada = hab.Deshabilitada
 	if deshabilitada then
 		avisar(player, deshabilitada)
+		return
+	end
+	-- Desarmado (Disparo de Desarme): las acciones de arma o escudo se
+	-- rechazan en el servidor, antes de cobrar. El equipo no se toca.
+	if CombatManager.Desarmado(c) and EfectosCombate.BloqueadaPorDesarme(hab) then
+		avisar(player, "Estás desarmado.")
 		return
 	end
 	-- El arma la mira el servidor en el equipamiento guardado: nada de lo que
@@ -2089,6 +2106,11 @@ local function intentarParry(c: Combatiente)
 	if t < c.ParryListo then
 		return
 	end
+	-- Sin arma ni escudo no hay parry (Disparo de Desarme).
+	if CombatManager.Desarmado(c) then
+		avisar(c.Player, "Estás desarmado.")
+		return
+	end
 	c.ParryHasta = t + ClassConfig.VentanaParry
 	c.ParryListo = t + ClassConfig.CooldownParry
 	emitir(c.Raiz.Position, "Estado", c.Modelo, "Guardia")
@@ -2193,6 +2215,8 @@ function CombatManager.Quitar(modelo: Model)
 	combatientes[modelo] = nil
 	inmoviles[c] = nil
 	velocidades[c] = nil
+	desarmados[c] = nil
+	inmunesEmpuje[c] = nil
 	local player = c.Player
 	if player and porJugador[player] == c then
 		porJugador[player] = nil
@@ -2352,6 +2376,68 @@ function CombatManager.Desplazable(c: Combatiente): boolean
 		and not c.Raiz.Anchored
 		and not inmuneControl(c)
 		and c.Modelo:GetAttribute("Invulnerable") ~= true
+		and (inmunesEmpuje[c] or 0) <= ahora()
+end
+
+-- Desarme: por `duracion` s no usa acciones de arma o escudo. Los jefes no
+-- se desarman; los inmunes a control tampoco. No toca el equipo: es un
+-- estado que vence solo.
+function CombatManager.Desarmar(c: Combatiente, duracion: number)
+	if not vivo(c) or EfectosCombate.InmunePorRango(jerarquiaDe(c), "Desarmar") then
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
+		return
+	end
+	if inmuneControl(c) then
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
+		return
+	end
+	desarmados[c] = math.max(desarmados[c] or 0, ahora() + math.max(0, duracion))
+	emitir(c.Raiz.Position, "Estado", c.Modelo, "Desarmado")
+	publicarEfectos(c)
+end
+
+function CombatManager.Desarmado(c: Combatiente): boolean
+	local hasta = desarmados[c]
+	if hasta and hasta <= ahora() then
+		desarmados[c] = nil
+		return false
+	end
+	return hasta ~= nil
+end
+
+-- Inmunidad al empuje (Concentración Zen): ni el retroceso validado ni el
+-- `Empujar` físico lo mueven. Duración 0 la termina.
+function CombatManager.InmuneEmpuje(c: Combatiente, duracion: number)
+	if duracion <= 0 then
+		inmunesEmpuje[c] = nil
+	else
+		inmunesEmpuje[c] = ahora() + duracion
+	end
+end
+
+-- Barrera temporal (Muro de Estacas): frena la línea de visión de las
+-- habilidades a distancia (como cualquier obstáculo) y el golpe cuerpo a
+-- cuerpo de los NPC a través de ella. Sale sola al destruirse la pieza.
+function CombatManager.RegistrarBarrera(parte: BasePart)
+	CombatManager.RegistrarObstaculo(parte)
+	table.insert(barreras, parte)
+	parte.Destroying:Connect(function()
+		local i = table.find(barreras, parte)
+		if i then
+			table.remove(barreras, i)
+		end
+	end)
+end
+
+local paramsBarrera = RaycastParams.new()
+paramsBarrera.FilterType = Enum.RaycastFilterType.Include
+
+local function hayBarrera(desde: Vector3, hasta: Vector3): boolean
+	if #barreras == 0 then
+		return false
+	end
+	paramsBarrera.FilterDescendantsInstances = barreras
+	return Workspace:Raycast(desde, hasta - desde, paramsBarrera) ~= nil
 end
 
 function CombatManager.EnemigosEnRadio(c: Combatiente, centro: Vector3, radio: number): { Combatiente }
@@ -2736,6 +2822,16 @@ function CombatManager.AtaqueNpc(npc: Combatiente, objetivo: Combatiente, multip
 	if not vivo(npc) or not vivo(objetivo) then
 		return
 	end
+	-- Desarmado: no golpea con el arma. Una barricada en el medio frena la
+	-- carga: el golpe pega en las estacas, no en el objetivo.
+	if CombatManager.Desarmado(npc) then
+		emitir(npc.Raiz.Position, "Estado", npc.Modelo, "Desarmado")
+		return
+	end
+	if hayBarrera(npc.Raiz.Position, objetivo.Raiz.Position) then
+		emitir(npc.Raiz.Position, "Estado", npc.Modelo, "Bloqueado")
+		return
+	end
 	if golpeEvitado(npc, objetivo, "Fisico") then
 		emitir(npc.Raiz.Position, "Accion", npc.Modelo, "AtaqueNpc", { Objetivo = objetivo.Modelo })
 		return
@@ -2799,6 +2895,8 @@ function CombatManager.Restaurar(c: Combatiente)
 	c.SigiloIndetectable = false
 	c.MultiplicadorDanio = 1
 	inmoviles[c] = nil
+	desarmados[c] = nil
+	inmunesEmpuje[c] = nil
 	local v = velocidades[c]
 	if v then
 		c.Humanoid.WalkSpeed = v.Base

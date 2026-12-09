@@ -112,6 +112,18 @@ function Geometria.DestinosRetroceso(
 	return lista
 end
 
+-- Muro de Estacas: centro y orientación de una barricada de `tamano` (X
+-- ancho, Y alto, Z grosor) apoyada en `suelo`, de frente a donde se mira
+-- (atraviesa el camino de quien viene de frente). (centro, frente plano) o
+-- nil si no hay frente.
+function Geometria.CajaMuro(suelo: Vector3, frente: Vector3, tamano: Vector3): (Vector3?, Vector3?)
+	local f = plano(frente)
+	if not f then
+		return nil, nil
+	end
+	return suelo + Vector3.new(0, tamano.Y / 2, 0), f
+end
+
 -- Salto de Péndulo: dónde aterriza un gancho que tocó una superficie en
 -- `golpe` con normal `normal`. Techo (la normal mira hacia abajo): no. Suelo
 -- o rampa (mira hacia arriba): ahí mismo. Pared: un poco afuera de la pared

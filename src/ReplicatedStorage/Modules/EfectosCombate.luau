@@ -169,6 +169,29 @@ function EfectosCombate.FactorElemental(resistencia: any): number
 	return 1 - math.clamp(resistencia, 0, 1)
 end
 
+-- ¿Una habilidad depende del arma o del escudo (y el desarme la bloquea)?
+-- Las que piden un tipo de arma y los ataques básicos. Las demás (hechizos,
+-- buffs, movilidad sin arma) siguen.
+function EfectosCombate.BloqueadaPorDesarme(hab: { RequiereArma: any?, AtaqueBasico: boolean? }): boolean
+	return hab.RequiereArma ~= nil or hab.AtaqueBasico == true
+end
+
+-- Baliza de Marcaje: multiplicador de daño contra un jefe marcado. Solo si
+-- la marca sigue vigente, el atacante es del grupo del que marcó (o él
+-- mismo) y está en la misma instancia. Una marca por jefe: nunca más de
+-- `1 + bono`, aunque haya varias balizas.
+function EfectosCombate.MultiplicadorMarca(
+	vigente: boolean,
+	esDelGrupo: boolean,
+	mismaInstancia: boolean,
+	bono: number
+): number
+	if not vigente or not esDelGrupo or not mismaInstancia then
+		return 1
+	end
+	return 1 + math.clamp(if bono == bono then bono else 0, 0, 1)
+end
+
 -- Recarga que cobra una habilidad. `exacta` (HabilidadTipos.RecargaExacta,
 -- Arquero Cat II–IV: 120/600/1200 s del documento) ignora talentos de recarga
 -- y prisa; el resto de las clases no lleva la marca y sigue igual.
@@ -319,7 +342,8 @@ function EfectosCombate.EsJefe(rango: Rango): boolean
 end
 
 -- Controles a los que un jefe es inmune (los jefes no se dejan mover).
-local INMUNES_JEFE: { [string]: boolean } = { Inmovilizar = true, Empujar = true }
+-- Desarmar (Arquero, hito E): un jefe no suelta el arma.
+local INMUNES_JEFE: { [string]: boolean } = { Inmovilizar = true, Empujar = true, Desarmar = true }
 
 function EfectosCombate.InmunePorRango(rango: Rango, control: string): boolean
 	return EfectosCombate.EsJefe(rango) and INMUNES_JEFE[control] == true
@@ -344,6 +368,7 @@ local HOSTILES: { [string]: boolean } = {
 	Cegar = true,
 	Provocar = true,
 	Empujar = true,
+	Desarmar = true,
 }
 
 function EfectosCombate.EsHostil(tipo: string): boolean

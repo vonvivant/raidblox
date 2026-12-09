@@ -38,6 +38,9 @@ local ProyectilesManager = require(script.Parent.ProyectilesManager)
 local Desplazamiento = require(script.Parent.Desplazamiento)
 local TrampasManager = require(script.Parent.Parent.Mecanismos.TrampasManager)
 local ZonasCombate = require(script.Parent.ZonasCombate)
+local CerradurasManager = require(script.Parent.Parent.Mecanismos.CerradurasManager)
+local GrupoManager = require(script.Parent.Parent.GrupoManager)
+local EfectosCombate = require(ReplicatedStorage.Modules.EfectosCombate)
 local DataManager = require(script.Parent.Parent.DataManager)
 
 type Combatiente = CombatManager.Combatiente
@@ -60,10 +63,16 @@ local instinto: { [Player]: number } = {}
 -- antes de la próxima flecha.
 type Rafaga = { Cancelada: boolean, Arma: string, Id: string }
 local rafagas: { [Player]: Rafaga } = {}
+-- Marcas de la Baliza: una por jefe (la última reemplaza a la anterior).
+type Marca = { Duenio: Player, Hasta: number, Bono: number }
+local marcas: { [Combatiente]: Marca } = {}
+-- Muros de Estacas vivos por jugador.
+local muros: { [Player]: { BasePart } } = {}
 local contadorDisparos = 0
 local retroceder: (objetivo: Combatiente, direccion: Vector3, distancia: number) -> ()
 local cerrarRafaga: (player: Player, libro: Municion.Libro, id: string) -> ()
 local encadenar: (c: Combatiente, hab: Habilidad, primero: Combatiente, total: number, radio: number) -> ()
+local marcar: (c: Combatiente, objetivo: Combatiente, m: { Duracion: number, Bono: number }) -> ()
 local iniciado = false
 
 local function avisar(player: Player?, texto: string)
@@ -170,6 +179,13 @@ end
 -- arma cambiada o movimiento (si la habilidad no deja moverse) cancelan.
 local function vigilar()
 	local t = CombatManager.Ahora()
+	-- Marcas vencidas o de jefes que ya no están (muertos o quitados al
+	-- cerrarse una instancia): fuera, aunque nadie les vuelva a pegar.
+	for objetivo, m in marcas do
+		if t >= m.Hasta or not CombatManager.EstaVivo(objetivo) then
+			marcas[objetivo] = nil
+		end
+	end
 	for player, tension in tensiones do
 		local estado = Tension.Actualizar(tension, t, SOSTEN)
 		if estado ~= "Drawing" and estado ~= "Charged" then
@@ -245,6 +261,9 @@ local function puedeDisparar(c: Combatiente, hab: Habilidad, _objetivo: Combatie
 		return "No podés disparar hacia ahí."
 	end
 	local costo = Municion.Costo(bal.Municion)
+	if bal.SoloJefes and not (_objetivo and CombatManager.EsJefe(_objetivo)) then
+		return "Solo se puede marcar a un jefe."
+	end
 	if not DataManager.HasItem(player, perfil.Municion, costo) then
 		local nombre = ItemCatalog[perfil.Municion] and ItemCatalog[perfil.Municion].Nombre or perfil.Municion
 		return `Te faltan municiones ({nombre}).`
@@ -384,6 +403,39 @@ encadenar = function(c: Combatiente, hab: Habilidad, primero: Combatiente, total
 	end
 end
 
+-- Baliza de Marcaje (023): solo si la flecha pegó de verdad en un jefe. Una
+-- marca por jefe; una baliza nueva la reemplaza (no se suman: el bono nunca
+-- pasa de +15 %). El bono lo aplica el modificador de golpe del motor.
+marcar = function(c: Combatiente, objetivo: Combatiente, m: { Duracion: number, Bono: number })
+	local player = c.Player
+	if not player or not CombatManager.EsJefe(objetivo) then
+		return
+	end
+	marcas[objetivo] = { Duenio = player, Hasta = CombatManager.Ahora() + m.Duracion, Bono = m.Bono }
+	CombatManager.Anunciar(objetivo, "Marcado")
+end
+
+-- Modificador de golpe de la Baliza: corre antes de calcular cada golpe.
+-- Revalida todo en cada golpe: marca vigente, jefe vivo, el que marcó sigue
+-- conectado, el atacante es él o de su grupo (ahora) y está en la misma
+-- instancia que el jefe. Si la marca dejó de valer, se borra.
+local function modificadorMarca(fuente: Combatiente, objetivo: Combatiente, _hab: Habilidad?): (number, boolean)
+	local m = marcas[objetivo]
+	if not m then
+		return 1, false
+	end
+	local t = CombatManager.Ahora()
+	if t >= m.Hasta or not CombatManager.EstaVivo(objetivo) or m.Duenio.Parent ~= Players then
+		marcas[objetivo] = nil
+		return 1, false
+	end
+	local atacante = fuente.Player
+	local esDelGrupo = atacante ~= nil and (atacante == m.Duenio or GrupoManager.MismoGrupo(atacante, m.Duenio))
+	local mult =
+		EfectosCombate.MultiplicadorMarca(true, esDelGrupo, CombatManager.MismaInstancia(fuente, objetivo), m.Bono)
+	return mult, false
+end
+
 -- Opciones de una flecha (comunes a disparos, abanicos y ráfagas).
 local function opcionesFlecha(
 	c: Combatiente,
@@ -417,13 +469,18 @@ local function opcionesFlecha(
 		SoloDetener = explosion ~= nil,
 		Atravesar = bal.Atravesar,
 		-- Guiada: sigue al objetivo elegido (validado por el motor al lanzar).
-		Guiado = if guiado and objetivo then { Objetivo = objetivo, Giro = guiado.Giro } else nil,
+		Guiado = if guiado and objetivo
+			then { Objetivo = objetivo, Giro = guiado.Giro, Adquisicion = guiado.Adquisicion }
+			else nil,
 		AlImpactar = if empuje
 			then function(p: ProyectilesManager.Proyectil, alcanzado: Combatiente)
 				retroceder(alcanzado, p.Vel, empuje)
 			end
 			elseif cadena then function(_p: ProyectilesManager.Proyectil, alcanzado: Combatiente)
 				encadenar(c, hab, alcanzado, cadena.Total, cadena.Radio)
+			end
+			elseif bal.Marca then function(_p: ProyectilesManager.Proyectil, alcanzado: Combatiente)
+				marcar(c, alcanzado, bal.Marca :: { Duracion: number, Bono: number })
 			end
 			else nil,
 		AlTerminar = if explosion
@@ -466,6 +523,9 @@ local function rafagaSigue(c: Combatiente, hab: Habilidad, player: Player, r: Ra
 	end
 	if not CombatManager.EstaVivo(c) or not CombatManager.PuedeActuar(c) or CombatManager.Silenciado(c) then
 		return false
+	end
+	if CombatManager.Desarmado(c) then
+		return false -- desarmado a mitad de ráfaga: no salen más flechas
 	end
 	local datos = DataManager.GetData(player)
 	if not datos or datos.Clase ~= CLASE or armaDe(player) ~= r.Arma then
@@ -884,6 +944,10 @@ end
 -- Lluvia de Flechas (017)
 ------------------------------------------------------------------------
 
+-- Cuánto puede separarse en altura un enemigo (o el suelo) del centro de la
+-- lluvia: la zona no alcanza al piso de abajo ni a una pasarela de arriba.
+local ALTURA_ZONA = 8
+
 -- Centro de la lluvia: el objetivo elegido o el punto de la mira, dentro del
 -- alcance (con talentos: Arco alto), apoyado en el suelo. nil y motivo si no.
 local function centroLluvia(
@@ -899,7 +963,21 @@ local function centroLluvia(
 	if (punto - c.Raiz.Position).Magnitude > CombatManager.AlcanceDe(c, hab) + 1 then
 		return nil, "Fuera de alcance."
 	end
-	return ZonasCombate.AlSuelo(punto, { c.Modelo }), nil
+	-- Con línea de visión desde el Arquero: apuntar detrás de una pared deja
+	-- la zona del lado de acá (donde pega la mira), no en la otra sala.
+	local ojo = origenDe(c)
+	paramsVision.FilterDescendantsInstances = { c.Modelo }
+	local choque = Workspace:Raycast(ojo, punto - ojo, paramsVision)
+	if choque then
+		local atras = (punto - ojo).Unit
+		punto = choque.Position - atras * 1
+	end
+	local suelo = ZonasCombate.AlSuelo(punto, { c.Modelo })
+	-- Sin suelo cerca del punto (un precipicio, el piso de abajo): no.
+	if math.abs(suelo.Y - punto.Y) > ALTURA_ZONA then
+		return nil, "No hay suelo ahí."
+	end
+	return suelo, nil
 end
 
 local function puedeLluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?): string?
@@ -954,9 +1032,19 @@ local function lluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, ap
 			Nombre = "LluviaFlechas",
 			Color = Color3.fromRGB(230, 230, 210),
 			AlPulso = function(enemigos: { Combatiente })
+				local alto = centro + Vector3.new(0, 1.5, 0)
 				for _, e in enemigos do
 					local n = golpes[e] or 0
 					if n >= zona.MaxImpactos or not CombatManager.PuedeImpactar(c, e) then
+						continue
+					end
+					-- Misma franja de altura y sin pared entre el centro y él.
+					local pos = e.Raiz.Position
+					if math.abs(pos.Y - centro.Y) > ALTURA_ZONA then
+						continue
+					end
+					paramsVision.FilterDescendantsInstances = { c.Modelo, e.Modelo }
+					if Workspace:Raycast(alto, pos - alto, paramsVision) then
 						continue
 					end
 					if CombatManager.ImpactoBalistico(c, hab, e, 1) then
@@ -971,8 +1059,187 @@ local function lluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, ap
 	if not ok then
 		warn(`[Arquero] Lluvia de {player.Name}: {err}`)
 		CombatManager.Reembolsar(c, hab)
-		DataManager.AddItem(player, perfil.Municion, costo)
+		local okAdd, codigo = DataManager.AddItem(player, perfil.Municion, costo)
+		if not okAdd then
+			warn(`[Arquero] No se pudo devolver {costo} {perfil.Municion} a {player.Name}: {codigo}`)
+			avisar(player, "No había lugar para devolverte las flechas.")
+		end
 	end
+end
+
+------------------------------------------------------------------------
+-- Muro de Estacas (020) y Concentración Zen (021)
+------------------------------------------------------------------------
+
+local paramsMuro = OverlapParams.new()
+paramsMuro.FilterType = Enum.RaycastFilterType.Exclude
+paramsMuro.RespectCanCollide = true
+local paramsMuroTodo = OverlapParams.new()
+paramsMuroTodo.FilterType = Enum.RaycastFilterType.Exclude
+paramsMuroTodo.RespectCanCollide = false
+
+local carpetaBarreras: Folder? = nil
+local function carpetaMuros(): Folder
+	local f = carpetaBarreras
+	if f and f.Parent then
+		return f
+	end
+	local nueva = Instance.new("Folder")
+	nueva.Name = "BarrerasTemporales"
+	nueva:SetAttribute("Temporal", true) -- creada por el software, no es del mapa
+	nueva.Parent = Workspace
+	carpetaBarreras = nueva
+	return nueva
+end
+
+local function murosVivos(player: Player): { BasePart }
+	local lista = muros[player] or {}
+	for i = #lista, 1, -1 do
+		if not lista[i].Parent then
+			table.remove(lista, i)
+		end
+	end
+	muros[player] = lista
+	return lista
+end
+
+local function quitarMuros(player: Player)
+	local lista = muros[player]
+	if lista then
+		for _, m in lista do
+			m:Destroy()
+		end
+	end
+	muros[player] = nil
+end
+
+-- Dónde va el muro (lo decide el servidor: delante del Arquero, apoyado en el
+-- suelo). Se rechaza si no hay suelo, si se mete en algo colisionable (no se
+-- usa para atravesar ni encerrar paredes), si atrapa a alguien (jugador o
+-- NPC), si queda en una puerta registrada o en una zona marcada
+-- `SinBarreras`, o si sobre él hay algo a lo que se podría subir.
+local function lugarMuro(c: Combatiente): (CFrame?, string?)
+	local M = BALANCE.Muro
+	local frente = c.Raiz.CFrame.LookVector
+	local plano = Vector3.new(frente.X, 0, frente.Z)
+	if plano.Magnitude < 1e-3 then
+		return nil, "Mirá hacia adelante."
+	end
+	local punto = c.Raiz.Position + plano.Unit * M.Distancia
+	paramsSuelo.FilterDescendantsInstances = { c.Modelo }
+	-- Ni el camino hasta el muro cruza una pared.
+	if Workspace:Raycast(c.Raiz.Position, punto - c.Raiz.Position, paramsSuelo) then
+		return nil, "Hay algo en el medio."
+	end
+	local suelo = Workspace:Raycast(punto + Vector3.new(0, 2, 0), Vector3.new(0, -8, 0), paramsSuelo)
+	if not suelo then
+		return nil, "Necesitás suelo firme delante."
+	end
+	local centro, f = Geometria.CajaMuro(suelo.Position, frente, M.Tam)
+	if not centro or not f then
+		return nil, "Mirá hacia adelante."
+	end
+	local cf = CFrame.lookAt(centro, centro + f)
+	local cuerpo = cf * CFrame.new(0, 0.3, 0) -- un poco arriba: rozar el suelo no cuenta
+	paramsMuro.FilterDescendantsInstances = { c.Modelo }
+	if #Workspace:GetPartBoundsInBox(cuerpo, M.Tam - Vector3.new(0.2, 0.6, 0.2), paramsMuro) > 0 then
+		return nil, "No entra ahí."
+	end
+	-- Nadie adentro (las piezas de los personajes no colisionan: se miran todas).
+	paramsMuroTodo.FilterDescendantsInstances = { c.Modelo }
+	for _, pieza in Workspace:GetPartBoundsInBox(cf, M.Tam + Vector3.new(1, 0, 1), paramsMuroTodo) do
+		local modelo = pieza:FindFirstAncestorOfClass("Model")
+		if modelo and CombatManager.Obtener(modelo) then
+			return nil, "Hay alguien en el medio."
+		end
+		if pieza:GetAttribute("SinBarreras") == true then
+			return nil, "Acá no se pueden poner barricadas."
+		end
+	end
+	local arriba = cf * CFrame.new(0, M.Tam.Y / 2 + M.Libre / 2, 0)
+	if #Workspace:GetPartBoundsInBox(arriba, Vector3.new(M.Tam.X, M.Libre, M.Tam.Z + 2), paramsMuro) > 0 then
+		return nil, "Demasiado cerca de una cornisa."
+	end
+	if CerradurasManager.CercaDePuerta(cf.Position, M.LejosDePuertas) then
+		return nil, "No podés trabar una puerta."
+	end
+	-- No puede sellar un pasillo: al menos a un costado tiene que quedar paso
+	-- (`Paso` studs libres a la altura del cuerpo).
+	local derecha = cf.RightVector
+	local libre = false
+	for _, lado in { 1, -1 } do
+		local borde = cf.Position + derecha * lado * (M.Tam.X / 2 + 0.1)
+		if not Workspace:Raycast(borde, derecha * lado * M.Paso, paramsSuelo) then
+			libre = true
+		end
+	end
+	if not libre then
+		return nil, "Cerraría el paso."
+	end
+	return cf, nil
+end
+
+local function puedeMuro(c: Combatiente): string?
+	local player = c.Player
+	if not player then
+		return "Solo los jugadores."
+	end
+	if #murosVivos(player) >= BALANCE.Muro.Max then
+		return "Ya tenés un muro levantado."
+	end
+	local _, motivo = lugarMuro(c)
+	return motivo
+end
+
+local function levantarMuro(c: Combatiente, hab: Habilidad)
+	local player = c.Player
+	local cf = lugarMuro(c)
+	if not player or not cf then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	local M = BALANCE.Muro
+	-- Recurso visual temporal (sin modelo definitivo): una pieza de madera.
+	local muro = Instance.new("Part")
+	muro.Name = "MuroEstacas"
+	muro.Size = M.Tam
+	muro.CFrame = cf
+	muro.Anchored = true
+	muro.CanCollide = true
+	muro.CanQuery = true
+	muro.CanTouch = false
+	muro.Material = Enum.Material.WoodPlanks
+	muro.Color = Color3.fromRGB(120, 85, 50)
+	muro:SetAttribute("Temporal", true)
+	muro:SetAttribute("Duenio", player.UserId)
+	muro.Parent = carpetaMuros()
+	CombatManager.RegistrarBarrera(muro)
+	table.insert(murosVivos(player), muro)
+	task.delay(M.Duracion, function()
+		if muro.Parent then
+			muro:Destroy()
+		end
+	end)
+end
+
+-- Zen: inmovilidad voluntaria (un factor de velocidad propio, que no es una
+-- ralentización: las purificaciones no lo sacan, y no es el Inmovilizar
+-- hostil), inmunidad al empuje y recargas de los ataques a la mitad (la
+-- aceleración de ataques del motor: solo los ataques, con su piso).
+local FACTOR_ZEN = "ConcentracionZen"
+
+local function terminarZen(c: Combatiente)
+	CombatManager.QuitarFactorVelocidad(c, FACTOR_ZEN)
+	CombatManager.InmuneEmpuje(c, 0)
+	CombatManager.AcelerarAtaques(c, 1, 0)
+end
+
+local function zen(c: Combatiente)
+	local Z = BALANCE.Zen
+	CombatManager.AplicarFactorVelocidad(c, FACTOR_ZEN, 0, Z.Duracion)
+	CombatManager.InmuneEmpuje(c, Z.Duracion)
+	CombatManager.AcelerarAtaques(c, Z.FactorRecarga, Z.Duracion)
+	CombatManager.Anunciar(c, "Concentración Zen")
 end
 
 ------------------------------------------------------------------------
@@ -1041,6 +1308,20 @@ function ArqueroManager.Init()
 	})
 	CombatManager.RegistrarModificadorAlcance(factorInstinto)
 	CombatManager.RegistrarEspecial("LluviaFlechas", { Puede = puedeLluvia, Hacer = lluvia })
+	CombatManager.RegistrarEspecial("MuroEstacas", {
+		Puede = function(c: Combatiente): string?
+			return puedeMuro(c)
+		end,
+		Hacer = function(c: Combatiente, hab: Habilidad)
+			levantarMuro(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("ConcentracionZen", {
+		Hacer = function(c: Combatiente)
+			zen(c)
+		end,
+	})
+	CombatManager.RegistrarModificadorGolpe(modificadorMarca)
 	CombatManager.RegistrarEspecial("TrampaRedRaiz", {
 		Puede = function(c: Combatiente): string?
 			return puedeTrampa(c)
@@ -1067,6 +1348,7 @@ function ArqueroManager.Init()
 		darKit(player)
 	end)
 	CombatManager.Murio:Connect(function(muerto: Combatiente)
+		marcas[muerto] = nil
 		local player = muerto.Player
 		if player then
 			cancelar(player, "Muerte")
@@ -1085,6 +1367,14 @@ function ArqueroManager.Init()
 			if c then
 				CombatManager.QuitarBonos(c, "OjoHalcon")
 				ZonasCombate.TerminarDe(c)
+				terminarZen(c)
+				ProyectilesManager.TerminarDe(c)
+			end
+			quitarMuros(player)
+			for objetivo, m in marcas do
+				if m.Duenio == player then
+					marcas[objetivo] = nil
+				end
 			end
 			darKit(player)
 		elseif seccion == "Equipamiento" then
@@ -1117,6 +1407,13 @@ function ArqueroManager.Init()
 		local c = CombatManager.DeJugador(player)
 		if c then
 			ZonasCombate.TerminarDe(c)
+			terminarZen(c)
+		end
+		quitarMuros(player)
+		for objetivo, m in marcas do
+			if m.Duenio == player then
+				marcas[objetivo] = nil
+			end
 		end
 		instinto[player] = nil
 	end)

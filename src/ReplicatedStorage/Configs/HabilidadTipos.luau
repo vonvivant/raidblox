@@ -78,6 +78,10 @@ export type Efecto =
 	| { Tipo: "Bono", Stat: "Critico" | "Esquiva", Puntos: number, Duracion: number }
 	-- Quita las ralentizaciones (no toca aturdimientos ni inmovilizaciones).
 	| { Tipo: "LimpiarRalentizaciones" }
+	-- Desarme (Arquero, hito E): por `Duracion` s no puede usar acciones de
+	-- arma o escudo (habilidades con RequiereArma, ataques básicos, parry;
+	-- en un NPC, su ataque cuerpo a cuerpo). No toca el equipo.
+	| { Tipo: "Desarmar", Duracion: number }
 
 -- A quién afecta la habilidad:
 --   Enemigo / Aliado: un objetivo seleccionado (Aliado acepta al propio jugador).
@@ -186,6 +190,11 @@ export type Balistica = {
 	-- enemigos distintos contando el primero, a no más de `Radio` del último
 	-- y con línea de visión. La Flecha Eléctrica.
 	Cadena: { Total: number, Radio: number }?,
+	-- Solo se puede disparar a un jefe (Baliza de Marcaje).
+	SoloJefes: boolean?,
+	-- Al impactar a un jefe, lo marca `Duracion` s: los del grupo del tirador
+	-- le hacen `Bono` más de daño (una marca por jefe; no se acumulan).
+	Marca: { Duracion: number, Bono: number }?,
 }
 
 return {

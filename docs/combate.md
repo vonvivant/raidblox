@@ -157,7 +157,7 @@ hostil (controles incluidos). Hoy ningún encuentro lo usa.
 | Tanque | Defensor | Golpe Defensivo · Provocación · Terremoto · Muralla | Amenaza ×3, provoca |
 | Guerrero | Daño cuerpo a cuerpo | Tajo · Golpe Brutal · Torbellino · Grito de Guerra | Aura de ataque al grupo |
 | Mago | Daño mágico a distancia | Proyectil Arcano · Bola de Fuego · Nova de Escarcha · Meteoro | Casteos largos, área |
-| Arquero | Daño físico a distancia | **30 habilidades en cuatro barras**, las 16 de Cat I y II habilitadas (Disparo Rápido, Disparo Preciso, Flecha de Fuego, Trampa de Red Raíz…); Cat III y IV pendientes: [arquero.md](arquero.md) | Flechas balísticas del servidor, munición, tensión del arco |
+| Arquero | Daño físico a distancia | **30 habilidades en cuatro barras**, las 24 de Cat I a III habilitadas (Disparo Preciso, Trampa de Red Raíz, Lluvia de Flechas, Flecha de Sombra…); Cat IV pendiente: [arquero.md](arquero.md) | Flechas balísticas del servidor, munición, tensión del arco |
 | Asesino | Sigilo y ejecución | **30 habilidades en cuatro barras** (Estocada Rápida, Paso Sombra, Vanish, UNLOCK, UNTRAP, Danza de Sombras, Legado…): [asesino.md](asesino.md) | Sigilo básico (B), combos, espalda, cerraduras y trampas |
 | Healer | Sanador | Castigo · Sanar · Renovar · Plegaria | Cura directa y en el tiempo |
 | Druida | Sanador natural | Espinas · Rejuvenecer · Raíces · Florecer | Curas sostenidas, inmoviliza |

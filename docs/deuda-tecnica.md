@@ -126,10 +126,18 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
-### Arquero, hitos A a D (08/12)
+### Arquero, hitos A a E (08–09/12)
 
-- Nada del Arquero está probado en Studio. Las 16 de Cat I y II están
-  «Implementado sin verificar»; las 14 de Cat III y IV, Pendientes.
+- Nada del Arquero está probado en Studio. Las 24 de Cat I a III están
+  «Implementado sin verificar»; las 6 de Cat IV, Pendientes.
+- Sin pruebas de integración con managers reales: el ejecutor solo carga
+  `ReplicatedStorage`. Haría falta un entorno con el motor (Studio o un
+  ejecutor tipo Lune con simulación de Workspace) para correrlas.
+- Railgun: ninguna pieza del mapa tiene `AtravesablePorFlechas`; la política
+  existe pero hoy no atraviesa nada.
+- Muro de Estacas: recurso visual temporal (pieza de madera); falta el
+  modelo definitivo. La IA de los NPC no lo rodea a propósito: la física la
+  frena y el golpe a través se anula.
   Procedimiento: docs/arquero.md §8.
 - Resistencias elementales: solo el atributo `Resistencia<Elemento>` del
   modelo; ningún NPC ni equipo lo pone todavía.
@@ -156,8 +164,6 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
   (hoy solo la usan disparos de Cat I, sin recarga larga).
 - Tocar el botón táctil de Disparo Preciso tensa y suelta solo a los 0,8 s:
   en móvil no hay «mantener».
-- `disparar` todavía ignora `Guiado` de `Balistica` (la ráfaga ya está). La
-  habilidad que lo usa (022) sigue Deshabilitada.
 - El origen y la mirada del personaje son del cliente (física de Roblox): el
   límite de 100° de desvío no frena a quien gira la raíz con un exploit.
   Es la misma deuda de anti-cheat de todo el juego.

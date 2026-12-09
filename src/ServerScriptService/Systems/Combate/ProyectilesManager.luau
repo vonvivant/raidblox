@@ -68,7 +68,9 @@ export type Opciones = {
 	-- `Objetivo` girando como mucho `Giro` grados por segundo. Si el objetivo
 	-- deja de ser elegible (muere, se vuelve invisible, cambia de instancia,
 	-- deja de ser atacable), la flecha sigue de largo sin guiado.
-	Guiado: { Objetivo: Combatiente, Giro: number }?,
+	-- `Adquisicion`: el guiado empieza a corregir cuando el objetivo está a
+	-- esa distancia o menos (antes vuela como cualquier flecha).
+	Guiado: { Objetivo: Combatiente, Giro: number, Adquisicion: number? }?,
 	-- Al tocar a un enemigo, después del daño (empuje, explosión...). Si
 	-- falta, solo se aplica la habilidad por CombatManager.
 	AlImpactar: ((p: Proyectil, objetivo: Combatiente) -> ())?,
@@ -100,7 +102,7 @@ export type Proyectil = {
 	AlTerminar: ((p: Proyectil, motivo: string) -> ())?,
 	SoloDetener: boolean,
 	Atravesar: boolean,
-	Guiado: { Objetivo: Combatiente, Giro: number }?,
+	Guiado: { Objetivo: Combatiente, Giro: number, Adquisicion: number? }?,
 	UltimoRumbo: number,
 }
 
@@ -388,7 +390,11 @@ local function avanzar(p: Proyectil, dt: number, ahora: number): string?
 		if guiado then
 			local o = guiado.Objetivo
 			if CombatManager.PuedeImpactar(p.Fuente, o) then
-				p.Vel = Balistica.Girar(p.Vel, o.Raiz.Position - p.Pos, math.rad(guiado.Giro) * h)
+				local hacia = o.Raiz.Position - p.Pos
+				local adq = guiado.Adquisicion
+				if not adq or hacia.Magnitude <= adq then
+					p.Vel = Balistica.Girar(p.Vel, hacia, math.rad(guiado.Giro) * h)
+				end
 			else
 				p.Guiado = nil
 			end
