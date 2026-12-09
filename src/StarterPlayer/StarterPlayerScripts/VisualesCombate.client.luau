@@ -1131,6 +1131,11 @@ NetworkBridge.Client.OnEvent("CombateEvento", function(tipo: any, modelo: any, v
 		alAccion(modelo, valor, extra)
 	elseif tipo == "Proyectil" and typeof(valor) == "string" then
 		flechaBalistica(valor, extra)
+	elseif tipo == "Explosion" and typeof(extra) == "table" and typeof(extra.Centro) == "Vector3" then
+		-- La explosión de la Flecha de Fuego: el servidor ya aplicó el daño;
+		-- esto solo la dibuja.
+		local radio = if typeof(extra.Radio) == "number" then math.clamp(extra.Radio, 1, 30) else 6
+		explosion(extra.Centro, Color3.fromRGB(255, 120, 30), radio)
 	elseif tipo == "ProyectilFin" then
 		if typeof(extra) == "table" and typeof(extra.Id) == "number" then
 			quitarBalistico(extra.Id)

@@ -147,6 +147,29 @@ function AntiCheat.Mover(player: Player, destino: CFrame, segundos: number?): bo
 	return true
 end
 
+-- Gracia sin movimiento (montarse, bajarse: cambia la altura y la velocidad,
+-- no el lugar). Antes era una `Gracia` común, que borraba el ancla de un
+-- desplazamiento en curso y aceptaba cualquier posición durante 1 s: montar
+-- o desmontar justo después de un Paso Sombra, un gancho o una voltereta (o
+-- en cualquier momento) dejaba aparecer detrás de una pared. Ahora conserva
+-- el ancla vigente o ancla en el lugar donde está.
+function AntiCheat.GraciaEnSitio(player: Player, segundos: number)
+	local estado = estadoDe(player)
+	if not estado then
+		return
+	end
+	local anterior = estado.ancla
+	local _, raiz = partesDelPersonaje(player)
+	AntiCheat.Gracia(player, segundos)
+	local ahora = os.clock()
+	if anterior and ahora < anterior.Hasta then
+		anterior.Hasta = math.max(anterior.Hasta, ahora + segundos)
+		estado.ancla = anterior
+	elseif raiz then
+		estado.ancla = Ancla.Nueva(raiz.Position, ahora, segundos)
+	end
+end
+
 -- Como Mover, pero el servidor sabe a dónde lo mandó: durante la gracia no
 -- acepta cualquier posición (la gracia común borra la última válida y
 -- aceptaría un teletransporte del cliente en esa ventana), sino lo que se

@@ -60,7 +60,19 @@ end
 --     que se arrimó dentro de una pared), no hay desplazamiento;
 --   * el camino se barre con una caja del ancho del cuerpo (Blockcast), en
 --     ida y en vuelta.
-function Desplazamiento.LugarSeguro(c: Combatiente, desde: Vector3, punto: Vector3, mirar: Vector3?): CFrame?
+-- `opciones`: cuánto puede subir y bajar el destino respecto de `desde` (por
+-- defecto, SUBIDA y CAIDA: lo de un salto o un empujón; el gancho sube más).
+export type Opciones = { Subida: number?, Caida: number? }
+
+function Desplazamiento.LugarSeguro(
+	c: Combatiente,
+	desde: Vector3,
+	punto: Vector3,
+	mirar: Vector3?,
+	opciones: Opciones?
+): CFrame?
+	local subidaMax = if opciones and opciones.Subida then opciones.Subida else SUBIDA
+	local caidaMax = if opciones and opciones.Caida then opciones.Caida else CAIDA
 	local excluir: { Instance } = { c.Modelo }
 	paramsEscena.FilterDescendantsInstances = excluir
 	paramsCaja.FilterDescendantsInstances = excluir
@@ -73,18 +85,21 @@ function Desplazamiento.LugarSeguro(c: Combatiente, desde: Vector3, punto: Vecto
 	end
 	-- Altura de la raíz sobre el suelo, la de ahora (un NPC grande no queda
 	-- medio enterrado).
-	local sueloAhora = Workspace:Raycast(desde, Vector3.new(0, -(cuerpo.Y + CAIDA), 0), paramsEscena)
+	local sueloAhora = Workspace:Raycast(desde, Vector3.new(0, -(cuerpo.Y + caidaMax), 0), paramsEscena)
 	local altura = if sueloAhora then math.clamp(desde.Y - sueloAhora.Position.Y, 1, cuerpo.Y) else 3
+	-- El suelo se busca desde un poco arriba del punto (como mucho, la subida
+	-- de un salto común): sobre una pared alta no se «encuentra» su techo.
+	local sondeo = math.min(subidaMax, SUBIDA) + 1
 	local suelo = Workspace:Raycast(
-		punto + Vector3.new(0, SUBIDA + 1, 0),
-		Vector3.new(0, -(SUBIDA + CAIDA + altura + 2), 0),
+		punto + Vector3.new(0, sondeo, 0),
+		Vector3.new(0, -(sondeo + caidaMax + altura + 2), 0),
 		paramsEscena
 	)
 	if not suelo then
 		return nil
 	end
 	local centro = suelo.Position + Vector3.new(0, altura, 0)
-	if centro.Y - desde.Y > SUBIDA + 0.5 or desde.Y - centro.Y > CAIDA + 0.5 then
+	if centro.Y - desde.Y > subidaMax + 0.5 or desde.Y - centro.Y > caidaMax + 0.5 then
 		return nil
 	end
 	local camino = centro - desde

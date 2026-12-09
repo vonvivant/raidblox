@@ -113,6 +113,8 @@ una sola cosa: el núcleo de un castillo, que durante un asedio solo acepta golp
 | Amenaza | daño × multiplicador de clase (Tanque ×3); curas: 0.5 por punto curado |
 | Buffs (auras) | `stat × (1 + suma de % activos)`; la misma habilidad renueva, no acumula |
 | Regeneración | maná por segundo según clase; vida 2%/s tras 6 s fuera de combate |
+| Elemento (opcional) | un daño con `Elemento` (Fuego, Hielo, Electrico, Veneno) se multiplica por `1 − Resistencia<Elemento>` del objetivo (atributo del modelo, 0..1; 1 = inmune). Sin el atributo, no cambia nada |
+| Recarga exacta | las habilidades con `RecargaExacta` (Arquero Cat II–IV) cobran su recarga sin talentos ni prisa |
 
 Equipamiento: cada ítem suma sus atributos multiplicados por su rareza (Fuerza → Ataque, Inteligencia → Poder,
 Agilidad → +0.5% crítico por punto), más sus efectos secundarios y su pasiva.
@@ -155,7 +157,7 @@ hostil (controles incluidos). Hoy ningún encuentro lo usa.
 | Tanque | Defensor | Golpe Defensivo · Provocación · Terremoto · Muralla | Amenaza ×3, provoca |
 | Guerrero | Daño cuerpo a cuerpo | Tajo · Golpe Brutal · Torbellino · Grito de Guerra | Aura de ataque al grupo |
 | Mago | Daño mágico a distancia | Proyectil Arcano · Bola de Fuego · Nova de Escarcha · Meteoro | Casteos largos, área |
-| Arquero | Daño físico a distancia | **30 habilidades en cuatro barras**, las 8 de Cat I habilitadas (Disparo Rápido, Voltereta, Disparo Preciso, Abanico…); el resto pendiente: [arquero.md](arquero.md) | Flechas balísticas del servidor, munición, tensión del arco |
+| Arquero | Daño físico a distancia | **30 habilidades en cuatro barras**, las 16 de Cat I y II habilitadas (Disparo Rápido, Disparo Preciso, Flecha de Fuego, Trampa de Red Raíz…); Cat III y IV pendientes: [arquero.md](arquero.md) | Flechas balísticas del servidor, munición, tensión del arco |
 | Asesino | Sigilo y ejecución | **30 habilidades en cuatro barras** (Estocada Rápida, Paso Sombra, Vanish, UNLOCK, UNTRAP, Danza de Sombras, Legado…): [asesino.md](asesino.md) | Sigilo básico (B), combos, espalda, cerraduras y trampas |
 | Healer | Sanador | Castigo · Sanar · Renovar · Plegaria | Cura directa y en el tiempo |
 | Druida | Sanador natural | Espinas · Rejuvenecer · Raíces · Florecer | Curas sostenidas, inmoviliza |

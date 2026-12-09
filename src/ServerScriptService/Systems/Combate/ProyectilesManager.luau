@@ -58,6 +58,9 @@ export type Opciones = {
 	Penetracion: number?, -- enemigos extra que atraviesa
 	Radio: number?, -- radio del barrido contra el mundo
 	Estilo: string?, -- para el cliente ("Flecha", "Virote")
+	-- Solo se detiene al tocar a un enemigo atacable, sin aplicarle nada (la
+	-- flecha explosiva: los efectos los pone la explosión, a todos por igual).
+	SoloDetener: boolean?,
 	-- Al tocar a un enemigo, después del daño (empuje, explosión...). Si
 	-- falta, solo se aplica la habilidad por CombatManager.
 	AlImpactar: ((p: Proyectil, objetivo: Combatiente) -> ())?,
@@ -87,6 +90,7 @@ export type Proyectil = {
 	Excluir: { Instance },
 	AlImpactar: ((p: Proyectil, objetivo: Combatiente) -> ())?,
 	AlTerminar: ((p: Proyectil, motivo: string) -> ())?,
+	SoloDetener: boolean,
 }
 
 local balance = {
@@ -217,6 +221,7 @@ local function crear(o: Opciones, origen: Vector3): number
 		Excluir = excluir,
 		AlImpactar = o.AlImpactar,
 		AlTerminar = o.AlTerminar,
+		SoloDetener = o.SoloDetener == true,
 	}
 	table.insert(vivos, p)
 	porFuente[c] = (porFuente[c] or 0) + 1
@@ -381,6 +386,9 @@ local function avanzar(p: Proyectil, dt: number, ahora: number): string?
 			local objetivo = o :: Combatiente
 			local recorrido = p.Recorrido + largoTramo * fraccionActual
 			local mult = Balistica.FactorDistancia(recorrido, p.Efectivo, p.Maximo, p.CaidaMinima)
+			if p.SoloDetener then
+				return CombatManager.PuedeImpactar(p.Fuente, objetivo)
+			end
 			if not CombatManager.ImpactoBalistico(p.Fuente, p.Habilidad, objetivo, mult) then
 				return false
 			end

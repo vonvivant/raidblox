@@ -126,11 +126,18 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
-### Arquero, hitos A, B y C (08/12)
+### Arquero, hitos A a D (08/12)
 
-- Nada del Arquero está probado en Studio. Las ocho de Cat I están
-  «Implementado sin verificar»; las otras 22 Pendientes. Procedimiento:
-  docs/arquero.md §8.
+- Nada del Arquero está probado en Studio. Las 16 de Cat I y II están
+  «Implementado sin verificar»; las 14 de Cat III y IV, Pendientes.
+  Procedimiento: docs/arquero.md §8.
+- Resistencias elementales: solo el atributo `Resistencia<Elemento>` del
+  modelo; ningún NPC ni equipo lo pone todavía.
+- Ráfaga al desconectarse: las flechas no disparadas se devuelven en
+  `PlayerRemoving` del Arquero; si DataManager ya soltó el perfil en ese
+  instante, se pierden (nunca se duplican). Sin medir el orden en Studio.
+- Trampa de Red Raíz: la ve solo su dueño (ni su grupo); si el grupo debería
+  verla es una decisión de diseño pendiente.
 - Precio de la munición (2 y 3 de oro) y fabricación en la Herrería: valores
   iniciales; la receta queda para después de revisar la economía.
 - Desplazamiento: la caja de barrido (80 % del ancho, 60 % del alto del
@@ -149,9 +156,8 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
   (hoy solo la usan disparos de Cat I, sin recarga larga).
 - Tocar el botón táctil de Disparo Preciso tensa y suelta solo a los 0,8 s:
   en móvil no hay «mantener».
-- `disparar` todavía ignora `Rafaga` y `Guiado` de `Balistica` (sí respeta
-  `Proyectiles` y `Abanico`). Las habilidades que los usan (012, 022) están
-  Deshabilitadas; habilitarlas sin escribir eso cobraría 5 flechas por 1.
+- `disparar` todavía ignora `Guiado` de `Balistica` (la ráfaga ya está). La
+  habilidad que lo usa (022) sigue Deshabilitada.
 - El origen y la mirada del personaje son del cliente (física de Roblox): el
   límite de 100° de desvío no frena a quien gira la raíz con un exploit.
   Es la misma deuda de anti-cheat de todo el juego.

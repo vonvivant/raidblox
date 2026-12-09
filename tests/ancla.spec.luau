@@ -52,3 +52,14 @@ prueba("ancla: lo permitido crece con el tiempo y con la velocidad (montura)", f
 	exigir(A.Permitido(a, -5, VEL, TOL, MULT) == TOL, "tiempo hacia atrás no da margen negativo")
 	exigir(A.Permitido(a, 1, -50, TOL, MULT) == TOL, "velocidad negativa no da margen")
 end)
+
+prueba("ancla: montar o desmontar ancla en el lugar (no abre una ventana de teletransporte)", function()
+	-- AntiCheat.GraciaEnSitio: sin ancla vigente, ancla donde está el jugador.
+	local aqui = Vector3.new(20, 3, -40)
+	local a = A.Nueva(aqui, 5, 1)
+	exigir(A.Revisar(a, aqui + Vector3.new(0, 2, 0), 5.1, 24, TOL, MULT) == "Dentro", "la altura de la montura entra")
+	exigir(
+		A.Revisar(a, aqui + Vector3.new(0, 0, 60), 5.2, 24, TOL, MULT) == "Fuera",
+		"aparecer 60 studs más allá, no"
+	)
+end)

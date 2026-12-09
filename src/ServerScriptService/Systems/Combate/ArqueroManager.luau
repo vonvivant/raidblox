@@ -21,6 +21,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local ArqueroConfig = require(ReplicatedStorage.Configs.ArqueroConfig)
 local HabilidadTipos = require(ReplicatedStorage.Configs.HabilidadTipos)
@@ -35,6 +36,7 @@ local AccionesClase = require(script.Parent.AccionesClase)
 local CombatManager = require(script.Parent.CombatManager)
 local ProyectilesManager = require(script.Parent.ProyectilesManager)
 local Desplazamiento = require(script.Parent.Desplazamiento)
+local TrampasManager = require(script.Parent.Parent.Mecanismos.TrampasManager)
 local DataManager = require(script.Parent.Parent.DataManager)
 
 type Combatiente = CombatManager.Combatiente
@@ -53,8 +55,13 @@ local ballestaLista: { [Player]: number } = {}
 local libros: { [Player]: Municion.Libro } = {}
 -- Instinto de Cazador: hasta cuándo (hora del servidor) dura el bono.
 local instinto: { [Player]: number } = {}
+-- Ráfaga en curso por jugador (Disparo Multitudinario). `Cancelada` la corta
+-- antes de la próxima flecha.
+type Rafaga = { Cancelada: boolean, Arma: string, Id: string }
+local rafagas: { [Player]: Rafaga } = {}
 local contadorDisparos = 0
 local retroceder: (objetivo: Combatiente, direccion: Vector3, distancia: number) -> ()
+local cerrarRafaga: (player: Player, libro: Municion.Libro, id: string) -> ()
 local iniciado = false
 
 local function avisar(player: Player?, texto: string)
@@ -109,7 +116,17 @@ end
 -- Tensión
 ------------------------------------------------------------------------
 
+local function cancelarRafaga(player: Player)
+	local r = rafagas[player]
+	if r then
+		r.Cancelada = true
+	end
+end
+
 local function cancelar(player: Player, motivo: string)
+	if motivo ~= "Disparo" then
+		cancelarRafaga(player)
+	end
 	local t = tensiones[player]
 	if t and Tension.Cancelar(t, CombatManager.Ahora(), motivo, RECUPERACION) then
 		posTension[player] = nil
@@ -297,6 +314,204 @@ retroceder = function(objetivo: Combatiente, direccion: Vector3, distancia: numb
 	end
 end
 
+-- Explosión de la Flecha de Fuego (009): los efectos de la habilidad van a
+-- cada enemigo del radio que el servidor deja impactar (bando, PvP,
+-- visibilidad, instancia: CombatManager.PuedeImpactar) y que tiene línea de
+-- visión desde el centro (una pared en el medio lo protege). El daño lo
+-- calcula el motor con su elemento y resistencias. Sin flecha que toque
+-- algo, no hay explosión: el visual sale de acá, después de aplicar.
+local paramsVision = RaycastParams.new()
+paramsVision.FilterType = Enum.RaycastFilterType.Exclude
+paramsVision.RespectCanCollide = true
+
+local function explotar(c: Combatiente, hab: Habilidad, centro: Vector3, radio: number)
+	if not Balistica.Finito(centro) then
+		return
+	end
+	for _, e in CombatManager.EnemigosEnRadio(c, centro, radio) do
+		if not CombatManager.PuedeImpactar(c, e) then
+			continue
+		end
+		paramsVision.FilterDescendantsInstances = { c.Modelo, e.Modelo }
+		local hacia = e.Raiz.Position - centro
+		if hacia.Magnitude > 0.1 and Workspace:Raycast(centro, hacia, paramsVision) then
+			continue
+		end
+		CombatManager.ImpactoBalistico(c, hab, e, 1)
+	end
+	CombatManager.EmitirVisual(centro, "Explosion", c.Modelo, hab.Id, { Centro = centro, Radio = radio })
+end
+
+-- Opciones de una flecha (comunes a disparos, abanicos y ráfagas).
+local function opcionesFlecha(
+	c: Combatiente,
+	hab: Habilidad,
+	perfil: ArqueroConfig.PerfilArma,
+	bal: HabilidadTipos.Balistica,
+	params: Balistica.Parametros,
+	dir: Vector3
+): ProyectilesManager.Opciones
+	-- Alcance: el de la habilidad (con talentos) es el efectivo; la flecha
+	-- sigue hasta el doble perdiendo daño, como dice el perfil del arma.
+	local efectivo = CombatManager.AlcanceDe(c, hab)
+	local maximo = efectivo * (params.Maximo / math.max(params.Efectivo, 1))
+	local empuje = bal.Empuje
+	local explosion = bal.Explosion
+	return {
+		Fuente = c,
+		Habilidad = hab,
+		Direccion = dir,
+		Velocidad = params.Velocidad,
+		Gravedad = params.Gravedad,
+		Efectivo = efectivo,
+		Maximo = maximo,
+		CaidaMinima = params.CaidaMinima,
+		Penetracion = bal.Penetracion,
+		Estilo = if perfil.Tension then "Flecha" else "Virote",
+		-- La explosiva no aplica nada al tocar: solo se detiene, y explota.
+		SoloDetener = explosion ~= nil,
+		AlImpactar = if empuje
+			then function(p: ProyectilesManager.Proyectil, objetivo: Combatiente)
+				retroceder(objetivo, p.Vel, empuje)
+			end
+			else nil,
+		AlTerminar = if explosion
+			then function(p: ProyectilesManager.Proyectil, motivo: string)
+				if motivo == "Pared" or motivo == "Objetivo" then
+					-- Un poco hacia atrás: el centro no queda dentro de la pared.
+					local atras = if p.Vel.Magnitude > 1e-3 then p.Vel.Unit * 0.5 else Vector3.zero
+					explotar(c, hab, p.Pos - atras, explosion.Radio)
+				end
+			end
+			else nil,
+	}
+end
+
+-- Una flecha de la ráfaga hacia la posición actual del objetivo.
+local function flechaHacia(
+	c: Combatiente,
+	hab: Habilidad,
+	perfil: ArqueroConfig.PerfilArma,
+	bal: HabilidadTipos.Balistica,
+	objetivo: Combatiente
+): boolean
+	local params = Balistica.Parametros(perfil, bal, 1)
+	local base = Balistica.DireccionHacia(origenDe(c), objetivo.Raiz.Position, params.Velocidad, params.Gravedad)
+	local dir = if base
+		then Balistica.DireccionValida(base, c.Raiz.CFrame.LookVector, BALANCE.Proyectiles.DesvioMaximo)
+		else nil
+	if not dir then
+		return false
+	end
+	return ProyectilesManager.Lanzar(opcionesFlecha(c, hab, perfil, bal, params, dir)) ~= nil
+end
+
+-- ¿Sigue valiendo la ráfaga para la próxima flecha? Revalida todo: tirador
+-- vivo y pudiendo actuar, sin silencio, misma clase y misma arma, ráfaga no
+-- cancelada, objetivo atacable, visible, en la instancia y al alcance.
+local function rafagaSigue(c: Combatiente, hab: Habilidad, player: Player, r: Rafaga, objetivo: Combatiente): boolean
+	if r.Cancelada or player.Parent ~= Players then
+		return false
+	end
+	if not CombatManager.EstaVivo(c) or not CombatManager.PuedeActuar(c) or CombatManager.Silenciado(c) then
+		return false
+	end
+	local datos = DataManager.GetData(player)
+	if not datos or datos.Clase ~= CLASE or armaDe(player) ~= r.Arma then
+		return false
+	end
+	if CombatManager.DeJugador(player) ~= c then
+		return false -- reapareció: es otro combatiente
+	end
+	if not CombatManager.PuedeImpactar(c, objetivo) then
+		return false
+	end
+	return (objetivo.Raiz.Position - c.Raiz.Position).Magnitude <= CombatManager.AlcanceDe(c, hab) * 1.5
+end
+
+-- Devuelve las flechas no disparadas de una ráfaga, una sola vez.
+cerrarRafaga = function(player: Player, libro: Municion.Libro, id: string)
+	local item, sobran = Municion.Cerrar(libro, id)
+	if item and sobran > 0 then
+		local okAdd, codigo = DataManager.AddItem(player, item, sobran)
+		if not okAdd then
+			warn(`[Arquero] No se pudo devolver {sobran} {item} a {player.Name}: {codigo}`)
+			avisar(player, `No había lugar para devolverte {sobran} flechas.`)
+		end
+	end
+end
+
+-- Disparo Multitudinario (012): cinco flechas, una cada `Intervalo`, al mismo
+-- objetivo. Transacción: se cobran las cinco al empezar (una sola quita); cada
+-- flecha que sale se anota como usada; al terminar (completa o cortada por
+-- muerte, desconexión, cambio de arma o de clase, cancelación, objetivo
+-- perdido) se devuelven las no disparadas una sola vez (Municion.Cerrar). Maná
+-- y recarga son de la activación: solo se devuelven si no salió ni la primera.
+local function rafaga(
+	c: Combatiente,
+	hab: Habilidad,
+	player: Player,
+	perfil: ArqueroConfig.PerfilArma,
+	bal: HabilidadTipos.Balistica,
+	objetivo: Combatiente?,
+	ahora: number,
+	estado: EstadoDisparo
+)
+	local def = bal.Rafaga
+	local uid = armaDe(player)
+	if not def or not objetivo or not uid then
+		estado.Devuelto = true
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	local cantidad = Municion.Costo(def.Cantidad)
+	if not DataManager.RemoveItem(player, perfil.Municion, cantidad) then
+		avisar(player, "Te quedaste sin munición.")
+		estado.Devuelto = true
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	contadorDisparos += 1
+	local idDisparo = `{player.UserId}:{contadorDisparos}`
+	local libro = libroDe(player)
+	Municion.Anotar(libro, idDisparo, perfil.Municion, cantidad, ahora)
+	estado.Id = idDisparo
+	if not flechaHacia(c, hab, perfil, bal, objetivo) then
+		avisar(player, "No se pudo disparar.")
+		estado.Devuelto = true
+		devolver(c, hab, player, idDisparo)
+		return
+	end
+	Municion.Usar(libro, idDisparo, 1)
+	cancelarRafaga(player) -- una ráfaga anterior (no debería haber) se corta
+	local r: Rafaga = { Cancelada = false, Arma = uid, Id = idDisparo }
+	rafagas[player] = r
+	task.spawn(function()
+		local ok, err = pcall(function(): nil
+			for _ = 2, cantidad do
+				task.wait(math.max(0.05, def.Intervalo))
+				if not rafagaSigue(c, hab, player, r, objetivo) then
+					break
+				end
+				if not flechaHacia(c, hab, perfil, bal, objetivo) then
+					break
+				end
+				Municion.Usar(libro, idDisparo, 1)
+			end
+			return nil
+		end)
+		if not ok then
+			warn(`[Arquero] Ráfaga de {player.Name}: {err}`)
+		end
+		if rafagas[player] == r then
+			rafagas[player] = nil
+		end
+		-- Las no disparadas vuelven, una sola vez (si se desconectó, ya las
+		-- devolvió PlayerRemoving y esto no devuelve nada).
+		cerrarRafaga(player, libro, idDisparo)
+	end)
+end
+
 -- Cobra la munición y lanza. Anota en `estado` el id del disparo apenas lo
 -- cobra y si ya devolvió: así, si algo falla a mitad de camino, quien llama
 -- sabe qué devolver sin devolver dos veces. Si nada sale, devuelve todo.
@@ -311,8 +526,16 @@ local function cobrarYLanzar(
 	apunte: Vector3,
 	ahora: number,
 	listaBallesta: number?,
-	estado: EstadoDisparo
+	estado: EstadoDisparo,
+	objetivo: Combatiente?
 )
+	if bal.Rafaga then
+		rafaga(c, hab, player, perfil, bal, objetivo, ahora, estado)
+		if listaBallesta and estado.Id and not estado.Devuelto then
+			ballestaLista[player] = listaBallesta
+		end
+		return
+	end
 	-- 2. Cobrar la munición (quita sincrónica: nadie gasta la misma flecha).
 	local costo = Municion.Costo(bal.Municion)
 	if not DataManager.RemoveItem(player, perfil.Municion, costo) then
@@ -339,34 +562,13 @@ local function cobrarYLanzar(
 		devolver(c, hab, player, idDisparo)
 		return
 	end
-	-- Alcance: el de la habilidad (con talentos) es el efectivo; la flecha
-	-- sigue hasta el doble perdiendo daño, como dice el perfil del arma.
-	local efectivo = CombatManager.AlcanceDe(c, hab)
-	local maximo = efectivo * (params.Maximo / math.max(params.Efectivo, 1))
 	-- Todas las flechas del disparo (una, o tres en abanico) salen juntas o
 	-- no sale ninguna: LanzarGrupo valida el grupo entero y el presupuesto
 	-- antes de crear la primera. Cada flecha tiene su propio registro de
 	-- golpeados: en el abanico, dos flechas pueden pegarle al mismo enemigo.
-	local empuje = bal.Empuje
 	local opciones: { ProyectilesManager.Opciones } = {}
 	for _, d in Balistica.Abanico(dir, bal.Proyectiles or 1, bal.Abanico or 0) do
-		table.insert(opciones, {
-			Fuente = c,
-			Habilidad = hab,
-			Direccion = d,
-			Velocidad = params.Velocidad,
-			Gravedad = params.Gravedad,
-			Efectivo = efectivo,
-			Maximo = maximo,
-			CaidaMinima = params.CaidaMinima,
-			Penetracion = bal.Penetracion,
-			Estilo = if perfil.Tension then "Flecha" else "Virote",
-			AlImpactar = if empuje
-				then function(p: ProyectilesManager.Proyectil, objetivo: Combatiente)
-					retroceder(objetivo, p.Vel, empuje)
-				end
-				else nil,
-		})
+		table.insert(opciones, opcionesFlecha(c, hab, perfil, bal, params, d))
 	end
 	local ids = ProyectilesManager.LanzarGrupo(opciones)
 	if not ids then
@@ -378,7 +580,7 @@ local function cobrarYLanzar(
 	end
 end
 
-local function disparar(c: Combatiente, hab: Habilidad, _objetivo: Combatiente?, apunte: Vector3?)
+local function disparar(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?)
 	local player = c.Player
 	local bal = hab.Balistica
 	if not player or not bal or not apunte then
@@ -423,7 +625,7 @@ local function disparar(c: Combatiente, hab: Habilidad, _objetivo: Combatiente?,
 	-- saca al arco de Releasing (si no, quedaría trabado hasta reaparecer).
 	local estado: EstadoDisparo = { Id = nil, Devuelto = false }
 	local ok, err = pcall(function(): nil
-		cobrarYLanzar(c, hab, player, perfil, bal, carga, apunte, ahora, listaBallesta, estado)
+		cobrarYLanzar(c, hab, player, perfil, bal, carga, apunte, ahora, listaBallesta, estado, objetivo)
 		return nil
 	end)
 	Tension.Confirmar(tension, ahora, RECUPERACION)
@@ -500,6 +702,134 @@ local function factorInstinto(c: Combatiente, hab: Habilidad): number
 end
 
 ------------------------------------------------------------------------
+-- Trampa de Red Raíz (010) y Salto de Péndulo (014)
+------------------------------------------------------------------------
+
+local TIPO_TRAMPA = "RedRaiz"
+local paramsSuelo = RaycastParams.new()
+paramsSuelo.FilterType = Enum.RaycastFilterType.Exclude
+paramsSuelo.RespectCanCollide = true
+
+-- El lugar de la trampa: el suelo bajo los pies del Arquero. Lo decide el
+-- servidor; el cliente no manda coordenadas, así que no se puede «poner» una
+-- trampa lejos, dentro de una pared o en otra sala.
+local function lugarTrampa(c: Combatiente): Vector3?
+	paramsSuelo.FilterDescendantsInstances = { c.Modelo }
+	local r = Workspace:Raycast(c.Raiz.Position, Vector3.new(0, -8, 0), paramsSuelo)
+	return if r then r.Position else nil
+end
+
+local function puedeTrampa(c: Combatiente): string?
+	local player = c.Player
+	if not player then
+		return "Solo los jugadores."
+	end
+	if TrampasManager.ActivasDe(player, TIPO_TRAMPA) >= BALANCE.Trampa.Max then
+		return `Ya tenés {BALANCE.Trampa.Max} trampas armadas.`
+	end
+	if not lugarTrampa(c) then
+		return "Necesitás pisar suelo firme."
+	end
+	return nil
+end
+
+local function ponerTrampa(c: Combatiente, hab: Habilidad)
+	local player = c.Player
+	local lugar = lugarTrampa(c)
+	if not player or not lugar then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	local T = BALANCE.Trampa
+	local id = TrampasManager.RegistrarOculta(c, lugar, {
+		Tipo = TIPO_TRAMPA,
+		Radio = T.Radio,
+		Duracion = T.Duracion,
+		-- Inmovilizar del motor: misma regla de jefes y de inmunidad que
+		-- cualquier raíz. La fuente es el Arquero de ahora (pudo reaparecer).
+		AlActivar = function(victima: Combatiente)
+			local fuente = CombatManager.DeJugador(player) or c
+			CombatManager.AplicarEfecto(fuente, victima, { Tipo = "Inmovilizar", Duracion = T.Inmovilizar }, hab.Id)
+			CombatManager.Anunciar(victima, "¡Red de raíces!")
+		end,
+	})
+	if not id then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	avisar(player, "Trampa armada.")
+end
+
+local paramsGancho = RaycastParams.new()
+paramsGancho.FilterType = Enum.RaycastFilterType.Exclude
+paramsGancho.RespectCanCollide = true
+
+-- Destino del gancho: la primera superficie colisionable en la dirección de
+-- la mira, dentro del alcance; pared o suelo (nunca techo ni un personaje);
+-- y un lugar seguro para caer (Desplazamiento, con la subida del gancho).
+-- Devuelve el destino o nil y el motivo.
+local function destinoGancho(c: Combatiente, hab: Habilidad, apunte: Vector3?): (CFrame?, string?)
+	if not apunte or not Balistica.Finito(apunte) then
+		return nil, "Apuntá a una superficie."
+	end
+	local origen = origenDe(c)
+	local hacia = apunte - origen
+	if hacia.Magnitude < 1 then
+		return nil, "Apuntá a una superficie."
+	end
+	local alcance = CombatManager.AlcanceDe(c, hab)
+	paramsGancho.FilterDescendantsInstances = { c.Modelo }
+	local r = Workspace:Raycast(origen, hacia.Unit * alcance, paramsGancho)
+	if not r then
+		return nil, "No hay dónde engancharse."
+	end
+	local modelo = r.Instance:FindFirstAncestorOfClass("Model")
+	if modelo and CombatManager.Obtener(modelo) then
+		return nil, "No te podés enganchar a alguien."
+	end
+	local G = BALANCE.Gancho
+	local punto, motivo = Geometria.DestinoGancho(r.Position, r.Normal, G.Separacion)
+	if not punto then
+		return nil, motivo
+	end
+	local desde = c.Raiz.Position
+	local destino = Desplazamiento.LugarSeguro(
+		c,
+		desde,
+		punto,
+		punto + c.Raiz.CFrame.LookVector,
+		{ Subida = G.Subida, Caida = G.Caida }
+	)
+	if not destino then
+		return nil, "No hay un lugar seguro donde caer."
+	end
+	if (destino.Position - desde).Magnitude > alcance + 3 then
+		return nil, "Demasiado lejos."
+	end
+	return destino, nil
+end
+
+local function puedeGancho(c: Combatiente, hab: Habilidad, apunte: Vector3?): string?
+	if not c.Player then
+		return "Solo los jugadores."
+	end
+	if CombatManager.Inmovil(c) then
+		return "Estás inmovilizado."
+	end
+	local _, motivo = destinoGancho(c, hab, apunte)
+	return motivo
+end
+
+local function gancho(c: Combatiente, hab: Habilidad, apunte: Vector3?)
+	local destino = destinoGancho(c, hab, apunte)
+	if destino then
+		Desplazamiento.Mover(c, destino)
+	else
+		CombatManager.Reembolsar(c, hab)
+	end
+end
+
+------------------------------------------------------------------------
 -- Kit inicial
 ------------------------------------------------------------------------
 
@@ -564,6 +894,22 @@ function ArqueroManager.Init()
 		end,
 	})
 	CombatManager.RegistrarModificadorAlcance(factorInstinto)
+	CombatManager.RegistrarEspecial("TrampaRedRaiz", {
+		Puede = function(c: Combatiente): string?
+			return puedeTrampa(c)
+		end,
+		Hacer = function(c: Combatiente, hab: Habilidad)
+			ponerTrampa(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("SaltoPendulo", {
+		Puede = function(c: Combatiente, hab: Habilidad, _o: Combatiente?, apunte: Vector3?): string?
+			return puedeGancho(c, hab, apunte)
+		end,
+		Hacer = function(c: Combatiente, hab: Habilidad, _o: Combatiente?, apunte: Vector3?)
+			gancho(c, hab, apunte)
+		end,
+	})
 	AccionesClase.Registrar(CLASE, "Tensar", tensar, 0.1)
 	AccionesClase.Registrar(CLASE, "Cancelar", function(player: Player)
 		cancelar(player, "Voluntad")
@@ -584,11 +930,23 @@ function ArqueroManager.Init()
 	DataManager.DatosCambiados:Connect(function(player: Player, seccion: string)
 		if seccion == "Clase" then
 			cancelar(player, "Clase")
+			cancelarRafaga(player)
+			-- Lo del Arquero no sigue en otra clase: sus trampas y el Ojo de
+			-- Halcón se van (el bono es temporal y nunca tocó las stats base).
+			TrampasManager.QuitarDe(player)
+			local c = CombatManager.DeJugador(player)
+			if c then
+				CombatManager.QuitarBonos(c, "OjoHalcon")
+			end
 			darKit(player)
 		elseif seccion == "Equipamiento" then
 			local t = tensiones[player]
 			if t and (t.Estado == "Drawing" or t.Estado == "Charged") and armaDe(player) ~= t.Arma then
 				cancelar(player, "Arma")
+			end
+			local r = rafagas[player]
+			if r and armaDe(player) ~= r.Arma then
+				cancelarRafaga(player)
 			end
 		end
 	end)
@@ -597,6 +955,16 @@ function ArqueroManager.Init()
 		tensiones[player] = nil
 		posTension[player] = nil
 		ballestaLista[player] = nil
+		-- La ráfaga en curso devuelve sus flechas ahora, sincrónicamente,
+		-- mientras el perfil sigue cargado (el hilo de la ráfaga ya no lo
+		-- encontraría).
+		local r = rafagas[player]
+		local libro = libros[player]
+		if r and libro then
+			r.Cancelada = true
+			cerrarRafaga(player, libro, r.Id)
+		end
+		rafagas[player] = nil
 		libros[player] = nil
 		instinto[player] = nil
 	end)

@@ -153,7 +153,9 @@ local function desmontar(player: Player, motivo: string?)
 	if AntiCheat.VelocidadPermitida(player) == m.Velocidad + 2 then
 		AntiCheat.SetVelocidadPermitida(player, nil)
 	end
-	AntiCheat.Gracia(player, 1)
+	-- En el lugar: montar no mueve, así que la gracia queda anclada (sin
+	-- ventana para aparecer en otro lado).
+	AntiCheat.GraciaEnSitio(player, 1)
 	player:SetAttribute("Montura", nil)
 	if motivo then
 		avisar(player, motivo)
@@ -248,7 +250,9 @@ local function montar(player: Player, id: string): Respuesta
 	end
 	local velocidad = velocidadDe(datos, def)
 	local cadera = h.HipHeight
-	AntiCheat.Gracia(player, 1)
+	-- En el lugar: montar no mueve, así que la gracia queda anclada (sin
+	-- ventana para aparecer en otro lado).
+	AntiCheat.GraciaEnSitio(player, 1)
 	AntiCheat.SetVelocidadPermitida(player, velocidad + 2)
 	h.HipHeight = cadera + ALTURA
 	h.WalkSpeed = velocidad

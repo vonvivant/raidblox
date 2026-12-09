@@ -11,6 +11,38 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-08 · Arquero, hito D: Categoría II completa
+
+Las 16 de Cat I y II quedan «Implementado sin verificar»; las 14 de Cat III y
+IV siguen Pendientes. Nada probado en Studio.
+
+- **009 Flecha de Fuego Explosiva:** se detiene al tocar y explota (6 studs):
+  daño de fuego y quemadura a cada enemigo con línea de visión. Sin tocar
+  nada, no explota.
+- **010 Trampa de Red Raíz:** oculta de verdad en `TrampasManager`
+  (`RegistrarOculta`), de la instancia donde se pone, lugar elegido por el
+  servidor, máx. 2, vence a los 90 s, salta una vez; UNTRAP de un Asesino
+  enemigo la detecta y desarma.
+- **011 Hielo** (inmoviliza 3 s), **013 Veneno** (8 s, 2 dosis),
+  **015 Ojo de Halcón** (+35 pp 10 s, se va al cambiar de clase),
+  **016 Silenciadora** (interrumpe y silencia 3 s): efectos del motor, solo
+  al impactar.
+- **012 Disparo Multitudinario:** `Balistica.Rafaga` implementada; cobra 5,
+  revalida cada flecha, devuelve las no disparadas una vez
+  (`Municion.Usar`/`Cerrar`).
+- **014 Salto de Péndulo:** gancho a pared o suelo (nunca techo), destino
+  seguro antes de cobrar, gracia anclada.
+- Motor: daño elemental con resistencia por atributo
+  (`EfectosCombate.FactorElemental`); las balísticas con objetivo obligatorio
+  lo validan pero no aplican nada al lanzar; `PuedeImpactar`, `QuitarBonos`.
+- Revisión de seguridad independiente, corregido: montar o desmontar daba
+  1 s de gracia común (borraba el ancla y aceptaba cualquier posición) —
+  ahora `AntiCheat.GraciaEnSitio`; un reembolso dejaba la recarga larga en el
+  perfil; un disparo balístico cambiaba el bando de un Violeta sin pegar; la
+  ráfaga devolvía flechas tarde al desconectarse.
+- Pruebas puras: 365 (antes 346). Integración ejecutada: ninguna. Studio:
+  sin ejecutar.
+
 ### 2026-12-08 · Seguridad: gracia anclada para los desplazamientos cortos (hito D.0)
 
 - El Paso Sombra y el Asesinato en Cadena del Asesino pasan de

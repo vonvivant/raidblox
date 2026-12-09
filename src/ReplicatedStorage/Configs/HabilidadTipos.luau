@@ -9,8 +9,15 @@
 
 export type Stat = "Ataque" | "Poder" | "Defensa"
 
+-- Tipo elemental de un daño (Arquero, hito D). Es aparte de la escuela
+-- (Fisico/Magico, que decide defensa y esquiva): un flechazo de fuego es
+-- físico y de fuego. La resistencia la pone el modelo del objetivo con el
+-- atributo `Resistencia<Elemento>` (0..1; 1 = inmune). Sin elemento, igual
+-- que siempre.
+export type Elemento = "Fuego" | "Hielo" | "Electrico" | "Veneno"
+
 export type Efecto =
-	{ Tipo: "Danio", Escuela: "Fisico" | "Magico", Base: number, Escala: Stat, Factor: number }
+	{ Tipo: "Danio", Escuela: "Fisico" | "Magico", Base: number, Escala: Stat, Factor: number, Elemento: Elemento? }
 	| { Tipo: "Cura", Base: number, Factor: number }
 	| { Tipo: "CuraTiempo", Base: number, Factor: number, Duracion: number, Intervalo: number }
 	| {
@@ -26,6 +33,7 @@ export type Efecto =
 		-- cuántas dosis del mismo veneno de la misma fuente se acumulan.
 		Veneno: string?,
 		MaxStacks: number?,
+		Elemento: Elemento?,
 	}
 	| { Tipo: "Aturdir", Duracion: number }
 	| { Tipo: "Provocar", Duracion: number }
@@ -131,6 +139,9 @@ export type Habilidad = {
 	-- Finalizador: consume los combos del objetivo y multiplica el daño por
 	-- 1 + PorPunto * puntos, con crítico forzado.
 	ConsumeCombo: { PorPunto: number }?,
+	-- La mecánica necesita el punto de la mira aunque no sea un disparo
+	-- (el gancho del Salto de Péndulo). Llega como `apunte` a Puede/Hacer.
+	UsaApunte: boolean?,
 	-- Referencia del documento maestro de la clase (p. ej. "ARCHER_004").
 	Ref: string?,
 	-- Recarga exacta: ni la prisa ni los talentos de recarga la acortan
@@ -158,6 +169,10 @@ export type Balistica = {
 	Tension: { Minima: number, Requerida: number }?,
 	-- ¿Se puede tensar o disparar caminando?
 	MovilEnTension: boolean,
+	-- Al tocar una superficie o un enemigo, explota: los efectos de la
+	-- habilidad se aplican a los enemigos en `Radio` con línea de visión desde
+	-- la explosión (no al impactado directo por separado).
+	Explosion: { Radio: number }?,
 }
 
 return {

@@ -10,6 +10,10 @@
 --   * De jugador: la Trampa de Oso del Chatarrero. Ya es visible (tiene pieza)
 --     y la dispara su propio manager; acá se registra para que un Asesino
 --     enemigo la pueda desarmar. Las de aliados no se tocan.
+--   * De jugador, oculta: la Trampa de Red Raíz del Arquero (RegistrarOculta).
+--     Sin pieza, como las de mazmorra; la ve su dueño, la detecta un Asesino
+--     enemigo con UNTRAP, y la dispara este manager sobre el primer enemigo
+--     que la pisa. Si se puso dentro de una mazmorra, es de esa instancia.
 --
 -- UNTRAP (DesarmeTactico) detecta en 15 studs y abre una ventana de 30 s para
 -- desarmar lo detectado con el mismo minijuego de UNLOCK. El desarme se pide
@@ -38,6 +42,11 @@ type Entrada = {
 	Radio: number,
 	Pieza: BasePart?, -- solo las de jugador
 	DuenioPlayer: Player?,
+	-- Solo las ocultas de jugador: qué hacen al saltar, hasta cuándo duran y
+	-- de qué tipo son (para el límite por dueño).
+	AlActivar: ((victima: Combatiente) -> ())?,
+	Hasta: number?,
+	Tipo: string?,
 }
 
 local TrampasManager = {}
@@ -63,10 +72,8 @@ end
 -- ¿Puede este jugador interactuar con esta trampa? Las de mazmorra, si es de
 -- la instancia; las de jugador, si está cerca (son del mundo abierto).
 local function alAlcance(player: Player, e: Entrada): boolean
-	if e.Datos.Origen == "Mazmorra" then
-		return MecanismosComun.Autorizado(player, e.Datos.Instancia)
-	end
-	return true
+	local instancia = e.Datos.Instancia
+	return Mecanismos.TrampaAlAlcance(instancia, instancia ~= "mundo" and MecanismosComun.Autorizado(player, instancia))
 end
 
 local function quitar(id: string)
@@ -101,7 +108,7 @@ end
 
 -- Lo que detectó `player` también lo ve su grupo en la misma instancia.
 local function compartir(player: Player, d: Mecanismos.Trampa, hasta: number)
-	if d.Origen ~= "Mazmorra" then
+	if d.Instancia == "mundo" then
 		return
 	end
 	for _, otro in MecanismosComun.Receptores(player, d.Instancia) do
@@ -126,6 +133,12 @@ end
 
 local function activar(e: Entrada, victima: Combatiente)
 	local d = e.Datos
+	local propia = e.AlActivar
+	if propia then
+		propia(victima)
+		reenviar(d)
+		return
+	end
 	local fraccion = (MecanismosConfig.DanioTrampa :: any)[d.Dificultad] or 0.1
 	CombatManager.DanioEntorno(victima, victima.Humanoid.MaxHealth * fraccion, "Fisico")
 	CombatManager.Anunciar(victima, "¡Trampa!")
@@ -316,6 +329,136 @@ function TrampasManager.RegistrarJugador(duenio: Combatiente, pieza: BasePart, r
 	return id
 end
 
+-- Una trampa oculta de jugador (Trampa de Red Raíz). El servidor elige la
+-- posición (quien llama la saca del personaje, nunca del cliente) y la
+-- instancia (la del dueño). Sin pieza en el Workspace. Su dueño la ve; un
+-- Asesino enemigo la puede detectar y desarmar. Dispara una sola vez sobre el
+-- primer enemigo elegible y vence a los `Duracion` s. Devuelve el id.
+export type OpcionesOculta = {
+	Tipo: string,
+	Radio: number,
+	Duracion: number,
+	AlActivar: (victima: Combatiente) -> (),
+}
+
+function TrampasManager.RegistrarOculta(duenio: Combatiente, posicion: Vector3, o: OpcionesOculta): string?
+	local player = duenio.Player
+	if not player or o.Duracion <= 0 or o.Radio <= 0 then
+		return nil
+	end
+	contador += 1
+	local id = `oculta:{player.UserId}:{contador}`
+	local datos = Mecanismos.NuevaTrampa({
+		Id = id,
+		Instancia = Mecanismos.InstanciaDeTrampa(MecanismosComun.InstanciaDe(player)),
+		Dificultad = "Comun",
+		Origen = "Jugador",
+		Duenio = player.UserId,
+		AlFallar = "Armada",
+	})
+	if not datos then
+		return nil
+	end
+	local hasta = ahora() + o.Duracion
+	entradas[id] = {
+		Datos = datos,
+		Posicion = posicion,
+		Radio = o.Radio,
+		Pieza = nil,
+		DuenioPlayer = player,
+		AlActivar = o.AlActivar,
+		Hasta = hasta,
+		Tipo = o.Tipo,
+	}
+	-- Su dueño la ve (y solo él: ni su grupo, para no filtrar posiciones).
+	Mecanismos.MarcarDetectada(datos, player.UserId, hasta)
+	enviarA(player)
+	return id
+end
+
+-- Cuántas trampas ocultas de `tipo` tiene armadas un jugador.
+function TrampasManager.ActivasDe(player: Player, tipo: string): number
+	local n = 0
+	for _, e in entradas do
+		if
+			e.DuenioPlayer == player
+			and e.Tipo == tipo
+			and e.Datos.Estado ~= "Activada"
+			and e.Datos.Estado ~= "Desarmada"
+		then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Saca las trampas ocultas de un jugador (se fue, cambió de clase).
+function TrampasManager.QuitarDe(player: Player)
+	for id, e in table.clone(entradas) do
+		if e.DuenioPlayer == player and e.AlActivar then
+			quitar(id)
+			reenviar(e.Datos)
+		end
+	end
+end
+
+-- Ocultas de jugador: vencer, o disparar sobre el primer enemigo elegible
+-- (el más cercano, de la misma instancia, vivo y atacable por el dueño).
+local function revisarOcultas(t: number)
+	for id, e in table.clone(entradas) do
+		local alActivar = e.AlActivar
+		local duenio = e.DuenioPlayer
+		if not alActivar or not duenio then
+			continue
+		end
+		local d = e.Datos
+		Mecanismos.VencerTrampa(d, t)
+		if (e.Hasta or 0) <= t or d.Estado == "Activada" or d.Estado == "Desarmada" then
+			quitar(id)
+			reenviar(d)
+			continue
+		end
+		local c = CombatManager.DeJugador(duenio)
+		-- Si el dueño ya no está en la instancia de la trampa, la trampa se va.
+		local instanciaDuenio = Mecanismos.InstanciaDeTrampa(MecanismosComun.InstanciaDe(duenio))
+		if duenio.Parent ~= Players or instanciaDuenio ~= d.Instancia then
+			quitar(id)
+			reenviar(d)
+			continue
+		end
+		if not c then
+			continue
+		end
+		local mejor: Combatiente? = nil
+		local mejorD = math.huge
+		for _, v in CombatManager.EnemigosEnRadio(c, e.Posicion, e.Radio + MecanismosConfig.Distancias.Activar) do
+			if CombatManager.EstaVivo(v) and CombatManager.PuedeImpactar(c, v) then
+				local dist = (v.Raiz.Position - e.Posicion).Magnitude
+				if dist < mejorD then
+					mejor, mejorD = v, dist
+				end
+			end
+		end
+		if mejor and Mecanismos.Disparar(d) then
+			local r = d.Reserva
+			local desarmador = if r then Players:GetPlayerByUserId(r.Usuario) else nil
+			if desarmador then
+				DesafiosGanzua.Cancelar(desarmador, "La trampa saltó.")
+			end
+			local victima = mejor
+			local ok, err = pcall(function(): nil
+				alActivar(victima)
+				return nil
+			end)
+			if not ok then
+				warn(`[Trampas] {id}: {err}`)
+			end
+			quitar(id)
+			reenviar(d)
+		end
+	end
+end
+
 function TrampasManager.Estado(id: string): Mecanismos.EstadoTrampa?
 	local e = entradas[id]
 	return if e then e.Datos.Estado else nil
@@ -324,6 +467,10 @@ end
 function TrampasManager.Init()
 	assert(not iniciado, "TrampasManager.Init() se llamó dos veces")
 	iniciado = true
+
+	Players.PlayerRemoving:Connect(function(player: Player)
+		TrampasManager.QuitarDe(player)
+	end)
 
 	MecanismosComun.InstanciaCerrada:Connect(function(clave: string)
 		for id, e in entradas do
@@ -343,6 +490,7 @@ function TrampasManager.Init()
 		end
 		acumulado = 0
 		local t = ahora()
+		revisarOcultas(t)
 		for _, e in table.clone(entradas) do
 			local d = e.Datos
 			if d.Origen ~= "Mazmorra" then

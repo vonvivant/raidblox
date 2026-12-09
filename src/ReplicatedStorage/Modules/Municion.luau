@@ -10,7 +10,8 @@
 
 local Municion = {}
 
-export type Cobro = { ItemId: string, Cantidad: number, Devuelto: boolean, En: number }
+-- `Usadas`: cuántas de las cobradas ya salieron (la ráfaga las va marcando).
+export type Cobro = { ItemId: string, Cantidad: number, Usadas: number, Devuelto: boolean, En: number }
 export type Libro = { Cobros: { [string]: Cobro }, Orden: { string }, Maximo: number }
 
 -- `maximo`: cuántos cobros recuerda (los viejos se olvidan; un reembolso
@@ -34,7 +35,7 @@ function Municion.Anotar(libro: Libro, id: string, itemId: string, cantidad: num
 	if libro.Cobros[id] then
 		return false
 	end
-	libro.Cobros[id] = { ItemId = itemId, Cantidad = cantidad, Devuelto = false, En = ahora }
+	libro.Cobros[id] = { ItemId = itemId, Cantidad = cantidad, Usadas = 0, Devuelto = false, En = ahora }
 	table.insert(libro.Orden, id)
 	while #libro.Orden > libro.Maximo do
 		local viejo = table.remove(libro.Orden, 1)
@@ -54,6 +55,32 @@ function Municion.Reembolsar(libro: Libro, id: string): (string?, number)
 	end
 	cobro.Devuelto = true
 	return cobro.ItemId, cobro.Cantidad
+end
+
+-- Marca `n` unidades del cobro como disparadas. No pasa de lo cobrado ni
+-- marca después de cerrar. Devuelve si pudo.
+function Municion.Usar(libro: Libro, id: string, n: number): boolean
+	local cobro = libro.Cobros[id]
+	if not cobro or cobro.Devuelto or n < 1 or n ~= n or cobro.Usadas + n > cobro.Cantidad then
+		return false
+	end
+	cobro.Usadas += math.floor(n)
+	return true
+end
+
+-- Cierra un cobro parcial (la ráfaga terminó o se cortó): devuelve una sola
+-- vez lo que no se disparó. (itemId, cantidad) o nil si no hay nada.
+function Municion.Cerrar(libro: Libro, id: string): (string?, number)
+	local cobro = libro.Cobros[id]
+	if not cobro or cobro.Devuelto then
+		return nil, 0
+	end
+	cobro.Devuelto = true
+	local sobran = cobro.Cantidad - cobro.Usadas
+	if sobran <= 0 then
+		return nil, 0
+	end
+	return cobro.ItemId, sobran
 end
 
 return Municion

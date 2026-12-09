@@ -94,14 +94,14 @@ habilidad que el servidor rechaza no puede figurar como implementada.
 | 6 | `DisparoRetroceso` | Implementado sin verificar | 4 studs pretendidos en la dirección de la flecha a un lugar seguro (más corto si no hay lugar, nada si no hay ninguno); jefes, anclados, invulnerables e inmunes no se mueven |
 | 7 | `AbanicoTresFlechas` | Implementado sin verificar | tres flechas reales a la vez (30° total, configurable); cobra 3; salen las tres o ninguna; golpeados por flecha |
 | 8 | `InstintoCazador` | Implementado sin verificar | 6 s: ×1,2 al alcance del ataque básico (servidor) y a la distancia de cámara (cliente); no toca otras habilidades |
-| 9 | `FlechaFuegoExplosiva` | Pendiente | hito D |
-| 10 | `TrampaRedRaiz` | Pendiente | hito D |
-| 11 | `FlechaHieloCongelante` | Pendiente | hito D |
-| 12 | `DisparoMultitudinario` | Pendiente | hito D |
-| 13 | `FlechaVenenoPersistente` | Pendiente | hito D |
-| 14 | `SaltoPendulo` | Pendiente | hito D |
-| 15 | `OjoHalcon` | Pendiente | hito D |
-| 16 | `FlechaSilenciadora` | Pendiente | hito D |
+| 9 | `FlechaFuegoExplosiva` | Implementado sin verificar | explota al tocar superficie o enemigo (no en el aire): radio 6, daño de fuego + quemadura 4 s a cada enemigo con línea de visión; resistencia `ResistenciaFuego`; instancia y PvP por el motor |
+| 10 | `TrampaRedRaiz` | Implementado sin verificar | oculta, sin pieza, bajo los pies del Arquero; la ve su dueño; un Asesino enemigo la detecta y desarma; inmoviliza 4 s al primer enemigo; máx. 2, vence a los 90 s, de la instancia donde se puso |
+| 11 | `FlechaHieloCongelante` | Implementado sin verificar | `Inmovilizar` 3 s del motor solo al impactar (no aturde); daño de hielo con `ResistenciaHielo` |
+| 12 | `DisparoMultitudinario` | Implementado sin verificar | 5 flechas cada 0,2 s al objetivo elegido, revalidando cada una; cobra 5 y devuelve las no disparadas una vez; maná y recarga una sola vez |
+| 13 | `FlechaVenenoPersistente` | Implementado sin verificar | veneno con nombre `ToxinaArquero` 8 s, hasta 2 dosis por Arquero; `ResistenciaVeneno` |
+| 14 | `SaltoPendulo` | Implementado sin verificar | gancho a pared o suelo al alcance (35), nunca techo ni personaje; destino seguro con hasta 14 de subida; rechazo antes de cobrar; gracia anclada |
+| 15 | `OjoHalcon` | Implementado sin verificar | `Bono Critico` +35 pp 10 s con el tope de crítico del motor; se va al morir o cambiar de clase |
+| 16 | `FlechaSilenciadora` | Implementado sin verificar | al impactar: interrumpe y silencia 3 s (reglas de jefes del motor); fallar no hace nada |
 | 17 | `LluviaFlechas` | Pendiente | hito E |
 | 18 | `DisparoPerforanteSupremo` | Pendiente | hito E |
 | 19 | `FlechaElectricaCadena` | Pendiente | hito E |
@@ -305,6 +305,47 @@ lo devuelve (la gracia común aceptaba cualquier posición). A un NPC, con
 - **En movimiento:** todas las de Cat I salvo Disparo Preciso se tiran
   caminando; Disparo Preciso sigue pidiendo quedarse quieto mientras tensa.
 
+### 5.9 Decisiones del hito D
+
+- **Elementos (009, 011, 013):** un daño puede tener `Elemento` (Fuego, Hielo,
+  Electrico, Veneno), aparte de la escuela física/mágica. La resistencia la
+  pone el modelo del objetivo con el atributo `Resistencia<Elemento>` (0 a 1;
+  1 = inmune: no recibe nada, ni el tick). No había resistencias en el motor:
+  esto es lo mínimo, sin tablas por raza ni equipo.
+- **Fuego (009):** la flecha no daña al tocar; se detiene y **explota** donde
+  tocó (superficie o enemigo), 6 studs. Los efectos (daño de fuego y
+  quemadura de 4 s) van a cada enemigo del radio que el motor deja impactar
+  y que tiene línea de visión desde la explosión. Una flecha que se pasa del
+  alcance en el aire no explota. El visual sale después de aplicar.
+- **Trampa (010):** oculta de verdad (sin pieza), en el registro de
+  `TrampasManager` (`RegistrarOculta`). El lugar es el suelo bajo el Arquero
+  (lo elige el servidor). Es de la instancia donde se puso; si el dueño sale
+  de esa instancia o se va del juego, la trampa desaparece. La ve solo su
+  dueño (ni su grupo). Un Asesino enemigo la detecta con UNTRAP y la desarma;
+  un aliado no. Salta una sola vez sobre el primer enemigo atacable (el más
+  cercano) e inmoviliza 4 s con el `Inmovilizar` del motor. Máximo 2 por
+  Arquero; vence a los 90 s; cambiar de clase las saca.
+- **Ráfaga (012):** necesita objetivo (validado como cualquier habilidad).
+  Cobra las 5 flechas en una sola quita, marca cada flecha que sale y, al
+  terminar o cortarse, devuelve las no disparadas una vez. Cada flecha
+  revalida: tirador vivo, sin aturdir ni silenciar, misma clase, misma arma,
+  mismo personaje (no reapareció), ráfaga no cancelada, objetivo atacable,
+  visible, en la instancia y a 1,5× el alcance. Maná y recarga son de la
+  activación: solo vuelven si no sale ni la primera.
+- **Veneno (013):** `ToxinaArquero`, 2 dosis por Arquero, aislado por fuente.
+  Con la política «Grupo» del Festín, un Asesino del mismo grupo puede
+  detonarlo (es la regla compartida de venenos, no una excepción).
+- **Gancho (014):** usa la mira (`UsaApunte`). Raycast a la primera superficie
+  colisionable al alcance; pared o suelo, nunca techo ni personaje; destino
+  seguro con hasta 14 studs de subida y 8 de caída; todo antes de cobrar.
+  Mueve con gracia anclada.
+- **Ojo de Halcón (015):** el bono del motor (tope de crítico incluido);
+  vence solo, se pierde al morir y se saca al cambiar de clase.
+- **Silenciadora (016) y Hielo (011):** efectos del motor, solo al impactar.
+- **Disparos con objetivo obligatorio:** las balísticas sin `ObjetivoOpcional`
+  validan el objetivo como cualquier habilidad, pero tampoco aplican nada al
+  lanzar: todo va por el impacto real.
+
 ## 6. Valores provisionales
 
 Todo lo de `ArqueroConfig.Balance` y los ítems nuevos (`ArcoCorto`,
@@ -312,7 +353,7 @@ Todo lo de `ArqueroConfig.Balance` y los ítems nuevos (`ArcoCorto`,
 velocidades, gravedad, alcances, precios, daños y maná. No hay AssetIds ni
 modelos nuevos: el arco usa el arte que ya existe para las flechas.
 
-## 7. Piezas de los hitos B y C
+## 7. Piezas de los hitos B, C y D
 
 | Pieza | Qué hace |
 | --- | --- |
@@ -327,6 +368,10 @@ modelos nuevos: el arco usa el arte que ya existe para las flechas.
 | `Combate/Desplazamiento.luau` (hito C) | destino seguro y movimiento por tipo (jugador por anti-cheat, NPC por PivotTo) |
 | `ProyectilesManager.LanzarGrupo` (hito C) | abanico todo o nada |
 | `ArqueroUI.client.luau` (hito C) | tiempo del Instinto y zoom de cámara |
+| `TrampasManager.RegistrarOculta` (hito D) | trampas ocultas de jugador, por instancia, con límite y vencimiento |
+| `Municion.Usar` / `Cerrar` (hito D) | cobro parcial de la ráfaga, devolución única |
+| `EfectosCombate.FactorElemental` (hito D) | resistencia elemental |
+| `Modules/Ancla.luau` (hito D.0) | gracia anclada del anti-cheat |
 
 ## 8. Cómo probarlo en Studio (pendiente, nada de esto está hecho)
 
@@ -366,6 +411,32 @@ Hito C:
 16. Disparar Disparo Rápido caminando y montado; Disparo Preciso caminando se
     cancela.
 
+Hito D:
+
+17. Flecha de Fuego a un grupo de enemigos: explota y les pega a todos los del
+    radio; uno detrás de una pared, no. Un enemigo con `ResistenciaFuego` = 1
+    dice «Inmune». Disparada al cielo: no explota.
+18. Trampa: armarla, alejarse; un enemigo que la pisa queda inmóvil 4 s y la
+    trampa desaparece. Un aliado la pisa: nada. Una tercera trampa con dos
+    armadas: rechazo sin gastar maná.
+19. Un Asesino enemigo con UNTRAP la ve y la desarma; uno aliado no la ve.
+    Puesta dentro de una mazmorra: alguien de otra instancia no la ve.
+20. Flecha de Hielo: inmóvil 3 s, puede seguir atacando.
+21. Disparo Multitudinario: salen 5 flechas y se descuentan 5. Morir o
+    cambiar de arma a la tercera: vuelven 2.
+22. Veneno: tick 8 s; dos flechas suman dosis; una tercera no pasa de 2.
+23. Salto de Péndulo a una pared al alcance: aterriza al pie, del lado del
+    Arquero. Al techo, a un precipicio o con el destino ocupado: rechazo sin
+    gastar maná.
+24. Ojo de Halcón: el panel de efectos muestra +35 de crítico 10 s; cambiar
+    de clase lo saca.
+25. Flecha Silenciadora a un mago casteando: se le corta y queda silenciado
+    3 s. Errarle: nada.
+26. Las de Cat II quedan 120 s en recarga aunque haya pociones de prisa, y la
+    recarga sigue al reconectar.
+27. Anti-cheat: después de un Paso Sombra o una Voltereta, un cliente que se
+    mueve lejos en ese segundo vuelve al destino.
+
 Hasta que no haya evidencia de esa ejecución, el estado sigue siendo
 «Implementado sin verificar».
 
@@ -373,7 +444,7 @@ Hasta que no haya evidencia de esa ejecución, el estado sigue siendo
 
 | Nivel | Qué hay | Resultado |
 | --- | --- | --- |
-| Puras (`tests/run.py`) | física, tensión, munición, toques/penetración, desplazamientos, presupuesto, instinto, catálogo, economía, regresiones de barras/talentos/Asesino/Chatarrero/monturas | pasan (ver CHANGELOG) |
-| Estáticas (`tests/estaticas.py`) | contratos de seguridad del disparo, del grupo, de los desplazamientos y de la compra | pasan |
+| Puras (`tests/run.py`) | física, tensión, munición (incluida la ráfaga cortada en cada flecha), toques/penetración, desplazamientos, gancho, presupuesto, instinto, elementos, trampas (instancia, alcance, desarme), gracia anclada, catálogo, economía, regresiones de barras/talentos/Asesino/Chatarrero/monturas | pasan (ver CHANGELOG) |
+| Estáticas (`tests/estaticas.py`) | contratos de seguridad del disparo, del grupo, de la explosión, de la ráfaga, de las trampas, del gancho, de los desplazamientos, del anti-cheat y de la compra | pasan |
 | Integración ejecutada | — | no hay: nada del Arquero corre fuera de Roblox |
 | Roblox Studio | sección 8 | **sin ejecutar** |

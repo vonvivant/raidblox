@@ -384,6 +384,22 @@ function Mecanismos.FallarDesarme(t: Trampa, usuario: number): boolean
 	return false
 end
 
+-- De qué instancia es una trampa que pone un jugador: la mazmorra donde está,
+-- o "mundo" si está afuera. Una trampa puesta adentro de una mazmorra nunca
+-- queda registrada como "mundo" (la verían y pisarían desde afuera).
+function Mecanismos.InstanciaDeTrampa(instanciaJugador: string?): string
+	if typeof(instanciaJugador) == "string" and instanciaJugador ~= "" and instanciaJugador ~= "mundo" then
+		return instanciaJugador
+	end
+	return "mundo"
+end
+
+-- ¿Un jugador puede ver o tocar una trampa de esta instancia? En el mundo
+-- abierto, sí; en una mazmorra, solo si está autorizado en ella.
+function Mecanismos.TrampaAlAlcance(instancia: string, autorizado: boolean): boolean
+	return instancia == "mundo" or autorizado
+end
+
 -- Alguien la pisó. Una trampa se dispara una sola vez: devuelve si fue este
 -- disparo. Mientras alguien la desarma también salta (pisarla es pisarla).
 function Mecanismos.Disparar(t: Trampa): boolean

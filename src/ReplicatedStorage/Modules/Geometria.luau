@@ -112,4 +112,27 @@ function Geometria.DestinosRetroceso(
 	return lista
 end
 
+-- Salto de Péndulo: dónde aterriza un gancho que tocó una superficie en
+-- `golpe` con normal `normal`. Techo (la normal mira hacia abajo): no. Suelo
+-- o rampa (mira hacia arriba): ahí mismo. Pared: un poco afuera de la pared
+-- (`separacion`), y el servidor busca el suelo debajo. Devuelve el punto o
+-- nil y el motivo.
+function Geometria.DestinoGancho(golpe: Vector3, normal: Vector3, separacion: number): (Vector3?, string?)
+	if normal ~= normal or normal.Magnitude < 1e-3 then
+		return nil, "Superficie inválida."
+	end
+	local n = normal.Unit
+	if n.Y < -0.3 then
+		return nil, "No te podés enganchar al techo."
+	end
+	if n.Y > 0.6 then
+		return golpe, nil
+	end
+	local h = plano(n)
+	if not h then
+		return nil, "Superficie inválida."
+	end
+	return golpe + h * separacion, nil
+end
+
 return Geometria

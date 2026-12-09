@@ -940,6 +940,17 @@ local function aplicarEfecto(
 	-- Talentos: lo que hace más fuerte a una habilidad vale igual para el daño
 	-- y para la cura (una rama del Healer sube "potencia", no "daño").
 	local potencia = mods(fuente, idHabilidad).Danio
+	-- Daño elemental: la resistencia del objetivo (atributo del modelo) lo
+	-- reduce; con resistencia total es inmune y no recibe nada (ni el tick).
+	local elemento = if efecto.Tipo == "Danio" or efecto.Tipo == "DanioTiempo" then efecto.Elemento else nil
+	if elemento then
+		local factor = EfectosCombate.FactorElemental(objetivo.Modelo:GetAttribute(`Resistencia{elemento}`))
+		if factor <= 0 then
+			emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
+			return
+		end
+		potencia *= factor
+	end
 	if efecto.Tipo == "Danio" then
 		if golpeEvitado(fuente, objetivo, efecto.Escuela) then
 			CombatManager.GolpeResuelto:Fire(fuente, objetivo, hab, {
@@ -1758,7 +1769,8 @@ local function ejecutar(
 
 	-- Un Violeta que ataca a un jugador toma el bando contrario al de su víctima.
 	local pc = c.Player
-	if pc and esOfensiva(hab) then
+	-- (Un disparo balístico cambia el bando recién al impactar: ImpactoBalistico.)
+	if pc and esOfensiva(hab) and not hab.Balistica then
 		for _, o in objetivos do
 			local po = o.Player
 			if po then
@@ -1767,6 +1779,11 @@ local function ejecutar(
 		end
 	end
 
+	-- Un disparo balístico no aplica nada al lanzar: sus efectos los aplica
+	-- el impacto real (ImpactoBalistico), aunque se haya elegido un objetivo.
+	if hab.Balistica then
+		table.clear(objetivos)
+	end
 	for _, o in objetivos do
 		for _, efecto in hab.Efectos do
 			-- Golpe en cono (modo apuntado): los demás del cono solo reciben el
@@ -1982,13 +1999,34 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	-- mira, el objetivo seleccionado o el frente del personaje.
 	local apunte: Vector3? = nil
 	if hab.Balistica then
-		apunte = apunteBalistico(c, hab, pedido, punto)
-		ok = true
+		-- Las que necesitan un objetivo (la ráfaga, el guiado) lo validan como
+		-- cualquier habilidad: vivo, atacable, visible, al alcance, sin pared.
+		if not hab.ObjetivoOpcional and hab.Objetivo == "Enemigo" then
+			if punto then
+				ok, objetivo, motivo = resolverApuntado(c, hab, punto, pedido)
+			else
+				ok, objetivo, motivo = resolverObjetivo(c, hab, pedido)
+			end
+			if ok and not objetivo then
+				ok, motivo = false, "Necesitás un enemigo seleccionado."
+			end
+			if objetivo then
+				apunte = objetivo.Raiz.Position
+			end
+		else
+			apunte = apunteBalistico(c, hab, pedido, punto)
+			ok = true
+		end
 		punto = apunte
 	elseif punto then
 		ok, objetivo, motivo, centro, lista = resolverApuntado(c, hab, punto, nil)
 	else
 		ok, objetivo, motivo = resolverObjetivo(c, hab, pedido)
+	end
+	-- Mecánicas que necesitan la mira sin ser disparos (el gancho): el punto
+	-- ya llega finito y acotado por el remote; sin mira, el frente a su alcance.
+	if hab.UsaApunte and not apunte then
+		apunte = punto or (c.Raiz.Position + c.Raiz.CFrame.LookVector * math.max(rangoDe(c, hab), 1))
 	end
 	if not ok then
 		avisar(player, motivo or "No se puede usar ahora.")
@@ -2469,13 +2507,7 @@ function CombatManager.ImpactoBalistico(
 	objetivo: Combatiente,
 	multiplicador: number
 ): boolean
-	if not vivo(c) or not vivo(objetivo) or objetivo == c then
-		return false
-	end
-	if not puedeAtacar(c, objetivo) or CombatManager.EsInvisible(objetivo) then
-		return false
-	end
-	if not CombatManager.MismaInstancia(c, objetivo) then
+	if not CombatManager.PuedeImpactar(c, objetivo) then
 		return false
 	end
 	local pc, po = c.Player, objetivo.Player
@@ -2500,11 +2532,38 @@ function CombatManager.ImpactoBalistico(
 	return ok
 end
 
+-- ¿Un proyectil o una explosión de `c` le puede pegar a `objetivo` ahora?
+-- Vivo, atacable por las reglas de bando/PvP, visible y en la misma instancia.
+function CombatManager.PuedeImpactar(c: Combatiente, objetivo: Combatiente): boolean
+	return vivo(c)
+		and vivo(objetivo)
+		and objetivo ~= c
+		and puedeAtacar(c, objetivo)
+		and not CombatManager.EsInvisible(objetivo)
+		and CombatManager.MismaInstancia(c, objetivo)
+end
+
+-- Saca los bonos (crítico, esquiva) que puso una fuente (Ojo de Halcón al
+-- cambiar de clase). Devuelve cuántos sacó.
+function CombatManager.QuitarBonos(c: Combatiente, fuente: string): number
+	local n = 0
+	for i = #c.Bonos, 1, -1 do
+		if c.Bonos[i].Fuente == fuente then
+			table.remove(c.Bonos, i)
+			n += 1
+		end
+	end
+	if n > 0 then
+		publicarEfectos(c)
+	end
+	return n
+end
+
 -- Devuelve el maná y la recarga cobrados por `hab` cuando la mecánica no
 -- llegó a ocurrir después de cobrar (p. ej. el proyectil no se pudo crear).
--- Quien llama garantiza que sea una sola vez por uso (Municion.Libro). Una
--- recarga larga ya persistida en el perfil no se borra acá: hoy solo la usan
--- disparos de Cat I (recarga corta, sin persistir).
+-- Quien llama garantiza que sea una sola vez por uso (Municion.Libro). La
+-- recarga larga persistida (Cat II del Arquero: 120 s) también se borra del
+-- perfil: si no, reconectar la volvía a poner aunque se hubiera devuelto.
 function CombatManager.Reembolsar(c: Combatiente, hab: Habilidad)
 	c.Mana = math.min(c.Stats.ManaMax, c.Mana + costoDe(c, hab))
 	sincronizarMana(c)
@@ -2514,6 +2573,9 @@ function CombatManager.Reembolsar(c: Combatiente, hab: Habilidad)
 		local largos = cooldownsLargos[player]
 		if largos then
 			largos[hab.Id] = nil
+		end
+		if hab.Cooldown >= ClassConfig.CooldownLargo then
+			DataManager.SetCooldownLargo(player, hab.Id, nil)
 		end
 	end
 end

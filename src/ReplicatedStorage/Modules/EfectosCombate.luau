@@ -159,6 +159,16 @@ function EfectosCombate.Acelerado(segundos: number, factor: number, piso: number
 	return math.max(math.min(segundos, piso), segundos * math.clamp(factor, 0, 1))
 end
 
+-- Factor de daño por resistencia elemental (atributo `Resistencia<Elemento>`
+-- del objetivo, 0..1; 1 = inmune). Valores raros (NaN, negativos, de más)
+-- se acotan: una resistencia mal escrita no cura ni multiplica.
+function EfectosCombate.FactorElemental(resistencia: any): number
+	if typeof(resistencia) ~= "number" or resistencia ~= resistencia then
+		return 1
+	end
+	return 1 - math.clamp(resistencia, 0, 1)
+end
+
 -- Recarga que cobra una habilidad. `exacta` (HabilidadTipos.RecargaExacta,
 -- Arquero Cat II–IV: 120/600/1200 s del documento) ignora talentos de recarga
 -- y prisa; el resto de las clases no lleva la marca y sigue igual.

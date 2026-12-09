@@ -121,6 +121,14 @@ local Balance = {
 	-- no es seguro, se prueba más corto de a `Paso` hasta `Minimo`; si nada
 	-- sirve, el enemigo no se mueve (el daño igual entra).
 	Retroceso = { Paso = 1, Minimo = 1 },
+	-- Trampa de Red Raíz (010): oculta, a los pies del Arquero (el servidor
+	-- elige el lugar, no el cliente), dispara una vez sobre el primer enemigo
+	-- que la pisa. `Max` por Arquero a la vez; vence a los `Duracion` s.
+	Trampa = { Radio = 4, Inmovilizar = 4, Duracion = 90, Max = 2 },
+	-- Salto de Péndulo (014): gancho a una superficie (pared o suelo, nunca
+	-- techo) dentro del alcance de la habilidad; el destino pasa por
+	-- Desplazamiento con más subida que una voltereta.
+	Gancho = { Subida = 14, Caida = 8, Separacion = 1.5 },
 	-- Instinto de Cazador (008): ×1,2 al alcance del ataque básico y de la
 	-- visión (cámara) durante 6 s.
 	Instinto = { Duracion = 6, Factor = 1.2 },
@@ -315,9 +323,25 @@ local Habilidades: { Habilidad } = {
 		Objetivo = "Enemigo",
 		ObjetivoOpcional = true,
 		RequiereArma = ARCOS,
-		Balistica = { Municion = 1, MovilEnTension = true },
+		-- La flecha no daña al tocar: explota (en una superficie o en un
+		-- enemigo) y los efectos van a todos los enemigos del radio con línea
+		-- de visión desde la explosión. Si se pasa del alcance en el aire, no
+		-- explota.
+		Balistica = { Municion = 1, MovilEnTension = true, Explosion = { Radio = 6 } },
 		Especial = "Disparo",
-		Efectos = {},
+		Efectos = {
+			{ Tipo = "Danio", Escuela = "Fisico", Base = 22, Escala = "Ataque", Factor = 1.1, Elemento = "Fuego" },
+			{
+				Tipo = "DanioTiempo",
+				Escuela = "Magico",
+				Base = 4,
+				Escala = "Ataque",
+				Factor = 0.25,
+				Duracion = 4,
+				Intervalo = 1,
+				Elemento = "Fuego",
+			},
+		},
 	},
 	{
 		Numero = 10,
@@ -354,7 +378,12 @@ local Habilidades: { Habilidad } = {
 		RequiereArma = ARCOS,
 		Balistica = { Municion = 1, MovilEnTension = true },
 		Especial = "Disparo",
-		Efectos = { danio(10, 0.7), { Tipo = "Inmovilizar", Duracion = 3 } },
+		-- Congelar = Inmovilizar del motor (no aturde: puede atacar y castear),
+		-- con la regla de jefes de siempre.
+		Efectos = {
+			{ Tipo = "Danio", Escuela = "Fisico", Base = 10, Escala = "Ataque", Factor = 0.7, Elemento = "Hielo" },
+			{ Tipo = "Inmovilizar", Duracion = 3 },
+		},
 	},
 	{
 		Numero = 12,
@@ -405,6 +434,7 @@ local Habilidades: { Habilidad } = {
 				Intervalo = 1,
 				Veneno = "ToxinaArquero",
 				MaxStacks = 2,
+				Elemento = "Veneno",
 			},
 		},
 	},
@@ -423,6 +453,7 @@ local Habilidades: { Habilidad } = {
 		TiempoCasteo = 0,
 		Objetivo = "Propio",
 		RompeSigilo = false,
+		UsaApunte = true,
 		Especial = "SaltoPendulo",
 		Efectos = {},
 	},
@@ -744,14 +775,6 @@ local Habilidades: { Habilidad } = {
 -- motivo antes de cobrar. Una regla estática compara esta lista con la tabla
 -- de estado de docs/arquero.md.
 local PENDIENTES: { [string]: string } = {
-	FlechaFuegoExplosiva = "hito D",
-	TrampaRedRaiz = "hito D",
-	FlechaHieloCongelante = "hito D",
-	DisparoMultitudinario = "hito D",
-	FlechaVenenoPersistente = "hito D",
-	SaltoPendulo = "hito D",
-	OjoHalcon = "hito D",
-	FlechaSilenciadora = "hito D",
 	LluviaFlechas = "hito E",
 	DisparoPerforanteSupremo = "hito E",
 	FlechaElectricaCadena = "hito E",

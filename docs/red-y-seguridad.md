@@ -146,6 +146,9 @@ flowchart TD
   cliente aparece más lejos, se lo devuelve al destino y se anota una infracción. La usan los desplazamientos cortos
   decididos por el servidor: Voltereta y Retroceso del Arquero, Paso Sombra y Asesinato en Cadena del Asesino. Cada
   desplazamiento reemplaza el ancla del anterior; cualquier `Gracia` común (reaparición, viaje) la borra.
+- **Montar y desmontar** (`MonturaManager`) usan `AntiCheat.GraciaEnSitio`: conservan el ancla vigente o anclan en
+  el lugar. Antes daban una gracia común de 1 s, a pedido del cliente y sin límite: montar justo después de un
+  desplazamiento borraba el ancla, y en cualquier momento abría un segundo para aparecer en otro lado.
 - **Sin migrar a propósito:** piedras de viaje y pergaminos (`PergaminoManager`), viajes entre zonas
   (`ExploracionManager`), el empujón de los asedios (`AsedioManager`), el comando de Studio (`DebugStudio`) y la
   reaparición siguen con la gracia común. Necesitan una auditoría propia (destinos lejanos, cargas de zona).
