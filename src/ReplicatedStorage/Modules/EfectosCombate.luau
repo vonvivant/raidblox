@@ -159,6 +159,16 @@ function EfectosCombate.Acelerado(segundos: number, factor: number, piso: number
 	return math.max(math.min(segundos, piso), segundos * math.clamp(factor, 0, 1))
 end
 
+-- Recarga que cobra una habilidad. `exacta` (HabilidadTipos.RecargaExacta,
+-- Arquero Cat II–IV: 120/600/1200 s del documento) ignora talentos de recarga
+-- y prisa; el resto de las clases no lleva la marca y sigue igual.
+function EfectosCombate.Recarga(base: number, factorTalento: number, prisa: number, exacta: boolean?): number
+	if exacta then
+		return base
+	end
+	return base * factorTalento * (1 - math.clamp(prisa, 0, 0.9))
+end
+
 -- Una protección de un solo uso (el Legado): la consume quien la encuentra
 -- vigente y sin usar; el segundo golpe en el mismo instante ya no.
 export type Proteccion = { Hasta: number, Usada: boolean }

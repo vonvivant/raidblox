@@ -126,6 +126,18 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
+### Arquero, hito A (08/12)
+
+- Las 30 habilidades del Arquero existen en `ArqueroConfig` pero todas están
+  Pendientes y la config no está conectada a `ClassConfig`: hasta el hito B el
+  Arquero juega con sus cuatro habilidades viejas (hitscan).
+- Todo `ArqueroConfig.Balance` es provisional (daños, maná, velocidades,
+  alcances, kit inicial). Ningún valor lo fijó el propietario.
+- La «visión» de Instinto de Cazador (008) no tiene significado de servidor;
+  se tratará como zoom de cámara del cliente (sin ventaja verificable).
+- Desarme (024), cadenas (019), campo repelente (027) y barricada (020) son
+  piezas nuevas sin equivalente en el motor.
+
 ### Asesino, hito 6: consolidación (08/12)
 
 **Corregido** (con prueba o contrato que lo vigila):

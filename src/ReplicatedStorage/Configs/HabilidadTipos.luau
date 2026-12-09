@@ -131,6 +131,33 @@ export type Habilidad = {
 	-- Finalizador: consume los combos del objetivo y multiplica el daño por
 	-- 1 + PorPunto * puntos, con crítico forzado.
 	ConsumeCombo: { PorPunto: number }?,
+	-- Referencia del documento maestro de la clase (p. ej. "ARCHER_004").
+	Ref: string?,
+	-- Recarga exacta: ni la prisa ni los talentos de recarga la acortan
+	-- (Arquero, categorías II–IV: 120/600/1200 s exactos).
+	RecargaExacta: boolean?,
+	-- Disparo balístico del servidor (ProyectilesManager): el impacto no se
+	-- resuelve al lanzar, sino cuando el proyectil simulado toca algo.
+	Balistica: Balistica?,
+}
+
+-- Parámetros de un disparo balístico. El perfil del arma (ArqueroConfig.
+-- Balance.Perfiles) da velocidad, gravedad y alcances; esto los modifica.
+export type Balistica = {
+	Municion: number, -- unidades de munición que consume al confirmarse
+	Proyectiles: number?, -- flechas por disparo (abanico); 1 por defecto
+	Abanico: number?, -- apertura total del abanico en grados
+	Penetracion: number?, -- enemigos extra que atraviesa (0 por defecto)
+	FactorVelocidad: number?,
+	FactorGravedad: number?,
+	Empuje: number?, -- studs que empuja al impactar
+	Rafaga: { Cantidad: number, Intervalo: number }?,
+	Guiado: { Giro: number, Adquisicion: number }?, -- grados/s; studs
+	-- Tensión del arco: Minima (s) para poder soltar, Requerida (s) para la
+	-- carga completa. Sin esto, dispara al instante con carga completa.
+	Tension: { Minima: number, Requerida: number }?,
+	-- ¿Se puede tensar o disparar caminando?
+	MovilEnTension: boolean,
 }
 
 return {

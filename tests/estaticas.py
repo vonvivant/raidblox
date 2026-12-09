@@ -77,8 +77,8 @@ podía ver porque no es una cuestión de números sino de quién le avisa a qui�
     mecánica exista. Es lo que el documento del Asesino llama "handler
     disponible".
 
-11. La tabla de estado de `docs/asesino.md` no contradice al servidor. Una
-    habilidad que `AsesinoConfig` todavía rechaza no puede figurar como
+11. Las tablas de estado de `docs/asesino.md` y `docs/arquero.md` no
+    contradicen al servidor. Una habilidad que su config todavía rechaza no puede figurar como
     implementada, y una que el servidor ya deja usar no puede seguir como
     pendiente. Sin esto, el documento puede decir "listo" de algo que no anda,
     que es justo lo que el documento maestro prohíbe.
@@ -640,7 +640,8 @@ def regla_almacenes_studio() -> list[str]:
 # ----------------------------------------------------------------------
 
 REGISTRA_ESPECIAL = re.compile(r'(?:RegistrarEspecial|\bR)\(\s*"(\w+)"')
-PENDIENTE_EN_TABLA = re.compile(r'(?m)^\s*(\w+)\s*=\s*"hito \d+"')
+# "hito 3" (Asesino) o "hito B" (Arquero, hitos con letra).
+PENDIENTE_EN_TABLA = re.compile(r'(?m)^\s*(\w+)\s*=\s*"hito \w+"')
 
 
 def pendientes_de(texto: str) -> set[str]:
@@ -708,7 +709,7 @@ def regla_especiales_registrados() -> list[str]:
 
 
 # ----------------------------------------------------------------------
-# Regla 11: el estado documentado del Asesino coincide con el servidor
+# Regla 11: el estado documentado del Asesino y del Arquero coincide con el servidor
 # ----------------------------------------------------------------------
 
 DOC_ASESINO = RAIZ / "docs" / "asesino.md"
@@ -718,12 +719,21 @@ ESTADOS_DISPONIBLES = {"Implementado sin verificar", "Probado", "Integrado y val
 FILA_ESTADO = re.compile(r"^\|\s*\d+\s*\|\s*`(\w+)`\s*\|\s*([^|]+?)\s*\|")
 
 
-def revisar_estado_asesino(config: str, doc: str) -> list[str]:
-    ids = re.findall(r'Numero = \d+,\s*Id = "(\w+)"', config)
+ID_CATALOGO = re.compile(r'Numero = \d+,\s*(?:Ref = "\w+",\s*)?Id = "(\w+)"')
+
+
+def revisar_estado_clase(config: str, doc: str, clase: str, marca: str, archivo: str) -> list[str]:
+    """La tabla de estado de docs/<clase>.md contra los `PENDIENTES` del config.
+
+    Sirve para todas las clases de 30 habilidades (Asesino, Arquero): cada
+    una tiene su doc, su marca y su config.
+    """
+    ids = ID_CATALOGO.findall(config)
     pendientes = pendientes_de(config)
-    if "<!-- estado-asesino:inicio -->" not in doc:
-        return ["docs/asesino.md no tiene la tabla de estado entre sus marcas"]
-    tramo = doc.split("<!-- estado-asesino:inicio -->", 1)[1].split("<!-- estado-asesino:fin -->", 1)[0]
+    inicio, fin = f"<!-- {marca}:inicio -->", f"<!-- {marca}:fin -->"
+    if inicio not in doc:
+        return [f"{archivo} no tiene la tabla de estado entre sus marcas"]
+    tramo = doc.split(inicio, 1)[1].split(fin, 1)[0]
     documentado: dict[str, str] = {}
     for linea in tramo.splitlines():
         m = FILA_ESTADO.match(linea.strip())
@@ -733,26 +743,44 @@ def revisar_estado_asesino(config: str, doc: str) -> list[str]:
     for ident in ids:
         estado = documentado.get(ident)
         if estado is None:
-            fallas.append(f"docs/asesino.md no dice en qué estado está {ident}")
+            fallas.append(f"{archivo} no dice en qué estado está {ident}")
         elif ident in pendientes and estado not in ESTADOS_PENDIENTES:
             fallas.append(
-                f"docs/asesino.md dice que {ident} está {estado!r}, pero el servidor"
-                " todavía la rechaza (está en AsesinoConfig.Pendientes)"
+                f"{archivo} dice que {ident} está {estado!r}, pero el servidor"
+                f" todavía la rechaza (está en {clase}Config.Pendientes)"
             )
         elif ident not in pendientes and estado not in ESTADOS_DISPONIBLES:
             fallas.append(
-                f"docs/asesino.md dice que {ident} está {estado!r}, pero el servidor ya"
+                f"{archivo} dice que {ident} está {estado!r}, pero el servidor ya"
                 " la deja usar: actualizá el estado"
             )
     for ident in documentado:
         if ident not in ids:
-            fallas.append(f"docs/asesino.md da estado a {ident}, que no está en el catálogo")
+            fallas.append(f"{archivo} da estado a {ident}, que no está en el catálogo")
     return fallas
+
+
+def revisar_estado_asesino(config: str, doc: str) -> list[str]:
+    return revisar_estado_clase(config, doc, "Asesino", "estado-asesino", "docs/asesino.md")
+
+
+def revisar_estado_arquero(config: str, doc: str) -> list[str]:
+    return revisar_estado_clase(config, doc, "Arquero", "estado-arquero", "docs/arquero.md")
 
 
 def regla_estado_asesino() -> list[str]:
     return revisar_estado_asesino(
         ASESINO.read_text(encoding="utf-8"), DOC_ASESINO.read_text(encoding="utf-8")
+    )
+
+
+DOC_ARQUERO = RAIZ / "docs" / "arquero.md"
+ARQUERO = CONFIGS / "ArqueroConfig.luau"
+
+
+def regla_estado_arquero() -> list[str]:
+    return revisar_estado_arquero(
+        ARQUERO.read_text(encoding="utf-8"), DOC_ARQUERO.read_text(encoding="utf-8")
     )
 
 
@@ -863,6 +891,7 @@ def main() -> int:
         ("almacenes conscientes de Studio", regla_almacenes_studio),
         ("mecánicas especiales registradas", regla_especiales_registrados),
         ("estado del Asesino coherente", regla_estado_asesino),
+        ("estado del Arquero coherente", regla_estado_arquero),
         ("contratos de mecanismos y supremas", regla_contratos),
     )
     total = 0

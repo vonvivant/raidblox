@@ -30,6 +30,12 @@ PuntoLlegada = etiqueta planificada; convenciones-nombres.md la lista como no im
 ZonaSegura = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 ActivadorMision = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 Interactuable = etiqueta planificada para objetos sueltos con prompt (contratos-visuales.md)
+Drawing = estado de la tensión del arco, llega en el hito B del Arquero (arquero.md §5.4)
+Charged = estado de la tensión del arco, llega en el hito B del Arquero (arquero.md §5.4)
+Recovering = estado de la tensión del arco, llega en el hito B del Arquero (arquero.md §5.4)
+TensionArco = remote de intención de tensión, llega en el hito B del Arquero (arquero.md §5.4)
+Tensar = acción del remote TensionArco, llega en el hito B del Arquero (arquero.md §5.4)
+BallestaLigera = ítem de ballesta, llega en el hito B del Arquero (arquero.md §6)
 
 [historicos]
 # Nombres que existieron y se cambiaron. El documento los nombra justamente
@@ -54,6 +60,7 @@ DanzaSombras = nombre inventado como ejemplo de id descriptivo en la auditoría 
 [prosa]
 PoisonService = nombre de servicio del documento maestro del Asesino; en RaidBlox no existe (asesino.md §3.13)
 DeathPreventionService = nombre de servicio del documento maestro del Asesino; en RaidBlox no existe (asesino.md §3.13)
+AmmoCostPerSkill = nombre de la política del documento maestro del Arquero; en RaidBlox es Balistica.Municion (arquero.md §5.2)
 # Palabras que parecen identificadores y no lo son.
 PascalCase = el nombre de la convención de nombres, no un identificador
 Plantillas = carpeta de archivos .rbxmx, no un símbolo de código

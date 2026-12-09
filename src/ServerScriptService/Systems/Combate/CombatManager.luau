@@ -1618,14 +1618,17 @@ local function costoDe(c: Combatiente, hab: Habilidad): number
 	return math.max(0, math.floor(hab.CostoMana * mods(c, hab.Id).Costo))
 end
 
--- Cobra maná y recarga. Talentos y consumibles (prisa) acortan la recarga; las
+-- Cobra maná y recarga. Talentos y consumibles (prisa) acortan la recarga
+-- (salvo `RecargaExacta`); las
 -- largas sobreviven a morir y se guardan en el perfil.
 local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 	local m = mods(c, hab.Id)
 	c.Mana -= costoDe(c, hab)
 	sincronizarMana(c)
 	local duenio = c.Player
-	local recarga = hab.Cooldown * m.Recarga * (if duenio then 1 - math.clamp(prisaDe(duenio), 0, 0.9) else 1)
+	-- Recarga exacta (Arquero Cat II–IV): ni talentos ni prisa la acortan.
+	local recarga =
+		EfectosCombate.Recarga(hab.Cooldown, m.Recarga, if duenio then prisaDe(duenio) else 0, hab.RecargaExacta)
 	-- Danza: «velocidad de ataque» acelera SOLO los ataques (Cat I con daño),
 	-- con piso; el resto de las recargas no cambia.
 	local acel = c.AceleracionAtaque

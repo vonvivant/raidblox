@@ -284,6 +284,28 @@ q = e.revisar_estado_asesino(CFG_ESTADO, "sin marcas")
 if not q:
     fallas.append("un documento sin la tabla tendría que fallar")
 
+# Arquero: `Ref` entre Numero e Id, y hitos con letra ("hito B").
+CFG_ARQ = """
+	{ Numero = 1, Ref = "ARCHER_001", Id = "Uno", Especial = "Disparo" },
+	{ Numero = 2, Ref = "ARCHER_002", Id = "Dos" },
+local PENDIENTES: { [string]: string } = {
+	Dos = "hito C",
+}
+"""
+def doc_arq(uno: str, dos: str) -> str:
+    return doc_estado(uno, dos).replace("estado-asesino", "estado-arquero")
+
+if e.revisar_estado_arquero(CFG_ARQ, doc_arq("Implementado sin verificar", "Pendiente")):
+    fallas.append("arquero: un estado coherente no tendría que quejarse")
+q = e.revisar_estado_arquero(CFG_ARQ, doc_arq("Implementado sin verificar", "Probado"))
+if not any("todavía la rechaza" in x for x in q):
+    fallas.append(f"arquero: un 'hito C' tendría que contar como pendiente: {q}")
+q = e.revisar_estado_arquero(CFG_ARQ, doc_arq("Implementado sin verificar", "Pendiente").replace("`Dos`", "`Tres`"))
+if not any("Dos" in x for x in q):
+    fallas.append(f"arquero: con Ref intercalado tendría que encontrar el id Dos: {q}")
+if e.pendientes_de(CFG_ARQ) != {"Dos"}:
+    fallas.append(f"arquero: pendientes_de no lee 'hito C': {e.pendientes_de(CFG_ARQ)}")
+
 # ---------------------------------- regla 12: contratos
 CONTRATOS_PRUEBA = [
     ("A.luau", "M.Abrir", ["Cobrar", "Confirmar"], ["Instance.new"], "orden"),
@@ -317,5 +339,5 @@ if fallas:
     for f in fallas:
         print(f"    {f}")
     sys.exit(1)
-print("ok autoprueba de las reglas 7 a 12 (46 chequeos)")
+print("ok autoprueba de las reglas 7 a 12 (50 chequeos)")
 sys.exit(0)

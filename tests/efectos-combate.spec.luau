@@ -289,3 +289,12 @@ prueba("hito 6: una fase protegida rechaza daño y controles, no curas", functio
 		exigir(not E.EsHostil(t), `{t} no es hostil`)
 	end
 end)
+
+prueba("recarga: talentos y prisa la acortan, salvo la exacta (Arquero II–IV)", function()
+	exigir(math.abs(E.Recarga(10, 0.9, 0.2) - 7.2) < 1e-9, "10 s × 0,9 × 0,8 = 7,2")
+	exigir(math.abs(E.Recarga(10, 1, 5) - 1) < 1e-9, "la prisa se topa en 90 %")
+	exigir(E.Recarga(10, 1, -3) == 10, "prisa negativa no alarga")
+	exigir(E.Recarga(120, 0.5, 0.5, true) == 120, "exacta: 120 s pase lo que pase")
+	exigir(E.Recarga(1200, 0.9, 0.9, true) == 1200, "exacta: 1200 s")
+	exigir(E.Recarga(600, 1, 0, false) == 600, "sin marca y sin modificadores, igual")
+end)

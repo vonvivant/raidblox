@@ -11,6 +11,27 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-08 · Arquero, hito A: auditoría y compatibilidad
+
+Sin habilidades jugables nuevas: el Arquero sigue usando sus cuatro
+habilidades viejas hasta el hito B.
+
+- Nuevo `docs/arquero.md`: auditoría de dependencias, matriz S/P/E/N/B de las
+  30 habilidades con motivos, mapa de migración de las cuatro viejas, reapuntado
+  de los nueve talentos (mismos ids) y políticas de munición, tensión,
+  proyectiles, empuje y recarga exacta.
+- Nuevo `ArqueroConfig.luau` con las 30 del documento (nombres, calidades,
+  categorías, recargas, duraciones y porcentajes), todas **Pendientes**: el
+  servidor las rechaza antes de cobrar. Todavía no está conectado a
+  `ClassConfig` (llega con el hito B, junto con los talentos).
+- `HabilidadTipos`: `Ref`, `RecargaExacta` y `Balistica`.
+- Recarga exacta: `EfectosCombate.Recarga` y `CombatManager.cobrar` ignoran
+  talentos de recarga y prisa en las habilidades marcadas. Hoy solo las marca
+  el Arquero (Cat II–IV); ninguna otra clase cambia.
+- La regla estática 11 cubre también la tabla de estado del Arquero; la
+  tabla `PENDIENTES` acepta hitos con letra.
+- Pruebas: catálogo del Arquero contra el documento (8) y recarga exacta (1).
+
 ### 2026-12-08 · Asesino, hito 6: consolidación técnica y preparación de QA
 
 Sin habilidades nuevas ni cambios de especificación. El Asesino queda completo
