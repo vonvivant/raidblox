@@ -534,7 +534,15 @@ local Arquetipos: { [string]: Arquetipo } = {
 		Facciones = TODAS,
 		Estado = "Listo",
 		Color = MARRON,
-		Vende = { { ItemId = "PicoHierro", Precio = 30 }, { ItemId = "HozHierro", Precio = 30 } },
+		-- Munición común del Arquero (decisión del propietario, 08/12): valores
+		-- iniciales de balance. Compra a PrecioVenta × 1 = 1 de oro, menos de lo
+		-- que vende: no hay ganancia comprando y revendiendo.
+		Vende = {
+			{ ItemId = "PicoHierro", Precio = 30 },
+			{ ItemId = "HozHierro", Precio = 30 },
+			{ ItemId = "Flecha", Precio = 2 },
+			{ ItemId = "Virote", Precio = 3 },
+		},
 		Compra = { Factor = 1, Tipos = { "Material", "Consumible", "Equipo", "Herramienta" } },
 		Parametros = { Futuro = { "Hacha", "Caña de pescar" } },
 	},

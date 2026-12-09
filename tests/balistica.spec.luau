@@ -248,3 +248,188 @@ prueba("munición: el libro olvida lo viejo sin crecer sin límite", function()
 	exigir(M.Reembolsar(libro, "d1") == nil, "lo olvidado no se reembolsa")
 	exigir(M.Reembolsar(libro, "d10") == "Flecha", "lo reciente sí")
 end)
+
+------------------------------------------------------------------ hito C
+
+local G = cargar("ReplicatedStorage/Modules/Geometria")
+
+prueba("voltereta: exactamente 5 studs hacia atrás, en el plano", function()
+	local d = G.DestinoVoltereta(Vector3.new(10, 3, 10), Vector3.new(0, 0, -1), 5)
+	exigir(d and cerca(d.X, 10) and cerca(d.Y, 3) and cerca(d.Z, 15), `fue a {d}`)
+	local d2 = G.DestinoVoltereta(Vector3.new(0, 0, 0), Vector3.new(3, 4, 4), 5)
+	exigir(
+		d2 and cerca(Vector3.new(d2.X, 0, d2.Z).Magnitude, 5) and cerca(d2.Y, 0),
+		"mirar en diagonal: igual 5 en el plano"
+	)
+	exigir(G.DestinoVoltereta(O, Vector3.new(0, 1, 0), 5) == nil, "mirando al cielo no hay atrás")
+	exigir(G.DestinoVoltereta(O, Vector3.new(0, 0, -1), NAN) == nil, "distancia NaN")
+	exigir(G.DestinoVoltereta(O, Vector3.new(0, 0, -1), -5) == nil, "distancia negativa")
+end)
+
+prueba("retroceso: 4 studs pretendidos, después más corto, en la dirección de la flecha", function()
+	local lista = G.DestinosRetroceso(Vector3.new(0, 2, 0), Vector3.new(10, -3, 0), 4, 1, 1)
+	exigir(#lista == 4, `{#lista} candidatos`)
+	exigir(cerca(lista[1].X, 4) and cerca(lista[1].Y, 2), "el primero, 4 studs y sin bajar")
+	exigir(cerca(lista[4].X, 1), "el último, 1 stud")
+	exigir(#G.DestinosRetroceso(O, Vector3.new(0, -1, 0), 4, 1, 1) == 0, "flecha vertical: no empuja")
+	exigir(#G.DestinosRetroceso(O, Vector3.new(1, 0, 0), 4, 0, 1) == 0, "paso 0 no hace un bucle infinito")
+end)
+
+prueba("perforante menor: dos enemigos alineados, nunca un tercero", function()
+	local golpeados, pegados = {}, {}
+	local toques = { { Id = "a", S = 0.2 }, { Id = "b", S = 0.5 }, { Id = "c", S = 0.8 } }
+	local n, fin = B.ResolverToques(toques, 2, golpeados, 0, 1, function(id)
+		table.insert(pegados, id)
+		return true
+	end)
+	exigir(n == 2 and fin == 0.5, `impactos {n}, termina en {fin}`)
+	exigir(#pegados == 2 and pegados[1] == "a" and pegados[2] == "b", "a y b, en orden")
+	exigir(not golpeados.c, "el tercero ni se tocó")
+end)
+
+prueba("perforante menor: la pared antes del segundo lo protege", function()
+	local pegados = {}
+	local n, fin = B.ResolverToques({ { Id = "a", S = 0.2 }, { Id = "b", S = 0.7 } }, 0.5, {}, 0, 1, function(id)
+		table.insert(pegados, id)
+		return true
+	end)
+	exigir(n == 1 and fin == nil and #pegados == 1, "solo el de este lado de la pared; la pared la termina después")
+end)
+
+prueba("perforante menor: el mismo enemigo no recibe dos veces de una flecha", function()
+	local golpeados, veces = {}, 0
+	local function pegar()
+		veces += 1
+		return true
+	end
+	local n = B.ResolverToques({ { Id = "a", S = 0.1 } }, 2, golpeados, 0, 1, pegar)
+	n = B.ResolverToques({ { Id = "a", S = 0.3 } }, 2, golpeados, n, 1, pegar) -- subpaso siguiente
+	exigir(veces == 1 and n == 1, `le pegó {veces} veces`)
+end)
+
+prueba("perforante menor: un objetivo rechazado (aliado, invisible) no gasta penetración", function()
+	local pegados = {}
+	local n, fin = B.ResolverToques(
+		{ { Id = "aliado", S = 0.1 }, { Id = "a", S = 0.3 }, { Id = "b", S = 0.6 } },
+		2,
+		{},
+		0,
+		1,
+		function(id)
+			if id == "aliado" then
+				return false
+			end
+			table.insert(pegados, id)
+			return true
+		end
+	)
+	exigir(n == 2 and fin == 0.6 and #pegados == 2, "atraviesa al aliado y pega a los dos enemigos")
+end)
+
+prueba("disparo común: sin penetración se clava en el primero; sin toques sigue de largo", function()
+	local n, fin = B.ResolverToques({ { Id = "a", S = 0.4 }, { Id = "b", S = 0.6 } }, 2, {}, 0, 0, function()
+		return true
+	end)
+	exigir(n == 1 and fin == 0.4, "se clava en el primero")
+	local n2, fin2 = B.ResolverToques({}, 2, {}, 0, 0, function()
+		return true
+	end)
+	exigir(n2 == 0 and fin2 == nil, "impacto fallido: sigue volando")
+end)
+
+prueba("objetivo móvil: la flecha alcanza a un enemigo que cruza caminando", function()
+	-- Enemigo a 40 studs cruzando a 16 studs/s; la flecha sale apuntada a
+	-- donde va a estar (como apunta el jugador). La física del servidor tiene
+	-- que encontrarlo con los mismos subpasos que usa ProyectilesManager.
+	local v, g = 180, 60
+	local destino = Vector3.new(16 * (40 / 180), 0, -40)
+	local dir = B.DireccionHacia(O, destino, v, g)
+	local pos, vel = O, dir * v
+	local enemigo = Vector3.new(0, 0, -40)
+	local tocado = false
+	for _ = 1, 120 do
+		local dt = 1 / 60
+		for _ = 1, B.Subpasos(dt, 1 / 60) do
+			local nueva, nv = B.Paso(pos, vel, g, dt)
+			local d =
+				B.DistanciaSegmentos(pos, nueva, enemigo - Vector3.new(0, 2.6, 0), enemigo + Vector3.new(0, 2.2, 0))
+			if d <= 1.3 + 0.6 then
+				tocado = true
+			end
+			pos, vel = nueva, nv
+		end
+		enemigo = enemigo + Vector3.new(16 * dt, 0, 0)
+		if tocado then
+			break
+		end
+	end
+	exigir(tocado, "la flecha tendría que alcanzarlo")
+end)
+
+prueba("abanico: tres direcciones finitas y distintas, tres de munición", function()
+	local A3 = A.Habilidades[7]
+	exigir(A3.Id == "AbanicoTresFlechas", "la 7 es el abanico")
+	local dirs = B.Abanico(Vector3.new(0, 0, -1), A3.Balistica.Proyectiles, A3.Balistica.Abanico)
+	exigir(#dirs == 3, "tres")
+	for i, d in dirs do
+		exigir(B.Finito(d) and cerca(d.Magnitude, 1), `dirección {i} válida`)
+		exigir(
+			B.DireccionValida(d, Vector3.new(0, 0, -1), A.Balance.Proyectiles.DesvioMaximo) ~= nil,
+			"dentro del desvío"
+		)
+	end
+	exigir(M.Costo(A3.Balistica.Municion) == 3, "cobra exactamente 3")
+end)
+
+prueba("presupuesto: el grupo entra entero o no entra", function()
+	exigir(B.HayLugar(0, 0, 3, 300, 12), "vacío: entra")
+	exigir(not B.HayLugar(0, 10, 3, 300, 12), "con 10 propios y tope 12, un abanico de 3 no sale (ni parcial)")
+	exigir(B.HayLugar(0, 9, 3, 300, 12), "con 9 propios, justo")
+	exigir(not B.HayLugar(298, 0, 3, 300, 12), "servidor saturado")
+	exigir(not B.HayLugar(0, 0, 0, 300, 12) and not B.HayLugar(0, 0, NAN, 300, 12), "n inválido")
+end)
+
+prueba("instinto: ×1,2 solo al ataque básico y solo mientras dura", function()
+	local f = A.Balance.Instinto.Factor
+	exigir(f == 1.2 and A.Balance.Instinto.Duracion == 6, "documento: 20 % durante 6 s")
+	exigir(B.FactorAlcanceBasico(true, 106, 100, f) == 1.2, "básico, vigente")
+	exigir(B.FactorAlcanceBasico(false, 106, 100, f) == 1, "otra habilidad: igual")
+	exigir(B.FactorAlcanceBasico(true, 106, 106, f) == 1, "venció")
+	exigir(B.FactorAlcanceBasico(true, nil, 100, f) == 1, "sin instinto")
+	local basicos = 0
+	for _, h in A.Habilidades do
+		if h.AtaqueBasico then
+			basicos += 1
+			exigir(h.Categoria == 1, `{h.Id} es básico y no es de Cat I`)
+		end
+	end
+	exigir(
+		basicos == 1 and A.Habilidades[1].AtaqueBasico,
+		"el único básico es Disparo Rápido: las ultis no se estiran"
+	)
+end)
+
+prueba("conmoción: el ralentizar del documento, solo en el impacto", function()
+	local h = A.Habilidades[3]
+	exigir(h.Balistica ~= nil and h.Especial == "Disparo", "es una flecha balística (los efectos van al impactar)")
+	exigir(h.EfectosPropios == nil, "nada se aplica al lanzar")
+end)
+
+prueba("latencia: el servidor mide la tensión con su reloj, no con el del cliente", function()
+	local t = T.Nueva()
+	T.Tensar(t, 50, "DisparoPreciso", "a", 0.8, SOSTEN) -- el pedido llegó tarde: cuenta desde 50
+	exigir(not T.Soltar(t, 50.5, "DisparoPreciso", "a", 0.8, SOSTEN, RECUP), "aunque el cliente haya tensado antes")
+	local t2 = T.Nueva()
+	T.Tensar(t2, 50, "DisparoPreciso", "a", 0.8, SOSTEN)
+	exigir(
+		(T.Soltar(t2, 50.9, "DisparoPreciso", "a", 0.8, SOSTEN, RECUP)),
+		"un soltar demorado pero dentro del sostén sirve"
+	)
+end)
+
+prueba("desconexión: cancelar deja la cuerda sin disparo pendiente", function()
+	local t = T.Nueva()
+	T.Tensar(t, 1, "DisparoPreciso", "a", 0.8, SOSTEN)
+	exigir(T.Cancelar(t, 1.5, "Desconexion", RECUP), "cancela")
+	exigir(not T.Soltar(t, 2, "DisparoPreciso", "a", 0.8, SOSTEN, RECUP), "ya no dispara")
+end)

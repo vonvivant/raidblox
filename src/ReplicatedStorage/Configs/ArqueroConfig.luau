@@ -115,6 +115,15 @@ local Balance = {
 		-- personaje (grados). Más es una dirección imposible.
 		DesvioMaximo = 100,
 	},
+	-- Voltereta Evasiva (002): exactamente 5 studs hacia atrás.
+	Voltereta = { Distancia = 5 },
+	-- Disparo de Retroceso (006): 4 studs pretendidos. Si el destino completo
+	-- no es seguro, se prueba más corto de a `Paso` hasta `Minimo`; si nada
+	-- sirve, el enemigo no se mueve (el daño igual entra).
+	Retroceso = { Paso = 1, Minimo = 1 },
+	-- Instinto de Cazador (008): ×1,2 al alcance del ataque básico y de la
+	-- visión (cámara) durante 6 s.
+	Instinto = { Duracion = 6, Factor = 1.2 },
 	-- Kit inicial: una sola vez por personaje (recibo persistido), para que
 	-- reconectar no sea una fuente infinita de flechas. Después, las flechas
 	-- se compran (Herrero General) o se fabrican.
@@ -735,12 +744,6 @@ local Habilidades: { Habilidad } = {
 -- motivo antes de cobrar. Una regla estática compara esta lista con la tabla
 -- de estado de docs/arquero.md.
 local PENDIENTES: { [string]: string } = {
-	VolteretaEvasiva = "hito C",
-	FlechaConmocion = "hito C",
-	FlechaPerforanteMenor = "hito C",
-	DisparoRetroceso = "hito C",
-	AbanicoTresFlechas = "hito C",
-	InstintoCazador = "hito C",
 	FlechaFuegoExplosiva = "hito D",
 	TrampaRedRaiz = "hito D",
 	FlechaHieloCongelante = "hito D",

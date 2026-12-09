@@ -11,6 +11,41 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-08 · Arquero, hito C: Categoría I completa y munición a la venta
+
+Las ocho habilidades de Cat I quedan «Implementado sin verificar»; las 22 de
+Cat II–IV siguen Pendientes. Nada probado en Studio.
+
+- **Munición a la venta** (decisión del propietario): el Comerciante de
+  Excedentes (#17) vende `Flecha` a 2 y `Virote` a 3 por el flujo `IVendor`
+  existente. `PrecioVenta` sin cambios; sin ganancia por reventa.
+- **002 Voltereta Evasiva:** 5 studs exactos hacia atrás; pared, suelo,
+  caída y espacio validados antes de cobrar; mueve por el anti-cheat.
+- **003 Flecha de Conmoción:** flecha balística; -40 % 3 s al impactar.
+- **005 Flecha Perforante Menor:** dos enemigos distintos como máximo.
+- **006 Disparo de Retroceso:** 4 studs pretendidos a un destino seguro
+  (`Combate/Desplazamiento.luau`); jefes, anclados, invulnerables e inmunes
+  no se mueven. No es `Empujar.Fuerza`.
+- **007 Abanico de Tres Flechas:** tres flechas reales; cobra 3; salen las
+  tres o ninguna (`ProyectilesManager.LanzarGrupo`).
+- **008 Instinto de Cazador:** ×1,2 al alcance del ataque básico en el
+  servidor (`CombatManager.RegistrarModificadorAlcance`) y a la cámara en el
+  cliente (`ArqueroUI`), 6 s.
+- La resolución de toques de una flecha (orden, pared, deduplicación,
+  penetración) y el presupuesto pasaron a funciones puras de `Balistica`.
+- Revisión de seguridad independiente, corregido: la gracia del anti-cheat
+  tras un desplazamiento aceptaba cualquier posición (nuevo
+  `AntiCheat.MoverAnclado`, solo para estos desplazamientos); el camino se
+  barría con rayos finos (ahora caja del ancho del cuerpo, ida y vuelta, y
+  rechazo si se parte desde adentro de una pared); el retroceso ponía a todo
+  NPC a altura humana; un fallo del visual podía devolver munición de una
+  flecha ya lanzada.
+- Pruebas puras: 341 (antes 318): seis habilidades, objetivo móvil, dos
+  enemigos alineados, pared, abanico, presupuesto saturado, munición,
+  latencia, desconexión, economía y regresiones de barras, talentos,
+  Asesino, Chatarrero y monturas. Ocho contratos estáticos nuevos.
+  Integración ejecutada: ninguna. Studio: sin ejecutar.
+
 ### 2026-12-08 · Arquero, hito B: balística, munición y tensión
 
 El Arquero pasa a sus 30 habilidades (cuatro barras); **dos habilitadas**,

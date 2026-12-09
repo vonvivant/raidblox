@@ -46,6 +46,10 @@ type Estado = {
 	strikesVuelo: { number }, -- timestamps de infracciones recientes
 	totalInfracciones: number,
 	conexiones: { RBXScriptConnection },
+	-- Movimiento decidido por el servidor (MoverAnclado): durante la gracia,
+	-- el personaje tiene que quedarse cerca de `Pos` (se acepta lo que pueda
+	-- caminar desde ahí); si aparece lejos, se lo devuelve.
+	ancla: { Pos: Vector3, Desde: number, Hasta: number }?,
 }
 
 local AntiCheat = {}
@@ -71,6 +75,7 @@ local function estadoDe(player: Player): Estado?
 			strikesVuelo = {},
 			totalInfracciones = 0,
 			conexiones = {},
+			ancla = nil,
 		}
 		estados[player] = estado
 	end
@@ -133,6 +138,23 @@ function AntiCheat.Mover(player: Player, destino: CFrame, segundos: number?): bo
 		personaje:PivotTo(destino)
 	else
 		raiz.CFrame = destino
+	end
+	return true
+end
+
+-- Como Mover, pero el servidor sabe a dónde lo mandó: durante la gracia no
+-- acepta cualquier posición (la gracia común borra la última válida y
+-- aceptaría un teletransporte del cliente en esa ventana), sino lo que se
+-- pueda caminar desde el destino. Para desplazamientos cortos decididos por
+-- el servidor (Voltereta y Retroceso del Arquero). No cambia `Mover`.
+function AntiCheat.MoverAnclado(player: Player, destino: CFrame, segundos: number?): boolean
+	if not AntiCheat.Mover(player, destino, segundos) then
+		return false
+	end
+	local estado = estadoDe(player)
+	if estado then
+		local ahora = os.clock()
+		estado.ancla = { Pos = destino.Position, Desde = ahora, Hasta = ahora + (segundos or 2) }
 	end
 	return true
 end
@@ -352,6 +374,21 @@ local function muestrear(): nil
 			estado.ultimaPosValida = nil
 			estado.ultimaY = nil
 			continue
+		end
+		local ancla = estado.ancla
+		if ancla and ahora < ancla.Hasta then
+			-- Gracia anclada: lo que pudo caminar desde el destino, con margen.
+			local velocidad = math.max(humanoid.WalkSpeed, estado.velocidadExtra or 0)
+			local permitido = CFG.ToleranciaFijaStuds + velocidad * CFG.MultiplicadorTolerancia * (ahora - ancla.Desde)
+			if (raiz.Position - ancla.Pos).Magnitude > permitido then
+				registrar(player, estado, "Velocidad", "se alejó del destino de un desplazamiento del servidor")
+				devolverA(raiz, ancla.Pos)
+				estado.ultimaPosValida = ancla.Pos
+				estado.ultimaY = ancla.Pos.Y
+				continue
+			end
+		elseif ancla then
+			estado.ancla = nil
 		end
 		if ahora < estado.graciaHasta then
 			estado.ultimaPosValida = raiz.Position

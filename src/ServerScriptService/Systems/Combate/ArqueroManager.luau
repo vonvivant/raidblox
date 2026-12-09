@@ -26,6 +26,7 @@ local ArqueroConfig = require(ReplicatedStorage.Configs.ArqueroConfig)
 local HabilidadTipos = require(ReplicatedStorage.Configs.HabilidadTipos)
 local Balistica = require(ReplicatedStorage.Modules.Balistica)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
+local Geometria = require(ReplicatedStorage.Modules.Geometria)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local Municion = require(ReplicatedStorage.Modules.Municion)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
@@ -33,6 +34,7 @@ local Tension = require(ReplicatedStorage.Modules.Tension)
 local AccionesClase = require(script.Parent.AccionesClase)
 local CombatManager = require(script.Parent.CombatManager)
 local ProyectilesManager = require(script.Parent.ProyectilesManager)
+local Desplazamiento = require(script.Parent.Desplazamiento)
 local DataManager = require(script.Parent.Parent.DataManager)
 
 type Combatiente = CombatManager.Combatiente
@@ -49,7 +51,10 @@ local tensiones: { [Player]: Tension.Tension } = {}
 local posTension: { [Player]: Vector3 } = {}
 local ballestaLista: { [Player]: number } = {}
 local libros: { [Player]: Municion.Libro } = {}
+-- Instinto de Cazador: hasta cuándo (hora del servidor) dura el bono.
+local instinto: { [Player]: number } = {}
 local contadorDisparos = 0
+local retroceder: (objetivo: Combatiente, direccion: Vector3, distancia: number) -> ()
 local iniciado = false
 
 local function avisar(player: Player?, texto: string)
@@ -269,6 +274,29 @@ local function devolver(c: Combatiente, hab: Habilidad, player: Player, idDispar
 	end
 end
 
+-- Retroceso (006): mueve al enemigo `distancia` studs en la dirección
+-- horizontal de la flecha, a un lugar seguro (sin cruzar paredes, con suelo,
+-- con lugar para el cuerpo). Si el destino completo no sirve, prueba más
+-- corto; si nada sirve, no lo mueve. Jefes, anclados, invulnerables e
+-- inmunes a control no se mueven. Es un desplazamiento validado, no el
+-- `Empujar.Fuerza` físico.
+retroceder = function(objetivo: Combatiente, direccion: Vector3, distancia: number)
+	if not CombatManager.Desplazable(objetivo) then
+		CombatManager.Anunciar(objetivo, "Inmune")
+		return
+	end
+	local desde = objetivo.Raiz.Position
+	local frente = objetivo.Raiz.CFrame.LookVector
+	local r = BALANCE.Retroceso
+	for _, punto in Geometria.DestinosRetroceso(desde, direccion, distancia, r.Paso, r.Minimo) do
+		local destino = Desplazamiento.LugarSeguro(objetivo, desde, punto, punto + frente)
+		if destino then
+			Desplazamiento.Mover(objetivo, destino)
+			return
+		end
+	end
+end
+
 -- Cobra la munición y lanza. Anota en `estado` el id del disparo apenas lo
 -- cobra y si ya devolvió: así, si algo falla a mitad de camino, quien llama
 -- sabe qué devolver sin devolver dos veces. Si nada sale, devuelve todo.
@@ -315,9 +343,14 @@ local function cobrarYLanzar(
 	-- sigue hasta el doble perdiendo daño, como dice el perfil del arma.
 	local efectivo = CombatManager.AlcanceDe(c, hab)
 	local maximo = efectivo * (params.Maximo / math.max(params.Efectivo, 1))
-	local lanzados = 0
+	-- Todas las flechas del disparo (una, o tres en abanico) salen juntas o
+	-- no sale ninguna: LanzarGrupo valida el grupo entero y el presupuesto
+	-- antes de crear la primera. Cada flecha tiene su propio registro de
+	-- golpeados: en el abanico, dos flechas pueden pegarle al mismo enemigo.
+	local empuje = bal.Empuje
+	local opciones: { ProyectilesManager.Opciones } = {}
 	for _, d in Balistica.Abanico(dir, bal.Proyectiles or 1, bal.Abanico or 0) do
-		local id = ProyectilesManager.Lanzar({
+		table.insert(opciones, {
 			Fuente = c,
 			Habilidad = hab,
 			Direccion = d,
@@ -328,12 +361,15 @@ local function cobrarYLanzar(
 			CaidaMinima = params.CaidaMinima,
 			Penetracion = bal.Penetracion,
 			Estilo = if perfil.Tension then "Flecha" else "Virote",
+			AlImpactar = if empuje
+				then function(p: ProyectilesManager.Proyectil, objetivo: Combatiente)
+					retroceder(objetivo, p.Vel, empuje)
+				end
+				else nil,
 		})
-		if id then
-			lanzados += 1
-		end
 	end
-	if lanzados == 0 then
+	local ids = ProyectilesManager.LanzarGrupo(opciones)
+	if not ids then
 		avisar(player, "No se pudo disparar.")
 		estado.Devuelto = true
 		devolver(c, hab, player, idDisparo)
@@ -401,6 +437,69 @@ local function disparar(c: Combatiente, hab: Habilidad, _objetivo: Combatiente?,
 end
 
 ------------------------------------------------------------------------
+-- Voltereta Evasiva (002) e Instinto de Cazador (008)
+------------------------------------------------------------------------
+
+-- Exactamente `Distancia` studs hacia atrás, mirando hacia el mismo lado. Si
+-- ese punto no es seguro, no hay voltereta (ni cobro: lo dice `Puede`).
+local function destinoVoltereta(c: Combatiente): CFrame?
+	local desde = c.Raiz.Position
+	local frente = c.Raiz.CFrame.LookVector
+	local punto = Geometria.DestinoVoltereta(desde, frente, BALANCE.Voltereta.Distancia)
+	if not punto then
+		return nil
+	end
+	return Desplazamiento.LugarSeguro(c, desde, punto, punto + frente)
+end
+
+local function puedeVoltereta(c: Combatiente): string?
+	if not c.Player then
+		return "Solo los jugadores."
+	end
+	if CombatManager.Inmovil(c) then
+		return "Estás inmovilizado."
+	end
+	if not destinoVoltereta(c) then
+		return "No hay espacio seguro detrás."
+	end
+	return nil
+end
+
+local function voltereta(c: Combatiente)
+	local destino = destinoVoltereta(c)
+	if destino then
+		Desplazamiento.Mover(c, destino)
+	end
+end
+
+-- Instinto: el servidor guarda hasta cuándo; el modificador de alcance lo
+-- lee y solo estira los ataques básicos. El atributo es para el cliente
+-- (cámara e indicador): el servidor no lo lee nunca.
+local function instintoCazador(c: Combatiente)
+	local player = c.Player
+	if not player then
+		return
+	end
+	local hasta = CombatManager.Ahora() + BALANCE.Instinto.Duracion
+	instinto[player] = hasta
+	player:SetAttribute("InstintoCazadorHasta", hasta)
+	CombatManager.Anunciar(c, "Instinto de Cazador")
+end
+
+local function factorInstinto(c: Combatiente, hab: Habilidad): number
+	local player = c.Player
+	if not player then
+		return 1
+	end
+	return Balistica.FactorAlcanceBasico(
+		hab.AtaqueBasico == true,
+		instinto[player],
+		CombatManager.Ahora(),
+		BALANCE.Instinto.Factor
+	)
+end
+
+------------------------------------------------------------------------
 -- Kit inicial
 ------------------------------------------------------------------------
 
@@ -451,6 +550,20 @@ function ArqueroManager.Init()
 
 	ProyectilesManager.Configurar(BALANCE.Proyectiles)
 	CombatManager.RegistrarEspecial("Disparo", { Puede = puedeDisparar, Hacer = disparar })
+	CombatManager.RegistrarEspecial("Voltereta", {
+		Puede = function(c: Combatiente): string?
+			return puedeVoltereta(c)
+		end,
+		Hacer = function(c: Combatiente)
+			voltereta(c)
+		end,
+	})
+	CombatManager.RegistrarEspecial("InstintoCazador", {
+		Hacer = function(c: Combatiente)
+			instintoCazador(c)
+		end,
+	})
+	CombatManager.RegistrarModificadorAlcance(factorInstinto)
 	AccionesClase.Registrar(CLASE, "Tensar", tensar, 0.1)
 	AccionesClase.Registrar(CLASE, "Cancelar", function(player: Player)
 		cancelar(player, "Voluntad")
@@ -464,6 +577,8 @@ function ArqueroManager.Init()
 		local player = muerto.Player
 		if player then
 			cancelar(player, "Muerte")
+			instinto[player] = nil
+			player:SetAttribute("InstintoCazadorHasta", nil)
 		end
 	end)
 	DataManager.DatosCambiados:Connect(function(player: Player, seccion: string)
@@ -483,6 +598,7 @@ function ArqueroManager.Init()
 		posTension[player] = nil
 		ballestaLista[player] = nil
 		libros[player] = nil
+		instinto[player] = nil
 	end)
 end
 

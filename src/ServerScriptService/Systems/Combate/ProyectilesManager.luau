@@ -79,7 +79,7 @@ export type Proyectil = {
 	Maximo: number,
 	CaidaMinima: number,
 	Penetracion: number,
-	Golpeados: { [Combatiente]: boolean },
+	Golpeados: { [any]: boolean },
 	Impactos: number,
 	Nace: number,
 	Radio: number,
@@ -127,7 +127,7 @@ end
 
 -- ¿Hay lugar para `n` proyectiles más de `c`?
 function ProyectilesManager.HayLugar(c: Combatiente, n: number): boolean
-	return #vivos + n <= balance.PorServidor and (porFuente[c] or 0) + n <= balance.PorJugador
+	return Balistica.HayLugar(#vivos, porFuente[c] or 0, n, balance.PorServidor, balance.PorJugador)
 end
 
 local function terminar(p: Proyectil, indice: number, motivo: string)
@@ -151,10 +151,10 @@ local function terminar(p: Proyectil, indice: number, motivo: string)
 	end
 end
 
--- Lanza un proyectil. Devuelve su id, o nil y el motivo (presupuesto,
--- parámetros inválidos, tirador muerto). No cobra nada: el que cobró decide
--- qué devolver si esto falla.
-function ProyectilesManager.Lanzar(o: Opciones): (number?, string?)
+-- Valida un proyectil sin crearlo: tirador vivo, parámetros finitos y que
+-- no nazca del otro lado de una pared pegada al tirador. Devuelve el origen
+-- o nil y el motivo. No mira el presupuesto (lo mira quien lanza, por grupo).
+local function validar(o: Opciones): (Vector3?, string?)
 	local c = o.Fuente
 	if not CombatManager.EstaVivo(c) then
 		return nil, "Fuente"
@@ -171,15 +171,6 @@ function ProyectilesManager.Lanzar(o: Opciones): (number?, string?)
 	if o.Velocidad <= 0 or o.Maximo <= 0 then
 		return nil, "Parametros"
 	end
-	if not ProyectilesManager.HayLugar(c, 1) then
-		return nil, "Presupuesto"
-	end
-	contador += 1
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.RespectCanCollide = false
-	local excluir: { Instance } = { c.Modelo }
-	params.FilterDescendantsInstances = excluir
 	-- Sale un poco adelante y a la altura del pecho: no nace dentro de su
 	-- propia raíz ni del suelo. Ese tramo se revisa contra el mundo: pegado a
 	-- una puerta, la flecha no puede nacer del otro lado (el barrido ignora lo
@@ -193,14 +184,25 @@ function ProyectilesManager.Lanzar(o: Opciones): (number?, string?)
 	if Workspace:Raycast(pecho, adelanto + dir.Unit * (o.Radio or balance.Radio), paramsSalida) then
 		return nil, "Pared"
 	end
-	local origen = pecho + adelanto
+	return pecho + adelanto, nil
+end
+
+-- Crea un proyectil ya validado.
+local function crear(o: Opciones, origen: Vector3): number
+	local c = o.Fuente
+	contador += 1
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = false
+	local excluir: { Instance } = { c.Modelo }
+	params.FilterDescendantsInstances = excluir
 	local p: Proyectil = {
 		Id = contador,
 		Fuente = c,
 		Habilidad = o.Habilidad,
 		Origen = origen,
 		Pos = origen,
-		Vel = dir.Unit * o.Velocidad,
+		Vel = o.Direccion.Unit * o.Velocidad,
 		Gravedad = o.Gravedad,
 		Recorrido = 0,
 		Efectivo = o.Efectivo,
@@ -218,16 +220,62 @@ function ProyectilesManager.Lanzar(o: Opciones): (number?, string?)
 	}
 	table.insert(vivos, p)
 	porFuente[c] = (porFuente[c] or 0) + 1
-	CombatManager.EmitirVisual(origen, "Proyectil", c.Modelo, o.Habilidad.Id, {
-		Id = p.Id,
-		Origen = origen,
-		Velocidad = p.Vel,
-		Gravedad = p.Gravedad,
-		Vida = balance.VidaMaxima,
-		Maximo = p.Maximo,
-		Estilo = o.Estilo or "Flecha",
-	})
-	return p.Id, nil
+	-- El visual no puede romper el disparo: si fallara acá, el error subiría
+	-- hasta el que cobró y devolvería la munición con la flecha ya volando.
+	local okVisual, err = pcall(function(): nil
+		CombatManager.EmitirVisual(origen, "Proyectil", c.Modelo, o.Habilidad.Id, {
+			Id = p.Id,
+			Origen = origen,
+			Velocidad = p.Vel,
+			Gravedad = p.Gravedad,
+			Vida = balance.VidaMaxima,
+			Maximo = p.Maximo,
+			Estilo = o.Estilo or "Flecha",
+		})
+		return nil
+	end)
+	if not okVisual then
+		warn(`[Proyectiles] visual de {o.Habilidad.Id}: {err}`)
+	end
+	return p.Id
+end
+
+-- Lanza un grupo de proyectiles (un abanico) como una sola cosa: o salen
+-- todos o no sale ninguno. Valida cada uno y el presupuesto para el grupo
+-- entero ANTES de crear el primero, así nunca queda un disparo parcial.
+-- Devuelve los ids, o nil y el motivo. No cobra nada.
+function ProyectilesManager.LanzarGrupo(lista: { Opciones }): ({ number }?, string?)
+	if #lista == 0 then
+		return nil, "Vacio"
+	end
+	local c = lista[1].Fuente
+	for _, o in lista do
+		if o.Fuente ~= c then
+			return nil, "Fuente"
+		end
+	end
+	if not ProyectilesManager.HayLugar(c, #lista) then
+		return nil, "Presupuesto"
+	end
+	local origenes: { Vector3 } = {}
+	for i, o in lista do
+		local origen, motivo = validar(o)
+		if not origen then
+			return nil, motivo
+		end
+		origenes[i] = origen
+	end
+	local ids: { number } = {}
+	for i, o in lista do
+		table.insert(ids, crear(o, origenes[i]))
+	end
+	return ids, nil
+end
+
+-- Lanza un proyectil. Devuelve su id, o nil y el motivo.
+function ProyectilesManager.Lanzar(o: Opciones): (number?, string?)
+	local ids, motivo = ProyectilesManager.LanzarGrupo({ o })
+	return if ids then ids[1] else nil, motivo
 end
 
 -- Primera pieza colisionable del mundo entre `desde` y `desde + delta`.
@@ -270,13 +318,8 @@ end
 
 -- Enemigos cuyo eje pasa a menos de RADIO_PERSONAJE del segmento, ordenados
 -- por la fracción del segmento donde se tocan.
-local function tocados(
-	p: Proyectil,
-	a: Vector3,
-	b: Vector3,
-	candidatos: { Combatiente }
-): { { C: Combatiente, S: number } }
-	local lista: { { C: Combatiente, S: number } } = {}
+local function tocados(p: Proyectil, a: Vector3, b: Vector3, candidatos: { Combatiente }): { { Id: any, S: number } }
+	local lista: { { Id: any, S: number } } = {}
 	for _, o in candidatos do
 		if p.Golpeados[o] or not CombatManager.EstaVivo(o) then
 			continue
@@ -289,7 +332,7 @@ local function tocados(
 			raiz + Vector3.new(0, EJE_ARRIBA, 0)
 		)
 		if d <= RADIO_PERSONAJE + p.Radio then
-			table.insert(lista, { C = o, S = s })
+			table.insert(lista, { Id = o, S = s })
 		end
 	end
 	table.sort(lista, function(x, y)
@@ -330,33 +373,50 @@ local function avanzar(p: Proyectil, dt: number, ahora: number): string?
 		local tramo = delta * corte
 		local golpe = pared(p, p.Pos, tramo)
 		local fraccionPared = if golpe then (golpe.Position - p.Pos).Magnitude / math.max(tramo.Magnitude, 1e-6) else 2
-		for _, t in tocados(p, p.Pos, p.Pos + tramo, candidatos) do
-			if t.S > fraccionPared then
-				break -- la pared estaba antes
-			end
-			p.Golpeados[t.C] = true
-			local enPunto = p.Pos + tramo * t.S
-			local recorrido = p.Recorrido + tramo.Magnitude * t.S
+		-- Orden, pared, deduplicación y penetración: Balistica.ResolverToques
+		-- (puro y probado). Acá solo se aplica cada golpe.
+		local desde, largoTramo = p.Pos, tramo.Magnitude
+		local fraccionActual = 0
+		local function impactar(o: any): boolean
+			local objetivo = o :: Combatiente
+			local recorrido = p.Recorrido + largoTramo * fraccionActual
 			local mult = Balistica.FactorDistancia(recorrido, p.Efectivo, p.Maximo, p.CaidaMinima)
-			if CombatManager.ImpactoBalistico(p.Fuente, p.Habilidad, t.C, mult) then
-				p.Impactos += 1
-				local alImpactar = p.AlImpactar
-				if alImpactar then
-					local objetivo = t.C
-					local ok, err = pcall(function(): nil
-						alImpactar(p, objetivo)
-						return nil
-					end)
-					if not ok then
-						warn(`[Proyectiles] AlImpactar de {p.Habilidad.Id}: {err}`)
+			if not CombatManager.ImpactoBalistico(p.Fuente, p.Habilidad, objetivo, mult) then
+				return false
+			end
+			local alImpactar = p.AlImpactar
+			if alImpactar then
+				local ok, err = pcall(function(): nil
+					alImpactar(p, objetivo)
+					return nil
+				end)
+				if not ok then
+					warn(`[Proyectiles] AlImpactar de {p.Habilidad.Id}: {err}`)
+				end
+			end
+			return true
+		end
+		local toques = tocados(p, desde, desde + tramo, candidatos)
+		local impactos, fin = Balistica.ResolverToques(
+			toques,
+			fraccionPared,
+			p.Golpeados,
+			p.Impactos,
+			p.Penetracion,
+			function(o: any): boolean
+				for _, t in toques do
+					if t.Id == o then
+						fraccionActual = t.S
 					end
 				end
-				if p.Impactos > p.Penetracion then
-					p.Pos = enPunto
-					p.Recorrido = recorrido
-					return "Objetivo"
-				end
+				return impactar(o)
 			end
+		)
+		p.Impactos = impactos
+		if fin then
+			p.Pos = desde + tramo * fin
+			p.Recorrido += largoTramo * fin
+			return "Objetivo"
 		end
 		if golpe then
 			p.Recorrido += (golpe.Position - p.Pos).Magnitude

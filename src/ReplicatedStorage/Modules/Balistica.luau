@@ -206,4 +206,64 @@ function Balistica.FactorDistancia(d: number, efectivo: number, maximo: number, 
 	return 1 - (1 - caidaMinima) * f
 end
 
+-- Resuelve los toques de un subpaso, en orden a lo largo del tramo.
+-- `toques`: { Id, S } (S = fracción del tramo, 0..1); `fraccionPared`: dónde
+-- está la pared del tramo (> 1 si no hay); `golpeados`: ids ya alcanzados por
+-- ESTE proyectil (se marcan acá, aunque el impacto se rechace, para no
+-- reintentar); `impactar(id)`: aplica el golpe y dice si valió (el servidor
+-- revalida hostilidad, visibilidad, instancia). Termina cuando los impactos
+-- válidos superan `penetracion`. Devuelve (impactos totales, fracción donde
+-- terminó o nil si siguió de largo).
+function Balistica.ResolverToques(
+	toques: { { Id: any, S: number } },
+	fraccionPared: number,
+	golpeados: { [any]: boolean },
+	impactosPrevios: number,
+	penetracion: number,
+	impactar: (any) -> boolean
+): (number, number?)
+	local impactos = impactosPrevios
+	for _, t in toques do
+		if t.S > fraccionPared then
+			break -- la pared estaba antes
+		end
+		if golpeados[t.Id] then
+			continue
+		end
+		golpeados[t.Id] = true
+		if impactar(t.Id) then
+			impactos += 1
+			if impactos > penetracion then
+				return impactos, t.S
+			end
+		end
+	end
+	return impactos, nil
+end
+
+-- Factor de alcance de una habilidad por un bono temporal que solo vale para
+-- los ataques básicos (Instinto de Cazador: ×1,2 durante 6 s).
+function Balistica.FactorAlcanceBasico(esBasico: boolean, hasta: number?, ahora: number, factor: number): number
+	if not esBasico or not hasta or ahora >= hasta then
+		return 1
+	end
+	return factor
+end
+
+-- Presupuesto de proyectiles: ¿entran `n` más, con `activos` en el servidor
+-- y `propios` del tirador? (Todo el grupo o nada: un abanico de tres con
+-- lugar para dos no sale.)
+function Balistica.HayLugar(
+	activos: number,
+	propios: number,
+	n: number,
+	porServidor: number,
+	porJugador: number
+): boolean
+	if n < 1 or n ~= n then
+		return false
+	end
+	return activos + n <= porServidor and propios + n <= porJugador
+end
+
 return Balistica

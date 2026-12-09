@@ -87,13 +87,13 @@ habilidad que el servidor rechaza no puede figurar como implementada.
 | N.º | Id | Estado | Nota |
 | ---: | --- | --- | --- |
 | 1 | `DisparoRapido` | Implementado sin verificar | flecha balística del servidor, 1 de munición, sin tensión; arco o ballesta |
-| 2 | `VolteretaEvasiva` | Pendiente | hito C |
-| 3 | `FlechaConmocion` | Pendiente | hito C |
+| 2 | `VolteretaEvasiva` | Implementado sin verificar | exactamente 5 studs atrás; pared, suelo, caída y espacio validados antes de cobrar; mueve por el anti-cheat; inmovilizado no puede |
+| 3 | `FlechaConmocion` | Implementado sin verificar | flecha balística; -40 % de velocidad 3 s solo al impactar (`Ralentizar` del motor, con su expiración y la regla de jefes) |
 | 4 | `DisparoPreciso` | Implementado sin verificar | 0,8 s de tensión medidos por el servidor; quieto mientras tensa; con ballesta, la recarga de la ballesta |
-| 5 | `FlechaPerforanteMenor` | Pendiente | hito C |
-| 6 | `DisparoRetroceso` | Pendiente | hito C |
-| 7 | `AbanicoTresFlechas` | Pendiente | hito C |
-| 8 | `InstintoCazador` | Pendiente | hito C |
+| 5 | `FlechaPerforanteMenor` | Implementado sin verificar | hasta dos enemigos distintos por flecha; la pared la para; un enemigo no recibe dos veces |
+| 6 | `DisparoRetroceso` | Implementado sin verificar | 4 studs pretendidos en la dirección de la flecha a un lugar seguro (más corto si no hay lugar, nada si no hay ninguno); jefes, anclados, invulnerables e inmunes no se mueven |
+| 7 | `AbanicoTresFlechas` | Implementado sin verificar | tres flechas reales a la vez (30° total, configurable); cobra 3; salen las tres o ninguna; golpeados por flecha |
+| 8 | `InstintoCazador` | Implementado sin verificar | 6 s: ×1,2 al alcance del ataque básico (servidor) y a la distancia de cámara (cliente); no toca otras habilidades |
 | 9 | `FlechaFuegoExplosiva` | Pendiente | hito D |
 | 10 | `TrampaRedRaiz` | Pendiente | hito D |
 | 11 | `FlechaHieloCongelante` | Pendiente | hito D |
@@ -186,9 +186,12 @@ el perfil (`MarcarRecibo`), así que reconectar no repite la entrega. Si no
 tenía arma en la mano, el arco se equipa solo. Si el inventario está lleno no
 se marca el recibo y se reintenta la próxima vez. Valores provisionales.
 
-**Pendiente de decisión del propietario:** de dónde salen las flechas después
-del kit (qué comerciante las vende y a qué precio, o qué receta las fabrica).
-No se tocó ningún comerciante: el Herrero General está en validación (T-015).
+Después del kit, la munición se compra al **Comerciante de Excedentes**
+(`ComercianteExcedentes`, #17), con su flujo `IVendor` de siempre: `Flecha` a
+2 de oro y `Virote` a 3 (decisión del propietario del 08/12; valores iniciales
+de balance, en `NpcArquetiposConfig`). Ver `docs/economia.md`, «Munición del
+Arquero». Fabricar flechas en la Herrería queda para más adelante, después de
+revisar su efecto en la economía.
 
 ### 5.4 Tensión
 
@@ -232,11 +235,31 @@ Estados por jugador en el servidor: `Idle`, `Drawing`, `Charged`, `Releasing`,
 - El cliente recibe un evento visual (origen, velocidad, gravedad) y dibuja la
   parábola; nunca decide nada.
 
-### 5.6 Empuje
+### 5.6 Desplazamientos (Voltereta y Retroceso)
 
-El retroceso de 4 studs (006) es una **distancia pretendida**: el servidor
-calcula el destino, lo recorta contra paredes con un raycast y mueve por
-`AntiCheat.Mover` (hito C). No es el `Empujar.Fuerza` físico de otras clases.
+`Combate/Desplazamiento.luau` decide si un destino es seguro: el cuerpo no
+puede empezar metido en algo colisionable (un cliente que se arrimó dentro de
+una pared no la cruza); el camino se barre con una caja del ancho del cuerpo,
+de ida y de vuelta (los rayos finos se escapan por rejas y no ven la pared en
+la que empiezan); tiene que haber suelo debajo, a no más de 6 studs de caída
+ni 3 de subida; y tiene que entrar el cuerpo con su tamaño real (acotado), a
+la altura sobre el suelo que tenía. Las paredes de mazmorra, las rejas, las
+puertas cerradas y los límites del mapa son colisionables, así que ningún
+desplazamiento los cruza; sin suelo (fuera del mapa, un precipicio) no hay
+destino. A un jugador lo mueve `AntiCheat.MoverAnclado`: la gracia queda
+anclada al destino, y si en esa ventana el cliente aparece lejos de ahí, se
+lo devuelve (la gracia común aceptaba cualquier posición). A un NPC, con
+`PivotTo` del servidor.
+
+- **Voltereta Evasiva (002):** exactamente 5 studs hacia atrás de donde mira,
+  mirando hacia el mismo lado. Un solo candidato: si no es seguro, se rechaza
+  **antes de cobrar** (lo dice `Puede`). Inmovilizado no puede.
+- **Disparo de Retroceso (006):** 4 studs **pretendidos** en la dirección
+  horizontal de la flecha. Si el destino completo no es seguro se prueba a 3,
+  2 y 1; si ninguno sirve, el enemigo no se mueve (el daño entra igual). No
+  es el `Empujar.Fuerza` físico de otras clases. No se mueve a jefes (misma
+  regla que Empujar), anclados, invulnerables ni inmunes a control
+  (`CombatManager.Desplazable`); las reglas de PvP ya las aplicó el impacto.
 
 ### 5.7 Decisiones del hito B
 
@@ -259,6 +282,29 @@ calcula el destino, lo recorta contra paredes con un raycast y mueve por
   (`AccionesClase.Registrar(clase, accion, fn, espera)`); las del Asesino
   siguen con la espera compartida de siempre.
 
+### 5.8 Decisiones del hito C
+
+- **Abanico (007):** las tres flechas salen juntas o ninguna
+  (`ProyectilesManager.LanzarGrupo`): se valida el presupuesto para las tres
+  y cada flecha antes de crear la primera. Cobra exactamente 3. Cada flecha
+  lleva su propio registro de golpeados: dos flechas del mismo abanico pueden
+  pegarle al mismo enemigo (una vez cada una). Si el grupo no sale después de
+  cobrar, se devuelve todo una vez.
+- **Perforante menor (005):** dos enemigos distintos como máximo; un objetivo
+  que el servidor rechaza (aliado, invisible) no gasta la penetración; la
+  pared corta antes del segundo (`Balistica.ResolverToques`).
+- **Conmoción (003):** el ralentizar es el `Ralentizar` del motor (factor de
+  velocidad con expiración, combinable con otros); solo se aplica si la
+  flecha pega.
+- **Instinto de Cazador (008):** el servidor estira solo el alcance de las
+  habilidades marcadas `AtaqueBasico` (hoy, solo Disparo Rápido) durante 6 s
+  (`CombatManager.RegistrarModificadorAlcance`). El cliente muestra el tiempo
+  y estira la distancia máxima de la cámara ×1,2 (la «visión»); al terminar,
+  vuelve a la de antes. No cambia otras habilidades, ultis ni distancias de
+  interacción. Se pierde al morir.
+- **En movimiento:** todas las de Cat I salvo Disparo Preciso se tiran
+  caminando; Disparo Preciso sigue pidiendo quedarse quieto mientras tensa.
+
 ## 6. Valores provisionales
 
 Todo lo de `ArqueroConfig.Balance` y los ítems nuevos (`ArcoCorto`,
@@ -266,7 +312,7 @@ Todo lo de `ArqueroConfig.Balance` y los ítems nuevos (`ArcoCorto`,
 velocidades, gravedad, alcances, precios, daños y maná. No hay AssetIds ni
 modelos nuevos: el arco usa el arte que ya existe para las flechas.
 
-## 7. Piezas del hito B
+## 7. Piezas de los hitos B y C
 
 | Pieza | Qué hace |
 | --- | --- |
@@ -278,6 +324,9 @@ modelos nuevos: el arco usa el arte que ya existe para las flechas.
 | `CombatManager` | `ImpactoBalistico`, `Reembolsar`, `AlcanceDe`, `EmitirVisual`; las habilidades con `Balistica` no resuelven objetivo al lanzar |
 | `VisualesCombate` | dibuja la parábola del evento `Proyectil` y la borra con `ProyectilFin` |
 | `CombatClient` | mantener la tecla tensa, soltarla dispara; en botón táctil tensa y suelta solo |
+| `Combate/Desplazamiento.luau` (hito C) | destino seguro y movimiento por tipo (jugador por anti-cheat, NPC por PivotTo) |
+| `ProyectilesManager.LanzarGrupo` (hito C) | abanico todo o nada |
+| `ArqueroUI.client.luau` (hito C) | tiempo del Instinto y zoom de cámara |
 
 ## 8. Cómo probarlo en Studio (pendiente, nada de esto está hecho)
 
@@ -296,5 +345,35 @@ modelos nuevos: el arco usa el arte que ya existe para las flechas.
 8. Regresión: Asesino (sigilo con B, desarmar con N) y Mago (Bola de Fuego)
    siguen igual.
 
+Hito C:
+
+9. Comprar 10 flechas al Comerciante de Excedentes: se descuentan 20 de oro y
+   entran 10 flechas. Con menos de 2 de oro: «No te alcanza el oro», sin
+   flechas. Con la mochila llena y sin pila de flechas: «No tenés lugar», sin
+   cobrar. Hacer clic rápido varias veces: cada compra cobra lo suyo.
+10. Voltereta con espacio detrás: 5 studs exactos hacia atrás. De espaldas a
+    una pared o al borde de un precipicio: «No hay espacio seguro detrás», sin
+    gastar maná ni recarga.
+11. Flecha de Conmoción a un enemigo: camina más lento 3 s. Errarle: nada.
+12. Flecha Perforante con dos enemigos en fila: pega a los dos; con tres, al
+    tercero no. Con una pared entre el primero y el segundo: solo al primero.
+13. Disparo de Retroceso a un enemigo común: retrocede ~4 studs; contra una
+    pared, menos o nada, nunca del otro lado. A un jefe: «Inmune».
+14. Abanico: salen tres flechas a la vez y se descuentan 3. Con 2 flechas en
+    la mochila: «Te faltan municiones», sin gastar maná.
+15. Instinto: el texto del tiempo aparece, la cámara se puede alejar más y
+    Disparo Rápido alcanza un 20 % más lejos durante 6 s; Disparo Preciso no.
+16. Disparar Disparo Rápido caminando y montado; Disparo Preciso caminando se
+    cancela.
+
 Hasta que no haya evidencia de esa ejecución, el estado sigue siendo
 «Implementado sin verificar».
+
+## 9. Niveles de prueba (resultados separados)
+
+| Nivel | Qué hay | Resultado |
+| --- | --- | --- |
+| Puras (`tests/run.py`) | física, tensión, munición, toques/penetración, desplazamientos, presupuesto, instinto, catálogo, economía, regresiones de barras/talentos/Asesino/Chatarrero/monturas | pasan (ver CHANGELOG) |
+| Estáticas (`tests/estaticas.py`) | contratos de seguridad del disparo, del grupo, de los desplazamientos y de la compra | pasan |
+| Integración ejecutada | — | no hay: nada del Arquero corre fuera de Roblox |
+| Roblox Studio | sección 8 | **sin ejecutar** |

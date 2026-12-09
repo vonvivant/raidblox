@@ -82,6 +82,12 @@ local VisualConfig: { [string]: Visual } = {
 	-- dibuja el evento "Proyectil" del servidor, con la física real).
 	DisparoRapido = { Anim = "Disparo", Balistico = BLANCO },
 	DisparoPreciso = { Anim = "Disparo", Balistico = ORO },
+	VolteretaEvasiva = { Anim = "Guardia" },
+	FlechaConmocion = { Anim = "Disparo", Balistico = AZUL },
+	FlechaPerforanteMenor = { Anim = "Disparo", Balistico = BLANCO },
+	DisparoRetroceso = { Anim = "Disparo", Balistico = ORO },
+	AbanicoTresFlechas = { Anim = "Disparo", Balistico = BLANCO },
+	InstintoCazador = { Anim = "Grito", Impacto = { Estilo = "Chispas", Color = VERDE } },
 	LluviaFlechas = { Anim = "Disparo", Area = { Estilo = "Lluvia", Color = BLANCO } },
 	-- Asesino: las 30 del documento maestro. Solo estilos que ya existen en
 	-- VisualesCombate: no hay ningún asset nuevo ni inventado. Cuando subas

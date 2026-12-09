@@ -218,10 +218,9 @@ prueba("arquero: con el árbol lleno, la Cat I sigue en 2 s o más", function()
 	end
 end)
 
-prueba("arquero: solo 001 y 004 están habilitadas en este hito", function()
+prueba("arquero: tras el hito C, habilitadas las ocho de Cat I y ninguna otra", function()
 	for _, h in A.Habilidades do
 		local habilitada = h.Deshabilitada == nil
-		local esperada = h.Id == "DisparoRapido" or h.Id == "DisparoPreciso"
-		exigir(habilitada == esperada, `{h.Id}: habilitada={habilitada}`)
+		exigir(habilitada == (h.Categoria == 1), `{h.Id} (Cat {h.Categoria}): habilitada={habilitada}`)
 	end
 end)

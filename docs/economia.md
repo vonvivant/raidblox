@@ -365,6 +365,28 @@ stateDiagram-v2
 - Hasta 8 ítems y oro por lado. Para empezar, activá "Comerciar" (tecla T o Y en el gamepad) sobre otro jugador.
 - Cada comercio queda registrado en la consola del servidor (quién dio qué).
 
+## Munición del Arquero
+
+Decisión del propietario del 08/12 (Arquero, hito C): el **Comerciante de
+Excedentes** (`ComercianteExcedentes`, #17) vende la munición común, por su
+flujo `IVendor` de siempre (`NpcManager.comprar`):
+
+| Ítem | Precio | `PrecioVenta` (lo que paga un NPC) |
+| --- | ---: | ---: |
+| `Flecha` | 2 de oro | 1 |
+| `Virote` | 3 de oro | 1 |
+
+Son valores iniciales de balance (en `NpcArquetiposConfig`). La compra es la
+de cualquier NPC: de 1 a 99 por pedido, verifica el oro, entrega todo o nada
+(con la mochila llena no cobra) y cobra sin ceder el hilo, así que dos clics
+seguidos no se pisan; si el cobro fallara, saca lo entregado. Comprar y
+revender no da ganancia, ni con el bonus de venta de raza (prueba en
+`tests/arquero-economia.spec.luau`).
+
+Cada disparo confirmado gasta munición (docs/arquero.md §5.2). Fabricarla en
+la Herrería queda para más adelante, después de revisar su efecto en la
+economía.
+
 ## Probar en Studio
 
 Al darle Play se crean, cerca del spawn:

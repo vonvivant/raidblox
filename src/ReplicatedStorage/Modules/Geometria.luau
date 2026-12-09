@@ -73,4 +73,43 @@ function Geometria.PuntosDetras(posObjetivo: Vector3, frenteObjetivo: Vector3, d
 	}
 end
 
+-- Desplazamientos del Arquero (Voltereta y Retroceso). Devuelven candidatos
+-- de destino; el servidor valida cada uno contra el mundo (pared, suelo,
+-- espacio para el cuerpo) y usa el primero que sirve.
+
+-- Voltereta Evasiva: exactamente `distancia` studs hacia atrás de donde mira
+-- (en el plano). Un solo candidato: si no es seguro, no se salta (no hay
+-- «saltito más corto»).
+function Geometria.DestinoVoltereta(pos: Vector3, frente: Vector3, distancia: number): Vector3?
+	local f = plano(frente)
+	if not f or distancia ~= distancia or distancia <= 0 then
+		return nil
+	end
+	return pos - f * distancia
+end
+
+-- Retroceso: `distancia` studs en la dirección horizontal del empuje. Si el
+-- destino completo no es seguro, se prueban distancias menores de a `paso`
+-- hasta `minimo` (la posición final tiene que ser segura; la pretendida es
+-- la completa). Lista de candidatos de mayor a menor.
+function Geometria.DestinosRetroceso(
+	pos: Vector3,
+	direccion: Vector3,
+	distancia: number,
+	paso: number,
+	minimo: number
+): { Vector3 }
+	local lista: { Vector3 } = {}
+	local d = plano(direccion)
+	if not d or distancia ~= distancia or distancia <= 0 or paso <= 0 then
+		return lista
+	end
+	local x = distancia
+	while x >= minimo - 1e-9 do
+		table.insert(lista, pos + d * x)
+		x -= paso
+	end
+	return lista
+end
+
 return Geometria

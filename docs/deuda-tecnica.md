@@ -126,13 +126,22 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
-### Arquero, hitos A y B (08/12)
+### Arquero, hitos A, B y C (08/12)
 
-- Nada del Arquero está probado en Studio. 001 y 004 están «Implementado sin
-  verificar»; las otras 28 Pendientes. Procedimiento: docs/arquero.md §8.
-- **Fuente de flechas después del kit**: sin decidir. No se tocó ningún
-  comerciante (el Herrero General está en T-015). Hasta que el propietario
-  decida, las 60 del kit son todas las que hay.
+- Nada del Arquero está probado en Studio. Las ocho de Cat I están
+  «Implementado sin verificar»; las otras 22 Pendientes. Procedimiento:
+  docs/arquero.md §8.
+- Precio de la munición (2 y 3 de oro) y fabricación en la Herrería: valores
+  iniciales; la receta queda para después de revisar la economía.
+- Desplazamiento: la caja de barrido (80 % del ancho, 60 % del alto del
+  cuerpo), la caída máxima (6) y la subida (3) no están medidas en Studio.
+  El retroceso a un NPC por `PivotTo` no avisa a su IA.
+- `AntiCheat.MoverAnclado` es nuevo y solo lo usan la Voltereta y el
+  Retroceso; el resto de los teletransportes siguen con la gracia común
+  (`Mover`), que acepta cualquier posición durante la ventana. Pasarlos al
+  anclado es una decisión aparte.
+- Instinto: la «visión» es la distancia máxima de cámara del cliente; no
+  tiene efecto de servidor (no hay niebla ni detección por distancia).
 - Todo `ArqueroConfig.Balance` y los ítems nuevos son provisionales.
 - El barrido usa `Workspace:Spherecast` y la geometría de personaje es un eje
   con radio fijo: sin medir en Studio contra personajes R6/R15 y NPC grandes.

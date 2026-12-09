@@ -194,6 +194,10 @@ local modificadoresGolpe: { ModificadorGolpe } = {}
 -- vale distinto de 1 dentro de CombatManager.ImpactoBalistico, que es
 -- sincrónico: lo pone, aplica los efectos y lo vuelve a 1.
 local multiplicadorImpacto = 1
+-- Modificadores de alcance de las clases (Instinto de Cazador: ×1,2 solo al
+-- ataque básico). Devuelven un factor; 1 = sin cambio.
+type ModificadorAlcance = (c: Combatiente, hab: Habilidad) -> number
+local modificadoresAlcance: { ModificadorAlcance } = {}
 -- Factores de velocidad por combatiente: la velocidad real es la base por el
 -- producto de los factores vigentes. Inmovilizar es un factor 0, ralentizar es
 -- 0.65, el sigilo del Asesino es 0.7. Antes cada efecto guardaba y devolvía
@@ -1331,6 +1335,12 @@ function CombatManager.Liberar(c: Combatiente)
 	end
 end
 
+-- ¿Está inmovilizado (raíces, hielo)? No puede desplazarse por sí mismo.
+function CombatManager.Inmovil(c: Combatiente): boolean
+	local i = inmoviles[c]
+	return i ~= nil and i.Hasta > ahora()
+end
+
 function CombatManager.Silenciado(c: Combatiente): boolean
 	return c.SilenciadoHasta > ahora()
 end
@@ -1441,7 +1451,14 @@ end
 
 -- Alcance real de una habilidad: el de la ficha, estirado por los talentos.
 local function rangoDe(c: Combatiente, hab: Habilidad): number
-	return hab.Rango * mods(c, hab.Id).Rango
+	local r = hab.Rango * mods(c, hab.Id).Rango
+	for _, fn in modificadoresAlcance do
+		local ok, f = pcall(fn, c, hab)
+		if ok and typeof(f) == "number" and f == f and f > 0 and f < 10 then
+			r *= f
+		end
+	end
+	return r
 end
 
 -- Resuelve el objetivo según el tipo de habilidad. Devuelve (ok, objetivo, motivo).
@@ -2271,9 +2288,27 @@ function CombatManager.Ahora(): number
 	return ahora()
 end
 
--- Alcance real de una habilidad para `c` (con talentos).
+-- Alcance real de una habilidad para `c` (con talentos y bonos de clase).
 function CombatManager.AlcanceDe(c: Combatiente, hab: Habilidad): number
 	return rangoDe(c, hab)
+end
+
+-- Una clase estira el alcance de ciertas habilidades (y solo esas): el
+-- modificador recibe la habilidad y decide. Lo usan la validación de
+-- objetivo, el modo apuntado y el alcance de los proyectiles.
+function CombatManager.RegistrarModificadorAlcance(fn: ModificadorAlcance)
+	table.insert(modificadoresAlcance, fn)
+end
+
+-- ¿Se puede mover a este combatiente con un desplazamiento forzado
+-- (retroceso)? No a los jefes (misma regla que Empujar), ni a los anclados,
+-- invulnerables o inmunes a control.
+function CombatManager.Desplazable(c: Combatiente): boolean
+	return vivo(c)
+		and not EfectosCombate.InmunePorRango(jerarquiaDe(c), "Empujar")
+		and not c.Raiz.Anchored
+		and not inmuneControl(c)
+		and c.Modelo:GetAttribute("Invulnerable") ~= true
 end
 
 function CombatManager.EnemigosEnRadio(c: Combatiente, centro: Vector3, radio: number): { Combatiente }
