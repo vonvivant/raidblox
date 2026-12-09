@@ -241,6 +241,71 @@ function EfectosCombate.RechazaCuerpoACuerpo(
 	return distancia <= radio + margen
 end
 
+-- El Legado del Bosque Eterno (030), paso a paso y tolerante a fallas: la
+-- protección se consume UNA vez y la vida nueva se calcula antes de
+-- cualquier paso secundario. Buscar destino, mover, invisibilizar y anunciar
+-- corren cada uno protegido: si uno falla, se registra y los demás siguen, y
+-- la muerte se previene igual (una falla secundaria nunca deja morir a quien
+-- tenía la protección). Nada cede el hilo: todo corre dentro del golpe.
+export type PasosLegado = {
+	Buscar: () -> any,
+	Mover: (destino: any) -> (),
+	Invisibilizar: () -> (),
+	Anunciar: () -> (),
+	Registrar: (mensaje: string) -> (),
+}
+
+function EfectosCombate.ResolverLegado(
+	p: Proteccion?,
+	ahora: number,
+	vidaMax: number,
+	fraccion: number,
+	pasos: PasosLegado
+): (number?, { string })
+	if not EfectosCombate.ConsumirProteccion(p, ahora) then
+		return nil, {}
+	end
+	local vida = vidaMax * fraccion
+	if vida ~= vida or vida < 1 then
+		vida = 1 -- el motor la limita igual a [1, VidaMax]
+	end
+	local informe: { string } = {}
+	local okBuscar, destino = pcall(pasos.Buscar)
+	if not okBuscar then
+		table.insert(informe, `buscar destino: {destino}`)
+		destino = nil
+	elseif destino == nil then
+		table.insert(informe, "sin lugar seguro: se queda donde está")
+	end
+	if destino ~= nil then
+		local ok, err = pcall(function(): nil
+			pasos.Mover(destino)
+			return nil
+		end)
+		if not ok then
+			table.insert(informe, `mover: {err}`)
+		end
+	end
+	local okInv, errInv = pcall(function(): nil
+		pasos.Invisibilizar()
+		return nil
+	end)
+	if not okInv then
+		table.insert(informe, `invisibilidad: {errInv}`)
+	end
+	local okAn, errAn = pcall(function(): nil
+		pasos.Anunciar()
+		return nil
+	end)
+	if not okAn then
+		table.insert(informe, `anuncio: {errAn}`)
+	end
+	for _, m in informe do
+		pcall(pasos.Registrar, m)
+	end
+	return vida, informe
+end
+
 -- ¿La habilidad es un golpe cuerpo a cuerpo (para el Dominio)? Sin
 -- proyectil, y o bien a un enemigo al alcance corto, o bien un área
 -- alrededor del que la lanza (Torbellino, Doble Daga Giratoria) de radio

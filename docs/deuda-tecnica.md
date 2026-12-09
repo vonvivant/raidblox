@@ -141,9 +141,10 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
   NPC por `PivotTo` no avisa a su IA. «Cuerpo a cuerpo» se deduce de la
   habilidad (sin proyectil, sin daño solo mágico, alcance o giro ≤ 10): una
   marca explícita de golpe cuerpo a cuerpo en el catálogo sería más clara.
-- Legado (030): si algo fallara después de consumir la protección y antes
-  de devolver la vida, el `pcall` del motor lo tragaría y el jugador moriría
-  con la protección gastada. La revisión no encontró cómo provocarlo.
+- Legado (030): corregido en el hito G. Cada paso secundario (buscar
+  destino, mover, invisibilidad, anuncio) corre protegido dentro de
+  `EfectosCombate.ResolverLegado` y la vida nueva se calcula antes: una
+  falla secundaria se registra y la muerte se previene igual.
 - Gran Bombardeo (20 flechas por activación) y el umbral de ejecución del
   Juicio (10 %) son provisionales.
 - Sin pruebas de integración con managers reales: el ejecutor solo carga
@@ -157,9 +158,12 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
   Procedimiento: docs/arquero.md §8.
 - Resistencias elementales: solo el atributo `Resistencia<Elemento>` del
   modelo; ningún NPC ni equipo lo pone todavía.
-- Ráfaga al desconectarse: las flechas no disparadas se devuelven en
-  `PlayerRemoving` del Arquero; si DataManager ya soltó el perfil en ese
-  instante, se pierden (nunca se duplican). Sin medir el orden en Studio.
+- Munición devuelta (ráfaga cortada, disparo que no sale): al inventario; si
+  no hay lugar o el perfil ya se cerró (desconexión), al buzón con id fijo
+  por disparo (`arquero:municion:<id>`), sin duplicar. Corregido en el hito
+  G: antes se perdía. Riesgo que queda: si DataManager acepta el `AddItem`
+  sobre un perfil que ya hizo su guardado final, se perdería; el orden de
+  `PlayerRemoving` entre managers no está medido en Studio.
 - Trampa de Red Raíz: la ve solo su dueño (ni su grupo); si el grupo debería
   verla es una decisión de diseño pendiente.
 - Precio de la munición (2 y 3 de oro) y fabricación en la Herrería: valores

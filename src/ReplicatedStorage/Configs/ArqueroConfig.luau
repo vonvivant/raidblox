@@ -114,6 +114,16 @@ local Balance = {
 		-- Cuánto puede desviarse la dirección pedida de hacia donde mira el
 		-- personaje (grados). Más es una dirección imposible.
 		DesvioMaximo = 100,
+		-- Rendimiento (hito G): subpasos máximos por flecha y frame (con lag
+		-- el subpaso crece; el barrido cubre el tramo, sin túnel), y el
+		-- tráfico de trayectorias de flechas guiadas: cada `IntervaloRumbo` s
+		-- por flecha y, en todo el servidor, `RumbosPorSegundo` (hasta
+		-- `RafagaRumbos` acumulados). Sin cupo, el cliente sigue la parábola
+		-- y la próxima corrección lo alinea; el servidor simula igual.
+		MaxSubpasos = 16,
+		IntervaloRumbo = 0.1,
+		RumbosPorSegundo = 120,
+		RafagaRumbos = 60,
 	},
 	-- Voltereta Evasiva (002): exactamente 5 studs hacia atrás.
 	Voltereta = { Distancia = 5 },
@@ -157,13 +167,23 @@ local Balance = {
 	-- (+`Margen` por latencia) y empuja cada `Intervalo` s a los enemigos
 	-- desplazables (no jefes) de esa misma zona hasta `Radio + Margen +
 	-- Afuera`, fuera de ella. No frena hechizos, flechas ni daño ambiental.
-	Dominio = { Duracion = 12, Margen = 1, Afuera = 1, Intervalo = 0.25 },
+	-- `MaxEmpujes`: enemigos empujados como mucho por pulso (rendimiento).
+	Dominio = { Duracion = 12, Margen = 1, Afuera = 1, Intervalo = 0.25, MaxEmpujes = 8 },
 	-- El Legado del Bosque Eterno (030): ventana de protección de 15 s,
 	-- aprobada por el dueño (09/12) como balance inicial; puede ajustarse
 	-- tras las pruebas de balance en Studio. Ante un golpe letal: ~30 studs a un
 	-- lugar seguro de la misma sala (con línea de visión), 100 % de vida e
 	-- invisible 5 s. Sin lugar seguro: no se mueve (se registra).
-	Legado = { Ventana = 15, Distancias = { 30, 24, 18 }, Direcciones = 12, Invisibilidad = 5, Vida = 1 },
+	-- `MaxIntentos`: candidatos revisados como mucho en la búsqueda sincrónica
+	-- (cada uno: un raycast + LugarSeguro), una vez por activación.
+	Legado = {
+		Ventana = 15,
+		Distancias = { 30, 24, 18 },
+		Direcciones = 12,
+		MaxIntentos = 36,
+		Invisibilidad = 5,
+		Vida = 1,
+	},
 	-- Instinto de Cazador (008): ×1,2 al alcance del ataque básico y de la
 	-- visión (cámara) durante 6 s.
 	Instinto = { Duracion = 6, Factor = 1.2 },

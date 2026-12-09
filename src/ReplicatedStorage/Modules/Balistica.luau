@@ -36,11 +36,35 @@ function Balistica.Paso(pos: Vector3, vel: Vector3, gravedad: number, dt: number
 end
 
 -- Cuántos subpasos hacen falta para que ninguno dure más que `subpaso`.
-function Balistica.Subpasos(dt: number, subpaso: number): number
+-- Subpasos de un frame, como mucho `maximo` (16 si no se dice). Con un frame
+-- largo (lag) el subpaso crece pero no hay túnel: el barrido contra paredes
+-- y personajes cubre el tramo entero de cada subpaso.
+function Balistica.Subpasos(dt: number, subpaso: number, maximo: number?): number
 	if not Balistica.NumeroFinito(dt) or dt <= 0 or subpaso <= 0 then
 		return 0
 	end
-	return math.clamp(math.ceil(dt / subpaso - 1e-9), 1, 16)
+	return math.clamp(math.ceil(dt / subpaso - 1e-9), 1, math.max(1, maximo or 16))
+end
+
+-- Cupo de eventos (cubeta de fichas): `tasa` por segundo, hasta `rafaga`
+-- acumuladas. Devuelve true y gasta una ficha si hay. Para limitar el
+-- tráfico de red (trayectorias de flechas guiadas) sin depender del reloj
+-- del cliente.
+export type Cupo = { Fichas: number, Ultimo: number }
+
+function Balistica.Cupo(rafaga: number): Cupo
+	return { Fichas = rafaga, Ultimo = 0 }
+end
+
+function Balistica.GastarCupo(c: Cupo, ahora: number, tasa: number, rafaga: number): boolean
+	local dt = math.max(0, ahora - c.Ultimo)
+	c.Ultimo = ahora
+	c.Fichas = math.min(rafaga, c.Fichas + dt * tasa)
+	if c.Fichas < 1 then
+		return false
+	end
+	c.Fichas -= 1
+	return true
 end
 
 -- Una dirección pedida por el cliente: finita, no nula y a no más de

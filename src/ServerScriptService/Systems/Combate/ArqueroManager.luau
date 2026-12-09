@@ -42,6 +42,7 @@ local CerradurasManager = require(script.Parent.Parent.Mecanismos.CerradurasMana
 local GrupoManager = require(script.Parent.Parent.GrupoManager)
 local EfectosCombate = require(ReplicatedStorage.Modules.EfectosCombate)
 local DataManager = require(script.Parent.Parent.DataManager)
+local Buzon = require(script.Parent.Parent.Buzon)
 
 type Combatiente = CombatManager.Combatiente
 type Habilidad = ClassConfig.Habilidad
@@ -317,17 +318,32 @@ local function puedeDisparar(c: Combatiente, hab: Habilidad, _objetivo: Combatie
 	return nil
 end
 
+-- Devuelve munición ya marcada como reembolsada en el libro (una sola vez:
+-- el libro no la vuelve a entregar). Al inventario; si no hay lugar o el
+-- perfil ya se cerró (desconexión), al buzón con un id fijo por disparo, así
+-- un reintento del buzón no la duplica.
+local function devolverMunicion(player: Player, item: string, cantidad: number, idDisparo: string)
+	local ok, codigo = DataManager.AddItem(player, item, cantidad)
+	if ok then
+		return
+	end
+	warn(`[Arquero] Devolución de {cantidad} {item} a {player.Name} al buzón ({codigo})`)
+	Buzon.EnviarItem(
+		player.UserId,
+		{ ItemId = item, Cantidad = cantidad, Rareza = "Comun" },
+		"Devolución de munición",
+		`arquero:municion:{idDisparo}`
+	)
+	avisar(player, `No había lugar: {cantidad} {item} van a tu buzón.`)
+end
+
 -- Devuelve todo lo cobrado por un disparo que no llegó a salir.
 local function devolver(c: Combatiente, hab: Habilidad, player: Player, idDisparo: string?)
 	CombatManager.Reembolsar(c, hab)
 	if idDisparo then
 		local item, cantidad = Municion.Reembolsar(libroDe(player), idDisparo)
 		if item and cantidad > 0 then
-			local ok, codigo = DataManager.AddItem(player, item, cantidad)
-			if not ok then
-				warn(`[Arquero] No se pudo devolver {cantidad} {item} a {player.Name}: {codigo}`)
-				avisar(player, "No había lugar para devolverte la munición.")
-			end
+			devolverMunicion(player, item, cantidad, idDisparo)
 		end
 	end
 end
@@ -625,11 +641,7 @@ end
 cerrarRafaga = function(player: Player, libro: Municion.Libro, id: string)
 	local item, sobran = Municion.Cerrar(libro, id)
 	if item and sobran > 0 then
-		local okAdd, codigo = DataManager.AddItem(player, item, sobran)
-		if not okAdd then
-			warn(`[Arquero] No se pudo devolver {sobran} {item} a {player.Name}: {codigo}`)
-			avisar(player, `No había lugar para devolverte {sobran} flechas.`)
-		end
+		devolverMunicion(player, item, sobran, id)
 	end
 end
 
@@ -1301,7 +1313,11 @@ repeler = function(t: number)
 		end
 		local centro = c.Raiz.Position
 		local zona = d.Radio + BALANCE.Dominio.Margen
+		local empujados = 0
 		for _, e in CombatManager.EnemigosEnRadio(c, centro, zona) do
+			if empujados >= BALANCE.Dominio.MaxEmpujes then
+				break -- el resto, en el próximo pulso
+			end
 			if EfectosCombate.EsJefe(CombatManager.Jerarquia(e) :: any) then
 				continue
 			end
@@ -1322,6 +1338,7 @@ repeler = function(t: number)
 				local destino = Desplazamiento.LugarSeguro(e, desde, punto, punto + frente)
 				if destino then
 					Desplazamiento.Mover(e, destino)
+					empujados += 1
 					break
 				end
 			end
@@ -1348,7 +1365,10 @@ local function destinoLegado(c: Combatiente): CFrame?
 	local desde = c.Raiz.Position
 	local frente = c.Raiz.CFrame.LookVector
 	paramsVision.FilterDescendantsInstances = { c.Modelo }
-	for _, punto in Geometria.Anillos(desde, frente, L.Distancias, L.Direcciones) do
+	for i, punto in Geometria.Anillos(desde, frente, L.Distancias, L.Direcciones) do
+		if i > L.MaxIntentos then
+			break
+		end
 		local alto = Vector3.new(0, 1.5, 0)
 		if Workspace:Raycast(desde + alto, (punto - desde), paramsVision) then
 			continue
@@ -1380,19 +1400,28 @@ local function prevenirMuerte(objetivo: Combatiente, _fuente: Combatiente?, _dan
 	if not p or p.C ~= objetivo or CombatManager.DeJugador(player) ~= objetivo then
 		return nil
 	end
-	if not EfectosCombate.ConsumirProteccion(p, CombatManager.Ahora()) then
-		return nil
+	local L = BALANCE.Legado
+	local vida = EfectosCombate.ResolverLegado(p, CombatManager.Ahora(), objetivo.Humanoid.MaxHealth, L.Vida, {
+		Buscar = function(): any
+			return destinoLegado(objetivo)
+		end,
+		Mover = function(destino: any)
+			Desplazamiento.Mover(objetivo, destino :: CFrame)
+		end,
+		Invisibilizar = function()
+			CombatManager.EntrarSigilo(objetivo, L.Invisibilidad, { Modo = "Legado", Indetectable = true })
+		end,
+		Anunciar = function()
+			CombatManager.Anunciar(objetivo, "¡El Bosque te protege!")
+		end,
+		Registrar = function(mensaje: string)
+			warn(`[Arquero] Legado de {objetivo.Modelo.Name}: {mensaje}`)
+		end,
+	})
+	if vida then
+		quitarLegado(player)
 	end
-	quitarLegado(player)
-	local destino = destinoLegado(objetivo)
-	if destino then
-		Desplazamiento.Mover(objetivo, destino)
-	else
-		warn(`[Arquero] Legado sin lugar seguro para {objetivo.Modelo.Name}: se queda donde está.`)
-	end
-	CombatManager.EntrarSigilo(objetivo, BALANCE.Legado.Invisibilidad, { Modo = "Legado", Indetectable = true })
-	CombatManager.Anunciar(objetivo, "¡El Bosque te protege!")
-	return objetivo.Humanoid.MaxHealth * BALANCE.Legado.Vida
+	return vida
 end
 
 ------------------------------------------------------------------------

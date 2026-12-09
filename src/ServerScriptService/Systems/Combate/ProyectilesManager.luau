@@ -115,7 +115,13 @@ local balance = {
 	VidaMaxima = 4,
 	Subpaso = 1 / 60,
 	Radio = 0.6,
+	MaxSubpasos = 16,
+	IntervaloRumbo = 0.1,
+	RumbosPorSegundo = 120,
+	RafagaRumbos = 60,
 }
+-- Cupo de eventos de trayectoria (ProyectilRumbo) de todo el servidor.
+local cupoRumbo = Balistica.Cupo(balance.RafagaRumbos)
 
 local vivos: { Proyectil } = {}
 local porFuente: { [Combatiente]: number } = {}
@@ -129,12 +135,21 @@ function ProyectilesManager.Configurar(b: {
 	VidaMaxima: number,
 	Subpaso: number,
 	Radio: number,
+	MaxSubpasos: number?,
+	IntervaloRumbo: number?,
+	RumbosPorSegundo: number?,
+	RafagaRumbos: number?,
 })
 	balance.PorJugador = b.PorJugador
 	balance.PorServidor = b.PorServidor
 	balance.VidaMaxima = b.VidaMaxima
 	balance.Subpaso = b.Subpaso
 	balance.Radio = b.Radio
+	balance.MaxSubpasos = b.MaxSubpasos or balance.MaxSubpasos
+	balance.IntervaloRumbo = b.IntervaloRumbo or balance.IntervaloRumbo
+	balance.RumbosPorSegundo = b.RumbosPorSegundo or balance.RumbosPorSegundo
+	balance.RafagaRumbos = b.RafagaRumbos or balance.RafagaRumbos
+	cupoRumbo = Balistica.Cupo(balance.RafagaRumbos)
 end
 
 function ProyectilesManager.Activos(): number
@@ -375,7 +390,7 @@ local function avanzar(p: Proyectil, dt: number, ahora: number): string?
 	if ahora - p.Nace > balance.VidaMaxima then
 		return "Vida"
 	end
-	local n = Balistica.Subpasos(dt, balance.Subpaso)
+	local n = Balistica.Subpasos(dt, balance.Subpaso, balance.MaxSubpasos)
 	if n == 0 then
 		return nil
 	end
@@ -489,7 +504,13 @@ local function paso(dt: number)
 		local ok, motivo = pcall(avanzar, p, dt, ahora)
 		-- Una flecha guiada cambia de rumbo: el cliente recibe la trayectoria
 		-- autorizada cada 0,1 s para dibujar lo mismo que simula el servidor.
-		if ok and not motivo and p.Guiado and ahora - p.UltimoRumbo >= 0.1 then
+		if
+			ok
+			and not motivo
+			and p.Guiado
+			and ahora - p.UltimoRumbo >= balance.IntervaloRumbo
+			and Balistica.GastarCupo(cupoRumbo, ahora, balance.RumbosPorSegundo, balance.RafagaRumbos)
+		then
 			p.UltimoRumbo = ahora
 			pcall(function(): nil
 				CombatManager.EmitirVisual(p.Pos, "ProyectilRumbo", p.Fuente.Modelo, p.Habilidad.Id, {

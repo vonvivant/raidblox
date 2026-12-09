@@ -11,6 +11,22 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-09 · Arquero, hito G.4/G.5: ciclo de vida y rendimiento
+
+- **Legado (030):** `EfectosCombate.ResolverLegado` consume la protección
+  una vez, calcula la vida antes y corre cada paso secundario protegido;
+  probado con una falla controlada en cada paso (la muerte se previene igual
+  y un segundo golpe letal ya no la encuentra). Sin yields.
+- **Munición devuelta:** sin lugar en el inventario o con el perfil ya
+  cerrado (desconexión), va al buzón con id fijo por disparo. Antes se
+  perdía (nunca se duplicaba).
+- **Presupuestos configurables** (`ArqueroConfig.Balance`): subpasos por
+  flecha y frame (`MaxSubpasos`), trayectorias de flechas guiadas por
+  flecha y por servidor (`IntervaloRumbo`, `RumbosPorSegundo`,
+  `RafagaRumbos`), empujes del Dominio por pulso (`MaxEmpujes`) y candidatos
+  de la búsqueda del Legado (`MaxIntentos`). Pruebas de carga puras que
+  cuentan operaciones (no miden CPU, memoria ni red de Roblox).
+
 ### 2026-12-09 · Arquero, hito G.1: decisiones del dueño
 
 - **Legado (030):** la ventana de 15 s queda aprobada como balance inicial
