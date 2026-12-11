@@ -249,6 +249,7 @@ flowchart TD
         ArqueroManager --> CerradurasManager
         ArqueroManager --> GrupoManager
         ArqueroManager --> Desplazamiento
+        ArqueroManager --> Buzon
         ProyectilesManager --> CombatManager
         Desplazamiento --> AntiCheat
     end

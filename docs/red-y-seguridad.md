@@ -159,6 +159,10 @@ flowchart TD
   cliente no puede armarlos. El rechazo cuerpo a cuerpo se decide en `aplicarEfecto` y `AtaqueNpc`; el empujón y el
   traslado del Legado usan `Desplazamiento` (lugar seguro + anti-cheat). La protección se consume una vez y no se
   persiste: reconectar no la rearma; la recarga de 1200 s sí se guarda.
+- **Arquero, hito G:** las trayectorias de las flechas guiadas (`ProyectilRumbo`) salen como mucho cada
+  `IntervaloRumbo` por flecha y `RumbosPorSegundo` en todo el servidor (cubeta de fichas pura,
+  `Balistica.Cupo`); sin cupo el cliente sigue la parábola y la simulación del servidor no cambia. Los atributos
+  `DominioHasta`, `OjoCazaDiosesHasta` y `LegadoBosqueHasta` solo los dibuja `ArqueroUI`: el servidor no los lee.
 - **Sin migrar a propósito:** piedras de viaje y pergaminos (`PergaminoManager`), viajes entre zonas
   (`ExploracionManager`), el empujón de los asedios (`AsedioManager`), el comando de Studio (`DebugStudio`) y la
   reaparición siguen con la gracia común. Necesitan una auditoría propia (destinos lejanos, cargas de zona).

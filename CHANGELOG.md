@@ -11,6 +11,21 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-11 · Arquero, hito G.6–G.8: guion de Studio, auditoría e indicadores
+
+- `docs/arquero.md` §8: guion reproducible preparado y **sin ejecutar**:
+  preparación, controles por plataforma (teclado, móvil, gamepad), latencia,
+  dos clientes, escenarios (R6/R15/NPC grandes, jefes, PvP, arco/ballesta y
+  munición, obstáculos, instancias, recargas y reconexión, Legado
+  concurrente, Dominio, saturación) e índice de las 30 habilidades → pasos
+  1–55. §9: resultados separados en seis niveles. §10: auditoría habilidad
+  por habilidad, defectos corregidos, riesgos y valores provisionales.
+- `ArqueroUI`: muestra el tiempo que queda de Dominio, Ojo del Caza-Dioses y
+  Legado (antes el servidor publicaba los atributos y ningún cliente los
+  leía). Solo visual.
+- Las 30 siguen «Implementado sin verificar»; NO-GO para producción hasta
+  las pruebas reales en Studio.
+
 ### 2026-12-09 · Arquero, hito G.3: auditoría de las 30 habilidades
 
 - `tests/arquero-auditoria.spec.luau`: una fila por habilidad con los

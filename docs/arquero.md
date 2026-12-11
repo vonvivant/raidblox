@@ -487,7 +487,96 @@ modelos nuevos: el arco usa el arte que ya existe para las flechas.
 | `CombatManager.RegistrarRechazoCuerpoACuerpo` (hito F) | campos que rechazan golpes cuerpo a cuerpo (Dominio) |
 | `EfectosCombate.RechazaCuerpoACuerpo`, `Geometria.Anillos` (hito F) | regla del rechazo y candidatos de destino del Legado (puros) |
 
-## 8. Cómo probarlo en Studio (pendiente, nada de esto está hecho)
+## 8. Guion de Studio (preparado, **sin ejecutar**)
+
+Nada de esta sección se ejecutó. Es el procedimiento para la primera pasada
+en Roblox Studio; cada paso se anota con fecha, versión (commit) y quién lo
+corrió, y solo entonces una habilidad puede pasar de «Implementado sin
+verificar» a «Probado». Una falla se anota con el paso, lo esperado y lo
+visto, y se abre un hallazgo; no se corrige «en el momento» sin commit.
+
+### 8.0 Preparación
+
+1. `git checkout` del commit a probar; `./tools/verificar.sh` tiene que dar
+   `RESULTADO: APROBADO`. Rojo sincronizado (`rojo serve`).
+2. Studio → *File → Studio Settings → Network → Incoming Replication Lag*:
+   0 para la primera pasada; repetir los pasos marcados **[L]** con 0,25 s
+   (latencia de 250 ms).
+3. Multijugador: *Test → Clients and Servers*, **2 clientes** (los pasos
+   **[2C]**); para PvP y grupos, los dos con bandos o grupo según el paso.
+4. F9 → *Server* abierto todo el tiempo: los avisos `[Arquero]`,
+   `[Proyectiles]` y `[Buzon]` son parte del resultado.
+5. Ítems y oro con el comando de Studio (`DebugStudio`, vista de Servidor):
+   `game.ServerStorage.RaidBloxDebug:Invoke("AddItem", "Flecha", 50)`,
+   `("AddItem", "Virote", 50)`, `("AddItem", "BallestaLigera", 1)`,
+   `("AddGold", 500)`. **No hay comando para vaciar recargas**: las de
+   120/600/1200 s se esperan en tiempo real (paso 50) o se usa otro
+   personaje.
+6. Dummies: un NPC común, un élite (`Rango = "Elite"`), un jefe de mazmorra
+   (`Rango = "Jefe"`) y un Raid Boss (`Rango = "RaidBoss"`), creados desde
+   la barra de comandos en tiempo de ejecución; **no** se guardan en el
+   mapa.
+
+### 8.1 Controles por plataforma
+
+| Plataforma | Cómo se usan |
+| --- | --- |
+| Teclado | barra I: 1–4 · II: Z X C V · III: 7 8 9 0 · IV: Y U H J. Las de arco tensas (Disparo Preciso) se **mantienen** y se sueltan; Tab cambia de objetivo; Q mira |
+| Móvil | botones de la barra de acción; tocar un enemigo lo elige. Las tensas: tocar **tensa y suelta sola** a los 0,8 s (no hay «mantener») |
+| Gamepad | solo la barra I tiene botones (X, Y, B, ↑); R2 cambia de objetivo. **Las barras II–IV no tienen botón de gamepad**: limitación conocida (el menú radial de L3 no se restaura por decisión); en gamepad se prueban solo las 8 de Cat I |
+
+### 8.2 Escenarios
+
+| Escenario | Qué cubre | Pasos |
+| --- | --- | --- |
+| R6, R15 y NPC grandes | barrido de flechas contra cuerpos de distinto tamaño; caja de la Voltereta, el gancho y el Legado | 45 |
+| Jefes y Raid Bosses | Retroceso, Dominio, Juicio, Baliza, desarme e inmovilización contra jefes | 13, 34, 38, 40, 46 |
+| PvP y aliados | flechas, explosión, cadena, zona y Dominio no tocan aliados ni zonas seguras | 41, 47 |
+| Arco, ballesta y munición | tensión solo con arco; recarga de la ballesta; 0, 1, 2, 3, 5 y 6 flechas | 5, 6, 14, 48 |
+| Obstáculos, precipicios, espacios chicos | paredes, cornisas, pasillos, puertas | 4, 10, 13, 23, 31, 40, 42 |
+| Mazmorras e instancias | trampas, zonas, cadena, guiado y marcas no cruzan instancias | 19, 49 |
+| Reconexión y recargas | 120, 600 y 1200 s exactos, también al reconectar y cambiar de servidor | 26, 36, 43, 50 |
+| Legado con golpes concurrentes | una sola prevención | 42 |
+| Dominio con jefes y comunes | rechazo y empuje solo de elegibles | 40 |
+| Saturación | presupuesto de flechas, cupo de trayectorias, Dominio con muchos enemigos | 51, 52 |
+| Latencia **[L]** y dos clientes **[2C]** | lo que ve el otro cliente coincide con el servidor | 7, 44, 53 |
+
+### 8.3 Índice: cada habilidad y sus pasos
+
+| N.º | Habilidad | Pasos |
+| ---: | --- | --- |
+| 1 | Disparo Rápido | 1–4, 6, 7, 16 |
+| 2 | Voltereta Evasiva | 10, 27, 45 |
+| 3 | Flecha de Conmoción | 11 |
+| 4 | Disparo Preciso | 5, 16, 48 |
+| 5 | Flecha Perforante Menor | 12 |
+| 6 | Disparo de Retroceso | 13 |
+| 7 | Abanico de Tres Flechas | 14 |
+| 8 | Instinto de Cazador | 15 |
+| 9 | Flecha de Fuego Explosiva | 17 |
+| 10 | Trampa de Red Raíz | 18, 19, 49 |
+| 11 | Flecha de Hielo | 20 |
+| 12 | Disparo Multitudinario | 21, 54 |
+| 13 | Flecha de Veneno | 22 |
+| 14 | Salto de Péndulo | 23, 45 |
+| 15 | Ojo de Halcón | 24 |
+| 16 | Flecha Silenciadora | 25 |
+| 17 | Lluvia de Flechas | 28 |
+| 18 | Disparo Perforante Supremo | 29 |
+| 19 | Flecha Eléctrica en Cadena | 30, 49 |
+| 20 | Muro de Estacas | 31 |
+| 21 | Concentración Zen | 32 |
+| 22 | Flecha de Sombra | 33, 53 |
+| 23 | Baliza de Marcaje | 34 |
+| 24 | Disparo de Desarme | 35 |
+| 25 | Gran Bombardeo | 37, 52 |
+| 26 | Flecha del Juicio Celestial | 38, 46 |
+| 27 | Dominio de la Distancia | 40, 41, 51 |
+| 28 | Ráfaga de Mil Soles | 55 |
+| 29 | El Ojo del Caza-Dioses | 39, 53 |
+| 30 | El Legado del Bosque Eterno | 42, 43, 44 |
+
+### 8.4 Pasos
 
 1. Personaje nuevo, elegir Arquero: tiene que aparecer el Arco Corto equipado y
    60 flechas. Salir y volver a entrar: **no** tiene que volver a darlas.
@@ -593,15 +682,169 @@ Hito E:
     otro jugador del grupo; la invisibilidad del Legado se ve en el otro
     cliente.
 
+Hito G:
+
+45. **R6, R15 y NPC grande** (un NPC de ~2× la altura): Disparo Rápido a la
+    cabeza, al torso y a los pies de cada uno; registrar qué impactos
+    cuentan. Voltereta y Salto de Péndulo con un personaje R6 y uno R15
+    junto a una pared: nunca dentro de ella. Anotar si la caja del
+    desplazamiento (80 % del ancho, 60 % del alto) se queda corta o larga.
+46. **Jefes:** contra el jefe de mazmorra y el Raid Boss: Retroceso no los
+    mueve, Juicio no los ejecuta, Desarme e Inmovilizar respetan sus
+    inmunidades, Baliza solo a jefes. Ninguno sale de su arena.
+47. **PvP y aliados [2C]:** con los dos clientes del mismo grupo y en zona
+    segura, Flecha de Fuego, Flecha Eléctrica, Lluvia y Mil Soles no le pegan
+    al otro; en zona PvP y bandos enemigos, sí, con las mismas reglas que
+    los hechizos del Mago.
+48. **Arco y ballesta:** equipar la Ballesta Ligera: Disparo Preciso no tensa
+    y sale a la recarga de la ballesta (0,9 s); con Virotes, no con Flechas.
+    Con 0, 1, 2, 3, 5 y 6 flechas: Abanico (3), Multitudinario (5), Lluvia (6)
+    y Bombardeo (20) se rechazan sin gastar maná cuando no alcanzan.
+49. **Instancias:** dos mazmorras abiertas a la vez (una por cliente): la
+    trampa, la cadena eléctrica, el guiado y la marca de una no alcanzan a
+    nadie de la otra; cerrar la mazmorra borra trampas y zonas de adentro.
+50. **Recargas y reconexión:** usar una de Cat II, III y IV; salir, entrar a
+    otro servidor del mismo lugar y comprobar que sigan corriendo 120, 600 y
+    1200 s **exactos** (con pociones de prisa y talentos de recarga puestos:
+    no cambian). El Legado no vuelve armado.
+51. **Saturación del Dominio:** 30 NPC comunes alrededor; activar Dominio:
+    como mucho 8 empujados por pulso (0,25 s); anotar los FPS del servidor
+    (*View → Performance*) antes y durante. Es una observación, no un
+    presupuesto aprobado.
+52. **Saturación de flechas [2C]:** los dos clientes con Ojo del Caza-Dioses
+    y Disparo Rápido sin parar más un Gran Bombardeo: al llegar a 12 flechas
+    por jugador, «Demasiadas flechas en el aire» sin cobrar; con muchas
+    guiadas, el otro cliente puede ver correcciones más espaciadas (cupo de
+    120 trayectorias por segundo) pero el impacto es el del servidor. Anotar
+    los FPS y el tráfico (*View → Performance → Network*).
+53. **Latencia [L] [2C]:** Flecha de Sombra y Ojo del Caza-Dioses a 250 ms:
+    la flecha dibujada en el otro cliente termina donde pega el servidor.
+54. **Ráfaga y munición devuelta:** Disparo Multitudinario y, a la segunda
+    flecha, (a) cambiar de clase, (b) desconectarse, (c) con la mochila
+    llena: las 3 no disparadas vuelven una sola vez; en (b) y (c), al buzón
+    (`Devolución de munición`). Repetir (b) y comprobar que el buzón no las
+    trae dos veces.
+55. **Ráfaga de Mil Soles:** cono frontal de 25 studs: un enemigo detrás del
+    Arquero, uno en el piso de abajo y uno detrás de una columna no reciben;
+    los de adelante reciben fuego, hielo y electricidad una sola vez cada uno.
+
 Hasta que no haya evidencia de esa ejecución, el estado sigue siendo
 «Implementado sin verificar».
 
 ## 9. Niveles de prueba (resultados separados)
 
+Resultado de la última corrida del hito G (`./tools/verificar.sh` →
+`RESULTADO: APROBADO`). Cada nivel se informa aparte; ninguno reemplaza al
+siguiente, y un contrato estático **no** es una prueba de ejecución.
+
 | Nivel | Qué hay | Resultado |
 | --- | --- | --- |
-| Puras (`tests/run.py`) | física, tensión, munición (incluida la ráfaga cortada en cada flecha), toques/penetración, desplazamientos, gancho, presupuesto, instinto, elementos, trampas (instancia, alcance, desarme), gracia anclada, catálogo, economía, regresiones de barras/talentos/Asesino/Chatarrero/monturas | pasan (ver CHANGELOG) |
-| Estáticas (`tests/estaticas.py`) | contratos de seguridad del disparo, del grupo, de la explosión, de la ráfaga, de las trampas, del gancho, de los desplazamientos, del anti-cheat y de la compra | pasan |
-| Integración ejecutada | — | no hay. El ejecutor de pruebas (`tests/run.py`) carga solo módulos de `ReplicatedStorage` con un `Vector3` simulado; los managers del servidor necesitan el motor de Roblox (Workspace, raycasts, Humanoid, señales), así que no se pueden correr con managers reales fuera de Studio. Por eso la lógica que decide (guiado, cadena, toques, desplazamientos, munición, marcas) está en módulos puros probados, y el cableado está fijado por contratos estáticos |
-| Roblox Studio | sección 8 | **sin ejecutar** |
-| Multijugador | sección 8, paso 44 | **sin ejecutar** |
+| 1. Puras (`tests/run.py`) | física, tensión, munición, toques, desplazamientos, guiado, cadena, zonas, elementos, trampas, Dominio, Legado (con fallas controladas), cupos, cargas simuladas que cuentan operaciones, auditoría de las 30, catálogo, economía, regresiones de otras clases | ejecutadas: ver la cifra de la última corrida en el CHANGELOG; 0 fallas |
+| 2. Estáticas (`tests/estaticas.py`) y autopruebas | 13 reglas, contratos de cableado; autoprueba de las reglas y autoprueba del verificador (42 casos con stubs) | ejecutadas, pasan. Fijan que el código siga escrito de cierta forma; no ejecutan el código |
+| 3. Tipos y lint | luau-lsp estricto con la API completa de Roblox (`tools/globalTypes.d.luau`); selene con la **biblioteca mínima** (sin red en este entorno: no revisa usos de la API de Roblox) | 0 errores; el lint con la API completa queda pendiente de una máquina con red |
+| 4. Integración con managers reales | — | **no hay**: `tests/run.py` carga solo `ReplicatedStorage`; los managers necesitan el motor (Workspace, raycasts, Humanoid, señales). Pendiente, y cubierta por el guion de la sección 8 |
+| 5. Roblox Studio | sección 8 | **sin ejecutar** |
+| 6. Multijugador | sección 8, pasos [2C] | **sin ejecutar** |
+
+## 10. Auditoría integral del hito G (09–11/12)
+
+**Contra qué se contrastó.** El documento maestro original no está guardado
+en el repo: lo que queda de él es la matriz de la sección 2, la tabla de
+estado de la sección 3 y los valores de `ArqueroConfig`. La auditoría
+compara esas tres cosas con el código de `ArqueroManager` y los managers
+compartidos. `tests/arquero-auditoria.spec.luau` fija, por habilidad, la
+categoría, la recarga exacta, el arma, la munición y el número que la
+define; si alguien cambia un valor aprobado, la prueba nombra cada
+habilidad distinta. Si el dueño agrega el documento maestro al repo
+(`docs/arquero-documento-maestro.md`), conviene repetir la auditoría contra
+él.
+
+### 10.1 Habilidad por habilidad
+
+Columnas:
+- **Mecánica de servidor:** el manejador que la hace.
+- **Cobro y reembolso:** se valida en `Puede` antes de cobrar.
+- **Limpieza:** al morir (M), al cambiar de clase (C) o al desconectarse (D).
+- **Red/UI:** el evento o atributo que llega al cliente.
+
+| N.º | Habilidad | Mecánica de servidor | Cobro y reembolso | Limpieza | Red/UI |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | Disparo Rápido | `Disparo`: flecha simulada en el servidor | maná, recarga y 1 flecha; si no sale, se devuelve todo una vez (libro) | flechas en vuelo: C, D | `Proyectil`/`ProyectilFin` |
+| 2 | Voltereta | `Voltereta`: 5 studs atrás por el anti-cheat | `Puede` exige destino seguro; **G:** sin destino al ejecutar, reembolsa | — | movimiento del personaje |
+| 3 | Conmoción | `Disparo` + `Ralentizar` al impactar | como 1 | efecto del motor | idem 1 |
+| 4 | Disparo Preciso | `Disparo` + tensión medida en el servidor | soltar antes: sin cobro | tensión: M, C, D, arma, movimiento | idem 1 |
+| 5 | Perforante Menor | penetración deduplicada (2) | como 1 | idem 1 | idem 1 |
+| 6 | Retroceso | 4 studs validados (sin jefes ni inmunes) | como 1 | — | idem 1 |
+| 7 | Abanico | `LanzarGrupo`: tres o ninguna | 3 flechas; todo o nada | idem 1 | idem 1 |
+| 8 | Instinto | modificador de alcance del ataque básico (001) | maná y recarga | vence solo; C | atributo `InstintoCazadorHasta` (cámara e indicador) |
+| 9 | Flecha de Fuego | explosión al tocar, línea de visión | como 1 | idem 1 | `Explosion` |
+| 10 | Red Raíz | trampa oculta (`TrampasManager`), 2 máx., 90 s | sin lugar: reembolso | trampas: C, D, cierre de instancia | aviso al dueño |
+| 11 | Hielo | `Inmovilizar` 3 s al impactar | como 1 | efecto del motor | idem 1 |
+| 12 | Multitudinario | ráfaga de 5 revalidada | cobra 5; las no disparadas vuelven una vez; **G:** con respaldo al buzón | ráfaga: M, C, D, arma, desarme | idem 1 |
+| 13 | Veneno | `ToxinaArquero` 8 s, 2 dosis | como 1 | efecto del motor | idem 1 |
+| 14 | Péndulo | gancho a pared o suelo + destino seguro | rechazo antes de cobrar; sin destino al ejecutar, reembolsa | — | movimiento |
+| 15 | Ojo de Halcón | `Bono Critico` del motor | maná y recarga | M, C | panel de efectos |
+| 16 | Silenciadora | `Interrumpir` + `Silenciar` al impactar | como 1 | efecto del motor | idem 1 |
+| 17 | Lluvia | zona lógica (6 pulsos, 6 golpes máx.) | 6 flechas; si la zona no se crea, se devuelven (**G:** con buzón) | zona: M, C, D | `LluviaPulso` |
+| 18 | Railgun | casteo 1,2 s; 9 enemigos; solo atraviesa `AtravesablePorFlechas` | como 1 | idem 1 | idem 1 |
+| 19 | Eléctrica | cadena de 5 (12 studs, visión, instancia) | como 1 | idem 1 | `Cadena` |
+| 20 | Muro | pieza temporal en `BarrerasTemporales`, 10 s | rechazo antes de cobrar | C, D, vencimiento | la pieza |
+| 21 | Zen | factor propio, inmune al empuje, ataques ×0,5 | maná y recarga | C, D, vencimiento | panel de efectos |
+| 22 | Sombra | `Guiado` 240°/s | como 1 | idem 1 | `ProyectilRumbo` (cupo de red, **G**) |
+| 23 | Baliza | marca de jefe +15 % al grupo, 12 s | solo jefes, antes de cobrar | marcas: vencimiento, D del dueño | idem 1 |
+| 24 | Desarme | estado del motor, 3 s | como 1 | efecto del motor | idem 1 |
+| 25 | Gran Bombardeo | zona lógica: 10 oleadas, 25 por oleada, 10 golpes | 20 flechas; como 17 | zona: M, C, D | `LluviaPulso` |
+| 26 | Juicio | casteo 1,5 s; ejecución de élites ≤10 % | como 1 | idem 1 | idem 1 |
+| 27 | Dominio | rechazo cuerpo a cuerpo + empuje (8 máx. por pulso, **G**) | maná y recarga | M, C, D, vencimiento | **G:** atributo `DominioHasta` con indicador |
+| 28 | Mil Soles | cono 25 studs/50°, tres elementos, una vez por enemigo | maná y recarga | — | `MilSoles` |
+| 29 | Ojo del Caza-Dioses | potencia fijada al lanzar | maná y recarga | M, C | **G:** atributo `OjoCazaDiosesHasta` con indicador |
+| 30 | Legado | prevención de muerte una vez (**G:** tolerante a fallas) | maná y recarga de 1200 s persistida | M, C, D, reaparición | **G:** atributo `LegadoBosqueHasta` con indicador |
+
+**Efectos solo visuales:**
+- La «visión» del Instinto (008) es solo de cliente: la distancia de cámara. Su efecto de servidor es el alcance del ataque básico, y existe.
+- Ninguna otra habilidad depende de un efecto solo visual.
+- Ninguna cobra sin hacer su mecánica: las cuatro que podían hacerlo en un caso borde ahora reembolsan (2, 14, 17 y 25).
+
+### 10.2 Defectos corregidos en el hito G
+
+| Defecto | Dónde | Arreglo y prueba |
+| --- | --- | --- |
+| El verificador daba 0 con pasos salteados y aceptaba «10 fallas» como «0 fallas»; ignoraba códigos de salida | `tools/verificar.sh` | APROBADO/FALLIDO/INCOMPLETO; `tests/autoprueba_verificar.py` (42 casos; el verificador viejo falla 33) |
+| Un archivo de pruebas vacío o que fallaba al cargar no se notaba | `tests/run.py` | cada archivo protegido; vacío = falla |
+| Commit/push sin portón | — | `tools/publicar.sh` y `tools/hooks/pre-push` |
+| El Legado podía consumirse y dejar morir si fallaba un paso secundario | `prevenirMuerte` | `EfectosCombate.ResolverLegado`; pruebas con falla controlada en cada paso |
+| Munición devuelta perdida con mochila llena o perfil cerrado | `devolver`, `cerrarRafaga`, `lluvia` | `devolverMunicion` con buzón e id fijo |
+| Voltereta sin destino al ejecutar: cobraba sin moverse | `voltereta` | reembolso; contrato |
+| Tráfico de trayectorias guiadas sin tope (hasta ~3000 eventos/s con el Ojo) | `ProyectilesManager.paso` | cupo configurable (`Balistica.Cupo`); prueba de carga |
+| Dominio sin tope de empujes por pulso | `repeler` | `MaxEmpujes`; prueba de carga |
+| Dominio, Ojo y Legado activos sin indicador para el jugador | `ArqueroUI` | líneas con el tiempo que queda (solo visual) |
+
+### 10.3 Riesgos conocidos (sin resolver)
+
+- **Gamepad:** solo la barra I tiene botones; las 22 habilidades de las barras II–IV no se pueden usar con mando. El menú radial de L3 no se restaura por decisión del dueño.
+- **Orden de `PlayerRemoving`:** si DataManager aceptara un `AddItem` después de su guardado final, la munición devuelta al desconectarse se perdería. El orden no está medido en Studio.
+- **Medidas físicas sin medir:** la geometría de personaje del barrido, la caja de los desplazamientos y los NPC grandes (paso 45).
+- **Lint:** sin red, el lint corre con la biblioteca mínima de selene. Falta una corrida con la API completa.
+- **Integración con managers reales:** no hay (sección 9).
+- **Otras clases:** los cambios compartidos del motor (`RegistrarRechazoCuerpoACuerpo`, `EsCuerpoACuerpo`, desarme, barreras, potencia por impacto) tienen pruebas de regresión puras y contratos, pero no se ejecutaron con managers reales.
+
+### 10.4 Valores provisionales pendientes de balance
+
+**Aprobados por el dueño como balance inicial:**
+- Legado: 15 s de protección, 5 s de invisibilidad, 100 % de vida.
+- Dominio: los jefes no se rechazan ni se empujan.
+
+**Siguen provisionales:**
+- Daños y maná de las 30.
+- Umbral de ejecución del Juicio (10 %).
+- Las 20 flechas del Bombardeo.
+- Velocidades, gravedad y alcances de las armas.
+- El precio de la munición.
+- Los presupuestos de rendimiento: `MaxSubpasos` 16, `RumbosPorSegundo` 120 (ráfaga 60), `IntervaloRumbo` 0,1 s, `MaxEmpujes` 8, `MaxIntentos` 36, 12 flechas por jugador y 300 por servidor.
+
+Los presupuestos son topes de seguridad, no mediciones. Se ajustan con los FPS y el tráfico que se anoten en los pasos 51 y 52.
+
+### 10.5 Estado
+
+Las 30 habilidades siguen **«Implementado sin verificar»**. El Arquero está completo en código, con controles automáticos confiables y el guion de QA preparado. **NO-GO para producción** hasta ejecutar la sección 8 en Roblox Studio y en multijugador.
+

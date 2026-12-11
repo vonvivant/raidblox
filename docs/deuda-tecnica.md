@@ -130,6 +130,15 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 
 - Nada del Arquero está probado en Studio ni en multijugador. Las 30 están
   «Implementado sin verificar». **El Arquero no está listo para producción.**
+  Guion preparado: docs/arquero.md §8 (pasos 1–55); auditoría: §10.
+- Gamepad: solo la barra I tiene botones; las 22 habilidades de las barras
+  II–IV no se usan con mando (el menú radial de L3 no se restaura).
+- Lint con la API completa de Roblox: pendiente de una máquina con red (en
+  este entorno corre con la biblioteca mínima de selene, y se informa).
+- Presupuestos de rendimiento (`MaxSubpasos`, `RumbosPorSegundo`,
+  `RafagaRumbos`, `IntervaloRumbo`, `Dominio.MaxEmpujes`,
+  `Legado.MaxIntentos`): topes de seguridad sin medir; se ajustan con los
+  pasos 51 y 52 del guion.
 - Legado (030): la ventana de 15 s está aprobada (09/12) como balance
   inicial; se revisa después de las pruebas de balance en Studio. Por
   decisión del dueño solo previene muertes de la tubería de combate: no

@@ -383,7 +383,12 @@ seguidos no se pisan; si el cobro fallara, saca lo entregado. Comprar y
 revender no da ganancia, ni con el bonus de venta de raza (prueba en
 `tests/arquero-economia.spec.luau`).
 
-Cada disparo confirmado gasta munición (docs/arquero.md §5.2). Fabricarla en
+Cada disparo confirmado gasta munición (docs/arquero.md §5.2). La munición
+cobrada que no se usa (un disparo que no sale, las flechas no disparadas de
+una ráfaga, una zona que no se crea) vuelve una sola vez por disparo: al
+inventario o, si no hay lugar o el perfil ya se cerró, al **buzón** con un id
+fijo (`arquero:municion:<id>`), así un reintento no la duplica (hito G).
+Fabricarla en
 la Herrería queda para más adelante, después de revisar su efecto en la
 economía.
 
