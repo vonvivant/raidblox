@@ -18,6 +18,7 @@
 -- Nada de esto confía en el cliente: ni el tiempo de tensión, ni el origen,
 -- ni el arma (se lee del equipamiento guardado), ni la munición.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -84,6 +85,15 @@ local function quitarLegado(player: Player)
 end
 -- Muros de Estacas vivos por jugador.
 local muros: { [Player]: { BasePart } } = {}
+-- Concentración Zen (021): hasta cuándo el Arquero está quieto por voluntad.
+-- Voltereta y Salto de Péndulo lo rechazan (si no, se salía del Zen
+-- conservando la inmunidad al empuje y las recargas a la mitad).
+local zenHasta: { [Player]: number } = {}
+
+local function enZen(c: Combatiente): boolean
+	local player = c.Player
+	return player ~= nil and CombatManager.Ahora() < (zenHasta[player] or 0)
+end
 local contadorDisparos = 0
 local retroceder: (objetivo: Combatiente, direccion: Vector3, distancia: number) -> ()
 local cerrarRafaga: (player: Player, libro: Municion.Libro, id: string) -> ()
@@ -320,8 +330,11 @@ end
 
 -- Devuelve munición ya marcada como reembolsada en el libro (una sola vez:
 -- el libro no la vuelve a entregar). Al inventario; si no hay lugar o el
--- perfil ya se cerró (desconexión), al buzón con un id fijo por disparo, así
--- un reintento del buzón no la duplica.
+-- perfil ya se cerró (desconexión), al buzón. El libro garantiza que esto
+-- corre una sola vez por devolución; el id del buzón es único en todos los
+-- servidores (GUID), y el buzón reintenta con ese mismo id, así que no se
+-- duplica. (El contador de disparos es por servidor: usarlo como id chocaba
+-- entre servidores y el buzón descartaba la segunda devolución.)
 local function devolverMunicion(player: Player, item: string, cantidad: number, idDisparo: string)
 	local ok, codigo = DataManager.AddItem(player, item, cantidad)
 	if ok then
@@ -332,7 +345,7 @@ local function devolverMunicion(player: Player, item: string, cantidad: number, 
 		player.UserId,
 		{ ItemId = item, Cantidad = cantidad, Rareza = "Comun" },
 		"Devolución de munición",
-		`arquero:municion:{idDisparo}`
+		`arquero:municion:{idDisparo}:{HttpService:GenerateGUID(false)}`
 	)
 	avisar(player, `No había lugar: {cantidad} {item} van a tu buzón.`)
 end
@@ -381,7 +394,13 @@ local paramsVision = RaycastParams.new()
 paramsVision.FilterType = Enum.RaycastFilterType.Exclude
 paramsVision.RespectCanCollide = true
 
-local function explotar(c: Combatiente, hab: Habilidad, centro: Vector3, radio: number)
+local function explotar(
+	c: Combatiente,
+	hab: Habilidad,
+	centro: Vector3,
+	radio: number,
+	potencia: { Critico: boolean, IgnorarArmadura: boolean }?
+)
 	if not Balistica.Finito(centro) then
 		return
 	end
@@ -394,7 +413,8 @@ local function explotar(c: Combatiente, hab: Habilidad, centro: Vector3, radio: 
 		if hacia.Magnitude > 0.1 and Workspace:Raycast(centro, hacia, paramsVision) then
 			continue
 		end
-		CombatManager.ImpactoBalistico(c, hab, e, 1)
+		-- La potencia del Ojo (029), si la flecha salió con ella.
+		CombatManager.ImpactoBalistico(c, hab, e, 1, potencia)
 	end
 	CombatManager.EmitirVisual(centro, "Explosion", c.Modelo, hab.Id, { Centro = centro, Radio = radio })
 end
@@ -583,7 +603,7 @@ local function opcionesFlecha(
 				if motivo == "Pared" or motivo == "Objetivo" then
 					-- Un poco hacia atrás: el centro no queda dentro de la pared.
 					local atras = if p.Vel.Magnitude > 1e-3 then p.Vel.Unit * 0.5 else Vector3.zero
-					explotar(c, hab, p.Pos - atras, explosion.Radio)
+					explotar(c, hab, p.Pos - atras, explosion.Radio, p.Potencia)
 				end
 			end
 			else nil,
@@ -872,6 +892,9 @@ local function puedeVoltereta(c: Combatiente): string?
 	if CombatManager.Inmovil(c) then
 		return "Estás inmovilizado."
 	end
+	if enZen(c) then
+		return "Estás en Concentración Zen."
+	end
 	if not destinoVoltereta(c) then
 		return "No hay espacio seguro detrás."
 	end
@@ -1031,6 +1054,9 @@ local function puedeGancho(c: Combatiente, hab: Habilidad, apunte: Vector3?): st
 	if CombatManager.Inmovil(c) then
 		return "Estás inmovilizado."
 	end
+	if enZen(c) then
+		return "Estás en Concentración Zen."
+	end
 	local _, motivo = destinoGancho(c, hab, apunte)
 	return motivo
 end
@@ -1137,24 +1163,16 @@ local function lluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, ap
 			Color = Color3.fromRGB(230, 230, 210),
 			AlPulso = function(enemigos: { Combatiente })
 				local alto = centro + Vector3.new(0, 1.5, 0)
-				-- Presupuesto por oleada (el Gran Bombardeo: 25 los más cercanos).
-				local lista = enemigos
-				if zona.MaxObjetivos then
-					local candidatos: { Balistica.Candidato } = {}
-					for _, e in enemigos do
-						table.insert(candidatos, { Id = e, Pos = e.Raiz.Position })
-					end
-					lista = {}
-					for _, id in Balistica.MasCercanos(candidatos, centro, zona.MaxObjetivos) do
-						table.insert(lista, id :: Combatiente)
-					end
-				end
-				for _, e in lista do
-					local n = golpes[e] or 0
-					if n >= zona.MaxImpactos or not CombatManager.PuedeImpactar(c, e) then
+				-- Primero los elegibles (golpes restantes, atacable, misma franja
+				-- de altura, sin pared entre el centro y él); después el
+				-- presupuesto por oleada (Gran Bombardeo: los 25 más cercanos de
+				-- esos). Al revés, un invisible o uno detrás de una columna
+				-- gastaban un lugar.
+				local elegibles: { Combatiente } = {}
+				for _, e in enemigos do
+					if (golpes[e] or 0) >= zona.MaxImpactos or not CombatManager.PuedeImpactar(c, e) then
 						continue
 					end
-					-- Misma franja de altura y sin pared entre el centro y él.
 					local pos = e.Raiz.Position
 					if math.abs(pos.Y - centro.Y) > ALTURA_ZONA then
 						continue
@@ -1163,8 +1181,22 @@ local function lluvia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, ap
 					if Workspace:Raycast(alto, pos - alto, paramsVision) then
 						continue
 					end
+					table.insert(elegibles, e)
+				end
+				local lista = elegibles
+				if zona.MaxObjetivos then
+					local candidatos: { Balistica.Candidato } = {}
+					for _, e in elegibles do
+						table.insert(candidatos, { Id = e, Pos = e.Raiz.Position })
+					end
+					lista = {}
+					for _, id in Balistica.MasCercanos(candidatos, centro, zona.MaxObjetivos) do
+						table.insert(lista, id :: Combatiente)
+					end
+				end
+				for _, e in lista do
 					if CombatManager.ImpactoBalistico(c, hab, e, 1) then
-						golpes[e] = n + 1
+						golpes[e] = (golpes[e] or 0) + 1
 					end
 				end
 				CombatManager.EmitirVisual(centro, "LluviaPulso", c.Modelo, hab.Id, { Centro = centro, Radio = radio })
@@ -1334,12 +1366,14 @@ repeler = function(t: number)
 			if falta <= 0.5 then
 				continue
 			end
+			-- Cuenta el intento, no el éxito: un enemigo contra una pared
+			-- (sin destino) también cuesta la búsqueda entera.
+			empujados += 1
 			local frente = e.Raiz.CFrame.LookVector
 			for _, punto in Geometria.DestinosRetroceso(desde, hacia, falta, 1, 1) do
 				local destino = Desplazamiento.LugarSeguro(e, desde, punto, punto + frente)
 				if destino then
 					Desplazamiento.Mover(e, destino)
-					empujados += 1
 					break
 				end
 			end
@@ -1407,7 +1441,9 @@ local function prevenirMuerte(objetivo: Combatiente, _fuente: Combatiente?, _dan
 			return destinoLegado(objetivo)
 		end,
 		Mover = function(destino: any)
-			Desplazamiento.Mover(objetivo, destino :: CFrame)
+			if not Desplazamiento.Mover(objetivo, destino :: CFrame) then
+				error("no se pudo mover (sin personaje o sin raíz)")
+			end
 		end,
 		Invisibilizar = function()
 			CombatManager.EntrarSigilo(objetivo, L.Invisibilidad, { Modo = "Legado", Indetectable = true })
@@ -1587,6 +1623,9 @@ end
 local FACTOR_ZEN = "ConcentracionZen"
 
 local function terminarZen(c: Combatiente)
+	if c.Player then
+		zenHasta[c.Player] = nil
+	end
 	CombatManager.QuitarFactorVelocidad(c, FACTOR_ZEN)
 	CombatManager.InmuneEmpuje(c, 0)
 	CombatManager.AcelerarAtaques(c, 1, 0)
@@ -1594,6 +1633,9 @@ end
 
 local function zen(c: Combatiente)
 	local Z = BALANCE.Zen
+	if c.Player then
+		zenHasta[c.Player] = CombatManager.Ahora() + Z.Duracion
+	end
 	CombatManager.AplicarFactorVelocidad(c, FACTOR_ZEN, 0, Z.Duracion)
 	CombatManager.InmuneEmpuje(c, Z.Duracion)
 	CombatManager.AcelerarAtaques(c, Z.FactorRecarga, Z.Duracion)
@@ -1731,6 +1773,7 @@ function ArqueroManager.Init()
 		-- ni protección del anterior.
 		terminarDominio(player)
 		quitarLegado(player)
+		zenHasta[player] = nil
 		darKit(player)
 	end)
 	CombatManager.Murio:Connect(function(muerto: Combatiente)
@@ -1763,6 +1806,10 @@ function ArqueroManager.Init()
 			end
 			quitarLegado(player)
 			quitarMuros(player)
+			-- El Instinto estira el ataque básico de cualquier clase: se va.
+			instinto[player] = nil
+			player:SetAttribute("InstintoCazadorHasta", nil)
+			zenHasta[player] = nil
 			for objetivo, m in marcas do
 				if m.Duenio == player then
 					marcas[objetivo] = nil
@@ -1781,6 +1828,16 @@ function ArqueroManager.Init()
 		end
 	end)
 	RunService.Heartbeat:Connect(vigilar)
+	-- Antes de que DataManager suelte el perfil: la ráfaga en curso devuelve
+	-- sus flechas al inventario (después ya no hay perfil y van al buzón).
+	DataManager.AntesDeLiberar:Connect(function(player: Player)
+		local r = rafagas[player]
+		local libro = libros[player]
+		if r and libro then
+			r.Cancelada = true
+			cerrarRafaga(player, libro, r.Id)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		tensiones[player] = nil
 		posTension[player] = nil
@@ -1799,11 +1856,11 @@ function ArqueroManager.Init()
 		ojo[player] = nil
 		dominios[player] = nil
 		legados[player] = nil
-		local c = CombatManager.DeJugador(player)
-		if c then
-			ZonasCombate.TerminarDe(c)
-			terminarZen(c)
-		end
+		zenHasta[player] = nil
+		-- Sin `DeJugador`: CombatManager ya quitó al combatiente en su propio
+		-- PlayerRemoving (conectado antes). Las zonas las cierra ZonasCombate
+		-- y las flechas ProyectilesManager, cada uno por jugador; el estado
+		-- del Zen se fue con el combatiente.
 		quitarMuros(player)
 		for objetivo, m in marcas do
 			if m.Duenio == player then

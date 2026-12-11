@@ -544,10 +544,13 @@ function ProyectilesManager.Init()
 	assert(not iniciado, "ProyectilesManager.Init() se llamó dos veces")
 	iniciado = true
 	RunService.Heartbeat:Connect(paso)
+	-- Por jugador, no por combatiente: CombatManager ya lo quitó en su propio
+	-- PlayerRemoving (conectado antes), así que `DeJugador` daría nil.
 	Players.PlayerRemoving:Connect(function(player: Player)
-		local c = CombatManager.DeJugador(player)
-		if c then
-			ProyectilesManager.TerminarDe(c)
+		for i = #vivos, 1, -1 do
+			if vivos[i].Fuente.Player == player then
+				terminar(vivos[i], i, "Limpieza")
+			end
 		end
 	end)
 end

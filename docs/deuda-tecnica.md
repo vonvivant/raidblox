@@ -135,6 +135,12 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
   II–IV no se usan con mando (el menú radial de L3 no se restaura).
 - Lint con la API completa de Roblox: pendiente de una máquina con red (en
   este entorno corre con la biblioteca mínima de selene, y se informa).
+- Proyectiles: cada flecha recorre todos los combatientes por frame
+  (`EnemigosEnRadio`); falta una grilla espacial compartida por frame
+  (revisión del hito G, M2). Medir primero (guion, pasos 51–52).
+- Muro de Estacas: desde el hito G no frena el cuerpo a cuerpo de jefes ni
+  Raid Bosses (sin pathfinding no lo rodean). Aplica la regla que el dueño
+  aprobó para el Dominio; falta su confirmación para el Muro.
 - Presupuestos de rendimiento (`MaxSubpasos`, `RumbosPorSegundo`,
   `RafagaRumbos`, `IntervaloRumbo`, `Dominio.MaxEmpujes`,
   `Legado.MaxIntentos`): topes de seguridad sin medir; se ajustan con los

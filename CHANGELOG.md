@@ -11,6 +11,24 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-11 · Arquero, hito G: correcciones de la revisión independiente
+
+Revisión de seguridad, ciclo de vida y rendimiento: 0 altos, 4 medios, 6
+leves. Corregidos, con contratos comprobados por mutación:
+- **M1:** el tope de empujes del Dominio cuenta intentos.
+- **M2 (parcial):** `MaxSubpasos` baja de 16 a 4; el recorrido de
+  combatientes por flecha queda como deuda.
+- **M3:** el Muro no anula el cuerpo a cuerpo de jefes (a confirmar).
+- **M4:** id único (GUID) para la munición enviada al buzón; la ráfaga se
+  cierra antes de liberar el perfil.
+- **Leves:**
+  - L1: Zen sin Voltereta ni gancho.
+  - L2: Instinto fuera al cambiar de clase.
+  - L3: la explosión lleva la potencia del Ojo.
+  - L4: el Bombardeo filtra antes de elegir los 25.
+  - L5: limpieza por desconexión por jugador.
+  - L6: el movimiento fallido del Legado se registra.
+
 ### 2026-12-11 · Arquero, hito G.6–G.8: guion de Studio, auditoría e indicadores
 
 - `docs/arquero.md` §8: guion reproducible preparado y **sin ejecutar**:

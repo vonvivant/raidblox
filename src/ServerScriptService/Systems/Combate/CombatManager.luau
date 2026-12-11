@@ -2884,7 +2884,11 @@ function CombatManager.AtaqueNpc(npc: Combatiente, objetivo: Combatiente, multip
 		emitir(npc.Raiz.Position, "Estado", npc.Modelo, "Desarmado")
 		return
 	end
-	if hayBarrera(npc.Raiz.Position, objetivo.Raiz.Position) then
+	-- Una barricada temporal (Muro de Estacas) frena el golpe de un NPC común
+	-- o élite. Un jefe o un Raid Boss pega igual: sin pathfinding no la puede
+	-- rodear, y sin esto varios Arqueros encadenarían muros y anularían su
+	-- cuerpo a cuerpo (misma regla que el Dominio: los jefes siguen pegando).
+	if not esJefe(npc) and hayBarrera(npc.Raiz.Position, objetivo.Raiz.Position) then
 		emitir(npc.Raiz.Position, "Estado", npc.Modelo, "Bloqueado")
 		return
 	end

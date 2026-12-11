@@ -120,7 +120,7 @@ local Balance = {
 		-- por flecha y, en todo el servidor, `RumbosPorSegundo` (hasta
 		-- `RafagaRumbos` acumulados). Sin cupo, el cliente sigue la parábola
 		-- y la próxima corrección lo alinea; el servidor simula igual.
-		MaxSubpasos = 16,
+		MaxSubpasos = 4,
 		IntervaloRumbo = 0.1,
 		RumbosPorSegundo = 120,
 		RafagaRumbos = 60,

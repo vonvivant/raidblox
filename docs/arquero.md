@@ -788,8 +788,8 @@ Columnas:
 | 17 | Lluvia | zona lógica (6 pulsos, 6 golpes máx.) | 6 flechas; si la zona no se crea, se devuelven (**G:** con buzón) | zona: M, C, D | `LluviaPulso` |
 | 18 | Railgun | casteo 1,2 s; 9 enemigos; solo atraviesa `AtravesablePorFlechas` | como 1 | idem 1 | idem 1 |
 | 19 | Eléctrica | cadena de 5 (12 studs, visión, instancia) | como 1 | idem 1 | `Cadena` |
-| 20 | Muro | pieza temporal en `BarrerasTemporales`, 10 s | rechazo antes de cobrar | C, D, vencimiento | la pieza |
-| 21 | Zen | factor propio, inmune al empuje, ataques ×0,5 | maná y recarga | C, D, vencimiento | panel de efectos |
+| 20 | Muro | pieza temporal en `BarrerasTemporales`, 10 s; frena el golpe de NPC comunes y élites, no el de jefes (**G**, a confirmar) | rechazo antes de cobrar | C, D, vencimiento | la pieza |
+| 21 | Zen | factor propio, inmune al empuje, ataques ×0,5; sin Voltereta ni gancho mientras dura (**G**) | maná y recarga | C, D, reaparición, vencimiento | panel de efectos |
 | 22 | Sombra | `Guiado` 240°/s | como 1 | idem 1 | `ProyectilRumbo` (cupo de red, **G**) |
 | 23 | Baliza | marca de jefe +15 % al grupo, 12 s | solo jefes, antes de cobrar | marcas: vencimiento, D del dueño | idem 1 |
 | 24 | Desarme | estado del motor, 3 s | como 1 | efecto del motor | idem 1 |
@@ -819,10 +819,28 @@ Columnas:
 | Dominio sin tope de empujes por pulso | `repeler` | `MaxEmpujes`; prueba de carga |
 | Dominio, Ojo y Legado activos sin indicador para el jugador | `ArqueroUI` | líneas con el tiempo que queda (solo visual) |
 
+**Revisión independiente del hito G (11/12):** 0 altos, 4 medios, 6 leves.
+Corregidos todos menos parte de M2, cada uno con un contrato estático
+comprobado por mutación:
+
+| Hallazgo | Arreglo |
+| --- | --- |
+| M1 · El tope de empujes del Dominio contaba solo los éxitos: enemigos contra una pared costaban la búsqueda entera cada pulso | cuenta intentos |
+| M2 · Cada flecha recorre todos los combatientes en cada frame; los subpasos multiplicaban el costo en un frame lento | `MaxSubpasos` 16 → 4 (el barrido ya evita el túnel). **Queda** el recorrido por flecha: ver 10.3 |
+| M3 · El Muro de Estacas anulaba el cuerpo a cuerpo de jefes (sin pathfinding no lo rodean; varios Arqueros encadenaban muros) | un jefe o Raid Boss pega igual a través del muro (la misma regla que el Dominio). **A confirmar por el dueño** |
+| M4 · El id del buzón (contador por servidor) chocaba entre servidores y el buzón descartaba la segunda devolución | id con GUID; además, la ráfaga se cierra en `DataManager.AntesDeLiberar` y devuelve al perfil antes de soltarlo |
+| L1 · Se salía del Zen con Voltereta o gancho conservando sus ventajas | ambas se rechazan durante el Zen |
+| L2 · El Instinto seguía en otra clase (alcance del ataque básico y cámara) | se quita al cambiar de clase |
+| L3 · La Flecha de Fuego no llevaba la potencia del Ojo a la explosión | la explosión recibe la potencia de la flecha |
+| L4 · El Bombardeo gastaba sus 25 lugares antes de filtrar | filtra primero |
+| L5 · La limpieza por desconexión buscaba un combatiente ya quitado (sin efecto hoy) | por jugador |
+| L6 · Un movimiento fallido del Legado no se registraba | se registra (la muerte se previene igual) |
+
 ### 10.3 Riesgos conocidos (sin resolver)
 
 - **Gamepad:** solo la barra I tiene botones; las 22 habilidades de las barras II–IV no se pueden usar con mando. El menú radial de L3 no se restaura por decisión del dueño.
-- **Orden de `PlayerRemoving`:** si DataManager aceptara un `AddItem` después de su guardado final, la munición devuelta al desconectarse se perdería. El orden no está medido en Studio.
+- **Orden de cierre:** la ráfaga abierta se cierra en `DataManager.AntesDeLiberar` (antes de soltar el perfil) y, si algo queda, va al buzón con id único. El orden real no está medido en Studio.
+- **Costo de proyectiles (M2, parcial):** cada flecha pide sus candidatos con `EnemigosEnRadio`, que recorre todos los combatientes, en cada frame. Con 300 flechas y 150 combatientes son ~90.000 iteraciones por frame. La solución (una grilla espacial por frame, compartida por todas las flechas) toca el motor de combate compartido y queda para después de medir en Studio (pasos 51–52).
 - **Medidas físicas sin medir:** la geometría de personaje del barrido, la caja de los desplazamientos y los NPC grandes (paso 45).
 - **Lint:** sin red, el lint corre con la biblioteca mínima de selene. Falta una corrida con la API completa.
 - **Integración con managers reales:** no hay (sección 9).
@@ -840,7 +858,7 @@ Columnas:
 - Las 20 flechas del Bombardeo.
 - Velocidades, gravedad y alcances de las armas.
 - El precio de la munición.
-- Los presupuestos de rendimiento: `MaxSubpasos` 16, `RumbosPorSegundo` 120 (ráfaga 60), `IntervaloRumbo` 0,1 s, `MaxEmpujes` 8, `MaxIntentos` 36, 12 flechas por jugador y 300 por servidor.
+- Los presupuestos de rendimiento: `MaxSubpasos` 4, `RumbosPorSegundo` 120 (ráfaga 60), `IntervaloRumbo` 0,1 s, `MaxEmpujes` 8, `MaxIntentos` 36, 12 flechas por jugador y 300 por servidor.
 
 Los presupuestos son topes de seguridad, no mediciones. Se ajustan con los FPS y el tráfico que se anoten en los pasos 51 y 52.
 
