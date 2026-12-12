@@ -69,11 +69,16 @@ local function pintarCombos()
 	end
 end
 
+-- En el mando, B es la posición 3 de la barra activa: el sigilo es R1 + ↓.
+local function teclaSigilo(): string
+	return if UserInputService:GetLastInputType().Name:sub(1, 7) == "Gamepad" then "R1 + ↓" else "B"
+end
+
 local function pintarSigilo()
 	local modo = jugador:GetAttribute("Sigilo")
 	local hasta = jugador:GetAttribute("SigiloHasta")
 	if typeof(modo) ~= "string" then
-		estadoSigilo.Text = "B: sigilo"
+		estadoSigilo.Text = `{teclaSigilo()}: sigilo`
 		estadoSigilo.TextTransparency = 0.45
 		return
 	end
@@ -231,4 +236,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 	end
 	pintarSigilo()
 	pintarCombos()
+end)
+UserInputService.LastInputTypeChanged:Connect(function()
+	pintarSigilo()
 end)

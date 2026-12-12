@@ -11,6 +11,37 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-11 · Cierre del hito G: mando con cuatro barras y Muro aprobado
+
+- **Mando:** R1 es el modificador. X/Y/B/↑ usan la barra activa; R1 +
+  X/Y/B/↑ eligen la I–IV; R1 + ↓/→ son acciones de clase (Asesino: Sigilo y
+  UNTRAP, este solo con una trampa detectada); R1 solo abre el mapa al
+  soltar y sin combinación. L1, L2/R2, L3, R3, la mochila (↓) y las
+  pociones (←/→) no cambian. No se restauró el menú radial de L3. Teclado y
+  táctil no cambian.
+  - `ModificadorGamepad` (puro, 13 pruebas): el soltar corresponde al
+    inicio (sin disparos dobles), las repeticiones se ignoran, con chat,
+    interfaz o menú abiertos los botones son de la interfaz, y al
+    desconectar el mando o perder el foco se cancela todo.
+  - Indicador de la barra activa en el HUD; el editor de 4 por barra es el
+    mismo.
+  - Regla estática 14: las acciones de clase del mando existen en el
+    servidor y solo CombatClient enlaza R1 (MapaMundoUI lo dejó).
+  - Revisión de seguridad de los bindings: sin altos ni medios. Corregido el
+    leve: el aviso del Asesino decía «B: sigilo» también en el mando. Una
+    posición vacía deja pasar el botón (ProximityPrompt), a confirmar en
+    Studio.
+  - **Sin probar en un mando real:** pasos 56–66 del guion.
+- **Muro de Estacas:** aprobado por el dueño que jefes y Raid Bosses peguen
+  a través (solo el golpe; la pieza sigue sólida, sin atravesar geometría,
+  puertas ni arenas). `EfectosCombate.BarreraFrena` con prueba de
+  regresión.
+- **Rendimiento:** M2 queda abierto a propósito; presupuestos sin cambios.
+  Diagnóstico opcional de proyectiles (`DiagnosticoProyectiles`): una línea
+  cada 5 s; apagado no registra nada. Mediciones pendientes de Studio.
+- Las 30 del Arquero siguen «Implementado sin verificar»; NO-GO para
+  producción.
+
 ### 2026-12-11 · Arquero, hito G: correcciones de la revisión independiente
 
 Revisión de seguridad, ciclo de vida y rendimiento: 0 altos, 4 medios, 6

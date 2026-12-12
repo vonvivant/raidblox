@@ -21,11 +21,10 @@ flowchart TB
 - **Barra de acción (8 ranuras):** habilidades 1–4, parry (F), poción de vida
   (5), poción de maná (6) y montura (G). Cada una con su tecla, el costo de
   maná o la cantidad de pociones y un **barrido circular** de recarga (dos
-  mitades con UIGradient, sin imágenes). En gamepad: pociones con la cruceta
-  izquierda/derecha.
+  mitades con UIGradient, sin imágenes). En mando: ver «Mando (gamepad)».
 - **Asesino (`AsesinoUI`, provisional):** cinco marcas de combo, estado del
-  sigilo con su cuenta regresiva (B), marcas locales de las trampas detectadas
-  (N para desarmar). **Minijuego de cerraduras y trampas (`GanzuaUI`):** barra
+  sigilo con su cuenta regresiva (B; mando R1 + ↓), marcas locales de las
+  trampas detectadas (N para desarmar; mando R1 + →). **Minijuego de cerraduras y trampas (`GanzuaUI`):** barra
   con un indicador y ventanas; Espacio, clic o A. Solo dibuja y mide: el
   resultado lo decide el servidor. Ver [asesino.md](asesino.md).
 - **Escala:** todo el HUD está diseñado en píxeles para 1280×720 y lleva un
@@ -88,9 +87,53 @@ Para que algo aparezca en los mapas alcanza con respetar esa carpeta, esos
 tags (CollectionService) y esos atributos. Toda la interfaz se crea por código
 dentro de `PlayerGui`: no hay que armar nada en `StarterGui`.
 
+## Mando (gamepad)
+
+Desde el 11/12 las cuatro barras se usan con mando, con **R1 como
+modificador**. No es el menú radial de L3 (que no se restaura): L3 sigue
+siendo la montura.
+
+| Botón | Sin R1 | Con R1 apretado |
+| --- | --- | --- |
+| X · Y · B · ↑ | posiciones 1–4 de la **barra activa** | elegir la barra **I · II · III · IV** |
+| ↓ | mochila | acción de clase 1 (Asesino: Sigilo) |
+| → | poción de maná | acción de clase 2 (Asesino: desarmar trampa/UNTRAP, solo con una detectada) |
+| ← | poción de vida | nada (tampoco toma la poción) |
+| R1 solo | — | **mapa**, al **soltar**, y solo si no se usó ninguna combinación |
+| L1 · L2/R2 · L3 · R3 | parry · objetivo · montura · mira (sin cambios) | sin cambios |
+
+- La barra activa es **solo de este cliente**: no cambia el equipamiento ni
+  las recargas guardadas, y cada uso sigue siendo `UsarHabilidad`, que valida
+  el servidor. El editor de habilidades (⚙ / K) es el mismo: 4 por barra,
+  elegidas entre las habilidades de esa barra.
+- La barra activa se marca con un borde dorado y los botones X Y B ↑ en sus
+  ranuras; arriba de la barra, una línea dice cuál es y cómo cambiarla. Solo
+  se muestra si lo último que se usó fue el mando. Las demás barras quedan
+  visibles como referencia.
+- Las habilidades del arco que se tensan se tensan al apretar y se sueltan al
+  soltar el **mismo** botón, aunque en el medio se cambie de barra.
+- Con el chat escribiendo, una interfaz navegándose con el mando o el menú de
+  Roblox abierto, los botones son de la interfaz. Si el mando se desconecta o
+  la ventana pierde el foco, se cancela lo que estaba apretado y soltar R1
+  después no abre el mapa.
+- Las interfaces que toman botones a prioridad alta siguen ganando: B cierra
+  la mochila, X golpea en el minijuego de recolección. Una posición vacía de
+  la barra activa deja pasar el botón (no se lo come a un ProximityPrompt
+  cercano); una posición con habilidad lo toma, como antes tomaba X/Y/B/↑ la
+  barra I. Si un prompt y una habilidad compiten por el mismo botón es algo
+  a comprobar en Studio (paso 66).
+- Piezas: `ModificadorGamepad` (máquina de estados pura, con pruebas en
+  `tests/gamepad-barras.spec.luau`), `ControlesGamepad` (acciones de clase por
+  clase; la regla estática 14 exige que existan en el servidor y que solo
+  CombatClient enlace R1), `AccionesClaseCliente` (disponibilidad local, la
+  marca la interfaz de la clase) y la sección «Mando» de `CombatClient`.
+- **Sin probar en un mando real**: pasos 56 a 66 de
+  [arquero.md](arquero.md) §8.
+
 ## Mapa del mundo (`MapaMundoUI`)
 
-- **M** (R1 en gamepad) o el botón M del minimapa lo abren y lo cierran; el
+- **M** (en el mando, R1 tocado y soltado sin combinación) o el botón M del
+  minimapa lo abren y lo cierran; el
   botón **X** de arriba a la derecha lo cierra. Empieza cerrado.
 - `ScreenGui "MapaMundoUI"` (`ResetOnSpawn = false`, `DisplayOrder = 50`) →
   `Frame "MarcoMapa"` (pergamino con borde de metal, 70% × 70%, centrado) →

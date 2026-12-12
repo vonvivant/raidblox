@@ -131,16 +131,20 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Nada del Arquero está probado en Studio ni en multijugador. Las 30 están
   «Implementado sin verificar». **El Arquero no está listo para producción.**
   Guion preparado: docs/arquero.md §8 (pasos 1–55); auditoría: §10.
-- Gamepad: solo la barra I tiene botones; las 22 habilidades de las barras
-  II–IV no se usan con mando (el menú radial de L3 no se restaura).
+- Mando: resuelto el 11/12. R1 es el modificador (R1 + X/Y/B/↑ elige la
+  barra I–IV; R1 solo, el mapa al soltar); falta probarlo con un mando real
+  (docs/arquero.md §8, pasos 56–66). Riesgo a mirar ahí: un ProximityPrompt
+  con `GamepadKeyCode = ButtonY` (comercio) compite con Y, que el combate ya
+  tomaba antes de este cambio.
 - Lint con la API completa de Roblox: pendiente de una máquina con red (en
   este entorno corre con la biblioteca mínima de selene, y se informa).
 - Proyectiles: cada flecha recorre todos los combatientes por frame
   (`EnemigosEnRadio`); falta una grilla espacial compartida por frame
   (revisión del hito G, M2). Medir primero (guion, pasos 51–52).
-- Muro de Estacas: desde el hito G no frena el cuerpo a cuerpo de jefes ni
-  Raid Bosses (sin pathfinding no lo rodean). Aplica la regla que el dueño
-  aprobó para el Dominio; falta su confirmación para el Muro.
+- Muro de Estacas: no frena el cuerpo a cuerpo de jefes ni Raid Bosses
+  (aprobado por el dueño el 11/12, igual que el Dominio). Solo el golpe: la
+  pieza sigue sólida y no se atraviesa geometría, puertas ni límites de
+  arena. Comunes y élites siguen frenados.
 - Presupuestos de rendimiento (`MaxSubpasos`, `RumbosPorSegundo`,
   `RafagaRumbos`, `IntervaloRumbo`, `Dominio.MaxEmpujes`,
   `Legado.MaxIntentos`): topes de seguridad sin medir; se ajustan con los
@@ -246,10 +250,8 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 
 **Requiere tu decisión**:
 
-- **Sigilo en gamepad.** No queda ningún botón libre (A salto, B/X/Y/↑
-  habilidades, L1 parry, R1 mapa, L2/R2 objetivo, L3 montura, R3 mira, cruceta
-  pociones y mochila). Hoy el sigilo en gamepad no tiene botón; se puede
-  liberar uno o usar un menú radial.
+- **Sigilo en gamepad.** Resuelto el 11/12 con el modificador R1: R1 + ↓
+  (acción de clase 1). Sin menú radial. Falta probar en un mando real.
 - **Aturdimiento de los jefes de mazmorra.** Siguen aturdiéndose la duración
   completa (los Raid Bosses, la mitad). Darles `ReduccionAturdir = 0.5` es un
   cambio de balance para todas las clases: no lo hice sin tu visto bueno.

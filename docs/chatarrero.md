@@ -20,7 +20,7 @@ PvP por bandos.
 
 | Barra | Recarga | Teclas |
 |---|---|---|
-| I · Instantes | 2-3 s | 1 2 3 4 (gamepad: X Y B ↑) |
+| I · Instantes | 2-3 s | 1 2 3 4 |
 | II · Mid Spells | 2 min | Z X C V |
 | III · Mid Ultis | 10 min | 7 8 9 0 |
 | IV · Ultis Masivas | 20 min | Y U H J |
@@ -32,8 +32,9 @@ PvP por bandos.
   podría usar una ulti y cambiarla por otra lista).
 - Las recargas de 60 s o más **sobreviven a morir, a cambiar de clase y a
   desconectarse** (`CooldownsLargos` en el perfil).
-- En celular las barras son un bloque de 4 columnas; con gamepad, las barras
-  II a IV se tocan en pantalla.
+- En celular las barras son un bloque de 4 columnas. Con mando, X Y B ↑ usan
+  la barra activa y R1 + X/Y/B/↑ elige la I–IV (ver
+  [interfaz.md](interfaz.md), «Mando»).
 
 ## Spoil
 

@@ -31,6 +31,8 @@ src/
 │   │   ├── ClassConfig.luau          Clases, stats por nivel y habilidades
 │   │   ├── ChatarreroConfig.luau     Las 30 habilidades del Chatarrero, Spoil y construcciones
 │   │   ├── AsesinoConfig.luau        Las 30 habilidades del Asesino y su balance
+│   │   ├── ArqueroConfig.luau        Las 30 habilidades del Arquero, armas, munición y presupuestos
+│   │   ├── ControlesGamepad.luau     Acciones de clase del mando (R1 + ↓/→) por clase
 │   │   ├── MecanismosConfig.luau     Cerraduras, cofres y trampas: minijuego, detección, fallos
 │   │   ├── NpcArquetiposConfig.luau  Los 39 arquetipos de NPC y sus facciones
 │   │   ├── ConsumiblesConfig.luau    Consumibles con efecto y mejoras temporales
@@ -76,6 +78,9 @@ src/
 │       ├── Avisos.luau               Mensajes cortos en pantalla (cliente)
 │       ├── Radar.luau                Entidades del minimapa y del mapa (cliente)
 │       ├── Apuntado.luau             Modo mira (cliente)
+│       ├── ModificadorGamepad.luau   Máquina de estados pura del modificador R1 (barras del mando)
+│       ├── AccionesClaseCliente.luau Qué acción de clase tiene algo que hacer (cliente)
+│       ├── MedidorRendimiento.luau   Contadores del diagnóstico opcional, una línea por ventana
 │       ├── ItemInfo.luau             Descripción de ítems (cliente)
 │       └── PantallaCarga.luau        Pantalla de carga temática (cliente)
 ├── ServerScriptService/

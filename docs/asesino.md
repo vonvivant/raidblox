@@ -273,10 +273,11 @@ Pediste documentarlo antes de escribirlo. Es una **acción de clase, no una
 habilidad del catálogo**: no ocupa barra, no tiene número, y las treinta siguen
 siendo treinta.
 
-**Cómo se activa.** Tecla `B` en teclado y un botón en pantalla para móvil.
-**Sin botón de gamepad**: el plan era `ButtonL3`, pero es la montura (hito 6:
-conflicto corregido; queda una decisión tuya, ver deuda técnica). Viaja por el remote genérico
-`AccionClase`; el servidor decide.
+**Cómo se activa.** Tecla `B` en teclado, un botón en pantalla para móvil y,
+desde el 11/12, **R1 + ↓ en el mando** (acción de clase 1 de
+`ControlesGamepad`; L3 sigue siendo la montura). Viaja por el remote genérico
+`AccionClase`; el servidor decide. El UNTRAP (desarmar una trampa detectada)
+va en **R1 + →**, solo cuando hay una detectada.
 
 **Cuándo se puede.**
 
@@ -416,7 +417,7 @@ por el motor compartido; lo propio del Asesino vive en `AsesinoManager`.
 
 | Pieza | Dónde | Qué hace |
 | --- | --- | --- |
-| Sigilo básico | `AsesinoManager` + `AccionesClase` | Tecla B / botón táctil (sin gamepad: ver hito 6). Fuera de combate (6 s), espera de 8 s tras salir, 60 s máximo, 70 % de velocidad. Se rompe al atacar, al recibir daño, al ser detectado, con la misma tecla, por tiempo, al morir. |
+| Sigilo básico | `AsesinoManager` + `AccionesClase` | Tecla B / botón táctil / mando R1 + ↓. Fuera de combate (6 s), espera de 8 s tras salir, 60 s máximo, 70 % de velocidad. Se rompe al atacar, al recibir daño, al ser detectado, con la misma tecla, por tiempo, al morir. |
 | Detección | `EnemyManager.detectarOcultos` | Radio 6 / 9 élite / 14 jefe, ×1,5 alertado; cono de 60° (90° jefe) y línea de visión. Revela y suma amenaza. |
 | Combos | `Combos` + `GolpeResuelto` | Atados a un objetivo, tope 5, vencen a los 10 s, se pierden si muere el objetivo, el Asesino, o cambia de clase. Solo el objetivo principal, solo si pega. |
 | Apertura | modificador de golpe | ×1,5 al primer golpe desde el sigilo. |

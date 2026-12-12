@@ -523,7 +523,7 @@ visto, y se abre un hallazgo; no se corrige «en el momento» sin commit.
 | --- | --- |
 | Teclado | barra I: 1–4 · II: Z X C V · III: 7 8 9 0 · IV: Y U H J. Las de arco tensas (Disparo Preciso) se **mantienen** y se sueltan; Tab cambia de objetivo; Q mira |
 | Móvil | botones de la barra de acción; tocar un enemigo lo elige. Las tensas: tocar **tensa y suelta sola** a los 0,8 s (no hay «mantener») |
-| Gamepad | solo la barra I tiene botones (X, Y, B, ↑); R2 cambia de objetivo. **Las barras II–IV no tienen botón de gamepad**: limitación conocida (el menú radial de L3 no se restaura por decisión); en gamepad se prueban solo las 8 de Cat I |
+| Mando | X Y B ↑ usan la **barra activa**; R1 + X/Y/B/↑ elige la I–IV; R1 solo (soltado) abre el mapa; R2/L2 objetivo; L1 parry; L3 montura. Las tensas: se mantiene el botón y se suelta. Detalle en [interfaz.md](interfaz.md), «Mando» |
 
 ### 8.2 Escenarios
 
@@ -540,6 +540,7 @@ visto, y se abre un hallazgo; no se corrige «en el momento» sin commit.
 | Dominio con jefes y comunes | rechazo y empuje solo de elegibles | 40 |
 | Saturación | presupuesto de flechas, cupo de trayectorias, Dominio con muchos enemigos | 51, 52 |
 | Latencia **[L]** y dos clientes **[2C]** | lo que ve el otro cliente coincide con el servidor | 7, 44, 53 |
+| Mando | cuatro barras, modificador R1, mapa, acciones de clase, accidentes | 56–66 |
 
 ### 8.3 Índice: cada habilidad y sus pasos
 
@@ -728,6 +729,46 @@ Hito G:
     Arquero, uno en el piso de abajo y uno detrás de una columna no reciben;
     los de adelante reciben fuego, hielo y electricidad una sola vez cada uno.
 
+Mando (11/12). Con un mando real conectado a Studio; nada de esto se
+ejecutó:
+
+56. **Barras:** R1 + X, R1 + Y, R1 + B y R1 + ↑: la barra activa cambia a
+    I, II, III y IV (borde dorado, X Y B ↑ en sus ranuras, la línea de
+    arriba dice cuál). Con cada una, X, Y, B y ↑ usan sus cuatro
+    posiciones. Ninguna combinación abre el mapa.
+57. **Mapa:** R1 tocado y soltado abre el mapa; otra vez, lo cierra. R1
+    mantenido 3 s sin nada no abre nada hasta soltarlo. M del teclado
+    sigue igual.
+58. **Tensión:** Disparo Preciso en la barra I con X: mantener, soltar a los
+    0,8 s; un solo disparo. Mantener X, apretar R1 + ↑ (cambia a la IV) y
+    soltar X: se suelta el Disparo Preciso, no la habilidad de la IV.
+    Soltar antes de 0,8 s: no dispara ni cobra.
+59. **Repetidas y simultáneas:** apretar X muchas veces rápido: un uso por
+    pulsación, con las recargas del servidor. X y B a la vez: cada una lo
+    suyo, una vez.
+60. **Sin cambios:** ↓ mochila, ← y → pociones, L1 parry, L2/R2 objetivo, L3
+    montura, R3 mira. Con R1 apretado, ← no toma la poción ni ↓ abre la
+    mochila.
+61. **Modales y chat:** con la mochila abierta (navegando con el mando), B
+    la cierra y X/Y no usan habilidades; con el chat escribiendo, nada se
+    usa; con el menú de Roblox abierto, tampoco.
+62. **Desconexión y foco:** tensar con X y desconectar el mando: la tensión
+    se cancela (sin disparo). Mantener R1, salir de la ventana (Alt+Tab) y
+    volver: soltar R1 no abre el mapa. Reconectar: todo responde.
+63. **Cambio de clase y de equipamiento:** con la barra IV activa, pasar a
+    una clase con barras y a una sin barras: la activa vuelve a la I si no
+    existe. Cambiar las habilidades de una barra en ⚙: X/Y/B/↑ usan las
+    nuevas. Las recargas y lo equipado no cambian por elegir barra.
+64. **Asesino:** R1 + ↓ entra y sale del sigilo con las reglas de siempre
+    (fuera de combate). R1 + → sin trampa detectada: aviso «no hay nada
+    cerca» y nada más; con una detectada, desarma (mismo minijuego que N).
+65. **Chatarrero y Arquero:** las cuatro barras con mando; R1 + ↓ y R1 + →
+    no hacen nada (no tienen acciones de clase en el mando).
+66. **ProximityPrompt:** cerca de un NPC (X para hablar) y de otro jugador
+    con el aviso de comerciar (Y): con la posición vacía, el botón abre el
+    prompt; con una habilidad puesta, anotar si sale la habilidad, el prompt
+    o los dos. El conflicto con la barra I ya existía antes de este cambio.
+
 Hasta que no haya evidencia de esa ejecución, el estado sigue siendo
 «Implementado sin verificar».
 
@@ -739,12 +780,13 @@ siguiente, y un contrato estático **no** es una prueba de ejecución.
 
 | Nivel | Qué hay | Resultado |
 | --- | --- | --- |
-| 1. Puras (`tests/run.py`) | física, tensión, munición, toques, desplazamientos, guiado, cadena, zonas, elementos, trampas, Dominio, Legado (con fallas controladas), cupos, cargas simuladas que cuentan operaciones, auditoría de las 30, catálogo, economía, regresiones de otras clases | ejecutadas: ver la cifra de la última corrida en el CHANGELOG; 0 fallas |
-| 2. Estáticas (`tests/estaticas.py`) y autopruebas | 13 reglas, contratos de cableado; autoprueba de las reglas y autoprueba del verificador (42 casos con stubs) | ejecutadas, pasan. Fijan que el código siga escrito de cierta forma; no ejecutan el código |
+| 1. Puras (`tests/run.py`) | física, tensión, munición, toques, desplazamientos, guiado, cadena, zonas, elementos, trampas, Dominio, Legado (con fallas controladas), cupos, cargas simuladas que cuentan operaciones, auditoría de las 30, catálogo, economía, regresiones de otras clases, el modificador R1 del mando, la regla del Muro con jefes, el medidor del diagnóstico | ejecutadas: ver la cifra de la última corrida en el CHANGELOG; 0 fallas |
+| 2. Estáticas (`tests/estaticas.py`) y autopruebas | 14 reglas (la 14: acciones de clase del mando registradas y R1 solo en CombatClient), contratos de cableado; autoprueba de las reglas y autoprueba del verificador (42 casos con stubs) | ejecutadas, pasan. Fijan que el código siga escrito de cierta forma; no ejecutan el código |
 | 3. Tipos y lint | luau-lsp estricto con la API completa de Roblox (`tools/globalTypes.d.luau`); selene con la **biblioteca mínima** (sin red en este entorno: no revisa usos de la API de Roblox) | 0 errores; el lint con la API completa queda pendiente de una máquina con red |
 | 4. Integración con managers reales | — | **no hay**: `tests/run.py` carga solo `ReplicatedStorage`; los managers necesitan el motor (Workspace, raycasts, Humanoid, señales). Pendiente, y cubierta por el guion de la sección 8 |
 | 5. Roblox Studio | sección 8 | **sin ejecutar** |
 | 6. Multijugador | sección 8, pasos [2C] | **sin ejecutar** |
+| Mando real | sección 8, pasos 56–66 | **sin ejecutar** |
 
 ## 10. Auditoría integral del hito G (09–11/12)
 
@@ -788,7 +830,7 @@ Columnas:
 | 17 | Lluvia | zona lógica (6 pulsos, 6 golpes máx.) | 6 flechas; si la zona no se crea, se devuelven (**G:** con buzón) | zona: M, C, D | `LluviaPulso` |
 | 18 | Railgun | casteo 1,2 s; 9 enemigos; solo atraviesa `AtravesablePorFlechas` | como 1 | idem 1 | idem 1 |
 | 19 | Eléctrica | cadena de 5 (12 studs, visión, instancia) | como 1 | idem 1 | `Cadena` |
-| 20 | Muro | pieza temporal en `BarrerasTemporales`, 10 s; frena el golpe de NPC comunes y élites, no el de jefes (**G**, a confirmar) | rechazo antes de cobrar | C, D, vencimiento | la pieza |
+| 20 | Muro | pieza temporal en `BarrerasTemporales`, 10 s; frena el golpe de NPC comunes y élites, no el de jefes (aprobado 11/12) | rechazo antes de cobrar | C, D, vencimiento | la pieza |
 | 21 | Zen | factor propio, inmune al empuje, ataques ×0,5; sin Voltereta ni gancho mientras dura (**G**) | maná y recarga | C, D, reaparición, vencimiento | panel de efectos |
 | 22 | Sombra | `Guiado` 240°/s | como 1 | idem 1 | `ProyectilRumbo` (cupo de red, **G**) |
 | 23 | Baliza | marca de jefe +15 % al grupo, 12 s | solo jefes, antes de cobrar | marcas: vencimiento, D del dueño | idem 1 |
@@ -827,7 +869,7 @@ comprobado por mutación:
 | --- | --- |
 | M1 · El tope de empujes del Dominio contaba solo los éxitos: enemigos contra una pared costaban la búsqueda entera cada pulso | cuenta intentos |
 | M2 · Cada flecha recorre todos los combatientes en cada frame; los subpasos multiplicaban el costo en un frame lento | `MaxSubpasos` 16 → 4 (el barrido ya evita el túnel). **Queda** el recorrido por flecha: ver 10.3 |
-| M3 · El Muro de Estacas anulaba el cuerpo a cuerpo de jefes (sin pathfinding no lo rodean; varios Arqueros encadenaban muros) | un jefe o Raid Boss pega igual a través del muro (la misma regla que el Dominio). **A confirmar por el dueño** |
+| M3 · El Muro de Estacas anulaba el cuerpo a cuerpo de jefes (sin pathfinding no lo rodean; varios Arqueros encadenaban muros) | un jefe o Raid Boss pega igual a través del muro (la misma regla que el Dominio; **aprobado por el dueño el 11/12**; `EfectosCombate.BarreraFrena`). Solo el golpe: la pieza sigue sólida |
 | M4 · El id del buzón (contador por servidor) chocaba entre servidores y el buzón descartaba la segunda devolución | id con GUID; además, la ráfaga se cierra en `DataManager.AntesDeLiberar` y devuelve al perfil antes de soltarlo |
 | L1 · Se salía del Zen con Voltereta o gancho conservando sus ventajas | ambas se rechazan durante el Zen |
 | L2 · El Instinto seguía en otra clase (alcance del ataque básico y cámara) | se quita al cambiar de clase |
@@ -838,9 +880,9 @@ comprobado por mutación:
 
 ### 10.3 Riesgos conocidos (sin resolver)
 
-- **Gamepad:** solo la barra I tiene botones; las 22 habilidades de las barras II–IV no se pueden usar con mando. El menú radial de L3 no se restaura por decisión del dueño.
+- **Mando:** resuelto el 11/12 con el modificador R1 (las cuatro barras). Sin probar en un mando real (pasos 56–66).
 - **Orden de cierre:** la ráfaga abierta se cierra en `DataManager.AntesDeLiberar` (antes de soltar el perfil) y, si algo queda, va al buzón con id único. El orden real no está medido en Studio.
-- **Costo de proyectiles (M2, parcial):** cada flecha pide sus candidatos con `EnemigosEnRadio`, que recorre todos los combatientes, en cada frame. Con 300 flechas y 150 combatientes son ~90.000 iteraciones por frame. La solución (una grilla espacial por frame, compartida por todas las flechas) toca el motor de combate compartido y queda para después de medir en Studio (pasos 51–52).
+- **Costo de proyectiles (M2, abierto a propósito):** cada flecha pide sus candidatos con `EnemigosEnRadio`, que recorre todos los combatientes, en cada frame. Con 300 flechas y 150 combatientes son ~90.000 iteraciones por frame. La solución (una grilla espacial por frame, compartida por todas las flechas) toca el motor de combate compartido y queda para después de medir. Para medir hay un diagnóstico opcional: en la barra de comandos del servidor de Studio, `workspace:SetAttribute("DiagnosticoProyectiles", true)`. Escribe una línea cada 5 s con proyectiles activos (máximo), consultas de candidatos por segundo, segundos de CPU de Luau en la balística y trayectorias enviadas y recortadas por el cupo; apagado no cuenta ni escribe nada. Las mediciones son de los pasos 51–52, sin ejecutar.
 - **Medidas físicas sin medir:** la geometría de personaje del barrido, la caja de los desplazamientos y los NPC grandes (paso 45).
 - **Lint:** sin red, el lint corre con la biblioteca mínima de selene. Falta una corrida con la API completa.
 - **Integración con managers reales:** no hay (sección 9).
@@ -851,6 +893,7 @@ comprobado por mutación:
 **Aprobados por el dueño como balance inicial:**
 - Legado: 15 s de protección, 5 s de invisibilidad, 100 % de vida.
 - Dominio: los jefes no se rechazan ni se empujan.
+- Muro de Estacas: los jefes pegan a través (11/12).
 
 **Siguen provisionales:**
 - Daños y maná de las 30.

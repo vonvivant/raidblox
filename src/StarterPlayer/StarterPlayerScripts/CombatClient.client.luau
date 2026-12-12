@@ -767,6 +767,17 @@ local function empezarPosicion(b: number, p: number): (boolean, number?)
 	return false, nil
 end
 
+-- ¿La posición no tiene habilidad puesta? (El mando deja pasar el botón: así
+-- no se come, por ejemplo, el de un ProximityPrompt cercano.)
+local function posicionVacia(b: number, p: number): boolean
+	for _, r in ranuras do
+		if r.Tipo == "Habilidad" and r.Barra == b and r.Pos == p then
+			return r.Indice <= 0
+		end
+	end
+	return true
+end
+
 local function terminarPosicion(tensando: number?, cancelado: boolean)
 	if not tensando then
 		return
@@ -1025,6 +1036,8 @@ Hud.Cambio:Connect(ubicarHud)
 local estadoMando = ModificadorGamepad.Nuevo()
 -- Tensión del arco empezada con el mando, por "barra:pos".
 local tensandoMando: { [string]: number } = {}
+-- Pulsaciones que el mando dejó pasar (posición vacía): su fin también pasa.
+local pasadasMando: { [string]: boolean } = {}
 
 local BOTON_MANDO: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.ButtonR1] = "R1",
@@ -1113,12 +1126,21 @@ local function ejecutarMando(a: ModificadorGamepad.Accion): Enum.ContextActionRe
 	if a.Tipo == "Pasar" then
 		return Enum.ContextActionResult.Pass
 	elseif a.Tipo == "Usar" then
+		local clave = `{a.Barra}:{a.Pos}`
+		if posicionVacia(a.Barra, a.Pos) then
+			pasadasMando[clave] = true
+			return Enum.ContextActionResult.Pass
+		end
 		local _, indice = empezarPosicion(a.Barra, a.Pos)
 		if indice then
-			tensandoMando[`{a.Barra}:{a.Pos}`] = indice
+			tensandoMando[clave] = indice
 		end
 	elseif a.Tipo == "Soltar" or a.Tipo == "Cancelar" then
 		local clave = `{a.Barra}:{a.Pos}`
+		if pasadasMando[clave] then
+			pasadasMando[clave] = nil
+			return Enum.ContextActionResult.Pass
+		end
 		local indice = tensandoMando[clave]
 		tensandoMando[clave] = nil
 		terminarPosicion(indice, a.Tipo == "Cancelar")
@@ -1172,6 +1194,7 @@ local function reiniciarMando()
 		ejecutarMando(a)
 	end
 	table.clear(tensandoMando)
+	table.clear(pasadasMando)
 end
 UserInputService.GamepadDisconnected:Connect(reiniciarMando)
 UserInputService.WindowFocusReleased:Connect(reiniciarMando)
