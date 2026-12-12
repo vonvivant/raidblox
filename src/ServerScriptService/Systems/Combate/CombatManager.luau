@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
+local AcumulacionAuras = require(ReplicatedStorage.Modules.AcumulacionAuras)
 local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Signal = require(ReplicatedStorage.Modules.Signal)
@@ -316,11 +317,9 @@ local function statEfectivo(c: Combatiente, stat: Stat): number
 	local valor = c.Stats[stat]
 	local t = ahora()
 	local extra = 0
-	for _, buff in c.Buffs do
-		if buff.Stat == stat and buff.Hasta > t then
-			extra += buff.Porcentaje
-		end
-	end
+	-- La suma de auras la decide AcumulacionAuras (hito K.6). Con la política
+	-- vigente ("Sumar") es exactamente la suma de siempre.
+	extra += AcumulacionAuras.Total(c.Buffs :: any, stat, t, ClassConfig.PoliticaAurasRepetidas)
 	if stat == "Defensa" then
 		extra = math.max(extra, -ClassConfig.ReduccionDefensaMaxima)
 	end

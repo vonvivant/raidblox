@@ -16,6 +16,7 @@
 --
 -- Estado: Implementado sin verificar en Studio.
 
+local CollectionService = game:GetService("CollectionService")
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +27,9 @@ local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
 local CicloInvocacion = require(ReplicatedStorage.Modules.CicloInvocacion)
 local IAInvocacion = require(ReplicatedStorage.Modules.IAInvocacion)
 local Nav = require(ReplicatedStorage.Modules.NavegacionInvocacion)
+local ReglasInvocacion = require(ReplicatedStorage.Modules.ReglasInvocacion)
+local ZoneConfig = require(ReplicatedStorage.Configs.ZoneConfig)
+local BandoManager = require(script.Parent.Parent.BandoManager)
 local EstadoInvocacion = require(ReplicatedStorage.Modules.EstadoInvocacion)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local DataManager = require(script.Parent.Parent.DataManager)
@@ -332,18 +336,60 @@ end
 
 -- Dónde aparece: al costado del dueño, sobre el piso. nil si no hay piso
 -- (vacío, agua profunda): la invocación falla y se reembolsa.
+local paramsLugar = RaycastParams.new()
+paramsLugar.FilterType = Enum.RaycastFilterType.Exclude
+
+-- Dónde aparece (o se reubica) la entidad: el primer lugar alrededor del
+-- dueño con línea libre desde él (no del otro lado de una pared o una puerta
+-- cerrada), suelo debajo y poco desnivel (ReglasInvocacion). nil = ninguno
+-- sirve: la invocación falla y se reembolsa.
 local function lugarDeAparicion(duenio: Combatiente): CFrame?
 	local base = duenio.Raiz.CFrame
-	local desde = (base * CFrame.new(B.Invocacion.DistanciaAparicion, 0, 0)).Position
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { duenio.Modelo, obtenerCarpeta() }
-	local hit = Workspace:Raycast(desde + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), params)
-	if not hit then
+	local origen = base.Position
+	paramsLugar.FilterDescendantsInstances = { duenio.Modelo, obtenerCarpeta() }
+	paramsLugar.RespectCanCollide = true
+	local candidatos = ReglasInvocacion.Candidatos(B.Invocacion.DistanciaAparicion)
+	local evaluaciones: { ReglasInvocacion.Evaluacion } = {}
+	local puntos: { Vector3 } = {}
+	local pies = origen.Y - 3
+	for i, desplazamiento in candidatos do
+		local punto = (base * CFrame.new(desplazamiento)).Position
+		puntos[i] = punto
+		local pared = Workspace:Raycast(origen, punto - origen, paramsLugar) ~= nil
+		local suelo = Workspace:Raycast(punto + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), paramsLugar)
+		evaluaciones[i] = {
+			ParedEnMedio = pared,
+			Suelo = if suelo then suelo.Position.Y else nil,
+			AlturaDuenio = pies,
+		}
+	end
+	local elegido = ReglasInvocacion.Elegir(evaluaciones)
+	if not elegido then
 		return nil
 	end
-	local pos = hit.Position + Vector3.new(0, 3, 0)
+	local suelo = evaluaciones[elegido].Suelo :: number
+	local p = puntos[elegido]
+	local pos = Vector3.new(p.X, suelo + 3, p.Z)
 	return CFrame.lookAt(pos, pos + base.LookVector * Vector3.new(1, 0, 1) + Vector3.new(0, 0, 0.001))
+end
+
+-- ¿Se puede invocar donde está el dueño? Zona (ZoneConfig.SinInvocaciones)
+-- o área con la etiqueta (ReglasInvocacion.Etiqueta). Hoy ninguna lo usa.
+local function invocacionPermitida(duenio: Combatiente): (boolean, string?)
+	local zonaId = Workspace:GetAttribute("Zona")
+	local zona = if type(zonaId) == "string" then ZoneConfig.Zonas[zonaId] else nil
+	local area = false
+	local pos = duenio.Raiz.Position
+	for _, marcada in CollectionService:GetTagged(ReglasInvocacion.Etiqueta) do
+		if marcada:IsA("BasePart") and BandoManager.DentroDeArea(marcada, pos) then
+			area = true
+			break
+		end
+	end
+	return ReglasInvocacion.Permitida({
+		ZonaProhibe = zona ~= nil and zona.SinInvocaciones == true,
+		AreaProhibe = area,
+	})
 end
 
 -- La skin de la próxima invocación de ese arquetipo (lo guardado, validado).
@@ -428,6 +474,10 @@ local function puedeInvocar(c: Combatiente, hab: any): string?
 	end
 	if c.Estado == "Dead" then
 		return "No podés invocar estando caído."
+	end
+	local permitida, porQue = invocacionPermitida(c)
+	if not permitida then
+		return porQue
 	end
 	local motivo = CicloInvocacion.PuedeIniciar(cicloDe(player), arquetipo, ahora())
 	return if motivo then (MOTIVOS[motivo] or "No podés invocar ahora.") else nil
@@ -735,6 +785,15 @@ local function pasoIA(player: Player, e: Entidad, t: number)
 	-- arena): la entidad no lo sigue a otra instancia; se retira.
 	if CombatManager.InstanciaDe(duenio) ~= e.Instancia then
 		SummonerManager.Retirar(player)
+		return
+	end
+	-- Zona o área sin invocaciones (cambio de zona): la entidad se retira.
+	local permitida, porQue = invocacionPermitida(duenio)
+	if not permitida then
+		SummonerManager.Retirar(player)
+		if porQue then
+			CombatManager.Anunciar(duenio, porQue)
+		end
 		return
 	end
 	-- Autoridad del servidor sobre la física de la entidad, aunque algo la

@@ -18,6 +18,9 @@ export type Zona = {
 	-- De qué bando es el territorio. El Guardián de Portales Rojo solo lleva a
 	-- zonas Rojas y Neutrales; el Azul, a Azules y Neutrales; el Neutral, a todas.
 	Territorio: "Rojo" | "Azul" | "Neutral",
+	-- Summoner (hito K.5): true = en esta zona no se puede invocar (y una
+	-- entidad activa se retira al entrar). Opcional; hoy ninguna zona lo usa.
+	SinInvocaciones: boolean?,
 }
 
 local ZoneConfig = {

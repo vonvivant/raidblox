@@ -905,7 +905,7 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "las auras y escudos del Buffer dependen de su entidad: se van con ella"),
     ("Combate/SummonerHabilidades.luau", "grupoCercano", ["po == p or GrupoManager.MismoGrupo(p, po)", "CombatManager.MismaInstancia(c, o)"], [],
      "el apoyo del Buffer es para el dueño y su grupo, en la misma instancia"),
-    ("Combate/CombatManager.luau", "statEfectivo", ['stat ==', "math.max(extra, -ClassConfig.ReduccionDefensaMaxima)"], [],
+    ("Combate/CombatManager.luau", "statEfectivo", ["AcumulacionAuras.Total(", "ClassConfig.PoliticaAurasRepetidas", 'stat ==', "math.max(extra, -ClassConfig.ReduccionDefensaMaxima)"], [],
      "ninguna suma de debuffs baja la defensa más que el tope"),
     ("Combate/CombatManager.luau", "CombatManager.CopiarDebuffs", ["esJefe(hacia)", "b.Porcentaje < 0", "~= prefijo", "b.Porcentaje * escala", "not p.Copia", "not repetida", "copia.Copia = true"], ["copia.Fuente ="],
      "la Plaga copia solo debilitamientos, respeta jefes, no duplica ni roba la autoría, y nunca copia una copia"),
@@ -935,6 +935,13 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "retirar la entidad avisa al panel (Fin de esa generación)"),
     ("Combate/SummonerManager.luau", "mandarFoto", ["EstadoInvocacion.Foto(", "summonId(player, e.Generacion)", "camposDe(player, e)"], [],
      "la foto del panel la arma el servidor con el id y la generación de la entidad vigente"),
+    # Summoner, hito K.5: zonas y lugar de aparición.
+    ("Combate/SummonerManager.luau", "lugarDeAparicion", ["RespectCanCollide = true", "ReglasInvocacion.Candidatos(", "Workspace:Raycast(origen, punto - origen", "ReglasInvocacion.Elegir("], [],
+     "la entidad no aparece del otro lado de una pared ni sin suelo"),
+    ("Combate/SummonerManager.luau", "puedeInvocar", ["invocacionPermitida(c)", "CicloInvocacion.PuedeIniciar("], [],
+     "en una zona o área sin invocaciones se rechaza antes de cobrar"),
+    ("Combate/SummonerManager.luau", "pasoIA", ["invocacionPermitida(duenio)", "SummonerManager.Retirar(player)"], [],
+     "entrar a una zona sin invocaciones retira la entidad"),
     ("Combate/EnemyManager.luau", "pensar", ["CombatManager.FactorCadencia(c)"], [],
      "la lentitud de ataque estira la cadencia de los NPC"),
     # Summoner, hito G: personales y recargas.

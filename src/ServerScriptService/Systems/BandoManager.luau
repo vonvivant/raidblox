@@ -85,6 +85,12 @@ local function dentroDe(parte: BasePart, posicion: Vector3): boolean
 		and local_.Y <= medio.Y + 40
 end
 
+-- ¿`posicion` está dentro de esa parte-área? La misma regla que las zonas
+-- PvP; la usan también las áreas sin invocaciones del Summoner (hito K.5).
+function BandoManager.DentroDeArea(parte: BasePart, posicion: Vector3): boolean
+	return dentroDe(parte, posicion)
+end
+
 -- ¿El jugador está en un lugar donde vale el PvP?
 function BandoManager.EnZonaPvP(player: Player): boolean
 	if player:GetAttribute("EnGuerra") == true then

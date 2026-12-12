@@ -744,6 +744,41 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
   el mando bloqueado. El panel enlaza sus botones a prioridad alta y los
   toma todos (también X e Y) mientras está abierto; los suelta al cerrar.
 
+### K.5 Zonas y lugar de aparición
+
+- Auditoría: el juego marcaba el PvP por zona (`ZoneConfig.Zonas[…].PvP`) y
+  por área (partes con la etiqueta `ZonaPvP`, `BandoManager`). Mazmorras, la
+  Guerra y las zonas PvP no tenían ninguna regla para invocaciones.
+- Mecanismo nuevo con las mismas dos formas: `ZoneConfig.Zonas[…]
+  .SinInvocaciones` y la etiqueta `SinInvocaciones` (registrada en el
+  auditor del Workspace; «estar dentro» con `BandoManager.DentroDeArea`, la
+  misma regla que `ZonaPvP`). **Nada está marcado**: el comportamiento no
+  cambia hasta que el dueño marque algo.
+- Con una marca: no se puede invocar (rechazo antes de cobrar) y entrar con
+  la entidad activa la retira, con aviso.
+- Aparición (`ReglasInvocacion`, puro, 7 pruebas): cuatro lugares
+  alrededor del dueño en orden; el primero con línea libre desde el dueño
+  (una pared o una puerta cerrada con colisión lo descarta), suelo debajo y
+  hasta 6 studs de desnivel. Antes la entidad podía aparecer del otro lado
+  de una pared a 4 studs. Si no hay ninguno, falla y se reembolsa. La
+  recuperación de la navegación usa el mismo lugar.
+
+### K.6 Auras de varios Summoners
+
+- `AcumulacionAuras` (puro, 7 pruebas) suma las auras de porcentaje; la usa
+  `statEfectivo`. Política vigente `ClassConfig.PoliticaAurasRepetidas =
+  "Sumar"`: idéntica a la de antes.
+- Medido: un Summoner, +15 % (Pulso) y +20 % (Égida); cinco en un grupo,
+  +75 % de Ataque y Poder y +100 % de Defensa. Las auras positivas no
+  tienen tope; las negativas de Defensa sí (−80 %). Un mismo Summoner no
+  se suma a sí mismo (su fuente renueva).
+- Abuso posible: un grupo de cinco Summoners con Buffer apila +100 % de
+  Defensa sobre todo el grupo.
+- Alternativa preparada, **no activa**: `"MayorPorEfecto"`, solo el mayor
+  entre auras idénticas (misma habilidad, fuentes distintas) del mismo stat,
+  cada fuente con su expiración; efectos distintos y negativos se siguen
+  sumando. Activarla es cambiar esa línea de `ClassConfig`, con aprobación.
+
 ## 9. Riesgos conocidos
 
 - **Arte:** no hay modelos, animaciones, sonidos ni íconos. Todo será
@@ -760,12 +795,12 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
   otros parámetros (`Balance.Navegacion`).
 - **Mando (K.2):** el selector y las órdenes se abren con R1 + ↓ / →; nada
   de esto se probó con un mando real.
-- **Zonas sin invocaciones:** no hay en el repo una lista de zonas donde
-  no se pueda invocar (santuarios, eventos); hoy solo se exige suelo y
-  misma instancia.
-- **Auras de dos Summoners:** con fuente única por Summoner, dos Summoners
-  distintos suman sus Pulsos de Vigor sobre el mismo aliado (+30 %). Es una
-  decisión de balance pendiente.
+- **Zonas sin invocaciones (K.5):** el mecanismo existe pero **ninguna**
+  zona ni área está marcada; marcarlas es decisión del dueño.
+- **Auras de varios Summoners (K.6):** con la política vigente se suman
+  (cinco Summoners: +75 % de Ataque y Poder y +100 % de Defensa, sin tope
+  positivo). La alternativa «solo el mayor» está preparada y **no**
+  activada: decisión de balance pendiente.
 
 ## 10. Guion de Studio (preparado, **sin ejecutar**)
 

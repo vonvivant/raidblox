@@ -273,6 +273,19 @@ local CONTRATOS: { Contrato } = {
 		Sistema = "BandoManager",
 	},
 	{
+		-- Summoner (hito K.5): áreas donde no se puede invocar. Ninguna en los
+		-- mapas todavía.
+		Etiqueta = "SinInvocaciones",
+		Categoria = "AREA",
+		Clase = "BasePart",
+		Atributos = {},
+		Id = nil,
+		ConFaccion = false,
+		ExigeRaiz = false,
+		Valores = nil,
+		Sistema = "SummonerManager",
+	},
+	{
 		Etiqueta = "PiedraCastillo",
 		Categoria = "BUILDING",
 		Clase = "BasePart",

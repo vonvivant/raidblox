@@ -540,6 +540,10 @@ local ClassConfig = {
 	-- ninguna combinación de debuffs deja una defensa por debajo del 20 %.
 	-- Lo pidió el Dominio del Abismo del Summoner (−70 %); vale para todos.
 	ReduccionDefensaMaxima = 80,
+	-- Auras de porcentaje idénticas de fuentes distintas (p. ej. el Pulso de
+	-- Vigor de dos Summoners): "Sumar" (vigente) o "MayorPorEfecto" (preparada
+	-- en AcumulacionAuras, NO activa: es una decisión de balance del dueño).
+	PoliticaAurasRepetidas = "Sumar",
 	ToleranciaRango = 4, -- studs extra por latencia
 	-- Modo apuntado (mira): habilidades "Enemigo" con este rango o menos son
 	-- cuerpo a cuerpo y pegan a todo lo que haya en un cono hacia adelante.
