@@ -292,23 +292,23 @@ local function invocar(c: Combatiente, hab: any)
 	if saliente then
 		quitarEntidad(player, saliente)
 	end
+	-- El modelo queda afuera del pcall: si algo falla después de armarlo, se
+	-- destruye igual (no queda un modelo huérfano en el mundo; hallazgo 6).
+	local modelo: Model? = nil
 	local ok, resultado = pcall(function(): Combatiente?
 		local lugar = lugarDeAparicion(c)
 		if not lugar then
 			return nil
 		end
-		local modelo = armarRig(player, arquetipo, lugar, generacion)
+		local armado = armarRig(player, arquetipo, lugar, generacion)
+		modelo = armado
 		local def = SummonerConfig.Arquetipos[arquetipo :: any]
-		local inv = CombatManager.RegistrarInvocacion(
+		return CombatManager.RegistrarInvocacion(
 			c,
-			modelo,
+			armado,
 			def.Nombre,
 			SummonerConfig.StatsDe(arquetipo :: any, c.Nivel) :: any
 		)
-		if not inv then
-			modelo:Destroy()
-		end
-		return inv
 	end)
 	local inv: Combatiente? = if ok then resultado else nil
 	if not ok then
@@ -334,6 +334,10 @@ local function invocar(c: Combatiente, hab: any)
 	-- Falló o quedó obsoleta mientras se armaba.
 	if inv then
 		CombatManager.QuitarInvocacion(inv)
+	end
+	local huerfano = modelo
+	if huerfano and huerfano.Parent then
+		huerfano:Destroy()
 	end
 	if CicloInvocacion.Fallar(ciclo, generacion) then
 		CombatManager.Reembolsar(c, hab)
@@ -807,8 +811,12 @@ function SummonerManager.Init()
 	end)
 	-- Gran Maestro (NPC-040): NpcManager ya validó la cercanía y la facción.
 	NpcManager.RegistrarAccion("SummonerConsejo", function(player: Player): boolean
+		local c = CombatManager.DeJugador(player)
+		if not c then
+			return false -- caído o reapareciendo (hallazgo 8)
+		end
 		CombatManager.Anunciar(
-			CombatManager.DeJugador(player) :: any,
+			c,
 			"Una entidad a la vez: elegila en el selector, dale órdenes y usá sus habilidades desde las barras."
 		)
 		return true

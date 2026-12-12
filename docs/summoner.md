@@ -377,36 +377,36 @@ Todas empiezan **Pendiente**.
 
 | # | SkillId | Nombre | Dueño | Arquetipo | Cat | Recarga | Objetivo | Efecto del maestro | Pieza del motor | Hito | Estado |
 | ---: | --- | --- | --- | --- | :---: | ---: | --- | --- | --- | :---: | --- |
-| 1 | SUMMONER_001 | Invocar: Entidad Física | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor de invocaciones | C/G | Pendiente |
-| 2 | SUMMONER_002 | Invocar: Entidad Mágica | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor | C/G | Pendiente |
-| 3 | SUMMONER_003 | Invocar: Entidad Buffer | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor | C/G | Pendiente |
-| 4 | SUMMONER_004 | Invocar: Entidad Debuffer | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor | C/G | Pendiente |
-| 5 | SUMMONER_005 | Transferencia Vital | jugador | — | II | 120 s | invocación | cura (25 % de la vida actual) o sacrificio (maná) | especial | G | Pendiente |
-| 6 | SUMMONER_006 | Sobrecarga del Nexo | jugador | — | IV | 1200 s | invocación | 20 s: ×2 visual, inmune a control, recarga ×0,5 | especial + titular de recarga | G | Pendiente |
-| 7 | SUMMON_PHYSICAL_001 | Zarpazo Brutal | invocación | PHYSICAL | I | 2,5 s | enemigo | golpe en arco frontal | `Cono` + `Danio` físico | E | Pendiente |
-| 8 | SUMMON_PHYSICAL_002 | Desgarro Profundo | invocación | PHYSICAL | I | 3 s | enemigo | sangrado acumulativo | `DanioTiempo` con dosis | E | Pendiente |
-| 9 | SUMMON_PHYSICAL_003 | Embestida Sísmica | invocación | PHYSICAL | II | 120 s | enemigo | carga y derribo 1,5 s | desplazamiento seguro + `Aturdir` | E | Pendiente |
-| 10 | SUMMON_PHYSICAL_004 | Rugido Intimidante | invocación | PHYSICAL | II | 120 s | área enemigos | amenaza en área | `Provocar` (amenaza real) | E | Pendiente |
-| 11 | SUMMON_PHYSICAL_005 | Frenesí de la Bestia | invocación | PHYSICAL | III | 600 s | propio | velocidad de ataque ×2, 10 s | `AceleracionAtaque` con piso | E | Pendiente |
-| 12 | SUMMON_PHYSICAL_006 | Cataclismo Telúrico | invocación | PHYSICAL | IV | 1200 s | área enemigos | onda de daño físico masivo | área + `Danio` | E | Pendiente |
-| 13 | SUMMON_MAGICAL_001 | Descarga Etérea | invocación | MAGICAL | I | 2,5 s | enemigo | proyectil rápido | `ProyectilesManager` | E | Pendiente |
-| 14 | SUMMON_MAGICAL_002 | Chispa en Cadena | invocación | MAGICAL | I | 3 s | enemigo | rebota hasta 3 sin repetir | cadena (`Balistica.Cadena`) | E | Pendiente |
-| 15 | SUMMON_MAGICAL_003 | Nova Elemental | invocación | MAGICAL | II | 120 s | área propia | explosión que repele | área + `Empujar` (respeta inmunes) | E | Pendiente |
-| 16 | SUMMON_MAGICAL_004 | Lluvia Arcana | invocación | MAGICAL | II | 120 s | suelo | 5 s de pulsos | `ZonasCombate` con visión e instancia | E | Pendiente |
-| 17 | SUMMON_MAGICAL_005 | Sobrecarga de Maná | invocación | MAGICAL | III | 600 s | propio | 10 s: básicos explotan en área | proc acotado, sin recursión | E | Pendiente |
-| 18 | SUMMON_MAGICAL_006 | Singularidad Astral | invocación | MAGICAL | IV | 1200 s | suelo | atrae y daña | atracción segura, sin jefes | E | Pendiente |
-| 19 | SUMMON_BUFFER_001 | Pulso de Vigor | invocación | BUFFER | I | 2,5 s | grupo | +15 % P.Atk y M.Atk, hasta 120 s, dependiente | `Aura` Ataque y Poder | F | Pendiente |
-| 20 | SUMMON_BUFFER_002 | Aura de Égida | invocación | BUFFER | I | 3 s | grupo | +20 % P.Def y M.Def, hasta 120 s, dependiente | `Aura` Defensa | F | Pendiente |
-| 21 | SUMMON_BUFFER_003 | Onda Revitalizante | invocación | BUFFER | II | 120 s | grupo, 25 studs | 20 % de vida máxima + maná | `Cura` + `Recurso` | F | Pendiente |
-| 22 | SUMMON_BUFFER_004 | Velo Protector | invocación | BUFFER | II | 120 s | dueño + aliado más herido | escudos, sin duplicar | `Escudo` | F | Pendiente |
-| 23 | SUMMON_BUFFER_005 | Cántico de Celeridad | invocación | BUFFER | III | 600 s | grupo | +35 % movimiento y casteo, 12 s | velocidad + casteo (extensión) | F | Pendiente |
-| 24 | SUMMON_BUFFER_006 | Bendición del Nexo Eterno | invocación | BUFFER | IV | 1200 s | grupo | 15 s inmune a estados + regeneración | `InmuneControlHasta` + `CuraTiempo` | F | Pendiente |
-| 25 | SUMMON_DEBUFFER_001 | Toque de Fragilidad | invocación | DEBUFFER | I | 2,5 s | enemigo | −20 % P.Def y M.Def, 8 s | `Aura` Defensa negativa con tope | F | Pendiente |
-| 26 | SUMMON_DEBUFFER_002 | Miasma Ralentizador | invocación | DEBUFFER | I | 3 s | enemigo | −30 % movimiento y ataque, 5 s | `Ralentizar` + aceleración < 1 | F | Pendiente |
-| 27 | SUMMON_DEBUFFER_003 | Grito Silenciador | invocación | DEBUFFER | II | 120 s | área 15 studs | silencio 4 s | `Silenciar` con rendimientos | F | Pendiente |
-| 28 | SUMMON_DEBUFFER_004 | Vínculo de Torpeza | invocación | DEBUFFER | II | 120 s | enemigo | inmoviliza 3,5 s | `Inmovilizar` | F | Pendiente |
-| 29 | SUMMON_DEBUFFER_005 | Plaga de Corrupción | invocación | DEBUFFER | III | 600 s | enemigo + cercanos | propaga debuffs transferibles | copia acotada, sin recursión | F | Pendiente |
-| 30 | SUMMON_DEBUFFER_006 | Dominio del Abismo | invocación | DEBUFFER | IV | 1200 s | zona 30 studs | −70 % defensas, 10 s | zona + `Aura` con tope | F | Pendiente |
+| 1 | SUMMONER_001 | Invocar: Entidad Física | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor de invocaciones | C/G | Implementado sin verificar |
+| 2 | SUMMONER_002 | Invocar: Entidad Mágica | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor | C/G | Implementado sin verificar |
+| 3 | SUMMONER_003 | Invocar: Entidad Buffer | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor | C/G | Implementado sin verificar |
+| 4 | SUMMONER_004 | Invocar: Entidad Debuffer | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor | C/G | Implementado sin verificar |
+| 5 | SUMMONER_005 | Transferencia Vital | jugador | — | II | 120 s | invocación | cura (25 % de la vida actual) o sacrificio (maná) | especial | G | Implementado sin verificar |
+| 6 | SUMMONER_006 | Sobrecarga del Nexo | jugador | — | IV | 1200 s | invocación | 20 s: ×2 visual, inmune a control, recarga ×0,5 | especial + titular de recarga | G | Implementado sin verificar |
+| 7 | SUMMON_PHYSICAL_001 | Zarpazo Brutal | invocación | PHYSICAL | I | 2,5 s | enemigo | golpe en arco frontal | `Cono` + `Danio` físico | E | Implementado sin verificar |
+| 8 | SUMMON_PHYSICAL_002 | Desgarro Profundo | invocación | PHYSICAL | I | 3 s | enemigo | sangrado acumulativo | `DanioTiempo` con dosis | E | Implementado sin verificar |
+| 9 | SUMMON_PHYSICAL_003 | Embestida Sísmica | invocación | PHYSICAL | II | 120 s | enemigo | carga y derribo 1,5 s | desplazamiento seguro + `Aturdir` | E | Implementado sin verificar |
+| 10 | SUMMON_PHYSICAL_004 | Rugido Intimidante | invocación | PHYSICAL | II | 120 s | área enemigos | amenaza en área | `Provocar` (amenaza real) | E | Implementado sin verificar |
+| 11 | SUMMON_PHYSICAL_005 | Frenesí de la Bestia | invocación | PHYSICAL | III | 600 s | propio | velocidad de ataque ×2, 10 s | `AceleracionAtaque` con piso | E | Implementado sin verificar |
+| 12 | SUMMON_PHYSICAL_006 | Cataclismo Telúrico | invocación | PHYSICAL | IV | 1200 s | área enemigos | onda de daño físico masivo | área + `Danio` | E | Implementado sin verificar |
+| 13 | SUMMON_MAGICAL_001 | Descarga Etérea | invocación | MAGICAL | I | 2,5 s | enemigo | proyectil rápido | golpe directo con línea de visión (sin proyectil simulado) | E | Implementado sin verificar |
+| 14 | SUMMON_MAGICAL_002 | Chispa en Cadena | invocación | MAGICAL | I | 3 s | enemigo | rebota hasta 3 sin repetir | cadena propia (`SummonerHabilidades`) | E | Implementado sin verificar |
+| 15 | SUMMON_MAGICAL_003 | Nova Elemental | invocación | MAGICAL | II | 120 s | área propia | explosión que repele | área + `Empujar` (respeta inmunes) | E | Implementado sin verificar |
+| 16 | SUMMON_MAGICAL_004 | Lluvia Arcana | invocación | MAGICAL | II | 120 s | suelo | 5 s de pulsos | `ZonasCombate` con visión e instancia | E | Implementado sin verificar |
+| 17 | SUMMON_MAGICAL_005 | Sobrecarga de Maná | invocación | MAGICAL | III | 600 s | propio | 10 s: básicos explotan en área | proc acotado, sin recursión | E | Implementado sin verificar |
+| 18 | SUMMON_MAGICAL_006 | Singularidad Astral | invocación | MAGICAL | IV | 1200 s | suelo | atrae y daña | atracción segura, sin jefes | E | Implementado sin verificar |
+| 19 | SUMMON_BUFFER_001 | Pulso de Vigor | invocación | BUFFER | I | 2,5 s | grupo | +15 % P.Atk y M.Atk, hasta 120 s, dependiente | `Aura` Ataque y Poder | F | Implementado sin verificar |
+| 20 | SUMMON_BUFFER_002 | Aura de Égida | invocación | BUFFER | I | 3 s | grupo | +20 % P.Def y M.Def, hasta 120 s, dependiente | `Aura` Defensa | F | Implementado sin verificar |
+| 21 | SUMMON_BUFFER_003 | Onda Revitalizante | invocación | BUFFER | II | 120 s | grupo, 25 studs | 20 % de vida máxima + maná | `Cura` + `Recurso` | F | Implementado sin verificar |
+| 22 | SUMMON_BUFFER_004 | Velo Protector | invocación | BUFFER | II | 120 s | dueño + aliado más herido | escudos, sin duplicar | `Escudo` | F | Implementado sin verificar |
+| 23 | SUMMON_BUFFER_005 | Cántico de Celeridad | invocación | BUFFER | III | 600 s | grupo | +35 % movimiento y casteo, 12 s | velocidad + casteo (extensión) | F | Implementado sin verificar |
+| 24 | SUMMON_BUFFER_006 | Bendición del Nexo Eterno | invocación | BUFFER | IV | 1200 s | grupo | 15 s inmune a estados + regeneración | `InmuneControlHasta` + `CuraTiempo` | F | Implementado sin verificar |
+| 25 | SUMMON_DEBUFFER_001 | Toque de Fragilidad | invocación | DEBUFFER | I | 2,5 s | enemigo | −20 % P.Def y M.Def, 8 s | `Aura` Defensa negativa con tope | F | Implementado sin verificar |
+| 26 | SUMMON_DEBUFFER_002 | Miasma Ralentizador | invocación | DEBUFFER | I | 3 s | enemigo | −30 % movimiento y ataque, 5 s | `Ralentizar` + `RalentizarAtaques` | F | Implementado sin verificar |
+| 27 | SUMMON_DEBUFFER_003 | Grito Silenciador | invocación | DEBUFFER | II | 120 s | área 15 studs | silencio 4 s | `Silenciar` con rendimientos | F | Implementado sin verificar |
+| 28 | SUMMON_DEBUFFER_004 | Vínculo de Torpeza | invocación | DEBUFFER | II | 120 s | enemigo | inmoviliza 3,5 s | `Inmovilizar` | F | Implementado sin verificar |
+| 29 | SUMMON_DEBUFFER_005 | Plaga de Corrupción | invocación | DEBUFFER | III | 600 s | enemigo + cercanos | propaga debuffs transferibles | copia acotada, sin recursión | F | Implementado sin verificar |
+| 30 | SUMMON_DEBUFFER_006 | Dominio del Abismo | invocación | DEBUFFER | IV | 1200 s | zona 30 studs | −70 % defensas, 10 s | zona + `Aura` con tope | F | Implementado sin verificar |
 
 ### 6.1 Estado contra el servidor
 
@@ -455,10 +455,10 @@ pendiente no puede figurar como disponible.
 
 | Arquetipo | Rol | IA | Autoataque | Apariencia por defecto | Estado |
 | --- | --- | --- | --- | --- | --- |
-| PHYSICAL | cuerpo a cuerpo, tanque secundario | protege al dueño, amenaza alta | sí, cuerpo a cuerpo | procedural (pendiente de arte) | Pendiente |
-| MAGICAL | daño mágico a distancia | mantiene distancia | sí, a distancia | procedural | Pendiente |
-| BUFFER | apoyo del grupo | solo aliados del grupo | no | procedural | Pendiente |
-| DEBUFFER | control y maldiciones | solo enemigos elegibles | no | procedural | Pendiente |
+| PHYSICAL | cuerpo a cuerpo, tanque secundario | protege al dueño, amenaza alta | sí, cuerpo a cuerpo | procedural (pendiente de arte) | Implementado sin verificar |
+| MAGICAL | daño mágico a distancia | mantiene distancia | sí, a distancia | procedural | Implementado sin verificar |
+| BUFFER | apoyo del grupo | solo aliados del grupo | no | procedural | Implementado sin verificar |
+| DEBUFFER | control y maldiciones | solo enemigos elegibles | no | procedural | Implementado sin verificar |
 
 ### Órdenes
 
@@ -477,15 +477,15 @@ pendiente no puede figurar como disponible.
 
 | Caso | Política | Estado |
 | --- | --- | --- |
-| Dos invocaciones a la vez | gana la primera; la segunda se rechaza sin cobrar | Pendiente |
-| Paquete con generación vieja | rechazado | Pendiente |
-| Reemplazo | la anterior se retira entera antes de activar la nueva | Pendiente |
-| Falla tras cobrar | reembolso una vez, estado `None` | Pendiente |
-| Muerte, desconexión, clase, instancia | retiro completo | Pendiente |
-| Recarga al reemplazar, cambiar skin, morir, reconectar | se conserva (dueño + SkillId) | Pendiente |
-| Skin elegida | se aplica en la próxima invocación (B) | Pendiente |
-| Skin bloqueada o de otro arquetipo | rechazada | Pendiente |
-| Reconexión | sin invocación; skins y recargas intactas | Pendiente |
+| Dos invocaciones a la vez | gana la primera; la segunda se rechaza sin cobrar | Implementado sin verificar |
+| Paquete con generación vieja | rechazado | Parcial: lo interno (modelo, muerte, reembolso, Sobrecarga) se ata a la generación; las órdenes del cliente no la llevan y se aplican a la entidad vigente |
+| Reemplazo | la anterior se retira entera antes de activar la nueva | Implementado sin verificar |
+| Falla tras cobrar | reembolso una vez, estado `None` | Implementado sin verificar |
+| Muerte, desconexión, clase, instancia | retiro completo | Parcial: muerte, reaparición, desconexión, clase y cierre sí; otra instancia, solo al reubicarse por la correa |
+| Recarga al reemplazar, cambiar skin, morir, reconectar | se conserva (dueño + SkillId) | Implementado sin verificar |
+| Skin elegida | se aplica en la próxima invocación (B) | Implementado sin verificar |
+| Skin bloqueada o de otro arquetipo | rechazada | Implementado sin verificar |
+| Reconexión | sin invocación; skins y recargas intactas | Implementado sin verificar |
 
 ## 8. Hitos
 
@@ -590,7 +590,7 @@ anti-cheat). Todo lo de la entidad se limpia al retirarla.
 - Cambios compartidos del motor, documentados: tope global de reducción de
   defensa (`ClassConfig.ReduccionDefensaMaxima` = 80 %),
   `AcelerarCasteo`, `RalentizarAtaques`/`FactorCadencia` (también estira la
-  cadencia de los NPC en `EnemyManager`), `CopiarDebuffs` y `QuitarEscudo`.
+  cadencia de los NPC en `EnemyManager`), `CopiarDebuffs` y `ReducirEscudo`.
 
 **Hito G (12/12).** Las 30 habilidades están habilitadas en el servidor.
 
@@ -668,7 +668,7 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 | G | 6 personales, recursos, Sobrecarga, recargas | **hecho** (sin verificar en Studio) |
 | H | barras derivadas, selector, órdenes, estado, mando | **hecho** (sin verificar en Studio) |
 | I | Grand Master, skins, persistencia | **hecho** (sin verificar en Studio) |
-| J | auditoría, revisión independiente, guion de Studio, documentación | Pendiente |
+| J | auditoría, revisión independiente, guion de Studio, documentación | **hecho** (guion sin ejecutar) |
 
 ## 9. Riesgos conocidos
 
@@ -681,3 +681,169 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
   Chatarrero.
 - **M2 del Arquero** (búsqueda de candidatos por flecha) sigue abierto. Las
   invocaciones mágicas suman proyectiles dentro de los mismos presupuestos.
+- **Pathfinding:** la IA usa `Humanoid:MoveTo` directo y se reubica junto
+  al dueño si se atasca 3 s; no rodea obstáculos grandes. Puede verse torpe
+  en mazmorras con pasillos.
+- **Mando:** no hay botones del mando para el selector ni para las
+  órdenes (se usan con puntero o táctil). Las barras derivadas sí funcionan
+  con el esquema existente.
+- **Zonas sin invocaciones:** no hay en el repo una lista de zonas donde
+  no se pueda invocar (santuarios, eventos); hoy solo se exige suelo y
+  misma instancia.
+- **Auras de dos Summoners:** con fuente única por Summoner, dos Summoners
+  distintos suman sus Pulsos de Vigor sobre el mismo aliado (+30 %). Es una
+  decisión de balance pendiente.
+
+## 10. Guion de Studio (preparado, **sin ejecutar**)
+
+Nada de esta sección se ejecutó. Es el procedimiento para la primera pasada
+en Roblox Studio, cuando el dueño diga «retomemos la validación». Cada paso
+se anota con fecha, commit y quién lo corrió; solo entonces una habilidad
+pasa de «Implementado sin verificar» a «Probado». Una falla se anota con el
+paso, lo esperado y lo visto, y se abre un hallazgo.
+
+### 10.0 Preparación
+
+1. `git checkout` del commit a probar; `./tools/verificar.sh` tiene que dar
+   `RESULTADO: APROBADO`. Rojo sincronizado.
+2. F9 → *Server* abierto: los avisos `[Summoner]` y `[Combate]` son parte
+   del resultado.
+3. Multijugador: *Test → Clients and Servers* con **2 clientes** para los
+   pasos **[2C]**; latencia de 250 ms para los **[L]**.
+4. Dummies (NPC común, élite, jefe y Raid Boss) creados en tiempo de
+   ejecución; nada se guarda en el mapa.
+
+### 10.1 Pasos
+
+Ciclo de vida (hito C):
+
+1. Elegir Summoner. Barras: solo Transferencia (barra II) y Sobrecarga
+   (barra IV); sin botón «⚙ Habilidades» ni ventana con K.
+2. Selector «Física»: aparece una entidad marrón al costado, sobre el
+   piso; cobra 20 de maná. Barras: Zarpazo y Desgarro en la I, Embestida y
+   Rugido en la II, Frenesí en la III, Cataclismo en la IV.
+3. Otra vez «Física»: «Esa entidad ya está invocada», sin cobrar.
+4. «Mágica» antes de 3 s: «Esperá un momento…», sin cobrar. Después: la
+   física desaparece antes de que aparezca la mágica; nunca hay dos.
+5. Invocar al borde de un precipicio sin suelo: falla, se devuelve el maná
+   y la recarga.
+6. Morir con la entidad activa: la entidad desaparece. Reaparecer: sin
+   entidad, barras solo con las personales.
+7. Salir del juego con la entidad activa: el modelo no queda en
+   `Workspace.Invocaciones` (verlo desde el otro cliente **[2C]**).
+8. Cambiar de clase (probador): la entidad se va.
+
+Órdenes e IA (hito D):
+
+9. Con la Física y un NPC común: el NPC le pega al dueño → la entidad lo
+   ataca sola («Defender» por defecto).
+10. Clic con mira sobre otro enemigo: la entidad cambia de objetivo; el
+    Summoner no hace ningún ataque personal ni invoca nada.
+11. Botones Pasivo, Seguir, Volver: suelta el objetivo y vuelve al dueño.
+    Mantener: no se mueve, ataca solo lo que tenga al alcance.
+12. Alejarse a más de 90 studs: la entidad aparece junto al dueño.
+13. «Def. aliado» con un compañero de grupo seleccionado **[2C]**: defiende
+    a ese aliado; con alguien que no es del grupo, no pasa nada.
+14. Atacar a un jugador de otro bando fuera de zona PvP **[2C]**: la orden
+    se rechaza. En zona PvP: la entidad pelea y el crédito va al dueño.
+15. La entidad no ataca nunca a su dueño ni a un aliado.
+16. Matar un NPC solo con la entidad: la experiencia y el botín son del
+    dueño (una vez).
+
+Físico y Mágico (hito E):
+
+17. Zarpazo: daño en cono frontal de la entidad. Desgarro: sangrado que
+    llega a 5 dosis y no más.
+18. Embestida con una pared en el medio: «Hay una pared…», sin cobrar.
+    Sin pared: la entidad carga y el objetivo queda aturdido 1,5 s (un
+    jefe, según su regla).
+19. Rugido: los enemigos a 15 studs atacan a la entidad.
+20. Frenesí: el ataque básico va al doble de rápido 10 s.
+21. Cataclismo: daño a 20 studs, sin empujar.
+22. Descarga Etérea a 40 studs con línea de visión; detrás de una pared,
+    rechazada.
+23. Chispa: tres enemigos distintos, nunca el mismo dos veces, nunca a
+    través de una pared.
+24. Nova: empuja comunes, no jefes ni jugadores.
+25. Lluvia Arcana: zona de 5 s; ningún enemigo recibe más de 5 golpes.
+26. Sobrecarga de Maná: 10 s de básicos que estallan, con tope de 6.
+27. Singularidad: atrae comunes hacia el centro sin meterlos en paredes;
+    los jefes no se mueven.
+
+Buffer y Debuffer (hito F):
+
+28. Pulso de Vigor y Aura de Égida sobre el grupo **[2C]**: +15 % y +20 %.
+    Retirar la entidad: las auras se van enseguida.
+29. Un jugador del mismo bando que no es del grupo no recibe nada.
+30. Onda: cura 20 % de vida y devuelve maná. Velo: escudo al dueño y al más
+    herido; se va con la entidad.
+31. Cántico: +35 % de movimiento y casteo 12 s (medir un casteo de otra
+    clase del grupo).
+32. Bendición: inmune a aturdir 15 s y regeneración; el daño sigue
+    entrando.
+33. Toque de Fragilidad + Dominio sobre el mismo enemigo: la defensa nunca
+    baja más del 80 %. En un jefe, el Dominio baja la mitad.
+34. Miasma: el NPC ataca más lento 5 s.
+35. Grito: silencio 4 s (jefes, la mitad). Vínculo: inmóvil 3,5 s.
+36. Plaga: los debuffs del objetivo pasan a hasta 4 cercanos una vez; una
+    segunda Plaga sobre un afectado no vuelve a copiar las copias.
+
+Personales y recargas (hito G):
+
+37. Transferencia en modo Cura con 100 de vida: el dueño queda con 75 y la
+    entidad se cura 25. Con 1 de vida: rechazada. Con la entidad entera:
+    rechazada.
+38. Modo Sacrificio: la entidad desaparece y el dueño recupera el 30 % de
+    su maná máximo, una sola vez (doble clic rápido no da dos).
+39. Sobrecarga del Nexo: la entidad se ve al doble, pero su alcance y su
+    hitbox no cambian; inmune a aturdir 20 s; una Cat II lanzada durante
+    ella queda con 60 s de recarga. Una segunda Sobrecarga: rechazada.
+40. Recargas: usar una Cat II de la Física, reemplazar por la Mágica y
+    volver: la Cat II sigue en recarga. Reconectar: sigue en recarga.
+
+Gran Maestro y skins (hito I):
+
+41. Gran Maestro (zona de pruebas, −30, 0, 112): «Apariencia…» contesta
+    que no hay otra disponible (solo hay una habilitada por entidad).
+42. Lejos del NPC, el servicio no responde.
+
+Regresión:
+
+43. Asesino, Arquero y Chatarrero: una habilidad de cada barra, sin cambios.
+    Un NPC común ataca con su cadencia normal.
+44. Mando: X/Y/B/↑ y R1 + X/Y/B/↑ con el Summoner usan las barras
+    derivadas; R1 + ↓/→ no hacen nada para el Summoner.
+
+## 11. Auditoría final (hito J, 12/12)
+
+### 11.1 Revisión de seguridad independiente
+
+La hizo un revisor de solo lectura que no escribió el código (lectura
+estática; no ejecutó nada en Studio). Encontró nueve problemas; se
+corrigieron ocho en este hito:
+
+| # | Gravedad | Hallazgo | Corrección |
+| ---: | --- | --- | --- |
+| 1 | Alta | Un Summoner Violeta atacaba jugadores con su entidad sin pasar al bando contrario (y era intocable) | la regla del Violeta usa `jugadorDe` en `ejecutar` e `ImpactoBalistico`; `CombatManager.AgresionPvP` en el ataque básico y en las mecánicas propias |
+| 2 | Alta | La pelea de la entidad no ponía en combate al dueño (regeneraba, viajaba, cambiaba de bando) | `marcarCombate` también marca al dueño |
+| 3 | Media | El control sobre el dueño no frenaba las habilidades de la entidad | aturdido, silenciado, casteando o caído: rechazadas antes de delegar |
+| 4 | Media | Las entidades no regeneraban maná | el pulso de regeneración incluye invocaciones |
+| 5 | Media-baja | La Plaga copiaba −70 % a jefes, duplicaba daños en el tiempo y se quedaba con la autoría | `CopiarDebuffs` escala para jefes, no duplica y conserva la fuente original |
+| 6 | Baja | Un error después de armar el rig dejaba el modelo en el mundo | el modelo se destruye fuera del `pcall` |
+| 7 | Baja | Al irse la entidad, el Velo borraba un escudo mayor de otra clase | se resta solo lo que dio (`ReducirEscudo`) |
+| 8 | Baja | El consejo del Gran Maestro podía fallar con el jugador caído | control de nil |
+| 9 | Baja | La skin se escribe en el perfil sin notificar al cliente | **abierto**: mismo patrón que `ComprasRotativas` en `NpcManager`; se persiste igual. Hoy no se alcanza (no hay otra skin habilitada) |
+
+Observación general (no del Summoner): la línea de visión del ataque
+básico usa los obstáculos registrados del motor, igual que el resto de las
+habilidades, no la geometría completa del mundo.
+
+### 11.2 Estado
+
+- Las 30 habilidades, las 8 órdenes, el ciclo de vida, las barras
+  derivadas, el Gran Maestro y las skins: **Implementado sin verificar**.
+- Pruebas automáticas: puras (catálogo, ciclo de vida, IA, barras, skins)
+  y contratos estáticos sobre el servidor; nada de esto ejecuta el motor de
+  Roblox.
+- **NO-GO** para producción hasta correr la sección 10 en Roblox Studio y
+  en multijugador, cuando el dueño diga «retomemos la validación».

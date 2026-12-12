@@ -47,7 +47,7 @@ local aceleraciones: { [Combatiente]: { Factor: number, Hasta: number } } = setm
 local explosiones: { [Combatiente]: number } = setmetatable({}, { __mode = "k" }) :: any
 -- Lo que depende de la entidad (auras y escudos del Buffer): se quita cuando
 -- ella se va. entidad → receptor → fuentes de aura / hasta del escudo.
-type Dependiente = { Auras: { [string]: boolean }, EscudoHasta: number? }
+type Dependiente = { Auras: { [string]: boolean }, EscudoHasta: number?, EscudoDado: number }
 local dependientes: { [Combatiente]: { [Combatiente]: Dependiente } } = setmetatable({}, { __mode = "k" }) :: any
 
 local paramsVision = RaycastParams.new()
@@ -71,6 +71,8 @@ local function pared(desde: Vector3, hasta: Vector3, excluir: { Instance }): boo
 end
 
 local function aplicarEfectos(c: Combatiente, objetivo: Combatiente, hab: Habilidad, escala: number?)
+	-- Mecánica propia sobre un enemigo: la regla del Violeta, como en el motor.
+	CombatManager.AgresionPvP(c, objetivo)
 	for _, efecto in hab.Efectos do
 		if escala and efecto.Tipo == "Danio" then
 			local e: any = table.clone(efecto :: any)
@@ -142,6 +144,7 @@ function SummonerHabilidades.AlAtacar(c: Combatiente, objetivo: Combatiente, t: 
 			break
 		end
 		if otro ~= objetivo and CombatManager.PuedeImpactar(c, otro) then
+			CombatManager.AgresionPvP(c, otro)
 			CombatManager.AplicarEfecto(
 				c,
 				otro,
@@ -172,9 +175,9 @@ function SummonerHabilidades.Limpiar(c: Combatiente)
 			for fuente in d.Auras do
 				CombatManager.QuitarAuras(receptor, fuente)
 			end
-			-- El escudo que dio, si sigue siendo ese (nadie lo reemplazó).
+			-- Solo lo que dio ella, y si sigue vigente ese mismo escudo.
 			if d.EscudoHasta and receptor.EscudoHasta == d.EscudoHasta then
-				CombatManager.QuitarEscudo(receptor)
+				CombatManager.ReducirEscudo(receptor, d.EscudoDado)
 			end
 		end
 	end
@@ -188,7 +191,7 @@ local function dependiente(c: Combatiente, receptor: Combatiente): Dependiente
 	end
 	local d = (deps :: any)[receptor]
 	if not d then
-		d = { Auras = {}, EscudoHasta = nil }
+		d = { Auras = {}, EscudoHasta = nil, EscudoDado = 0 }
 		(deps :: any)[receptor] = d
 	end
 	return d
@@ -450,8 +453,12 @@ local function velo(c: Combatiente, _hab: Habilidad)
 		table.insert(receptores, peor)
 	end
 	for _, o in receptores do
+		local antes = if o.EscudoHasta > ahora() then o.Escudo else 0
 		CombatManager.DarEscudo(o, o.Humanoid.MaxHealth * b.FraccionVida, b.Duracion)
-		dependiente(c, o).EscudoHasta = o.EscudoHasta
+		local d = dependiente(c, o)
+		d.EscudoHasta = o.EscudoHasta
+		-- Lo que de verdad agregó (DarEscudo se queda con el mayor).
+		d.EscudoDado = math.max(0, o.Escudo - antes)
 	end
 end
 
@@ -512,7 +519,8 @@ local function plaga(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
 			break
 		end
 		if e ~= objetivo and CombatManager.PuedeImpactar(c, e) then
-			if CombatManager.CopiarDebuffs(c, objetivo, e, "Plaga:") > 0 then
+			if CombatManager.CopiarDebuffs(objetivo, e, "Plaga:", B.Dominio.FactorJefes) > 0 then
+				CombatManager.AgresionPvP(c, e)
 				n += 1
 				CombatManager.EmitirVisual(e.Raiz.Position, "Impacto", e.Modelo, hab.Id)
 			end
@@ -547,6 +555,7 @@ local function dominio(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, a
 		AlPulso = function(enemigos: { Combatiente })
 			for _, e in enemigos do
 				if CombatManager.PuedeImpactar(c, e) then
+					CombatManager.AgresionPvP(c, e)
 					local pct = if CombatManager.EsJefe(e) then b.Porcentaje * b.FactorJefes else b.Porcentaje
 					CombatManager.AplicarEfecto(
 						c,

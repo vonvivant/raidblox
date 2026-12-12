@@ -11,6 +11,16 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner, hito J: auditoría, revisión independiente y guion
+
+- Revisión de seguridad independiente (solo lectura): 9 hallazgos, 8
+  corregidos (regla del Violeta con invocaciones, combate del dueño,
+  control del dueño, regeneración de las entidades, Plaga con jefes y sin
+  duplicar, modelo huérfano, escudo ajeno, nil en el Gran Maestro). Uno
+  abierto y documentado.
+- Guion de Studio de 44 pasos en `docs/summoner.md` §10, **sin
+  ejecutar**. La clase queda **NO-GO**.
+
 ### 2026-12-12 · Summoner, hito I: Gran Maestro, skins y persistencia
 
 - NPC-040 Gran Maestro Invocador (40 arquetipos de NPC), skins con

@@ -130,6 +130,22 @@ siendo la montura.
 - **Sin probar en un mando real**: pasos 56 a 66 de
   [arquero.md](arquero.md) §8.
 
+## Summoner (`SummonerUI`, hito H)
+
+Panel abajo a la izquierda, solo con la clase Summoner. **Implementado sin
+verificar en Studio.**
+
+- Selector de invocaciones (Física, Mágica, Buffer, Debuffer), fuera de las
+  barras: manda `UsarHabilidad` con el índice 1–4 del catálogo.
+- Las ocho órdenes por `AccionClase`. «Atacar» y «Def. aliado» usan el
+  objetivo seleccionado; el clic con mira (`CombatClient`) da «Atacar» a lo
+  que esté bajo la mira y nunca usa la habilidad 1.
+- Botón del modo de la Transferencia Vital (Cura / Sacrificio).
+- Barras: las arma la entidad invocada (`SummonerConfig.BarrasDerivadas`);
+  sin botón ni ventana de edición (K).
+- Mando: las barras derivadas usan el esquema de la sección «Mando». No hay
+  botones del mando para el selector ni las órdenes (abierto).
+
 ## Mapa del mundo (`MapaMundoUI`)
 
 - **M** (en el mando, R1 tocado y soltado sin combinación) o el botón M del

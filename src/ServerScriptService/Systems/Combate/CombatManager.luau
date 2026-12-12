@@ -402,7 +402,15 @@ local function nombreRecurso(c: Combatiente): string
 end
 
 local function marcarCombate(c: Combatiente)
-	c.UltimoCombate = ahora()
+	local t = ahora()
+	c.UltimoCombate = t
+	-- Una invocación que pelea (o a la que le pegan) pone en combate a su
+	-- dueño: sin esto, el Summoner regeneraba, viajaba o cambiaba de bando
+	-- mientras su entidad peleaba (revisión independiente, hallazgo 2).
+	local duenio = c.Duenio
+	if c.EsInvocacion and duenio then
+		duenio.UltimoCombate = t
+	end
 end
 
 ------------------------------------------------------------------------
@@ -1392,10 +1400,16 @@ function CombatManager.DarEscudo(c: Combatiente, cantidad: number, duracion: num
 	publicarEfectos(c)
 end
 
--- Quita el escudo vigente (el Velo Protector cuando su entidad se va).
-function CombatManager.QuitarEscudo(c: Combatiente)
-	c.Escudo = 0
-	c.EscudoHasta = 0
+-- Saca hasta `cantidad` del escudo vigente (el Velo Protector cuando su
+-- entidad se va): lo que dio otro y sobra, queda.
+function CombatManager.ReducirEscudo(c: Combatiente, cantidad: number)
+	if c.EscudoHasta <= ahora() or cantidad <= 0 then
+		return
+	end
+	c.Escudo = math.max(0, c.Escudo - math.floor(cantidad))
+	if c.Escudo <= 0 then
+		c.EscudoHasta = 0
+	end
 	publicarEfectos(c)
 end
 
@@ -1920,12 +1934,13 @@ local function ejecutar(
 	end
 
 	-- Un Violeta que ataca a un jugador toma el bando contrario al de su víctima.
-	local pc = c.Player
+	-- Con invocaciones, de los dos lados responde el dueño (jugadorDe).
+	local pc = jugadorDe(c)
 	-- (Un disparo balístico cambia el bando recién al impactar: ImpactoBalistico.)
 	if pc and esOfensiva(hab) and not hab.Balistica and not hab.Zona and not hab.ResuelveEspecial then
 		for _, o in objetivos do
-			local po = o.Player
-			if po then
+			local po = jugadorDe(o)
+			if po and po ~= pc then
 				BandoManager.AlAtacar(pc, po)
 			end
 		end
@@ -2138,6 +2153,18 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	-- Habilidad de la entidad invocada: la lanza la invocación activa (fuente
 	-- del daño, su maná, su estado), con la recarga del jugador.
 	if hab.Dueno == "Invocacion" then
+		-- El control sobre el DUEÑO también frena las órdenes de habilidad:
+		-- aturdido, silenciado, casteando o caído no manda nada (hallazgo 3).
+		actualizarEstado(c)
+		if c.Estado == "Stunned" then
+			avisar(player, "Estás aturdido.")
+			return
+		elseif c.Estado == "Casting" or c.Estado == "Dead" then
+			return
+		elseif ahora() < c.SilenciadoHasta then
+			avisar(player, "Estás silenciado.")
+			return
+		end
 		local inv = if player then lanzadorInvocacion(player, hab) else nil
 		if not inv then
 			avisar(player, "Necesitás una entidad de ese tipo invocada.")
@@ -2756,20 +2783,27 @@ function CombatManager.FactorCadencia(c: Combatiente): number
 end
 
 -- Copia a `hacia` los debilitamientos transferibles de `desde` (auras
--- negativas y daños en el tiempo vigentes), con `fuente` como nueva fuente
--- y lo que les queda de duración. Lo que ya es una copia no se copia: sin
+-- negativas y daños en el tiempo vigentes), con lo que les queda de
+-- duración (las auras, con la fuente marcada por `prefijo`). Lo que ya es una copia no se copia: sin
 -- cadena (Plaga de Corrupción). Devuelve cuántos copió.
+--
+-- `factorJefes`: a un jefe le llega esa fracción de cada aura (el Dominio
+-- copiado de un común a un jefe no esquiva su regla). Un daño en el tiempo
+-- copiado sigue siendo de quien lo puso (no se roban aportes) y no se
+-- duplica: si `hacia` ya tiene una copia de ese mismo periódico, no se
+-- agrega otra.
 function CombatManager.CopiarDebuffs(
-	fuente: Combatiente,
 	desde: Combatiente,
 	hacia: Combatiente,
-	prefijo: string
+	prefijo: string,
+	factorJefes: number
 ): number
 	if not vivo(hacia) or desde == hacia then
 		return 0
 	end
 	local t = ahora()
 	local n = 0
+	local escala = if esJefe(hacia) then math.clamp(factorJefes, 0, 1) else 1
 	for _, b in desde.Buffs do
 		if b.Porcentaje < 0 and b.Hasta > t and string.sub(b.Fuente, 1, #prefijo) ~= prefijo then
 			local id = `{prefijo}{b.Fuente}`
@@ -2778,18 +2812,29 @@ function CombatManager.CopiarDebuffs(
 					table.remove(hacia.Buffs, i)
 				end
 			end
-			table.insert(hacia.Buffs, { Fuente = id, Stat = b.Stat, Porcentaje = b.Porcentaje, Hasta = b.Hasta })
+			table.insert(
+				hacia.Buffs,
+				{ Fuente = id, Stat = b.Stat, Porcentaje = b.Porcentaje * escala, Hasta = b.Hasta }
+			)
 			n += 1
 		end
 	end
 	for _, p in desde.Periodicos do
 		if p.Tipo == "Danio" and p.Hasta > t and not p.Copia then
-			local copia = table.clone(p)
-			copia.Fuente = fuente
-			copia.Copia = true
-			copia.Siguiente = t + p.Intervalo
-			table.insert(hacia.Periodicos, copia)
-			n += 1
+			local repetida = false
+			for _, q in hacia.Periodicos do
+				if q.Copia and q.Fuente == p.Fuente and q.Veneno == p.Veneno and q.Hasta > t then
+					repetida = true
+					break
+				end
+			end
+			if not repetida then
+				local copia = table.clone(p)
+				copia.Copia = true
+				copia.Siguiente = t + p.Intervalo
+				table.insert(hacia.Periodicos, copia)
+				n += 1
+			end
 		end
 	end
 	if n > 0 then
@@ -2855,8 +2900,8 @@ function CombatManager.ImpactoBalistico(
 	if not CombatManager.PuedeImpactar(c, objetivo) then
 		return false
 	end
-	local pc, po = c.Player, objetivo.Player
-	if pc and po then
+	local pc, po = jugadorDe(c), jugadorDe(objetivo)
+	if pc and po and pc ~= po then
 		BandoManager.AlAtacar(pc, po)
 	end
 	marcarCombate(c)
@@ -2995,6 +3040,17 @@ function CombatManager.QuitarInvocacion(c: Combatiente)
 	end
 end
 
+-- Un golpe de `c` sobre `o` que resuelve una mecánica propia (sin pasar por
+-- `ejecutar`): si los dos responden a jugadores distintos, aplica la regla
+-- del Violeta (toma el bando contrario al de su víctima). La usan el ataque
+-- básico y las mecánicas de las invocaciones.
+function CombatManager.AgresionPvP(c: Combatiente, o: Combatiente)
+	local pc, po = jugadorDe(c), jugadorDe(o)
+	if pc and po and pc ~= po then
+		BandoManager.AlAtacar(pc, po)
+	end
+end
+
 -- ¿Puede `c` pegarle a `o` ahora? Vivo, atacable (bando, PvP por el dueño,
 -- condición propia del objetivo), visible y en la misma instancia. Lo usa la
 -- IA de las invocaciones para elegir y revalidar objetivos.
@@ -3039,6 +3095,7 @@ function CombatManager.AutoataqueInvocacion(
 		return false
 	end
 	marcarCombate(c)
+	CombatManager.AgresionPvP(c, objetivo)
 	aplicarEfecto(
 		c,
 		objetivo,
@@ -3378,7 +3435,9 @@ local function tick(dt: number): nil
 			publicarEfectos(c)
 		end
 
-		if cadaSegundo and c.Player and vivo(c) then
+		-- Las invocaciones también regeneran maná y limpian sus buffs vencidos
+		-- (su pool es propio: docs/summoner.md §4.7; hallazgo 4).
+		if cadaSegundo and (c.Player or c.EsInvocacion) and vivo(c) then
 			for i = #c.Buffs, 1, -1 do
 				if c.Buffs[i].Hasta <= t then
 					table.remove(c.Buffs, i)
