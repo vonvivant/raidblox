@@ -11,6 +11,14 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner, hito D: IA y órdenes
+
+- `IAInvocacion` (puro) con las ocho órdenes y la decisión por paso;
+  IA del servidor en `SummonerManager`; órdenes por `AccionClase` validadas
+  en el servidor; `CombatManager.AutoataqueInvocacion` y `PuedeAtacarA`.
+  Sin pathfinding todavía (MoveTo + reubicación por atasco). **Sin
+  verificar en Studio; NO-GO.**
+
 ### 2026-12-12 · Summoner, hito C: la invocación en el motor
 
 - `CombatManager.RegistrarInvocacion`/`QuitarInvocacion`; el dueño responde

@@ -18,12 +18,16 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
 local CicloInvocacion = require(ReplicatedStorage.Modules.CicloInvocacion)
+local IAInvocacion = require(ReplicatedStorage.Modules.IAInvocacion)
 local DataManager = require(script.Parent.Parent.DataManager)
+local GrupoManager = require(script.Parent.Parent.GrupoManager)
 local CombatManager = require(script.Parent.CombatManager)
+local AccionesClase = require(script.Parent.AccionesClase)
 
 type Combatiente = CombatManager.Combatiente
 -- Texto ya validado contra el catálogo (arquetipoDe): los cuatro de
@@ -34,12 +38,29 @@ local B = SummonerConfig.Balance
 
 local SummonerManager = {}
 
--- Una entidad en el mundo, atada a su generación.
+-- Una entidad en el mundo, atada a su generación. Su IA vive acá adentro:
+-- se va con ella (nada de lo que quede en vuelo toca a la siguiente).
 type Entidad = {
 	Generacion: number,
 	Arquetipo: Arquetipo,
 	Combatiente: Combatiente,
+	-- Una de IAInvocacion.Ordenes (validada al recibirla).
+	Orden: string,
+	Objetivo: Combatiente?,
+	-- A quién defiende con «DefenderAliado».
+	Protegido: Combatiente?,
+	UltimoAtaque: number,
+	UltimoMovimiento: number,
+	-- Detección de atasco: dónde estaba y desde cuándo no avanza.
+	PosicionAnterior: Vector3,
+	AtascadaDesde: number?,
 }
+
+-- Último que le pegó a un combatiente de jugador (para «Defender»).
+type Agresion = { Fuente: Combatiente, Cuando: number }
+local agresores: { [Combatiente]: Agresion } = setmetatable({}, { __mode = "k" }) :: any
+local MEMORIA_AGRESION = 6 -- s: pasado esto, ya no cuenta como «el que le pega»
+local ATASCO = 3 -- s sin avanzar persiguiendo/siguiendo: se reubica
 
 local ciclos: { [Player]: CicloInvocacion.Ciclo } = {}
 local entidades: { [Player]: Entidad } = {}
@@ -277,7 +298,18 @@ local function invocar(c: Combatiente, hab: any)
 		warn(`[Summoner] No se pudo invocar para {player.Name}: {resultado}`)
 	end
 	if inv and CicloInvocacion.Confirmar(ciclo, generacion) then
-		entidades[player] = { Generacion = generacion, Arquetipo = arquetipo, Combatiente = inv }
+		entidades[player] = {
+			Generacion = generacion,
+			Arquetipo = arquetipo,
+			Combatiente = inv,
+			Orden = IAInvocacion.OrdenInicial :: string,
+			Objetivo = nil,
+			Protegido = nil,
+			UltimoAtaque = 0,
+			UltimoMovimiento = 0,
+			PosicionAnterior = inv.Raiz.Position,
+			AtascadaDesde = nil,
+		}
 		porCombatiente[inv] = player
 		player:SetAttribute("InvocacionArquetipo", arquetipo)
 		return
@@ -330,6 +362,214 @@ function SummonerManager.Retirar(player: Player): boolean
 end
 
 ------------------------------------------------------------------------
+-- IA (docs/summoner.md §4.6). Decide IAInvocacion (puro); acá se aplica.
+------------------------------------------------------------------------
+
+local function agresorDe(c: Combatiente?, t: number): Combatiente?
+	local a = c and agresores[c]
+	if a and t - a.Cuando <= MEMORIA_AGRESION then
+		return a.Fuente
+	end
+	return nil
+end
+
+local function distanciaEntre(a: Combatiente, b: Combatiente): number
+	return (a.Raiz.Position - b.Raiz.Position).Magnitude
+end
+
+-- Lleva la entidad junto al dueño (correa o atasco). Es un modelo del
+-- servidor, no el personaje de nadie: no pasa por el anti-cheat. Fuera de la
+-- instancia del dueño no se reubica: se retira.
+local function reubicar(player: Player, e: Entidad, duenio: Combatiente)
+	local inv = e.Combatiente
+	if not CombatManager.MismaInstancia(inv, duenio) then
+		SummonerManager.Retirar(player)
+		return
+	end
+	local lugar = lugarDeAparicion(duenio)
+	if not lugar then
+		return
+	end
+	local modelo = inv.Modelo
+	modelo:PivotTo(lugar)
+	e.Objetivo = nil
+	e.AtascadaDesde = nil
+	e.PosicionAnterior = lugar.Position
+end
+
+-- El objetivo de este paso: el vigente si sigue siendo atacable; si no, el
+-- que corresponda a la orden.
+local function objetivoDe(e: Entidad, duenio: Combatiente, t: number): Combatiente?
+	local inv = e.Combatiente
+	local actual = e.Objetivo
+	if actual and CombatManager.PuedeAtacarA(inv, actual) then
+		return actual
+	end
+	e.Objetivo = nil
+	if e.Orden == "Atacar" then
+		-- El objetivo mandado ya no está: vuelve a la de por defecto.
+		e.Orden = IAInvocacion.OrdenInicial :: string
+	end
+	local candidato: Combatiente? = nil
+	if e.Orden == "DefenderDuenio" or e.Orden == "Mantener" then
+		candidato = agresorDe(duenio, t) or agresorDe(inv, t)
+	elseif e.Orden == "DefenderAliado" then
+		candidato = agresorDe(e.Protegido, t) or agresorDe(inv, t)
+	end
+	if candidato and CombatManager.PuedeAtacarA(inv, candidato) then
+		e.Objetivo = candidato
+		return candidato
+	end
+	return nil
+end
+
+local function moverHacia(e: Entidad, destino: Vector3, t: number)
+	local inv = e.Combatiente
+	if t - e.UltimoMovimiento < B.IA.RecalculoRuta then
+		return
+	end
+	e.UltimoMovimiento = t
+	inv.Humanoid:MoveTo(destino)
+end
+
+local function pasoIA(player: Player, e: Entidad, t: number)
+	local inv = e.Combatiente
+	local duenio = inv.Duenio
+	if not duenio or duenio.Estado == "Dead" or inv.Estado == "Dead" then
+		return
+	end
+	local def = SummonerConfig.Arquetipos[e.Arquetipo :: any]
+	local orden: IAInvocacion.Orden = e.Orden :: any
+	local objetivo = if IAInvocacion.Pelea(orden) then objetivoDe(e, duenio, t) else e.Objetivo
+	local auto = def.IA.Autoataque
+	local distDuenio = distanciaEntre(inv, duenio)
+	local accion = IAInvocacion.Decidir({
+		Orden = orden,
+		DistDuenio = distDuenio,
+		DistObjetivo = if objetivo then distanciaEntre(inv, objetivo) else nil,
+		RangoAtaque = if auto then auto.Rango else nil,
+		DistanciaCombate = def.IA.DistanciaCombate,
+		Controlado = CombatManager.Controlado(inv),
+		AtaqueListo = if auto
+			then IAInvocacion.AtaqueListo(e.UltimoAtaque, t, auto.Cadencia, (inv :: any).AceleracionInvocacion or 1)
+			else false,
+	}, B.IA)
+
+	-- Atasco: queriendo moverse y sin avanzar, se reubica junto al dueño.
+	local movio = (inv.Raiz.Position - e.PosicionAnterior).Magnitude > 0.5
+	e.PosicionAnterior = inv.Raiz.Position
+	local quiereMoverse = accion == "Seguir" or accion == "Volver" or accion == "Acercarse"
+	if quiereMoverse and not movio then
+		e.AtascadaDesde = e.AtascadaDesde or t
+		if t - (e.AtascadaDesde :: number) > ATASCO then
+			reubicar(player, e, duenio)
+			return
+		end
+	else
+		e.AtascadaDesde = nil
+	end
+
+	if accion == "Reubicar" then
+		reubicar(player, e, duenio)
+	elseif accion == "SoltarObjetivo" then
+		e.Objetivo = nil
+	elseif accion == "Seguir" or accion == "Volver" then
+		if accion == "Volver" then
+			e.Objetivo = nil
+		end
+		local atras = duenio.Raiz.CFrame * CFrame.new(3, 0, 4)
+		moverHacia(e, atras.Position, t)
+	elseif accion == "Acercarse" and objetivo then
+		local desde = objetivo.Raiz.Position
+		local hacia = inv.Raiz.Position - desde
+		local dir = if hacia.Magnitude > 0.01 then hacia.Unit else Vector3.new(0, 0, 1)
+		moverHacia(e, desde + dir * math.max(def.IA.DistanciaCombate - 1, 2), t)
+	elseif accion == "Atacar" and objetivo and auto then
+		inv.Humanoid:MoveTo(inv.Raiz.Position) -- frena
+		if
+			CombatManager.AutoataqueInvocacion(
+				inv,
+				objetivo,
+				auto.Escuela,
+				auto.Base,
+				auto.Escala,
+				auto.Factor,
+				auto.Rango
+			)
+		then
+			e.UltimoAtaque = t
+		end
+	end
+	if e.Orden == "Volver" and distDuenio <= B.IA.DistanciaSeguir then
+		e.Orden = "Seguir" -- llegó
+	end
+end
+
+------------------------------------------------------------------------
+-- Órdenes (AccionesClase: una acción por orden, con el objetivo como dato)
+------------------------------------------------------------------------
+
+-- Un combatiente a partir de lo que mandó el cliente: un Model registrado.
+local function combatienteDe(dato: unknown): Combatiente?
+	if typeof(dato) ~= "Instance" then
+		return nil
+	end
+	local inst = dato :: Instance
+	if not inst:IsA("Model") or not inst:IsDescendantOf(Workspace) then
+		return nil
+	end
+	return CombatManager.Obtener(inst)
+end
+
+function SummonerManager.Ordenar(player: Player, orden: string, dato: unknown): boolean
+	if not IAInvocacion.ValidarOrden(orden) then
+		return false
+	end
+	local inv = SummonerManager.Activa(player)
+	local e = entidades[player]
+	if not inv or not e or e.Combatiente ~= inv then
+		return false
+	end
+	local duenio = inv.Duenio
+	if not duenio then
+		return false
+	end
+	if orden == "Retirar" then
+		return SummonerManager.Retirar(player)
+	end
+	if orden == "Atacar" then
+		local o = combatienteDe(dato)
+		if not o or not CombatManager.PuedeAtacarA(inv, o) then
+			return false
+		end
+		if distanciaEntre(duenio, o) > B.IA.DistanciaEnganche then
+			CombatManager.Anunciar(duenio, "Está demasiado lejos.")
+			return false
+		end
+		e.Objetivo = o
+	elseif orden == "DefenderAliado" then
+		local o = combatienteDe(dato)
+		local aliado = o and o.Player
+		if not o or not aliado or o.EsInvocacion then
+			return false
+		end
+		if aliado ~= player and not GrupoManager.MismoGrupo(player, aliado) then
+			return false -- solo alguien de su grupo (o él mismo)
+		end
+		if distanciaEntre(duenio, o) > B.IA.DistanciaEnganche then
+			return false
+		end
+		e.Protegido = o
+		e.Objetivo = nil
+	elseif not IAInvocacion.Pelea(orden :: any) then
+		e.Objetivo = nil
+	end
+	e.Orden = orden
+	inv.Modelo:SetAttribute("Orden", orden)
+	return true
+end
+
+------------------------------------------------------------------------
 -- Arranque y salidas
 ------------------------------------------------------------------------
 
@@ -356,6 +596,39 @@ function SummonerManager.Init()
 			return inv
 		end
 		return nil
+	end)
+
+	for _, orden: string in IAInvocacion.Ordenes :: { any } do
+		AccionesClase.Registrar("Summoner", orden, function(player: Player, dato: unknown)
+			SummonerManager.Ordenar(player, orden, dato)
+		end, IAInvocacion.EsperaOrden)
+	end
+
+	-- Quién le pega a quién (para «Defender»): solo combatientes de jugador
+	-- y las invocaciones.
+	CombatManager.DanioAplicado:Connect(function(fuente: Combatiente?, objetivo: Combatiente)
+		if fuente and fuente ~= objetivo and (objetivo.Player or objetivo.EsInvocacion) then
+			agresores[objetivo] = { Fuente = fuente, Cuando = ahora() }
+		end
+	end)
+
+	local acumulado = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		acumulado += dt
+		if acumulado < B.IA.Tick then
+			return
+		end
+		acumulado = 0
+		local t = ahora()
+		for player, e in entidades do
+			local ok, err = pcall(function(): nil
+				pasoIA(player, e, t)
+				return nil
+			end)
+			if not ok then
+				warn(`[Summoner] IA de {player.Name}: {err}`)
+			end
+		end
 	end)
 
 	CombatManager.Murio:Connect(function(c: Combatiente)

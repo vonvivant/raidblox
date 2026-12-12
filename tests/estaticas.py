@@ -882,6 +882,13 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "el aporte de una invocación cobra el dueño; la amenaza queda sobre la invocación"),
     ("Combate/SummonerManager.luau", "invocar", ["CicloInvocacion.Iniciar", "quitarEntidad(player, saliente)", "RegistrarInvocacion", "CicloInvocacion.Confirmar", "CicloInvocacion.Fallar", "CombatManager.Reembolsar"], [],
      "nunca dos entidades: la saliente se va antes de armar; si falla, se reembolsa una sola vez"),
+    # Summoner, hito D: órdenes e IA.
+    ("Combate/SummonerManager.luau", "SummonerManager.Ordenar", ["IAInvocacion.ValidarOrden(orden)", "SummonerManager.Activa(player)", "CombatManager.PuedeAtacarA(inv, o)", "B.IA.DistanciaEnganche", "GrupoManager.MismoGrupo(player, aliado)"], [],
+     "una orden se valida en el servidor: nombre, entidad vigente, objetivo atacable y cercano, aliado del grupo"),
+    ("Combate/SummonerManager.luau", "combatienteDe", ["typeof(dato) ~=", "inst:IsA(", "IsDescendantOf(Workspace)", "CombatManager.Obtener(inst)"], [],
+     "el objetivo que manda el cliente es un modelo registrado del mundo, nada más"),
+    ("Combate/CombatManager.luau", "CombatManager.AutoataqueInvocacion", ["not c.EsInvocacion", "CombatManager.PuedeAtacarA(c, objetivo)", "CombatManager.Controlado(c)", "distancia(c, objetivo) > rango", "hayObstaculo", "aplicarEfecto("], [],
+     "el ataque básico de una invocación revalida todo y pasa por la tubería normal de daño"),
     # Arquero, hito B: tensión, munición y proyectiles.
     ("Combate/ArqueroManager.luau", "puedeDisparar", ["armaDe", "DireccionValida", "HasItem", "HayLugar"],
      ["RemoveItem", "AddItem", "Tension.Soltar", "Lanzar("],

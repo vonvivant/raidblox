@@ -2856,6 +2856,61 @@ function CombatManager.QuitarInvocacion(c: Combatiente)
 	end
 end
 
+-- ¿Puede `c` pegarle a `o` ahora? Vivo, atacable (bando, PvP por el dueño,
+-- condición propia del objetivo), visible y en la misma instancia. Lo usa la
+-- IA de las invocaciones para elegir y revalidar objetivos.
+function CombatManager.PuedeAtacarA(c: Combatiente, o: Combatiente): boolean
+	return c ~= o
+		and vivo(c)
+		and vivo(o)
+		and puedeAtacar(c, o)
+		and not CombatManager.EsInvisible(o)
+		and CombatManager.MismaInstancia(c, o)
+end
+
+-- ¿`c` está controlado (aturdido, inmovilizado, muerto)? Para la IA.
+function CombatManager.Controlado(c: Combatiente): boolean
+	actualizarEstado(c)
+	return c.Estado == "Stunned" or c.Estado == "Dead" or CombatManager.Inmovil(c)
+end
+
+-- El ataque básico de una invocación (no es una habilidad del catálogo: no
+-- cobra, no tiene recarga de jugador). Revalida todo acá, por la tubería
+-- normal de daño (fórmula, crítico, esquiva, escudos, amenaza). La cadencia
+-- la lleva quien llama. Devuelve si pegó.
+function CombatManager.AutoataqueInvocacion(
+	c: Combatiente,
+	objetivo: Combatiente,
+	escuela: Escuela,
+	base: number,
+	escala: Stat,
+	factor: number,
+	rango: number
+): boolean
+	if not c.EsInvocacion or not CombatManager.PuedeAtacarA(c, objetivo) then
+		return false
+	end
+	if CombatManager.Controlado(c) or ahora() < c.SilenciadoHasta and escuela == "Magico" then
+		return false
+	end
+	if distancia(c, objetivo) > rango + 1 then
+		return false
+	end
+	if hayObstaculo(c.Raiz.Position, objetivo.Raiz.Position) then
+		return false
+	end
+	marcarCombate(c)
+	aplicarEfecto(
+		c,
+		objetivo,
+		{ Tipo = "Danio", Escuela = escuela, Base = base, Escala = escala, Factor = factor } :: any,
+		"AutoataqueInvocacion",
+		nil,
+		true
+	)
+	return true
+end
+
 -- El jugador que responde por un combatiente (él o el dueño de la
 -- invocación). Para recompensas, PvP y estadísticas fuera de este módulo.
 function CombatManager.JugadorDe(c: Combatiente): Player?

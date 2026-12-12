@@ -464,14 +464,14 @@ pendiente no puede figurar como disponible.
 
 | Orden | Efecto | Validación | Estado |
 | --- | --- | --- | --- |
-| Seguir | vuelve a seguir al dueño | dueño, generación | Pendiente |
-| Atacar | ataca al objetivo indicado | objetivo atacable, distancia, instancia, PvP | Pendiente |
-| Defender al dueño | ataca a quien ataca al dueño | — | Pendiente |
-| Defender aliado | ídem con un aliado del grupo | `GrupoManager.MismoGrupo` | Pendiente |
-| Mantener posición | no se mueve, ataca al alcance | — | Pendiente |
-| Pasivo | no ataca | — | Pendiente |
-| Volver | vuelve junto al dueño | — | Pendiente |
-| Retirar | retira la invocación | dueño, generación | Pendiente |
+| Seguir | vuelve a seguir al dueño | dueño, generación | Implementado sin verificar |
+| Atacar | ataca al objetivo indicado | objetivo atacable, distancia, instancia, PvP | Implementado sin verificar |
+| Defender al dueño | ataca a quien ataca al dueño | — | Implementado sin verificar |
+| Defender aliado | ídem con un aliado del grupo | `GrupoManager.MismoGrupo` | Implementado sin verificar |
+| Mantener posición | no se mueve, ataca al alcance | — | Implementado sin verificar |
+| Pasivo | no ataca | — | Implementado sin verificar |
+| Volver | vuelve junto al dueño | — | Implementado sin verificar |
+| Retirar | retira la invocación | dueño, generación | Implementado sin verificar |
 
 ### Ciclo de vida, recargas, skins y persistencia
 
@@ -536,6 +536,28 @@ Lo que falta a propósito: la entidad todavía no se mueve ni ataca (IA y
 órdenes, hito D); zonas donde no se puede invocar (santuarios, eventos) no
 están definidas en el repo y quedan abiertas.
 
+**Hito D (12/12).**
+
+- `IAInvocacion` (puro, 10 pruebas): las ocho órdenes (no son habilidades),
+  su validación y la decisión de cada paso (seguir, acercarse, atacar,
+  volver, soltar, reubicar por correa). Orden inicial: «Defender al dueño».
+- `SummonerManager`: IA en el servidor cada 0,25 s; objetivo revalidado
+  cada paso con `CombatManager.PuedeAtacarA` (vivo, atacable, PvP por el
+  dueño, visible, misma instancia); «Defender» usa el último que le pegó al
+  dueño, al aliado o a la entidad en los últimos 6 s; correa a 90 studs y
+  atasco de 3 s → se reubica junto al dueño en la misma instancia (si no,
+  se retira). Las IA y sus objetivos viven dentro de la entidad: se van con
+  ella y una orden nunca toca una generación vieja.
+- Órdenes por `AccionClase` (una acción por orden; espera 0,25 s); el
+  objetivo llega como `Model` y el servidor lo valida (registrado, atacable,
+  a ≤ 60 studs del dueño; el aliado, de su grupo).
+- `CombatManager.AutoataqueInvocacion`: el ataque básico (Físico y Mágico)
+  por la tubería normal de daño, con línea de visión y alcance.
+
+Simplificaciones documentadas: movimiento con `Humanoid:MoveTo` directo y
+reubicación por atasco; **no** se usa `PathfindingService` todavía. La
+interfaz para dar órdenes llega en el hito H.
+
 Consecuencia hasta el hito H: la clase aparece en el selector, pero un
 Summoner no tiene nada en las barras, y el servidor rechaza las 30 (fuera de
 barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
@@ -546,7 +568,7 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 | A | auditoría, diseño y matrices (este documento) | **hecho** |
 | B | clase, catálogo de 30, configuración, talentos, pruebas de catálogo | **hecho** (sin verificar en Studio) |
 | C | registro de invocación en el motor, ciclo de vida, atribución, PvP, rig procedural | **hecho** (sin verificar en Studio) |
-| D | IA y órdenes | Pendiente |
+| D | IA y órdenes | **hecho** (sin verificar en Studio) |
 | E | 12 del Físico y del Mágico | Pendiente |
 | F | 12 del Buffer y del Debuffer | Pendiente |
 | G | 6 personales, recursos, Sobrecarga, recargas | Pendiente |
