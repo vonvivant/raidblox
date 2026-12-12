@@ -900,6 +900,17 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "la explosión de la Sobrecarga tiene tope y no encadena otro ataque básico"),
     ("Combate/SummonerManager.luau", "quitarEntidad", ["SummonerHabilidades.Limpiar(e.Combatiente)", "CombatManager.QuitarInvocacion(e.Combatiente)"], [],
      "una entidad retirada no deja zonas ni estados que sigan actuando"),
+    # Summoner, hito F: Buffer y Debuffer.
+    ("Combate/SummonerHabilidades.luau", "SummonerHabilidades.Limpiar", ["ZonasCombate.TerminarDe(c)", "CombatManager.QuitarAuras(receptor, fuente)", "receptor.EscudoHasta == d.EscudoHasta", "CombatManager.QuitarEscudo(receptor)"], [],
+     "las auras y escudos del Buffer dependen de su entidad: se van con ella"),
+    ("Combate/SummonerHabilidades.luau", "grupoCercano", ["po == p or GrupoManager.MismoGrupo(p, po)", "CombatManager.MismaInstancia(c, o)"], [],
+     "el apoyo del Buffer es para el dueño y su grupo, en la misma instancia"),
+    ("Combate/CombatManager.luau", "statEfectivo", ['stat ==', "math.max(extra, -ClassConfig.ReduccionDefensaMaxima)"], [],
+     "ninguna suma de debuffs baja la defensa más que el tope"),
+    ("Combate/CombatManager.luau", "CombatManager.CopiarDebuffs", ["b.Porcentaje < 0", "~= prefijo", "not p.Copia", "copia.Copia = true"], [],
+     "la Plaga copia solo debilitamientos y nunca una copia (sin cadena)"),
+    ("Combate/EnemyManager.luau", "pensar", ["CombatManager.FactorCadencia(c)"], [],
+     "la lentitud de ataque estira la cadencia de los NPC"),
     # Arquero, hito B: tensión, munición y proyectiles.
     ("Combate/ArqueroManager.luau", "puedeDisparar", ["armaDe", "DireccionValida", "HasItem", "HayLugar"],
      ["RemoveItem", "AddItem", "Tension.Soltar", "Lanzar("],

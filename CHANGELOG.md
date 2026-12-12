@@ -11,6 +11,15 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner, hito F: Buffer y Debuffer
+
+- Las 12 del Buffer y el Debuffer; auras y escudos dependientes de la
+  entidad; apoyo solo al dueño y su grupo.
+- Motor (vale para todas las clases): tope de reducción de defensa del
+  80 %, velocidad de casteo, lentitud de ataque (también en NPC), copia
+  de debuffs sin cadena. 5 contratos nuevos. **Sin verificar en Studio;
+  NO-GO.**
+
 ### 2026-12-12 · Summoner, hito E: Físico y Mágico
 
 - Las 12 habilidades de las entidades Física y Mágica, seis por la

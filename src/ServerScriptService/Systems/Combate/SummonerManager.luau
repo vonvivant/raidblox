@@ -453,7 +453,12 @@ local function pasoIA(player: Player, e: Entidad, t: number)
 		DistanciaCombate = def.IA.DistanciaCombate,
 		Controlado = CombatManager.Controlado(inv),
 		AtaqueListo = if auto
-			then IAInvocacion.AtaqueListo(e.UltimoAtaque, t, auto.Cadencia, SummonerHabilidades.Aceleracion(inv, t))
+			then IAInvocacion.AtaqueListo(
+				e.UltimoAtaque,
+				t,
+				auto.Cadencia,
+				SummonerHabilidades.Aceleracion(inv, t) / CombatManager.FactorCadencia(inv)
+			)
 			else false,
 	}, B.IA)
 

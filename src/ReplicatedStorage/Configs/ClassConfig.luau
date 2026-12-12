@@ -536,6 +536,10 @@ local ClassConfig = {
 	-- Piso del bloqueo global y de las recargas de ataque aceleradas (Danza de
 	-- Sombras): el límite de ataques por segundo. Nada baja de acá.
 	GCDMinimo = 0.4,
+	-- Tope de la suma de reducciones de defensa (auras negativas), en %:
+	-- ninguna combinación de debuffs deja una defensa por debajo del 20 %.
+	-- Lo pidió el Dominio del Abismo del Summoner (−70 %); vale para todos.
+	ReduccionDefensaMaxima = 80,
 	ToleranciaRango = 4, -- studs extra por latencia
 	-- Modo apuntado (mira): habilidades "Enemigo" con este rango o menos son
 	-- cuerpo a cuerpo y pegan a todo lo que haya en un cono hacia adelante.

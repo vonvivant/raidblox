@@ -435,18 +435,18 @@ pendiente no puede figurar como disponible.
 | 16 | `LluviaArcana` | Implementado sin verificar | SUMMON_MAGICAL_004, hito E |
 | 17 | `SobrecargaMana` | Implementado sin verificar | SUMMON_MAGICAL_005, hito E |
 | 18 | `SingularidadAstral` | Implementado sin verificar | SUMMON_MAGICAL_006, hito E |
-| 19 | `PulsoVigor` | Pendiente | SUMMON_BUFFER_001, hito F |
-| 20 | `AuraEgida` | Pendiente | SUMMON_BUFFER_002, hito F |
-| 21 | `OndaRevitalizante` | Pendiente | SUMMON_BUFFER_003, hito F |
-| 22 | `VeloProtector` | Pendiente | SUMMON_BUFFER_004, hito F |
-| 23 | `CanticoCeleridad` | Pendiente | SUMMON_BUFFER_005, hito F |
-| 24 | `BendicionNexo` | Pendiente | SUMMON_BUFFER_006, hito F |
-| 25 | `ToqueFragilidad` | Pendiente | SUMMON_DEBUFFER_001, hito F |
-| 26 | `MiasmaRalentizador` | Pendiente | SUMMON_DEBUFFER_002, hito F |
-| 27 | `GritoSilenciador` | Pendiente | SUMMON_DEBUFFER_003, hito F |
-| 28 | `VinculoTorpeza` | Pendiente | SUMMON_DEBUFFER_004, hito F |
-| 29 | `PlagaCorrupcion` | Pendiente | SUMMON_DEBUFFER_005, hito F |
-| 30 | `DominioAbismo` | Pendiente | SUMMON_DEBUFFER_006, hito F |
+| 19 | `PulsoVigor` | Implementado sin verificar | SUMMON_BUFFER_001, hito F |
+| 20 | `AuraEgida` | Implementado sin verificar | SUMMON_BUFFER_002, hito F |
+| 21 | `OndaRevitalizante` | Implementado sin verificar | SUMMON_BUFFER_003, hito F |
+| 22 | `VeloProtector` | Implementado sin verificar | SUMMON_BUFFER_004, hito F |
+| 23 | `CanticoCeleridad` | Implementado sin verificar | SUMMON_BUFFER_005, hito F |
+| 24 | `BendicionNexo` | Implementado sin verificar | SUMMON_BUFFER_006, hito F |
+| 25 | `ToqueFragilidad` | Implementado sin verificar | SUMMON_DEBUFFER_001, hito F |
+| 26 | `MiasmaRalentizador` | Implementado sin verificar | SUMMON_DEBUFFER_002, hito F |
+| 27 | `GritoSilenciador` | Implementado sin verificar | SUMMON_DEBUFFER_003, hito F |
+| 28 | `VinculoTorpeza` | Implementado sin verificar | SUMMON_DEBUFFER_004, hito F |
+| 29 | `PlagaCorrupcion` | Implementado sin verificar | SUMMON_DEBUFFER_005, hito F |
+| 30 | `DominioAbismo` | Implementado sin verificar | SUMMON_DEBUFFER_006, hito F |
 <!-- estado-summoner:fin -->
 
 ## 7. Otras matrices
@@ -571,6 +571,27 @@ Maná (el básico estalla 10 s, con tope y sin encadenar) y Singularidad
 (daño y atracción por camino libre; jefes no se mueven; jugadores por el
 anti-cheat). Todo lo de la entidad se limpia al retirarla.
 
+**Hito F (12/12).** Las 12 del Buffer y el Debuffer salen de pendientes.
+
+- Toque de Fragilidad, Grito Silenciador y Vínculo de Torpeza: tubería
+  normal (aura negativa, silencio con rendimientos y mitad a jefes,
+  inmovilizar).
+- Buffer (`SummonerHabilidades`): «grupo cercano» = el dueño y su grupo de
+  `GrupoManager`, en la misma instancia. Pulso de Vigor y Aura de Égida son
+  auras **dependientes** (se quitan cuando la entidad se va) con fuente
+  única por Summoner; Onda (20 % de vida + maná); Velo (escudo al dueño y
+  al más herido, sin duplicar; también dependiente); Cántico (+35 %
+  movimiento y casteo, 12 s); Bendición (inmune a control y regeneración,
+  15 s; no es invulnerabilidad).
+- Debuffer: Miasma suma −30 % de velocidad de ataque; Plaga copia una vez
+  auras negativas y daños en el tiempo (las copias no se copian, tope de
+  objetivos); Dominio es una zona de 10 s que renueva −70 % de defensa
+  (la mitad a jefes).
+- Cambios compartidos del motor, documentados: tope global de reducción de
+  defensa (`ClassConfig.ReduccionDefensaMaxima` = 80 %),
+  `AcelerarCasteo`, `RalentizarAtaques`/`FactorCadencia` (también estira la
+  cadencia de los NPC en `EnemyManager`), `CopiarDebuffs` y `QuitarEscudo`.
+
 Hasta el hito H, aunque estén habilitadas, el servidor las rechaza porque
 el Summoner no tiene barras armadas todavía.
 
@@ -586,7 +607,7 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 | C | registro de invocación en el motor, ciclo de vida, atribución, PvP, rig procedural | **hecho** (sin verificar en Studio) |
 | D | IA y órdenes | **hecho** (sin verificar en Studio) |
 | E | 12 del Físico y del Mágico | **hecho** (sin verificar en Studio) |
-| F | 12 del Buffer y del Debuffer | Pendiente |
+| F | 12 del Buffer y del Debuffer | **hecho** (sin verificar en Studio) |
 | G | 6 personales, recursos, Sobrecarga, recargas | Pendiente |
 | H | barras derivadas, selector, órdenes, estado, mando | Pendiente |
 | I | Grand Master, skins, persistencia | Pendiente |

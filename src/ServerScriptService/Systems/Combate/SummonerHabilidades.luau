@@ -9,6 +9,15 @@
 --
 -- Hito E (Físico y Mágico): Embestida Sísmica, Frenesí de la Bestia, Chispa
 -- en Cadena, Lluvia Arcana, Sobrecarga de Maná, Singularidad Astral.
+-- Hito F (Buffer y Debuffer): auras dependientes (Pulso de Vigor, Aura de
+-- Égida), Onda Revitalizante, Velo Protector, Cántico de Celeridad,
+-- Bendición del Nexo, Miasma (lentitud de ataque), Plaga de Corrupción y
+-- Dominio del Abismo. Toque de Fragilidad, Grito Silenciador y Vínculo de
+-- Torpeza van por la tubería normal.
+--
+-- «Grupo cercano» = el dueño y los jugadores de SU grupo (GrupoManager) a
+-- la distancia de la habilidad desde la entidad. No los demás jugadores
+-- del bando: el apoyo no se reparte a desconocidos.
 --
 -- Estado por entidad (frenesí, sobrecarga): tablas con claves débiles. Se
 -- vacían con `Limpiar` al retirar la entidad y vencen solas por tiempo.
@@ -23,6 +32,7 @@ local HabilidadTipos = require(ReplicatedStorage.Configs.HabilidadTipos)
 local CombatManager = require(script.Parent.CombatManager)
 local ZonasCombate = require(script.Parent.ZonasCombate)
 local Desplazamiento = require(script.Parent.Desplazamiento)
+local GrupoManager = require(script.Parent.Parent.GrupoManager)
 
 type Combatiente = CombatManager.Combatiente
 type Habilidad = HabilidadTipos.Habilidad
@@ -35,6 +45,10 @@ local SummonerHabilidades = {}
 local aceleraciones: { [Combatiente]: { Factor: number, Hasta: number } } = setmetatable({}, { __mode = "k" }) :: any
 -- Sobrecarga de Maná: el ataque básico estalla en área hasta cuándo.
 local explosiones: { [Combatiente]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- Lo que depende de la entidad (auras y escudos del Buffer): se quita cuando
+-- ella se va. entidad → receptor → fuentes de aura / hasta del escudo.
+type Dependiente = { Auras: { [string]: boolean }, EscudoHasta: number? }
+local dependientes: { [Combatiente]: { [Combatiente]: Dependiente } } = setmetatable({}, { __mode = "k" }) :: any
 
 local paramsVision = RaycastParams.new()
 paramsVision.FilterType = Enum.RaycastFilterType.Exclude
@@ -151,6 +165,57 @@ function SummonerHabilidades.Limpiar(c: Combatiente)
 	aceleraciones[c] = nil
 	explosiones[c] = nil
 	ZonasCombate.TerminarDe(c)
+	local deps = dependientes[c]
+	dependientes[c] = nil
+	if deps then
+		for receptor, d in deps do
+			for fuente in d.Auras do
+				CombatManager.QuitarAuras(receptor, fuente)
+			end
+			-- El escudo que dio, si sigue siendo ese (nadie lo reemplazó).
+			if d.EscudoHasta and receptor.EscudoHasta == d.EscudoHasta then
+				CombatManager.QuitarEscudo(receptor)
+			end
+		end
+	end
+end
+
+local function dependiente(c: Combatiente, receptor: Combatiente): Dependiente
+	local deps = dependientes[c]
+	if not deps then
+		deps = setmetatable({}, { __mode = "k" }) :: any
+		dependientes[c] = deps
+	end
+	local d = (deps :: any)[receptor]
+	if not d then
+		d = { Auras = {}, EscudoHasta = nil }
+		(deps :: any)[receptor] = d
+	end
+	return d
+end
+
+-- Fuente única por Summoner: dos Summoners no se pisan ni se borran las auras.
+local function fuenteDe(c: Combatiente, hab: Habilidad): string
+	local duenio = c.Duenio
+	local p = duenio and duenio.Player
+	return `{hab.Id}#{if p then p.UserId else 0}`
+end
+
+-- El dueño y los de su grupo, vivos, a `radio` de la entidad.
+local function grupoCercano(c: Combatiente, radio: number): { Combatiente }
+	local duenio = c.Duenio
+	local p = duenio and duenio.Player
+	local lista: { Combatiente } = {}
+	if not duenio or not p then
+		return lista
+	end
+	for _, o in CombatManager.AliadosEnRadio(c, c.Raiz.Position, radio) do
+		local po = o.Player
+		if po and (po == p or GrupoManager.MismoGrupo(p, po)) and CombatManager.MismaInstancia(c, o) then
+			table.insert(lista, o)
+		end
+	end
+	return lista
 end
 
 ------------------------------------------------------------------------
@@ -331,7 +396,207 @@ local function singularidad(c: Combatiente, hab: Habilidad, objetivo: Combatient
 	end
 end
 
+------------------------------------------------------------------------
+-- Buffer
+------------------------------------------------------------------------
+
+-- Pulso de Vigor y Aura de Égida: auras al grupo cercano, que dependen de
+-- la entidad (Limpiar las quita si se retira o muere).
+local function auraBuffer(c: Combatiente, hab: Habilidad)
+	local fuente = fuenteDe(c, hab)
+	for _, o in grupoCercano(c, CombatManager.RadioDe(c, hab)) do
+		for _, efecto in hab.Efectos do
+			if efecto.Tipo == "Aura" then
+				CombatManager.AplicarEfecto(c, o, efecto, fuente)
+			end
+		end
+		dependiente(c, o).Auras[fuente] = true
+		CombatManager.PublicarEfectos(o)
+	end
+end
+
+-- Onda Revitalizante: cura una fracción de la vida máxima y devuelve maná.
+local function onda(c: Combatiente, hab: Habilidad)
+	local b = B.Onda
+	for _, o in grupoCercano(c, CombatManager.RadioDe(c, hab)) do
+		CombatManager.Curar(c, o, o.Humanoid.MaxHealth * b.FraccionVida)
+		CombatManager.AplicarEfecto(
+			c,
+			o,
+			{ Tipo = "Recurso", Cantidad = math.floor(o.Stats.ManaMax * b.FraccionMana) } :: any,
+			hab.Id
+		)
+	end
+end
+
+-- Velo Protector: escudo al dueño y al aliado del grupo con menos vida (otro
+-- que el dueño). Sin duplicar: si el más herido es el dueño, solo él.
+local function velo(c: Combatiente, _hab: Habilidad)
+	local duenio = c.Duenio
+	if not duenio then
+		return
+	end
+	local b = B.Velo
+	local receptores: { Combatiente } = { duenio }
+	local peor: Combatiente? = nil
+	local fraccion = math.huge
+	for _, o in grupoCercano(c, b.Radio) do
+		local f = o.Humanoid.Health / math.max(1, o.Humanoid.MaxHealth)
+		if o ~= duenio and f < fraccion then
+			peor, fraccion = o, f
+		end
+	end
+	if peor then
+		table.insert(receptores, peor)
+	end
+	for _, o in receptores do
+		CombatManager.DarEscudo(o, o.Humanoid.MaxHealth * b.FraccionVida, b.Duracion)
+		dependiente(c, o).EscudoHasta = o.EscudoHasta
+	end
+end
+
+-- Cántico de Celeridad: velocidad de movimiento y de casteo al grupo.
+local function cantico(c: Combatiente, hab: Habilidad)
+	local b = B.Cantico
+	local fuente = fuenteDe(c, hab)
+	for _, o in grupoCercano(c, CombatManager.RadioDe(c, hab)) do
+		CombatManager.AplicarFactorVelocidad(o, fuente, 1 + b.Porcentaje / 100, b.Duracion)
+		CombatManager.AcelerarCasteo(o, fuente, b.Porcentaje, b.Duracion)
+		CombatManager.Anunciar(o, `+{b.Porcentaje}% velocidad`)
+	end
+end
+
+-- Bendición del Nexo: inmunidad a control y regeneración. No es
+-- invulnerabilidad al daño.
+local function bendicion(c: Combatiente, hab: Habilidad)
+	local b = B.Bendicion
+	for _, o in grupoCercano(c, CombatManager.RadioDe(c, hab)) do
+		CombatManager.OtorgarEstado(o, "InmuneControl", b.Duracion)
+		CombatManager.AplicarEfecto(
+			c,
+			o,
+			{
+				Tipo = "CuraTiempo",
+				Base = b.CuraBase,
+				Factor = b.CuraFactor,
+				Duracion = b.Duracion,
+				Intervalo = 1,
+			} :: any,
+			hab.Id
+		)
+	end
+end
+
+------------------------------------------------------------------------
+-- Debuffer
+------------------------------------------------------------------------
+
+-- Miasma: además del ralentizado (Efectos), −30 % de velocidad de ataque.
+local function miasma(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
+	if objetivo and CombatManager.PuedeImpactar(c, objetivo) then
+		CombatManager.RalentizarAtaques(objetivo, fuenteDe(c, hab), B.Miasma.Porcentaje, B.Miasma.Duracion)
+	end
+end
+
+-- Plaga de Corrupción: copia a los enemigos cercanos al objetivo sus
+-- debilitamientos transferibles, una sola vez (las copias no se copian).
+local function plaga(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
+	if not objetivo or not CombatManager.PuedeImpactar(c, objetivo) then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	local topes = B.Topes
+	local n = 0
+	for _, e in CombatManager.EnemigosEnRadio(c, objetivo.Raiz.Position, topes.RadioPlaga) do
+		if n >= topes.ObjetivosPlaga then
+			break
+		end
+		if e ~= objetivo and CombatManager.PuedeImpactar(c, e) then
+			if CombatManager.CopiarDebuffs(c, objetivo, e, "Plaga:") > 0 then
+				n += 1
+				CombatManager.EmitirVisual(e.Raiz.Position, "Impacto", e.Modelo, hab.Id)
+			end
+		end
+	end
+end
+
+-- Dominio del Abismo: zona de 10 s; cada pulso renueva −70 % de defensa
+-- (la mitad a los jefes) a los enemigos que están adentro. El tope global
+-- de reducción de defensa (ClassConfig.ReduccionDefensaMaxima) se respeta.
+local function puedeDominio(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?): string?
+	local _, motivo = centroApuntado(c, hab, objetivo, apunte)
+	return motivo
+end
+
+local function dominio(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?)
+	local centro = centroApuntado(c, hab, objetivo, apunte)
+	if not centro then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	local b = B.Dominio
+	local fuente = fuenteDe(c, hab)
+	ZonasCombate.Crear({
+		Duenio = c,
+		Centro = centro,
+		Radio = CombatManager.RadioDe(c, hab),
+		Duracion = b.Duracion,
+		Intervalo = 1,
+		Nombre = hab.Id,
+		Color = Color3.fromRGB(90, 30, 110),
+		AlPulso = function(enemigos: { Combatiente })
+			for _, e in enemigos do
+				if CombatManager.PuedeImpactar(c, e) then
+					local pct = if CombatManager.EsJefe(e) then b.Porcentaje * b.FactorJefes else b.Porcentaje
+					CombatManager.AplicarEfecto(
+						c,
+						e,
+						{ Tipo = "Aura", Stat = "Defensa", Porcentaje = -pct, Duracion = 1.5 } :: any,
+						fuente
+					)
+				end
+			end
+		end,
+	})
+end
+
 function SummonerHabilidades.Registrar()
+	CombatManager.RegistrarEspecial("AuraBuffer", {
+		Hacer = function(c: Combatiente, hab: Habilidad)
+			auraBuffer(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("OndaRevitalizante", {
+		Hacer = function(c: Combatiente, hab: Habilidad)
+			onda(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("VeloProtector", {
+		Hacer = function(c: Combatiente, hab: Habilidad)
+			velo(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("CanticoCeleridad", {
+		Hacer = function(c: Combatiente, hab: Habilidad)
+			cantico(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("BendicionNexo", {
+		Hacer = function(c: Combatiente, hab: Habilidad)
+			bendicion(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("MiasmaRalentizador", {
+		Hacer = function(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
+			miasma(c, hab, objetivo)
+		end,
+	})
+	CombatManager.RegistrarEspecial("PlagaCorrupcion", {
+		Hacer = function(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
+			plaga(c, hab, objetivo)
+		end,
+	})
+	CombatManager.RegistrarEspecial("DominioAbismo", { Puede = puedeDominio, Hacer = dominio })
 	CombatManager.RegistrarEspecial("EmbestidaSismica", {
 		Puede = function(c: Combatiente, hab: Habilidad, objetivo: Combatiente?): string?
 			return puedeEmbestir(c, hab, objetivo)

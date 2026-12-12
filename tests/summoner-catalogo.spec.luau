@@ -306,3 +306,20 @@ prueba("summoner: números del hito E", function()
 		exigir(S.Pendientes[id] == nil, `{id} sigue pendiente`)
 	end
 end)
+
+prueba("summoner: números del hito F y ya no quedan pendientes de entidad", function()
+	local b = S.Balance
+	exigir(b.Cantico.Porcentaje == 35 and b.Cantico.Duracion == 12, "Cántico: +35 %, 12 s")
+	exigir(b.Bendicion.Duracion == 15, "Bendición: 15 s")
+	exigir(b.Onda.FraccionVida == 0.2, "Onda: 20 % de la vida máxima")
+	exigir(b.Miasma.Porcentaje == 30 and b.Miasma.Duracion == 5, "Miasma: −30 %, 5 s")
+	exigir(b.Dominio.Porcentaje == 70 and b.Dominio.Duracion == 10, "Dominio: −70 %, 10 s")
+	exigir(b.Dominio.FactorJefes < 1, "Dominio: menos contra jefes")
+	exigir(ClassConfig.ReduccionDefensaMaxima == b.Topes.ReduccionDefensa, "el tope de defensa es uno solo")
+	exigir(b.Dominio.Porcentaje <= ClassConfig.ReduccionDefensaMaxima, "el Dominio solo no pasa el tope")
+	for _, h in S.Habilidades do
+		if h.Dueno == "Invocacion" then
+			exigir(S.Pendientes[h.Id] == nil, `{h.Id} sigue pendiente`)
+		end
+	end
+end)

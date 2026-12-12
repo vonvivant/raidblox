@@ -897,6 +897,16 @@ local Balance = {
 	Sobrecarga = { Duracion = 10, Radio = 6, Fraccion = 0.5, MaxObjetivos = 6 },
 	Cadena = { Saltos = 2, Radio = 12, FactorSalto = 0.8 },
 	Singularidad = { Atraccion = 0.7 },
+	-- Hito F. Del maestro: +35 % y 12 s (Cántico), 15 s (Bendición), 20 % de
+	-- la vida máxima (Onda), −30 % y 5 s (Miasma), −70 % y 10 s (Dominio).
+	-- Provisionales: maná de la Onda, escudo del Velo, regeneración de la
+	-- Bendición y la mitad a jefes del Dominio.
+	Onda = { FraccionVida = 0.2, FraccionMana = 0.15 },
+	Velo = { FraccionVida = 0.15, Duracion = 10, Radio = 25 },
+	Cantico = { Porcentaje = 35, Duracion = 12 },
+	Bendicion = { Duracion = 15, CuraBase = 4, CuraFactor = 0.25 },
+	Miasma = { Porcentaje = 30, Duracion = 5 },
+	Dominio = { Porcentaje = 70, Duracion = 10, FactorJefes = 0.5 },
 	-- Topes (provisionales).
 	Topes = {
 		ReduccionDefensa = 80, -- % sumando todas las fuentes
@@ -912,18 +922,6 @@ local Balance = {
 local PENDIENTES: { [string]: string } = {
 	TransferenciaVital = "hito G",
 	SobrecargaNexo = "hito G",
-	PulsoVigor = "hito F",
-	AuraEgida = "hito F",
-	OndaRevitalizante = "hito F",
-	VeloProtector = "hito F",
-	CanticoCeleridad = "hito F",
-	BendicionNexo = "hito F",
-	ToqueFragilidad = "hito F",
-	MiasmaRalentizador = "hito F",
-	GritoSilenciador = "hito F",
-	VinculoTorpeza = "hito F",
-	PlagaCorrupcion = "hito F",
-	DominioAbismo = "hito F",
 }
 
 for _, h in Habilidades do

@@ -47,6 +47,8 @@ type Escuela = "Fisico" | "Magico"
 
 type Buff = { Fuente: string, Stat: Stat, Porcentaje: number, Hasta: number }
 type Periodico = {
+	-- Copia de otro (Plaga de Corrupción): no se vuelve a copiar (sin cadena).
+	Copia: boolean?,
 	Tipo: "Cura" | "Danio",
 	Cantidad: number,
 	Escuela: Escuela,
@@ -205,6 +207,28 @@ local potenciaImpacto: { Critico: boolean, IgnorarArmadura: boolean }? = nil
 -- Desarmados (Disparo de Desarme): hasta cuándo. Inmunes al empuje
 -- (Concentración Zen): hasta cuándo. Barreras temporales que frenan el
 -- ataque cuerpo a cuerpo de los NPC (Muro de Estacas).
+-- Velocidad de casteo y lentitud de ataque, por fuente (Summoner, hito F).
+type Factor = { Factor: number, Hasta: number }
+local velocidadesCasteo: { [Combatiente]: { [string]: Factor } } = setmetatable({}, { __mode = "k" }) :: any
+local lentitudesAtaque: { [Combatiente]: { [string]: Factor } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Cuánto más rápido castea `c` ahora (≥ 1): la mayor de sus fuentes vigentes.
+local function factorCasteo(c: Combatiente): number
+	local lista = velocidadesCasteo[c]
+	if not lista then
+		return 1
+	end
+	local t = Workspace:GetServerTimeNow()
+	local mejor = 1
+	for fuente, v in lista do
+		if v.Hasta <= t then
+			lista[fuente] = nil
+		elseif v.Factor > mejor then
+			mejor = v.Factor
+		end
+	end
+	return mejor
+end
 local desarmados: { [Combatiente]: number } = {}
 local inmunesEmpuje: { [Combatiente]: number } = {}
 local barreras: { Instance } = {}
@@ -296,6 +320,9 @@ local function statEfectivo(c: Combatiente, stat: Stat): number
 		if buff.Stat == stat and buff.Hasta > t then
 			extra += buff.Porcentaje
 		end
+	end
+	if stat == "Defensa" then
+		extra = math.max(extra, -ClassConfig.ReduccionDefensaMaxima)
 	end
 	return valor * (1 + extra / 100)
 end
@@ -1359,6 +1386,13 @@ function CombatManager.DarEscudo(c: Combatiente, cantidad: number, duracion: num
 	publicarEfectos(c)
 end
 
+-- Quita el escudo vigente (el Velo Protector cuando su entidad se va).
+function CombatManager.QuitarEscudo(c: Combatiente)
+	c.Escudo = 0
+	c.EscudoHasta = 0
+	publicarEfectos(c)
+end
+
 -- Deja al combatiente sin poder caminar (sí atacar). Los jefes son inmunes.
 export type OpcionesControl = {
 	-- Jefes y Raid Bosses (atributo `Rango`): la duración por
@@ -1774,6 +1808,10 @@ local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 	if acel and acel.Hasta > t and esAtaque(hab) then
 		recarga = EfectosCombate.Acelerado(recarga, acel.Factor, ClassConfig.GCDMinimo)
 	end
+	-- Lentitud de ataque (Miasma Ralentizador): los ataques recargan más lento.
+	if esAtaque(hab) then
+		recarga *= CombatManager.FactorCadencia(c)
+	end
 	titular.Cooldowns[hab.Id] = t + recarga
 	if duenio and hab.Cooldown >= ClassConfig.CooldownLargo then
 		local largos = cooldownsLargos[duenio] or {}
@@ -2164,6 +2202,8 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 		ejecutar(c, hab, indice, objetivo, centro, lista, apunte)
 		return
 	end
+	-- Velocidad de casteo (Cántico de Celeridad): acorta el tiempo, con piso.
+	local tiempoCasteo = math.max(0.1, hab.TiempoCasteo / factorCasteo(c))
 
 	contadorCasteos += 1
 	local id = contadorCasteos
@@ -2175,18 +2215,18 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 		Objetivo = objetivo,
 		Punto = punto,
 		PosInicio = c.Raiz.Position,
-		Fin = t + hab.TiempoCasteo,
+		Fin = t + tiempoCasteo,
 	}
-	emitir(c.Raiz.Position, "Casteo", c.Modelo, hab.Id, { Duracion = hab.TiempoCasteo })
+	emitir(c.Raiz.Position, "Casteo", c.Modelo, hab.Id, { Duracion = tiempoCasteo })
 	if player then
 		NetworkBridge.Server.FireClient("HabilidadEstado", player, {
 			Indice = indice,
-			CasteoHasta = t + hab.TiempoCasteo,
+			CasteoHasta = t + tiempoCasteo,
 			Nombre = hab.Nombre,
 		})
 	end
 
-	task.delay(hab.TiempoCasteo, function()
+	task.delay(tiempoCasteo, function()
 		local okCasteo, err = pcall(completarCasteo, c, id, hab, player)
 		if not okCasteo then
 			warn(`[Combate] Error completando casteo: {err}`)
@@ -2658,6 +2698,90 @@ function CombatManager.OtorgarEstado(c: Combatiente, estado: "CriticoGarantizado
 		c.InmuneControlHasta = hasta
 	end
 	publicarEfectos(c)
+end
+
+-- Velocidad de casteo: +`porcentaje` % por `duracion` s (Cántico de
+-- Celeridad). La misma fuente renueva; fuentes distintas: vale la mayor.
+function CombatManager.AcelerarCasteo(c: Combatiente, fuente: string, porcentaje: number, duracion: number)
+	local lista = velocidadesCasteo[c] or {}
+	velocidadesCasteo[c] = lista
+	lista[fuente] = { Factor = 1 + math.clamp(porcentaje, 0, 100) / 100, Hasta = ahora() + math.max(0, duracion) }
+end
+
+-- Lentitud de ataque: −`porcentaje` % de velocidad por `duracion` s
+-- (Miasma Ralentizador). Alarga la cadencia de los NPC y la recarga de los
+-- ataques de los jugadores. La misma fuente renueva; vale la peor.
+function CombatManager.RalentizarAtaques(c: Combatiente, fuente: string, porcentaje: number, duracion: number)
+	if not vivo(c) or inmuneControl(c) then
+		return
+	end
+	local lista = lentitudesAtaque[c] or {}
+	lentitudesAtaque[c] = lista
+	local p = math.clamp(porcentaje, 0, 90)
+	lista[fuente] = { Factor = 1 / (1 - p / 100), Hasta = ahora() + math.max(0, duracion) }
+	publicarEfectos(c)
+end
+
+-- Por cuánto se multiplica el tiempo entre ataques de `c` ahora (≥ 1).
+function CombatManager.FactorCadencia(c: Combatiente): number
+	local lista = lentitudesAtaque[c]
+	if not lista then
+		return 1
+	end
+	local t = ahora()
+	local peor = 1
+	for fuente, l in lista do
+		if l.Hasta <= t then
+			lista[fuente] = nil
+		elseif l.Factor > peor then
+			peor = l.Factor
+		end
+	end
+	return peor
+end
+
+-- Copia a `hacia` los debilitamientos transferibles de `desde` (auras
+-- negativas y daños en el tiempo vigentes), con `fuente` como nueva fuente
+-- y lo que les queda de duración. Lo que ya es una copia no se copia: sin
+-- cadena (Plaga de Corrupción). Devuelve cuántos copió.
+function CombatManager.CopiarDebuffs(
+	fuente: Combatiente,
+	desde: Combatiente,
+	hacia: Combatiente,
+	prefijo: string
+): number
+	if not vivo(hacia) or desde == hacia then
+		return 0
+	end
+	local t = ahora()
+	local n = 0
+	for _, b in desde.Buffs do
+		if b.Porcentaje < 0 and b.Hasta > t and string.sub(b.Fuente, 1, #prefijo) ~= prefijo then
+			local id = `{prefijo}{b.Fuente}`
+			for i = #hacia.Buffs, 1, -1 do
+				if hacia.Buffs[i].Fuente == id and hacia.Buffs[i].Stat == b.Stat then
+					table.remove(hacia.Buffs, i)
+				end
+			end
+			table.insert(hacia.Buffs, { Fuente = id, Stat = b.Stat, Porcentaje = b.Porcentaje, Hasta = b.Hasta })
+			n += 1
+		end
+	end
+	for _, p in desde.Periodicos do
+		if p.Tipo == "Danio" and p.Hasta > t and not p.Copia then
+			local copia = table.clone(p)
+			copia.Fuente = fuente
+			copia.Copia = true
+			copia.Siguiente = t + p.Intervalo
+			table.insert(hacia.Periodicos, copia)
+			n += 1
+		end
+	end
+	if n > 0 then
+		marcarCombate(hacia)
+		publicarEfectos(hacia)
+	end
+	return n
 end
 
 -- Acelera los ataques (Cat I con daño): recarga y bloqueo global por

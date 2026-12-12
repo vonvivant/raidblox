@@ -342,7 +342,8 @@ local function pensar(npc: Npc): nil
 	end
 	local t = ahora()
 	if t >= npc.ProximoAtaque then
-		npc.ProximoAtaque = t + p.CadenciaAtaque
+		-- Lentitud de ataque (Miasma del Summoner): la cadencia se estira.
+		npc.ProximoAtaque = t + p.CadenciaAtaque * CombatManager.FactorCadencia(c)
 		-- Aviso visible antes del golpe: es la señal para hacer parry.
 		CombatManager.Anunciar(c, "¡!")
 		task.delay(EnemigosConfig.AvisoAtaque, function()
