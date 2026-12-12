@@ -390,3 +390,40 @@ prueba("summoner: skins (política B) con lo guardado validado", function()
 	exigir(S.SkinDe({ PHYSICAL = "StoneGolem" }, "PHYSICAL") == "FisicaBase", "arte pendiente: vuelve al default")
 	exigir(S.SkinDe({}, "NOEXISTE") == nil, "arquetipo inventado")
 end)
+
+prueba("summoner: skins del perfil — viejos, basura, falsificados y duplicados (K.4)", function()
+	-- Perfil viejo (sin el campo) y tipos equivocados: todo por defecto.
+	for _, valor in { nil, 5, "FisicaBase", true, { 1, 2, 3 } } do
+		local efectivas = S.SkinsEfectivas(valor)
+		for _, arq in S.OrdenArquetipos do
+			exigir(efectivas[arq] == S.Arquetipos[arq].SkinPorDefecto, `{arq} con {tostring(valor)}: default`)
+		end
+	end
+	-- Basura mezclada con algo válido: queda solo lo válido.
+	local mezcla = { PHYSICAL = "FisicaBase", MAGICAL = "StoneGolem", BUFFER = 7, [3] = "x", NOEXISTE = "FisicaBase" }
+	local limpio = S.SkinsGuardadas(mezcla)
+	exigir(limpio.PHYSICAL == "FisicaBase", "lo válido queda")
+	exigir(
+		limpio.MAGICAL == nil and limpio.BUFFER == nil and limpio.NOEXISTE == nil and limpio[3] == nil,
+		"la basura no"
+	)
+	-- Falsificados: arquetipo inventado, skin de otro arquetipo, arte pendiente, tipos.
+	local _, m1 = S.ResolverEleccion(nil, "DRAGON", "FisicaBase")
+	exigir(m1 == "ARQUETIPO", "arquetipo inventado")
+	local _, m2 = S.ResolverEleccion(nil, "PHYSICAL", "MagicaBase")
+	exigir(m2 == "SKIN", "skin de otro arquetipo")
+	local _, m3 = S.ResolverEleccion(nil, "PHYSICAL", "StoneGolem")
+	exigir(m3 == "SKIN", "skin sin arte")
+	local _, m4 = S.ResolverEleccion(nil, "PHYSICAL", { Id = "FisicaBase" })
+	exigir(m4 == "SKIN", "una tabla no es una skin")
+	local _, m5 = S.ResolverEleccion(nil, 1, "FisicaBase")
+	exigir(m5 == "ARQUETIPO", "un número no es un arquetipo")
+	-- Válido y duplicado: idempotente, y no se lleva puesto lo demás.
+	local una = S.ResolverEleccion({ MAGICAL = "MagicaBase" }, "PHYSICAL", "FisicaBase")
+	local dos = S.ResolverEleccion(una, "PHYSICAL", "FisicaBase")
+	exigir(una.PHYSICAL == "FisicaBase" and una.MAGICAL == "MagicaBase", "agrega sin borrar")
+	exigir(dos.PHYSICAL == una.PHYSICAL and dos.MAGICAL == una.MAGICAL, "pedirla dos veces da lo mismo")
+	-- Lo guardado siempre viaja limpio.
+	local sucia = S.ResolverEleccion({ PHYSICAL = "StoneGolem", BUFFER = 9 }, "MAGICAL", "MagicaBase")
+	exigir(sucia.PHYSICAL == nil and sucia.BUFFER == nil and sucia.MAGICAL == "MagicaBase", "limpia al guardar")
+end)

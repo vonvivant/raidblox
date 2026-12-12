@@ -927,6 +927,9 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "la recuperación va a un lugar con suelo junto al dueño y nunca a otra instancia"),
     ("Combate/SummonerManager.luau", "pasoIA", ["CombatManager.InstanciaDe(duenio) ~= e.Instancia", "SetNetworkOwner(nil)", "Nav.CambiarClave("], [],
      "cambiar de instancia retira la entidad; la física es del servidor; cambiar de objetivo u orden cancela la ruta"),
+    # Summoner, hito K.4: skins sincronizadas.
+    ("DataManager.luau", "DataManager.ElegirSkinSummoner", ["SummonerConfig.ResolverEleccion(", "DataManager.Mutar(player,"], ["datos.SummonerSkins ="],
+     "la skin se valida y se guarda por Mutar, que avisa al cliente"),
     ("Combate/EnemyManager.luau", "pensar", ["CombatManager.FactorCadencia(c)"], [],
      "la lentitud de ataque estira la cadencia de los NPC"),
     # Summoner, hito G: personales y recargas.

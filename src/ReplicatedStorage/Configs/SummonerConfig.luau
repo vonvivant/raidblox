@@ -999,6 +999,21 @@ local function skinValida(arquetipo: string, skinId: unknown): boolean
 	return false
 end
 
+-- Lo que se guardó en el perfil, sea lo que sea (nil en perfiles viejos,
+-- una tabla con basura, un tipo equivocado): solo las entradas válidas.
+local function skinsGuardadas(valor: unknown): { [string]: string }
+	local limpio: { [string]: string } = {}
+	if type(valor) ~= "table" then
+		return limpio
+	end
+	for arquetipo, guardada in valor :: { [any]: any } do
+		if type(arquetipo) == "string" and skinValida(arquetipo, guardada) then
+			limpio[arquetipo] = guardada
+		end
+	end
+	return limpio
+end
+
 -- La skin a usar para un arquetipo según lo guardado: la elegida si sigue
 -- siendo válida; si no (borrada, deshabilitada, de otro arquetipo, basura),
 -- la de por defecto.
@@ -1012,6 +1027,33 @@ local function skinDe(guardadas: { [string]: string }?, arquetipo: string): stri
 		return elegida
 	end
 	return def.SkinPorDefecto
+end
+
+-- La skin efectiva de cada arquetipo (lo guardado y válido, o la de por
+-- defecto). Es lo ÚNICO cosmético del Summoner que se le manda al cliente.
+local function skinsEfectivas(valor: unknown): { [string]: string }
+	local guardadas = skinsGuardadas(valor)
+	local mapa: { [string]: string } = {}
+	for _, arq in ORDEN_ARQUETIPOS do
+		mapa[arq] = skinDe(guardadas, arq) :: string
+	end
+	return mapa
+end
+
+-- Pedido del cliente «quiero esta skin para este arquetipo». Devuelve la
+-- tabla nueva a guardar, o nil y el motivo. Idempotente: pedir la misma dos
+-- veces da lo mismo. No acepta nada que no sea un arquetipo y una skin
+-- válidos y habilitados (las de arte pendiente no).
+local function resolverEleccion(actual: unknown, arquetipo: unknown, skinId: unknown): ({ [string]: string }?, string?)
+	if type(arquetipo) ~= "string" or not Arquetipos[arquetipo :: any] then
+		return nil, "ARQUETIPO"
+	end
+	if not skinValida(arquetipo, skinId) then
+		return nil, "SKIN"
+	end
+	local nueva = skinsGuardadas(actual)
+	nueva[arquetipo] = skinId :: string
+	return nueva, nil
 end
 
 -- La siguiente skin habilitada del arquetipo después de `actual` (en el
@@ -1045,6 +1087,9 @@ return {
 	StatsDe = statsDe,
 	BarrasDerivadas = barrasDerivadas,
 	SkinValida = skinValida,
+	SkinsGuardadas = skinsGuardadas,
+	SkinsEfectivas = skinsEfectivas,
+	ResolverEleccion = resolverEleccion,
 	SkinDe = skinDe,
 	SiguienteSkin = siguienteSkin,
 	ArquetipoDeInvocacion = arquetipoDeInvocacion,

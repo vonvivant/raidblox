@@ -700,6 +700,25 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
   cambió.
 - `EnemyManager` no se tocó.
 
+### K.4 Sincronización cosmética
+
+- La sección «Cosmeticos» del perfil lleva `SummonerSkins`: la skin
+  **efectiva** de cada arquetipo (`SummonerConfig.SkinsEfectivas`), nunca lo
+  guardado crudo. Un perfil viejo (sin el campo), un tipo equivocado o una
+  skin bloqueada salen como la de por defecto.
+- Guardado: `DataManager.ElegirSkinSummoner` valida con
+  `SummonerConfig.ResolverEleccion` (arquetipo existente, skin habilitada y
+  de ese arquetipo; las de arte pendiente no) y guarda por
+  `DataManager.Mutar`, que persiste en ProfileStore y avisa al cliente.
+  Idempotente: el mismo pedido dos veces da lo mismo, y al guardar se limpia
+  la basura que hubiera.
+- Dos caminos, ambos con la clase Summoner y junto al NPC-040: el servicio
+  del NPC (pasa a la siguiente) y la acción `ElegirSkin`
+  (`"ARQUETIPO:SkinId"`, máx. 64 caracteres, espera 0,5 s) que valida la
+  cercanía con `NpcManager.CercaDeArquetipo`.
+- Política B sin cambios: se aplica en la próxima invocación. Sin AssetIds
+  nuevos ni skins habilitadas sin modelo.
+
 ## 9. Riesgos conocidos
 
 - **Arte:** no hay modelos, animaciones, sonidos ni íconos. Todo será
@@ -862,7 +881,7 @@ corrigieron ocho en este hito:
 | 6 | Baja | Un error después de armar el rig dejaba el modelo en el mundo | el modelo se destruye fuera del `pcall` |
 | 7 | Baja | Al irse la entidad, el Velo borraba un escudo mayor de otra clase | se resta solo lo que dio (`ReducirEscudo`) |
 | 8 | Baja | El consejo del Gran Maestro podía fallar con el jugador caído | control de nil |
-| 9 | Baja | La skin se escribe en el perfil sin notificar al cliente | **abierto**: mismo patrón que `ComprasRotativas` en `NpcManager`; se persiste igual. Hoy no se alcanza (no hay otra skin habilitada) |
+| 9 | Baja | La skin se escribe en el perfil sin notificar al cliente | corregido en el hito K.4: `DataManager.ElegirSkinSummoner` guarda por `Mutar` y la sección «Cosmeticos» lleva las skins efectivas |
 
 Observación general (no del Summoner): la línea de visión del ataque
 básico usa los obstáculos registrados del motor, igual que el resto de las

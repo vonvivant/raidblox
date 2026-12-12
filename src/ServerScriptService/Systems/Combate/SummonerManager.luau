@@ -233,8 +233,8 @@ end
 -- La skin de la próxima invocación de ese arquetipo (lo guardado, validado).
 local function skinDe(player: Player, arquetipo: Arquetipo): string
 	local datos = DataManager.GetData(player)
-	local guardadas = if datos then datos.SummonerSkins else nil
-	return SummonerConfig.SkinDe(guardadas, arquetipo) or SummonerConfig.Arquetipos[arquetipo :: any].SkinPorDefecto
+	return SummonerConfig.SkinsEfectivas(if datos then datos.SummonerSkins else nil)[arquetipo]
+		or SummonerConfig.Arquetipos[arquetipo :: any].SkinPorDefecto
 end
 
 local function armarRig(player: Player, arquetipo: Arquetipo, cframe: CFrame, generacion: number): Model
@@ -995,15 +995,45 @@ function SummonerManager.Init()
 				end
 				return false
 			end
-			local mapa = datos.SummonerSkins or {}
-			mapa[arq] = siguiente
-			datos.SummonerSkins = mapa
+			-- Por DataManager: guarda en el perfil y avisa al cliente (K.4).
+			if not DataManager.ElegirSkinSummoner(player, arq, siguiente) then
+				return false
+			end
 			if c then
 				CombatManager.Anunciar(c, "Apariencia elegida: se verá en la próxima invocación.")
 			end
 			return true
 		end)
 	end
+
+	-- Elegir una skin concreta desde el panel (hito K.4): "ARQUETIPO:SkinId".
+	-- Solo junto al Gran Maestro (NPC-040) y con la clase Summoner (lo exige
+	-- AccionesClase). Idempotente: repetir el pedido no cambia nada más.
+	AccionesClase.Registrar("Summoner", "ElegirSkin", function(player: Player, dato: unknown)
+		local c = CombatManager.DeJugador(player)
+		if type(dato) ~= "string" or #dato > 64 then
+			return
+		end
+		local arquetipo, skinId = string.match(dato, "^(%u+):(%w+)$")
+		if not arquetipo or not skinId then
+			return
+		end
+		if not NpcManager.CercaDeArquetipo(player, "SummonerGrandMaster") then
+			if c then
+				CombatManager.Anunciar(c, "Elegí la apariencia junto al Gran Maestro Invocador.")
+			end
+			return
+		end
+		local ok = DataManager.ElegirSkinSummoner(player, arquetipo, skinId)
+		if c then
+			CombatManager.Anunciar(
+				c,
+				if ok
+					then "Apariencia elegida: se verá en la próxima invocación."
+					else "Esa apariencia no está disponible."
+			)
+		end
+	end, 0.5)
 
 	AccionesClase.Registrar("Summoner", "ModoTransferencia", function(player: Player, dato: unknown)
 		if dato == "Cura" or dato == "Sacrificio" then

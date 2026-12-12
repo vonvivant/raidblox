@@ -25,6 +25,7 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Workspace = game:GetService("Workspace")
 local Signal = require(ReplicatedStorage.Modules.Signal)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
+local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
 
 type DatosJugador = Types.DatosJugador
 type ItemInstancia = Types.ItemInstancia
@@ -222,6 +223,26 @@ end
 
 -- Habilidades equipadas en las barras (clases con barras). Sin elección
 -- guardada: las barras por defecto.
+-- Summoner (hito K.4): guarda la skin elegida para un arquetipo y avisa al
+-- cliente (sección «Cosmeticos»). Valida todo acá (arquetipo, skin
+-- habilitada y de ese arquetipo); la cercanía al NPC-040 y la clase las
+-- valida quien llama. Idempotente. Devuelve si quedó guardada y, si no, el
+-- motivo.
+function DataManager.ElegirSkinSummoner(player: Player, arquetipo: unknown, skinId: unknown): (boolean, string?)
+	local datos = DataManager.GetData(player)
+	if not datos then
+		return false, "DATA_NOT_LOADED"
+	end
+	local nueva, motivo = SummonerConfig.ResolverEleccion(datos.SummonerSkins, arquetipo, skinId)
+	if not nueva then
+		return false, motivo
+	end
+	local ok = DataManager.Mutar(player, "Cosmeticos", function(d)
+		d.SummonerSkins = nueva
+	end)
+	return ok, if ok then nil else "DATA_NOT_LOADED"
+end
+
 function DataManager.Barras(datos: DatosJugador): { string }
 	-- Por clase: ver ClassConfig.BarrasDe. `CombatManager` no deja lanzar una
 	-- habilidad que no esté en esta lista, así que esto decide qué puede usar
@@ -295,6 +316,9 @@ local function valorSeccion(datos: DatosJugador, seccion: SeccionDatos): any
 			MonturasCompradas = datos.MonturasCompradas or {},
 			MonturaAlquiler = datos.MonturaAlquiler or false,
 			MonturaVelocidad = datos.MonturaVelocidad or 0,
+			-- Summoner: solo la skin EFECTIVA de cada arquetipo (validada: lo
+			-- guardado inválido o de un perfil viejo sale como la de por defecto).
+			SummonerSkins = SummonerConfig.SkinsEfectivas(datos.SummonerSkins),
 		}
 	else
 		return datos.Equipamiento
