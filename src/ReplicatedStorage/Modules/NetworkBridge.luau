@@ -233,6 +233,8 @@ local DEFINICIONES: { [string]: Definicion } = {
 	DesequiparItem = { Tipo = "Function", Critico = false }, -- (slot)
 	CombateEvento = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (tipo, modelo, valor, extra)
 	HabilidadEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado de cooldown/casteo)
+	-- Panel del Summoner (hito K.3): estado de SU entidad, solo a su dueño.
+	EstadoInvocacion = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (EstadoInvocacion.Paquete)
 	RaidBloxEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (barra del jefe)
 	AnuncioGlobal = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (texto, color)
 	BotinSoltado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (id, posicion, info)

@@ -26,6 +26,8 @@ local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
 local CicloInvocacion = require(ReplicatedStorage.Modules.CicloInvocacion)
 local IAInvocacion = require(ReplicatedStorage.Modules.IAInvocacion)
 local Nav = require(ReplicatedStorage.Modules.NavegacionInvocacion)
+local EstadoInvocacion = require(ReplicatedStorage.Modules.EstadoInvocacion)
+local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local DataManager = require(script.Parent.Parent.DataManager)
 local NpcManager = require(script.Parent.Parent.NpcManager)
 local GrupoManager = require(script.Parent.Parent.GrupoManager)
@@ -61,6 +63,38 @@ type Entidad = {
 	Ruta: Path?,
 	-- Instancia del dueño al invocar: si cambia, la entidad se retira.
 	Instancia: string?,
+	-- Lo último que hizo la IA, para el panel (hito K.3).
+	EstadoIA: string,
+}
+
+-- Panel del dueño (hito K.3): qué se le mandó a cada jugador.
+local emisores: { [Player]: EstadoInvocacion.Emisor } = {}
+
+local function summonId(player: Player, generacion: number): string
+	return `{player.UserId}-{generacion}`
+end
+
+local function emitir(player: Player, paquete: EstadoInvocacion.Paquete)
+	NetworkBridge.Server.FireClient("EstadoInvocacion", player, paquete)
+end
+
+local function emisorDe(player: Player): EstadoInvocacion.Emisor
+	local em = emisores[player]
+	if not em then
+		em = EstadoInvocacion.NuevoEmisor()
+		emisores[player] = em
+	end
+	return em
+end
+
+local TEXTO_IA: { [string]: string } = {
+	Nada = "Quieta",
+	Seguir = "Siguiendo",
+	Volver = "Volviendo",
+	Acercarse = "Acercándose",
+	Atacar = "Atacando",
+	SoltarObjetivo = "Soltando objetivo",
+	Reubicar = "Reubicándose",
 }
 
 -- Diagnóstico opcional (hito K.7), con el mismo medidor y el mismo patrón
@@ -150,6 +184,87 @@ local function obtenerCarpeta(): Folder
 	return nueva
 end
 
+------------------------------------------------------------------------
+-- Estado para el panel (hito K.3). Lo calcula el servidor; el cliente solo
+-- lo muestra.
+------------------------------------------------------------------------
+
+local NOMBRES_STAT: { [string]: string } = { Ataque = "Ataque", Poder = "Poder", Defensa = "Defensa" }
+
+local function camposDe(player: Player, e: Entidad): EstadoInvocacion.Campos
+	local inv = e.Combatiente
+	local t = ahora()
+	local def = SummonerConfig.Arquetipos[e.Arquetipo :: any]
+	local efectos: { EstadoInvocacion.Efecto } = {}
+	for _, b in inv.Buffs do
+		if b.Hasta > t then
+			-- La fuente sin el sufijo «#UserId» de las del Buffer.
+			local fuente = string.match(b.Fuente, "^([^#:]+)") or "Efecto"
+			table.insert(efectos, {
+				Nombre = `{fuente} ({NOMBRES_STAT[b.Stat] or b.Stat})`,
+				Porcentaje = b.Porcentaje,
+				Hasta = b.Hasta,
+			})
+		end
+	end
+	if inv.InmuneControlHasta > t then
+		table.insert(efectos, { Nombre = "Inmune a control", Hasta = inv.InmuneControlHasta })
+	end
+	if inv.SilenciadoHasta > t then
+		table.insert(efectos, { Nombre = "Silenciada", Hasta = inv.SilenciadoHasta })
+	end
+	local s = sobrecargas[player]
+	if s and s.Generacion == e.Generacion and s.Hasta > t then
+		table.insert(efectos, { Nombre = "Sobrecarga del Nexo", Hasta = s.Hasta })
+	end
+	local duenio = inv.Duenio
+	local objetivo = e.Objetivo
+	local ciclo = ciclos[player]
+	return {
+		Nombre = def.Nombre,
+		Arquetipo = e.Arquetipo,
+		Skin = inv.Modelo:GetAttribute("Skin") :: string?,
+		Vida = inv.Humanoid.Health,
+		VidaMax = inv.Humanoid.MaxHealth,
+		Mana = inv.Mana,
+		ManaMax = inv.Stats.ManaMax,
+		Nivel = inv.Nivel,
+		EstadoIA = e.EstadoIA,
+		Orden = e.Orden,
+		Objetivo = if objetivo then objetivo.Nombre else nil,
+		DistanciaDuenio = if duenio then (inv.Raiz.Position - duenio.Raiz.Position).Magnitude else nil,
+		Ciclo = if ciclo then ciclo.Estado else nil,
+		Efectos = efectos,
+	}
+end
+
+-- Foto de la entidad actual (al crearla, reemplazarla o pedirla el cliente).
+local function mandarFoto(player: Player)
+	local e = entidades[player]
+	if not e then
+		return
+	end
+	emitir(
+		player,
+		EstadoInvocacion.Foto(
+			emisorDe(player),
+			summonId(player, e.Generacion),
+			e.Generacion,
+			camposDe(player, e),
+			ahora()
+		)
+	)
+	contar("envios_estado")
+end
+
+-- La entidad de esa generación se fue (retiro, muerte, reemplazo).
+local function mandarFin(player: Player, generacion: number)
+	if player.Parent then
+		emitir(player, EstadoInvocacion.Fin(emisorDe(player), summonId(player, generacion), generacion))
+		contar("envios_estado")
+	end
+end
+
 -- La ruta de una entidad que se va: cancelada (lo que llegue tarde se
 -- descarta) y la Path destruida.
 local function soltarNavegacion(e: Entidad)
@@ -172,6 +287,7 @@ local function quitarEntidad(player: Player, generacion: number?)
 	porCombatiente[e.Combatiente] = nil
 	sobrecargas[player] = nil -- se cancela con su entidad
 	soltarNavegacion(e)
+	mandarFin(player, e.Generacion)
 	SummonerHabilidades.Limpiar(e.Combatiente)
 	CombatManager.QuitarInvocacion(e.Combatiente)
 	player:SetAttribute("InvocacionArquetipo", nil)
@@ -335,6 +451,8 @@ local function invocar(c: Combatiente, hab: any)
 	if saliente then
 		quitarEntidad(player, saliente)
 	end
+	-- Panel: «invocando» / «reemplazando» (la Foto llega al confirmar).
+	emitir(player, EstadoInvocacion.Ciclo(emisorDe(player), summonId(player, generacion), generacion, ciclo.Estado))
 	-- El modelo queda afuera del pcall: si algo falla después de armarlo, se
 	-- destruye igual (no queda un modelo huérfano en el mundo; hallazgo 6).
 	local modelo: Model? = nil
@@ -370,9 +488,11 @@ local function invocar(c: Combatiente, hab: any)
 			Nav = Nav.Nueva(),
 			Ruta = nil,
 			Instancia = CombatManager.InstanciaDe(c),
+			EstadoIA = "Quieta",
 		}
 		porCombatiente[inv] = player
 		player:SetAttribute("InvocacionArquetipo", arquetipo)
+		mandarFoto(player)
 		return
 	end
 	-- Falló o quedó obsoleta mientras se armaba.
@@ -383,6 +503,8 @@ local function invocar(c: Combatiente, hab: any)
 	if huerfano and huerfano.Parent then
 		huerfano:Destroy()
 	end
+	-- Panel: no quedó nada (un Fin de la que no llegó a existir).
+	mandarFin(player, generacion)
 	if CicloInvocacion.Fallar(ciclo, generacion) then
 		CombatManager.Reembolsar(c, hab)
 		CombatManager.Anunciar(c, "No hay lugar para invocar acá.")
@@ -654,6 +776,10 @@ local function pasoIA(player: Player, e: Entidad, t: number)
 		table.insert(excluir, objetivo.Modelo)
 	end
 
+	e.EstadoIA = TEXTO_IA[accion] or accion
+	if e.Nav.Modo == "Ruta" and (accion == "Seguir" or accion == "Volver" or accion == "Acercarse") then
+		e.EstadoIA ..= " (ruta)"
+	end
 	if accion == "Reubicar" then
 		reubicar(player, e, duenio)
 	elseif accion == "SoltarObjetivo" then
@@ -1035,6 +1161,12 @@ function SummonerManager.Init()
 		end
 	end, 0.5)
 
+	-- El panel pide la foto al abrirse (por si se armó después de la última
+	-- invocación). Solo la de SU entidad; con espera.
+	AccionesClase.Registrar("Summoner", "PedirEstado", function(player: Player, _dato: unknown)
+		mandarFoto(player)
+	end, 1)
+
 	AccionesClase.Registrar("Summoner", "ModoTransferencia", function(player: Player, dato: unknown)
 		if dato == "Cura" or dato == "Sacrificio" then
 			modos[player] = dato :: string
@@ -1084,6 +1216,20 @@ function SummonerManager.Init()
 			if not ok then
 				warn(`[Summoner] IA de {player.Name}: {err}`)
 			end
+			-- Panel del dueño: solo lo que cambió, con límite de frecuencia.
+			if entidades[player] == e then
+				local p = EstadoInvocacion.Cambio(
+					emisorDe(player),
+					summonId(player, e.Generacion),
+					e.Generacion,
+					camposDe(player, e),
+					t
+				)
+				if p then
+					emitir(player, p)
+					contar("envios_estado")
+				end
+			end
 		end
 	end)
 
@@ -1097,6 +1243,7 @@ function SummonerManager.Init()
 				if CicloInvocacion.Morir(ciclo, e.Generacion) then
 					local g = e.Generacion
 					soltarNavegacion(e)
+					mandarFin(duenio, g)
 					entidades[duenio] = nil
 					porCombatiente[c] = nil
 					sobrecargas[duenio] = nil
@@ -1143,6 +1290,7 @@ function SummonerManager.Init()
 		end
 		quitarEntidad(player, nil)
 		ciclos[player] = nil
+		emisores[player] = nil
 		modos[player] = nil
 		sobrecargas[player] = nil
 	end)

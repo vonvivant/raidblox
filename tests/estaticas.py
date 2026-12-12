@@ -930,6 +930,11 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
     # Summoner, hito K.4: skins sincronizadas.
     ("DataManager.luau", "DataManager.ElegirSkinSummoner", ["SummonerConfig.ResolverEleccion(", "DataManager.Mutar(player,"], ["datos.SummonerSkins ="],
      "la skin se valida y se guarda por Mutar, que avisa al cliente"),
+    # Summoner, hito K.3: estado para el panel.
+    ("Combate/SummonerManager.luau", "quitarEntidad", ["soltarNavegacion(e)", "mandarFin(player, e.Generacion)"], [],
+     "retirar la entidad avisa al panel (Fin de esa generación)"),
+    ("Combate/SummonerManager.luau", "mandarFoto", ["EstadoInvocacion.Foto(", "summonId(player, e.Generacion)", "camposDe(player, e)"], [],
+     "la foto del panel la arma el servidor con el id y la generación de la entidad vigente"),
     ("Combate/EnemyManager.luau", "pensar", ["CombatManager.FactorCadencia(c)"], [],
      "la lentitud de ataque estira la cadencia de los NPC"),
     # Summoner, hito G: personales y recargas.
