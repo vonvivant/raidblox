@@ -11,6 +11,17 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner, hito C: la invocación en el motor
+
+- `CombatManager.RegistrarInvocacion`/`QuitarInvocacion`; el dueño responde
+  por la invocación (PvP, talentos, recompensas) y guarda sus recargas.
+- `EnemyManager`: amenaza sobre la invocación, aporte al dueño.
+- `CicloInvocacion` (puro) y `SummonerManager`: invocar, reemplazar (la
+  saliente se va antes), fallar con reembolso único, y limpieza en todas
+  las salidas. Rig procedural, sin arte.
+- Las cuatro invocaciones salen de pendientes. **Sin verificar en Studio;
+  NO-GO.**
+
 ### 2026-12-12 · Summoner, hitos A y B: auditoría, clase y catálogo
 
 - **Hito A:** `docs/summoner.md` con la auditoría del motor (H1–H13), el

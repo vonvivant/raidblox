@@ -551,20 +551,24 @@ function EnemyManager.Init(zona: string?)
 	CombatManager.DanioAplicado:Connect(
 		function(fuente: Combatiente?, objetivo: Combatiente, cantidad: number, amenaza: number)
 			local npc = npcs[objetivo]
-			if not npc or not fuente or not fuente.Player or npc.Params.Pasivo then
+			-- El que cobra: el jugador o, si pegó su invocación, el dueño. La
+			-- amenaza queda sobre quien pegó (la invocación protege al
+			-- Summoner); el aporte, sobre el jugador (docs/summoner.md H4).
+			local cobrador = fuente and CombatManager.JugadorDe(fuente)
+			if not npc or not fuente or not cobrador or npc.Params.Pasivo then
 				return -- los muñecos de práctica no llevan amenaza ni aportes
 			end
 			if (npc.Ignora[fuente] or 0) <= ahora() then
 				npc.Amenaza[fuente] = (npc.Amenaza[fuente] or 0) + amenaza
 			end
-			local uid = (fuente.Player :: Player).UserId
+			local uid = cobrador.UserId
 			npc.Aportes[uid] = (npc.Aportes[uid] or 0) + cantidad
 		end
 	)
 
 	-- Curar a alguien que está peleando con un NPC genera amenaza en ese NPC.
 	CombatManager.CuraAplicada:Connect(function(fuente: Combatiente, objetivo: Combatiente, cantidad: number)
-		local player = fuente.Player
+		local player = CombatManager.JugadorDe(fuente)
 		if not player then
 			return
 		end

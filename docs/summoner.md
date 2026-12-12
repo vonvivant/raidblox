@@ -417,10 +417,10 @@ pendiente no puede figurar como disponible.
 <!-- estado-summoner:inicio -->
 | N.º | Id | Estado | Detalle |
 | ---: | --- | --- | --- |
-| 1 | `InvocarFisica` | Pendiente | SUMMONER_001, hito C |
-| 2 | `InvocarMagica` | Pendiente | SUMMONER_002, hito C |
-| 3 | `InvocarBuffer` | Pendiente | SUMMONER_003, hito C |
-| 4 | `InvocarDebuffer` | Pendiente | SUMMONER_004, hito C |
+| 1 | `InvocarFisica` | Implementado sin verificar | SUMMONER_001, hito C |
+| 2 | `InvocarMagica` | Implementado sin verificar | SUMMONER_002, hito C |
+| 3 | `InvocarBuffer` | Implementado sin verificar | SUMMONER_003, hito C |
+| 4 | `InvocarDebuffer` | Implementado sin verificar | SUMMONER_004, hito C |
 | 5 | `TransferenciaVital` | Pendiente | SUMMONER_005, hito G |
 | 6 | `SobrecargaNexo` | Pendiente | SUMMONER_006, hito G |
 | 7 | `ZarpazoBrutal` | Pendiente | SUMMON_PHYSICAL_001, hito E |
@@ -504,6 +504,38 @@ pendiente no puede figurar como disponible.
 - Pruebas: `summoner-catalogo.spec` (10 pruebas) y la regla estática 11
   ampliada a la tabla de §6.1.
 
+**Hito C (12/12).**
+
+- Motor (`CombatManager`): campo `EsInvocacion`; `RegistrarInvocacion` y
+  `QuitarInvocacion` (API propia); `jugadorDe` (el dueño responde por la
+  invocación en PvP, talentos y recompensas) y `titularRecarga` (la recarga
+  es del dueño y del SkillId: sobrevive a reemplazo, muerte, skin y
+  reconexión porque las largas se persisten como siempre). Nadie ataca a su
+  propia invocación ni ella a su dueño. Las del selector (`Selector`) no
+  pasan por las barras; las de la entidad (`Dueno = "Invocacion"`) las lanza
+  la entidad activa de ese arquetipo (gancho `SetLanzadorInvocacion`).
+  Ganchos `SetBarrasDe` y `SetLanzadorInvocacion` para los hitos siguientes.
+- Atribución: `EnemyManager` deja la amenaza sobre la invocación y acredita
+  el aporte al dueño (`CombatManager.JugadorDe`); el crédito de PvP de
+  `ProgresionSocialManager` también va al dueño.
+- `CicloInvocacion` (puro, 11 pruebas): generaciones monótonas, una
+  operación a la vez, bloqueo de reemplazo compartido (3 s), reembolso una
+  vez por generación, lo tardío se descarta, `Destroyed` es final. Decisión:
+  en un reemplazo la saliente se destruye **al iniciar** (nunca hay dos); si
+  la nueva no puede aparecer, el jugador queda sin entidad y se le devuelve
+  lo cobrado.
+- `SummonerManager`: especial `Invocar` (rechaza antes de cobrar con el
+  motivo), rig procedural de bloques con el color del arquetipo (sin
+  AssetIds; red del servidor), aparición sobre el piso al costado del dueño
+  (sin piso: falla y reembolsa). Limpieza en: muerte de la entidad, muerte
+  o reaparición del dueño, cambio de clase, salida del jugador y cierre.
+- Contratos estáticos nuevos (5) sobre lo anterior; dos verificados por
+  mutación.
+
+Lo que falta a propósito: la entidad todavía no se mueve ni ataca (IA y
+órdenes, hito D); zonas donde no se puede invocar (santuarios, eventos) no
+están definidas en el repo y quedan abiertas.
+
 Consecuencia hasta el hito H: la clase aparece en el selector, pero un
 Summoner no tiene nada en las barras, y el servidor rechaza las 30 (fuera de
 barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
@@ -513,7 +545,7 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 | --- | --- | --- |
 | A | auditoría, diseño y matrices (este documento) | **hecho** |
 | B | clase, catálogo de 30, configuración, talentos, pruebas de catálogo | **hecho** (sin verificar en Studio) |
-| C | registro de invocación en el motor, ciclo de vida, atribución, PvP, rig procedural | Pendiente |
+| C | registro de invocación en el motor, ciclo de vida, atribución, PvP, rig procedural | **hecho** (sin verificar en Studio) |
 | D | IA y órdenes | Pendiente |
 | E | 12 del Físico y del Mágico | Pendiente |
 | F | 12 del Buffer y del Debuffer | Pendiente |

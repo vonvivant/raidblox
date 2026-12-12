@@ -257,7 +257,8 @@ function ProgresionSocialManager.Init()
 	-- Quién le pegó a quién, para saber si la víctima peleó de verdad. Solo se
 	-- anota daño entre jugadores: es lo único que hace falta.
 	CombatManager.DanioAplicado:Connect(function(fuente: any, objetivo: any, cantidad: number)
-		local de = fuente and fuente.Player
+		-- El daño de una invocación cuenta para su dueño (PvP del Summoner).
+		local de = fuente and CombatManager.JugadorDe(fuente)
 		local a = objetivo and objetivo.Player
 		if de and a and de ~= a and cantidad > 0 then
 			local porVictima = golpesEntre[de]

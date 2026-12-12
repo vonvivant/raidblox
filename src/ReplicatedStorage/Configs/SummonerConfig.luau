@@ -905,10 +905,6 @@ local Balance = {
 -- motivo antes de cobrar. Cada hito saca las suyas. Una prueba compara esta
 -- lista con la tabla de estado de docs/summoner.md.
 local PENDIENTES: { [string]: string } = {
-	InvocarFisica = "hito C",
-	InvocarMagica = "hito C",
-	InvocarBuffer = "hito C",
-	InvocarDebuffer = "hito C",
 	TransferenciaVital = "hito G",
 	SobrecargaNexo = "hito G",
 	ZarpazoBrutal = "hito E",
@@ -944,8 +940,43 @@ for _, h in Habilidades do
 	end
 end
 
+-- Estadísticas de combate de una entidad al nivel de su dueño. Puro: lo
+-- usa SummonerManager y lo prueban los specs. Tiene la forma de
+-- Estadisticas.Stats; nada de esto viene del cliente.
+local function statsDe(arquetipo: Arquetipo, nivel: number)
+	local p = Arquetipos[arquetipo].Perfil
+	local n = math.clamp(math.floor(nivel), 1, 1000) - 1
+	return {
+		VidaMax = math.floor(p.Vida + p.VidaPorNivel * n),
+		ManaMax = math.floor(p.Mana + p.ManaPorNivel * n),
+		RegenMana = p.RegenMana,
+		Ataque = p.Ataque + p.AtaquePorNivel * n,
+		Poder = p.Poder + p.PoderPorNivel * n,
+		Defensa = p.Defensa + p.DefensaPorNivel * n,
+		Critico = p.Critico,
+		RoboVida = 0,
+		Pasivas = {} :: { [string]: boolean },
+		MultiplicadorAmenaza = p.MultiplicadorAmenaza,
+		MultiplicadorEspalda = nil :: number?,
+		UmbralEspalda = nil :: number?,
+		Esquiva = 0,
+	}
+end
+
+-- Arquetipo que invoca una habilidad personal (nil si no invoca).
+local function arquetipoDeInvocacion(id: string): Arquetipo?
+	for _, h in Habilidades do
+		if h.Id == id then
+			return h.Invoca :: Arquetipo?
+		end
+	end
+	return nil
+end
+
 return {
 	Habilidades = Habilidades,
+	StatsDe = statsDe,
+	ArquetipoDeInvocacion = arquetipoDeInvocacion,
 	Arquetipos = Arquetipos,
 	OrdenArquetipos = ORDEN_ARQUETIPOS,
 	Skins = Skins,

@@ -256,3 +256,19 @@ prueba("summoner: talentos válidos y ninguno de recarga toca Cat II-IV ni las i
 		end
 	end
 end)
+
+prueba("summoner: estadísticas de las entidades por nivel", function()
+	for _, arq in S.OrdenArquetipos do
+		local s1 = S.StatsDe(arq, 1)
+		local s50 = S.StatsDe(arq, 50)
+		local p = S.Arquetipos[arq].Perfil
+		exigir(s1.VidaMax == p.Vida and s1.Ataque == p.Ataque, `{arq}: nivel 1 = perfil base`)
+		exigir(s50.VidaMax > s1.VidaMax and s50.Defensa > s1.Defensa, `{arq}: crece con el nivel`)
+		exigir(s1.MultiplicadorAmenaza == p.MultiplicadorAmenaza, `{arq}: amenaza del perfil`)
+		exigir(s1.RoboVida == 0 and s1.Esquiva == 0, `{arq}: sin robo de vida ni esquiva`)
+		local raro = S.StatsDe(arq, -5)
+		exigir(raro.VidaMax == s1.VidaMax, `{arq}: un nivel inválido cuenta como 1`)
+	end
+	exigir(S.ArquetipoDeInvocacion("InvocarBuffer") == "BUFFER", "InvocarBuffer invoca BUFFER")
+	exigir(S.ArquetipoDeInvocacion("ZarpazoBrutal") == nil, "una habilidad de entidad no invoca")
+end)

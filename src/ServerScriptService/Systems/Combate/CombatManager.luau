@@ -116,6 +116,10 @@ export type Combatiente = {
 	-- atrae a los monstruos. No da recompensas ni ataca.
 	EsSenuelo: boolean,
 	Duenio: Combatiente?,
+	-- Invocación de un Summoner (RegistrarInvocacion): lanza las habilidades
+	-- de su arquetipo con la recarga del dueño, da sus recompensas y su PvP al
+	-- dueño (jugadorDe) y es la que recibe la amenaza. docs/summoner.md H2–H5.
+	EsInvocacion: boolean,
 	UltimoCombate: number,
 	MultiplicadorDanio: number, -- Furia de los RaidBlox
 	ProvocadoPor: Combatiente?,
@@ -899,9 +903,47 @@ local talentosDe: (Player, string) -> { [string]: number } = function(_player: P
 	return SIN_TALENTOS
 end
 
--- Multiplicadores de esa habilidad para ese combatiente (los NPC no tienen).
+-- El jugador que responde por un combatiente: él mismo o, para una
+-- invocación, su dueño. Lo usan el PvP, los talentos, las recompensas y las
+-- recargas. Un señuelo NO: no ataca ni da nada (sigue con Player nil).
+local function jugadorDe(c: Combatiente): Player?
+	if c.Player then
+		return c.Player
+	end
+	local duenio = c.Duenio
+	if c.EsInvocacion and duenio then
+		return duenio.Player
+	end
+	return nil
+end
+
+-- Quién guarda la recarga de lo que lanza `c`: el dueño, si `c` es una
+-- invocación (la recarga es del jugador y del SkillId: sobrevive a
+-- reemplazos, muertes y skins). docs/summoner.md H2.
+local function titularRecarga(c: Combatiente): Combatiente
+	local duenio = c.Duenio
+	if c.EsInvocacion and duenio then
+		return duenio
+	end
+	return c
+end
+
+-- Gancho del Summoner (SummonerManager): qué hay en las barras de un jugador.
+-- Por defecto, la lista guardada; el Summoner la deriva de su invocación.
+local barrasDe: (Player, Types.DatosJugador) -> { string } = function(_player: Player, datos: Types.DatosJugador)
+	return DataManager.Barras(datos)
+end
+
+-- Gancho del Summoner: la invocación activa que puede lanzar `hab` (de su
+-- arquetipo, viva y vigente). Sin Summoner, nunca hay.
+local lanzadorInvocacion: (Player, Habilidad) -> Combatiente? = function(_player: Player, _hab: Habilidad)
+	return nil
+end
+
+-- Multiplicadores de esa habilidad para ese combatiente (los NPC no tienen;
+-- una invocación usa los talentos de su dueño).
 local function mods(c: Combatiente, idHabilidad: string): { [string]: number }
-	local player = c.Player
+	local player = jugadorDe(c)
 	return if player then talentosDe(player, idHabilidad) else SIN_TALENTOS
 end
 
@@ -1445,17 +1487,22 @@ local function puedeAtacar(c: Combatiente, o: Combatiente): boolean
 	if soloLoAtaca and not soloLoAtaca(c) then
 		return false
 	end
+	local pc, po = jugadorDe(c), jugadorDe(o)
+	-- Nadie ataca a su propia invocación, ni ella a su dueño.
+	if pc ~= nil and pc == po then
+		return false
+	end
 	if c.Bando ~= o.Bando then
 		return true -- jugador contra NPC
 	end
-	local pc, po = c.Player, o.Player
+	-- PvP: con invocaciones lo resuelve el dueño (docs/summoner.md H3).
 	return pc ~= nil and po ~= nil and BandoManager.PuedeAtacar(pc, po)
 end
 
 -- ¿No puede ayudar (curar o potenciar) a ese jugador? Rivales, o un Violeta
 -- intocable que ayuda a alguien que está peleando en PvP.
 local function sonRivales(c: Combatiente, o: Combatiente): boolean
-	local pc, po = c.Player, o.Player
+	local pc, po = jugadorDe(c), jugadorDe(o)
 	if pc == nil or po == nil or pc == po then
 		return false
 	end
@@ -1483,11 +1530,11 @@ end
 -- jugadores, los jugadores rivales con los que vale el PvP en ese momento.
 local function enemigosEnRadio(c: Combatiente, centro: Vector3, radio: number): { Combatiente }
 	local lista = enRadio(centro, radio, bandoOpuesto(c.Bando))
-	local pc = c.Player
+	local pc = jugadorDe(c)
 	if pc then
 		for _, o in enRadio(centro, radio, c.Bando) do
-			local po = o.Player
-			if po and BandoManager.SonHostiles(pc, po) then
+			local po = jugadorDe(o)
+			if po and po ~= pc and BandoManager.SonHostiles(pc, po) then
 				table.insert(lista, o)
 			end
 		end
@@ -1715,7 +1762,9 @@ local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 	local m = mods(c, hab.Id)
 	c.Mana -= costoDe(c, hab)
 	sincronizarMana(c)
-	local duenio = c.Player
+	local duenio = jugadorDe(c)
+	-- La recarga va al titular: el jugador, o el dueño de la invocación.
+	local titular = titularRecarga(c)
 	-- Recarga exacta (Arquero Cat II–IV): ni talentos ni prisa la acortan.
 	local recarga =
 		EfectosCombate.Recarga(hab.Cooldown, m.Recarga, if duenio then prisaDe(duenio) else 0, hab.RecargaExacta)
@@ -1725,7 +1774,7 @@ local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 	if acel and acel.Hasta > t and esAtaque(hab) then
 		recarga = EfectosCombate.Acelerado(recarga, acel.Factor, ClassConfig.GCDMinimo)
 	end
-	c.Cooldowns[hab.Id] = t + recarga
+	titular.Cooldowns[hab.Id] = t + recarga
 	if duenio and hab.Cooldown >= ClassConfig.CooldownLargo then
 		local largos = cooldownsLargos[duenio] or {}
 		cooldownsLargos[duenio] = largos
@@ -1866,11 +1915,11 @@ local function ejecutar(
 	end
 	c.AtaqueDesdeSigilo = false
 
-	local player = c.Player
+	local player = jugadorDe(c)
 	if player then
 		NetworkBridge.Server.FireClient("HabilidadEstado", player, {
 			Indice = indice,
-			ListoEn = c.Cooldowns[hab.Id],
+			ListoEn = titularRecarga(c).Cooldowns[hab.Id],
 			GcdHasta = c.BloqueoHasta,
 		})
 	end
@@ -2027,10 +2076,21 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 			return
 		end
 	end
-	-- Clases con barras: solo se usan las habilidades equipadas.
-	if def.Barras and datos and not table.find(DataManager.Barras(datos), hab.Id) then
+	-- Clases con barras: solo se usan las habilidades equipadas. Las del
+	-- selector (las invocaciones del Summoner) viven fuera de las barras.
+	if def.Barras and player and datos and not hab.Selector and not table.find(barrasDe(player, datos), hab.Id) then
 		avisar(player, "Esa habilidad no está en tus barras.")
 		return
+	end
+	-- Habilidad de la entidad invocada: la lanza la invocación activa (fuente
+	-- del daño, su maná, su estado), con la recarga del jugador.
+	if hab.Dueno == "Invocacion" then
+		local inv = if player then lanzadorInvocacion(player, hab) else nil
+		if not inv then
+			avisar(player, "Necesitás una entidad de ese tipo invocada.")
+			return
+		end
+		c = inv
 	end
 
 	actualizarEstado(c)
@@ -2045,7 +2105,7 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 		avisar(player, "Estás silenciado.")
 		return
 	end
-	if t < (c.Cooldowns[hab.Id] or 0) then
+	if t < (titularRecarga(c).Cooldowns[hab.Id] or 0) then
 		return
 	end
 	if c.Mana < hab.CostoMana then
@@ -2208,6 +2268,7 @@ local function nuevoCombatiente(
 		SilenciadoInmuneHasta = 0,
 		EsSenuelo = false,
 		Duenio = nil,
+		EsInvocacion = false,
 		UltimoCombate = 0,
 		MultiplicadorDanio = 1,
 		ProvocadoPor = nil,
@@ -2714,8 +2775,8 @@ end
 function CombatManager.Reembolsar(c: Combatiente, hab: Habilidad)
 	c.Mana = math.min(c.Stats.ManaMax, c.Mana + costoDe(c, hab))
 	sincronizarMana(c)
-	c.Cooldowns[hab.Id] = nil
-	local player = c.Player
+	titularRecarga(c).Cooldowns[hab.Id] = nil
+	local player = jugadorDe(c)
 	if player then
 		local largos = cooldownsLargos[player]
 		if largos then
@@ -2739,6 +2800,75 @@ function CombatManager.ConsumirVenenos(
 		publicarEfectos(objetivo)
 	end
 	return salida
+end
+
+-- Una invocación de Summoner (docs/summoner.md §4). API propia, distinta
+-- de RegistrarNpc (no es un monstruo: no da botín ni entra en EnemyManager
+-- como enemigo) y de RegistrarSenuelo (sí ataca y lanza habilidades).
+--   · bando del dueño; `Duenio` = el combatiente del jugador;
+--   · `EsInvocacion`: su PvP, sus talentos, sus recompensas y su recarga son
+--     del dueño (jugadorDe, titularRecarga);
+--   · la amenaza de los monstruos queda sobre ELLA (protege al Summoner).
+-- `stats` las calcula quien llama a partir del perfil del arquetipo; acá no
+-- se lee nada del cliente.
+function CombatManager.RegistrarInvocacion(
+	duenio: Combatiente,
+	modelo: Model,
+	nombre: string,
+	stats: Stats
+): Combatiente?
+	if not duenio.Player or duenio.EsInvocacion or duenio.EsSenuelo then
+		return nil -- solo un jugador invoca; una invocación no invoca
+	end
+	local humanoid = modelo:FindFirstChildOfClass("Humanoid")
+	local raiz = modelo:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not raiz or not raiz:IsA("BasePart") then
+		return nil
+	end
+	local c = nuevoCombatiente(modelo, humanoid, raiz, duenio.Bando, nombre, duenio.Nivel, stats, nil)
+	c.EsInvocacion = true
+	c.Duenio = duenio
+	modelo:SetAttribute("EsInvocacion", true)
+	modelo:SetAttribute("DuenioId", (duenio.Player :: Player).UserId)
+	return c
+end
+
+-- Saca una invocación sin que nadie cobre nada por ella: los monstruos la
+-- olvidan (Murio sin asesino) y dejan de estar provocados por ella; el
+-- modelo se destruye. Idempotente.
+function CombatManager.QuitarInvocacion(c: Combatiente)
+	if not c.EsInvocacion then
+		return
+	end
+	for _, o in combatientes do
+		if o.ProvocadoPor == c then
+			o.ProvocadoPor = nil
+			o.ProvocadoHasta = 0
+		end
+	end
+	if c.Estado ~= "Dead" then
+		c.Estado = "Dead"
+		CombatManager.Murio:Fire(c, nil)
+	end
+	CombatManager.Quitar(c.Modelo)
+	if c.Modelo.Parent then
+		c.Modelo:Destroy()
+	end
+end
+
+-- El jugador que responde por un combatiente (él o el dueño de la
+-- invocación). Para recompensas, PvP y estadísticas fuera de este módulo.
+function CombatManager.JugadorDe(c: Combatiente): Player?
+	return jugadorDe(c)
+end
+
+-- Ganchos del Summoner. Una sola vez, desde SummonerManager.Init.
+function CombatManager.SetBarrasDe(fn: (Player, Types.DatosJugador) -> { string })
+	barrasDe = fn
+end
+
+function CombatManager.SetLanzadorInvocacion(fn: (Player, Habilidad) -> Combatiente?)
+	lanzadorInvocacion = fn
 end
 
 -- Un señuelo: un combatiente temporal del bando de su dueño. Los monstruos
