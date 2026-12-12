@@ -15,6 +15,7 @@ export type Clase =
 	| "Druida"
 	| "Buffer"
 	| "Chatarrero"
+	| "Summoner"
 
 export type SkinEstructura = "Ninguna" | "Gotica" | "Hielo" | "Jade"
 

@@ -768,6 +768,10 @@ def revisar_estado_arquero(config: str, doc: str) -> list[str]:
     return revisar_estado_clase(config, doc, "Arquero", "estado-arquero", "docs/arquero.md")
 
 
+def revisar_estado_summoner(config: str, doc: str) -> list[str]:
+    return revisar_estado_clase(config, doc, "Summoner", "estado-summoner", "docs/summoner.md")
+
+
 def regla_estado_asesino() -> list[str]:
     return revisar_estado_asesino(
         ASESINO.read_text(encoding="utf-8"), DOC_ASESINO.read_text(encoding="utf-8")
@@ -781,6 +785,16 @@ ARQUERO = CONFIGS / "ArqueroConfig.luau"
 def regla_estado_arquero() -> list[str]:
     return revisar_estado_arquero(
         ARQUERO.read_text(encoding="utf-8"), DOC_ARQUERO.read_text(encoding="utf-8")
+    )
+
+
+DOC_SUMMONER = RAIZ / "docs" / "summoner.md"
+SUMMONER = CONFIGS / "SummonerConfig.luau"
+
+
+def regla_estado_summoner() -> list[str]:
+    return revisar_estado_summoner(
+        SUMMONER.read_text(encoding="utf-8"), DOC_SUMMONER.read_text(encoding="utf-8")
     )
 
 
@@ -1133,6 +1147,7 @@ def main() -> int:
         ("mecánicas especiales registradas", regla_especiales_registrados),
         ("estado del Asesino coherente", regla_estado_asesino),
         ("estado del Arquero coherente", regla_estado_arquero),
+        ("estado del Summoner coherente", regla_estado_summoner),
         ("contratos de mecanismos y supremas", regla_contratos),
         ("acciones de clase del mando registradas", regla_acciones_gamepad),
     )

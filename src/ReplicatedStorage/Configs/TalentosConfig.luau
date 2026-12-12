@@ -190,6 +190,51 @@ Config.Arbol = {
 		},
 		{ Id = "MenteAhorrativa", Nombre = "Mente ahorrativa", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
 	} :: { Talento },
+	-- Summoner (12/12, hito B): talentos sobre sus habilidades personales y
+	-- los básicos de las entidades. Ninguno de recarga toca Cat II–IV (recarga
+	-- exacta) ni las invocaciones (su recarga de reemplazo la fija la clase).
+	-- Mejoran a la entidad, nunca dan un ataque personal.
+	Summoner = {
+		{
+			Id = "VinculoFirme",
+			Nombre = "Vínculo firme",
+			Habilidad = "ZarpazoBrutal",
+			Nivel = 1,
+			Por = { Danio = 0.03 },
+		},
+		{ Id = "FocoArcano", Nombre = "Foco arcano", Habilidad = "DescargaEterea", Nivel = 1, Por = { Danio = 0.03 } },
+		{
+			Id = "AlcanceDelNexo",
+			Nombre = "Alcance del Nexo",
+			Habilidad = "DescargaEterea",
+			Nivel = 1,
+			Por = { Rango = 0.05 },
+		},
+		{
+			Id = "CorrientePura",
+			Nombre = "Corriente pura",
+			Habilidad = "InvocarFisica",
+			Nivel = 1,
+			Por = { Costo = -0.05 },
+		},
+		{
+			Id = "SangreEspesa",
+			Nombre = "Sangre espesa",
+			Habilidad = "DesgarroProfundo",
+			Nivel = 2,
+			Por = { Danio = 0.04 },
+		},
+		{ Id = "CadenaLarga", Nombre = "Cadena larga", Habilidad = "ChispaCadena", Nivel = 2, Por = { Danio = 0.04 } },
+		{ Id = "VigorAmplio", Nombre = "Vigor amplio", Habilidad = "PulsoVigor", Nivel = 2, Por = { Radio = 0.05 } },
+		{
+			Id = "MaldicionHonda",
+			Nombre = "Maldición honda",
+			Habilidad = "ToqueFragilidad",
+			Nivel = 3,
+			Por = { Rango = 0.06 },
+		},
+		{ Id = "NexoEconomico", Nombre = "Nexo económico", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
+	} :: { Talento },
 	-- Reapuntados el 08/12 (Arquero, hito B): las 30 del documento maestro
 	-- reemplazaron a las cuatro de antes (docs/arquero.md, sección 4). Mismos
 	-- ids, así nadie pierde puntos. Ningún talento de recarga toca Cat II–IV

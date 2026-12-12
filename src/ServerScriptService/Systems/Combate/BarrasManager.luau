@@ -34,6 +34,12 @@ function BarrasManager.Alternar(player: Player, id: string): Respuesta
 	if not datos or not def or not def.Barras then
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
+	-- Barras derivadas (Summoner): las arma la invocación activa en sesión;
+	-- no hay lista que editar ni guardar (docs/summoner.md H10).
+	if def.BarrasDerivadas then
+		avisar(player, "Las barras del Summoner las arma la entidad invocada.")
+		return NetworkBridge.Fail("NOT_ALLOWED")
+	end
 	local hab: ClassConfig.Habilidad? = nil
 	for _, h in def.Habilidades do
 		if h.Id == id then

@@ -170,6 +170,17 @@ export type Habilidad = {
 	-- La mecánica propia resuelve a quién afecta (Ráfaga de Mil Soles: cono con
 	-- línea de visión y altura): el motor no aplica `Efectos` al lanzar.
 	ResuelveEspecial: boolean?,
+	-- Summoner (docs/summoner.md): quién la lanza. "Invocacion" = la entidad
+	-- activa (fuente del daño), con la recarga del jugador. Sin el campo, el
+	-- jugador, como en todas las clases.
+	Dueno: "Invocacion"?,
+	-- Arquetipo al que pertenece una habilidad de invocación
+	-- ("PHYSICAL" | "MAGICAL" | "BUFFER" | "DEBUFFER").
+	Arquetipo: string?,
+	-- Las invocaciones del Summoner: qué arquetipo invoca. Van en el selector,
+	-- fuera de las cuatro barras (`Selector`).
+	Invoca: string?,
+	Selector: boolean?,
 }
 
 -- Parámetros de un disparo balístico. El perfil del arma (ArqueroConfig.

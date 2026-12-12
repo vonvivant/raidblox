@@ -30,7 +30,10 @@ end)
 
 prueba("barras: una clase con barras trae cuatro por categoría", function()
 	for id, def in ClassConfig.Clases do
-		if not def.Barras then
+		-- El Summoner arma sus barras en sesión con la invocación activa: no
+		-- tiene lista por defecto (docs/summoner.md H10; su regla la prueba
+		-- summoner-catalogo.spec.luau).
+		if not def.Barras or def.BarrasDerivadas then
 			continue
 		end
 		local lista = ClassConfig.BarrasPorDefecto(id)

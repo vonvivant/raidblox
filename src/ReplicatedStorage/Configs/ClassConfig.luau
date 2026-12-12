@@ -1,7 +1,8 @@
 --!strict
 -- ClassConfig: las clases jugables, sus estadísticas por nivel y sus habilidades
--- (7 clases con 4 habilidades; el Chatarrero y el Asesino con 30, ver
--- ChatarreroConfig y AsesinoConfig).
+-- (7 clases con 4 habilidades; el Chatarrero, el Asesino, el Arquero y el
+-- Summoner con 30, ver ChatarreroConfig, AsesinoConfig, ArqueroConfig y
+-- SummonerConfig).
 -- El servidor calcula todo a partir de esta tabla; el cliente la lee solo para
 -- mostrar nombres, costos y tiempos de recarga.
 --
@@ -16,6 +17,7 @@ local HabilidadTipos = require(script.Parent.HabilidadTipos)
 local ChatarreroConfig = require(script.Parent.ChatarreroConfig)
 local AsesinoConfig = require(script.Parent.AsesinoConfig)
 local ArqueroConfig = require(script.Parent.ArqueroConfig)
+local SummonerConfig = require(script.Parent.SummonerConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -49,6 +51,12 @@ export type DefinicionClase = {
 	-- Nombre y recarga típica de cada barra, para la interfaz. Una clase con
 	-- `Barras` las define; sin esto la interfaz numera las barras y nada más.
 	Categorias: { { Nombre: string, Recarga: string } }?,
+	-- Barras derivadas en sesión (Summoner): lo que hay en cada barra lo
+	-- decide la invocación activa, no una lista guardada. No tiene barras por
+	-- defecto ni se pueden editar (docs/summoner.md H10).
+	BarrasDerivadas: boolean?,
+	-- El jugador no tiene ataques personales: el clic con mira es una orden.
+	SinAtaquePersonal: boolean?,
 	Habilidades: { Habilidad },
 }
 
@@ -272,6 +280,21 @@ local Clases: { [string]: DefinicionClase } = {
 		Habilidades = ArqueroConfig.Habilidades,
 	},
 
+	Summoner = {
+		Nombre = "Summoner",
+		Rol = "Invocador / Nexo de Entidades",
+		Descripcion = "No ataca en persona: invoca una entidad (Física, Mágica, Buffer o Debuffer), le da órdenes y la potencia. Una sola a la vez. 30 habilidades.",
+		Base = stats(95, 120, 5, 4, 10, 7, 0.05),
+		PorNivel = stats(10, 10, 0.3, 0.4, 1.6, 0.9, 0),
+		MultiplicadorAmenaza = 0.8,
+		Barras = 4,
+		BarrasDerivadas = true,
+		SinAtaquePersonal = true,
+		-- Sus 30 habilidades viven en SummonerConfig (docs/summoner.md).
+		Categorias = SummonerConfig.Categorias,
+		Habilidades = SummonerConfig.Habilidades,
+	},
+
 	Asesino = {
 		Nombre = "Asesino",
 		Rol = "Daño de sigilo y utilidad de mazmorra",
@@ -490,7 +513,18 @@ Clases.Chatarrero = {
 local ClassConfig = {
 	Clases = Clases,
 	-- Orden de presentación en el selector.
-	Orden = { "Tanque", "Guerrero", "Mago", "Arquero", "Asesino", "Healer", "Druida", "Buffer", "Chatarrero" },
+	Orden = {
+		"Tanque",
+		"Guerrero",
+		"Mago",
+		"Arquero",
+		"Asesino",
+		"Healer",
+		"Druida",
+		"Buffer",
+		"Chatarrero",
+		"Summoner",
+	},
 	-- Cooldowns desde este valor (segundos) sobreviven a morir y a desconectarse.
 	CooldownLargo = 60,
 	-- Stats de quien todavía no eligió clase.
@@ -571,8 +605,8 @@ local ClassConfig = {
 -- recibía los ids del Chatarrero y no podía lanzar nada propio.
 function ClassConfig.BarrasPorDefecto(claseId: string?): { string }
 	local def = if claseId then Clases[claseId] else nil
-	if not def then
-		return {}
+	if not def or def.BarrasDerivadas then
+		return {} -- barras derivadas en sesión: no hay lista por defecto
 	end
 	local lista: { string } = {}
 	local cuenta: { [number]: number } = {}
@@ -630,8 +664,8 @@ end
 -- de la clase actual**: así un perfil que ya existía conserva su loadout de
 -- Chatarrero y no contamina el de ninguna otra clase.
 function ClassConfig.BarrasDe(claseId: string?, porClase: { [string]: { string } }?, legado: { string }?): { string }
-	if not claseId or not Clases[claseId] then
-		return {}
+	if not claseId or not Clases[claseId] or Clases[claseId].BarrasDerivadas then
+		return {} -- barras derivadas: nada guardado cuenta (docs/summoner.md H10)
 	end
 	local guardadas = if porClase then porClase[claseId] else nil
 	if typeof(guardadas) == "table" then

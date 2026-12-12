@@ -11,6 +11,19 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner, hitos A y B: auditoría, clase y catálogo
+
+- **Hito A:** `docs/summoner.md` con la auditoría del motor (H1–H13), el
+  diseño, las interpretaciones provisionales y las matrices.
+- **Hito B:** la clase `Summoner` registrada (`Types`, `ClassConfig`) con
+  `SummonerConfig`: 30 habilidades en orden fijo con los SkillIds del
+  maestro, cuatro arquetipos, balance provisional, 16 skins (12 con arte
+  pendiente, sin AssetIds inventados) y árbol de talentos. Barras derivadas:
+  sin barras por defecto y `BarrasManager` no deja editarlas. Las 30 están
+  `Deshabilitada` hasta su hito: el servidor las rechaza antes de cobrar.
+  Pruebas: `summoner-catalogo.spec` (10) y la regla 11 sobre su tabla de
+  estado. **Implementado sin verificar en Studio; la clase es NO-GO.**
+
 ### 2026-12-11 · Cierre del hito G: mando con cuatro barras y Muro aprobado
 
 - **Mando:** R1 es el modificador. X/Y/B/↑ usan la barra activa; R1 +

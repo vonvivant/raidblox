@@ -30,7 +30,6 @@ PuntoLlegada = etiqueta planificada; convenciones-nombres.md la lista como no im
 ZonaSegura = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 ActivadorMision = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 Interactuable = etiqueta planificada para objetos sueltos con prompt (contratos-visuales.md)
-Summoner = clase planificada (summoner.md, hito B); borrar esta línea al registrarla en Types y ClassConfig
 EsInvocacion = marca planificada del combatiente invocación (summoner.md H5, hito C)
 Summoning = estado planificado del ciclo de vida de la invocación (summoner.md §4.4, hito C)
 Replacing = estado planificado del ciclo de vida de la invocación (summoner.md §4.4, hito C)

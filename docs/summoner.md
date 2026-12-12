@@ -31,7 +31,7 @@ módulos, y el Summoner se arma sobre ellos sin un segundo motor.
 
 | Contrato del maestro | Módulo real | API confirmada | Extensión necesaria | Riesgo | Prueba | Estado |
 | --- | --- | --- | --- | --- | --- | --- |
-| ClassService, registro de clases | `ClassConfig`, `Shared/Types.luau` (`Clase`) | `ClassConfig.Clases`, `ClassConfig.Orden`, `DefinicionClase` | clave `Summoner` en los tres; barras derivadas (ver H10) | romper el orden o los defaults de otras clases | catálogo, orden, regresión de barras | Pendiente (hito B) |
+| ClassService, registro de clases | `ClassConfig`, `Shared/Types.luau` (`Clase`) | `ClassConfig.Clases`, `ClassConfig.Orden`, `DefinicionClase` | clave `Summoner` en los tres; barras derivadas (ver H10) | romper el orden o los defaults de otras clases | catálogo, orden, regresión de barras | Implementado sin verificar (hito B) |
 | SkillService, catálogo | `HabilidadTipos`, `ClassConfig.Clases[x].Habilidades` | índice de catálogo en `UsarHabilidad` | campos del Summoner (dueño, arquetipo, ref) | índices inestables | catálogo de 30 | Pendiente (B) |
 | SkillLoadoutService, barras | `BarrasManager`, `DataManager.Barras`, `ClassConfig.BarrasDe` | `CombatManager` rechaza lo que no está en las barras | autorizador por clase (H1) | dejar pasar habilidades de otro arquetipo | barras derivadas, rechazo | Pendiente (H) |
 | SkillExecutionService | `CombatManager` (`intentarHabilidad`, `ejecutar`, `RegistrarEspecial`) | `Puede`/`Hacer` antes y después de cobrar | lanzador distinto del jugador (H2) | cobrar a la entidad y perder la recarga | ejecución por invocación | Pendiente (C/E) |
@@ -119,13 +119,15 @@ El Summoner tiene 12 de Cat I (4 invocaciones y 8 de invocación), y su barra
 I muestra 2. Se marca la clase con barras **derivadas en sesión**:
 - `BarrasPorDefecto` y `BarrasDe` devuelven la lista **vacía** para ella;
 - `BarrasManager` rechaza guardar barras del Summoner;
-- las dos pruebas la excluyen con su motivo y una prueba propia cubre su
-  regla.
+- `barras-por-clase.spec` la excluye con su motivo (`BarrasDerivadas`) y
+  `summoner-catalogo.spec` cubre su regla. `regresion-clases.spec` no
+  necesitó excepción: el Summoner declara 4 barras y 4 categorías.
 
 No se toca `BarrasPorClase` de ninguna otra clase.
 
 **H11. Talentos.** `tests/talentos.spec.luau` exige un árbol para toda clase.
-El Summoner tendrá su árbol sobre habilidades propias (hito B). Los
+El Summoner tiene su árbol de 9 sobre habilidades propias y básicos de las
+entidades (hito B, `TalentosConfig`): ninguno da un ataque personal. Los
 modificadores de recarga no tocan Cat II–IV (recarga exacta), como en el
 Arquero.
 
@@ -406,6 +408,47 @@ Todas empiezan **Pendiente**.
 | 29 | SUMMON_DEBUFFER_005 | Plaga de Corrupción | invocación | DEBUFFER | III | 600 s | enemigo + cercanos | propaga debuffs transferibles | copia acotada, sin recursión | F | Pendiente |
 | 30 | SUMMON_DEBUFFER_006 | Dominio del Abismo | invocación | DEBUFFER | IV | 1200 s | zona 30 studs | −70 % defensas, 10 s | zona + `Aura` con tope | F | Pendiente |
 
+### 6.1 Estado contra el servidor
+
+Esta tabla la compara la regla estática 11 con `SummonerConfig.Pendientes`:
+una habilidad que el servidor deja usar no puede figurar «Pendiente», y una
+pendiente no puede figurar como disponible.
+
+<!-- estado-summoner:inicio -->
+| N.º | Id | Estado | Detalle |
+| ---: | --- | --- | --- |
+| 1 | `InvocarFisica` | Pendiente | SUMMONER_001, hito C |
+| 2 | `InvocarMagica` | Pendiente | SUMMONER_002, hito C |
+| 3 | `InvocarBuffer` | Pendiente | SUMMONER_003, hito C |
+| 4 | `InvocarDebuffer` | Pendiente | SUMMONER_004, hito C |
+| 5 | `TransferenciaVital` | Pendiente | SUMMONER_005, hito G |
+| 6 | `SobrecargaNexo` | Pendiente | SUMMONER_006, hito G |
+| 7 | `ZarpazoBrutal` | Pendiente | SUMMON_PHYSICAL_001, hito E |
+| 8 | `DesgarroProfundo` | Pendiente | SUMMON_PHYSICAL_002, hito E |
+| 9 | `EmbestidaSismica` | Pendiente | SUMMON_PHYSICAL_003, hito E |
+| 10 | `RugidoIntimidante` | Pendiente | SUMMON_PHYSICAL_004, hito E |
+| 11 | `FrenesiBestia` | Pendiente | SUMMON_PHYSICAL_005, hito E |
+| 12 | `CataclismoTelurico` | Pendiente | SUMMON_PHYSICAL_006, hito E |
+| 13 | `DescargaEterea` | Pendiente | SUMMON_MAGICAL_001, hito E |
+| 14 | `ChispaCadena` | Pendiente | SUMMON_MAGICAL_002, hito E |
+| 15 | `NovaElemental` | Pendiente | SUMMON_MAGICAL_003, hito E |
+| 16 | `LluviaArcana` | Pendiente | SUMMON_MAGICAL_004, hito E |
+| 17 | `SobrecargaMana` | Pendiente | SUMMON_MAGICAL_005, hito E |
+| 18 | `SingularidadAstral` | Pendiente | SUMMON_MAGICAL_006, hito E |
+| 19 | `PulsoVigor` | Pendiente | SUMMON_BUFFER_001, hito F |
+| 20 | `AuraEgida` | Pendiente | SUMMON_BUFFER_002, hito F |
+| 21 | `OndaRevitalizante` | Pendiente | SUMMON_BUFFER_003, hito F |
+| 22 | `VeloProtector` | Pendiente | SUMMON_BUFFER_004, hito F |
+| 23 | `CanticoCeleridad` | Pendiente | SUMMON_BUFFER_005, hito F |
+| 24 | `BendicionNexo` | Pendiente | SUMMON_BUFFER_006, hito F |
+| 25 | `ToqueFragilidad` | Pendiente | SUMMON_DEBUFFER_001, hito F |
+| 26 | `MiasmaRalentizador` | Pendiente | SUMMON_DEBUFFER_002, hito F |
+| 27 | `GritoSilenciador` | Pendiente | SUMMON_DEBUFFER_003, hito F |
+| 28 | `VinculoTorpeza` | Pendiente | SUMMON_DEBUFFER_004, hito F |
+| 29 | `PlagaCorrupcion` | Pendiente | SUMMON_DEBUFFER_005, hito F |
+| 30 | `DominioAbismo` | Pendiente | SUMMON_DEBUFFER_006, hito F |
+<!-- estado-summoner:fin -->
+
 ## 7. Otras matrices
 
 ### Arquetipos
@@ -446,10 +489,30 @@ Todas empiezan **Pendiente**.
 
 ## 8. Hitos
 
+**Hito B (12/12).** Lo que quedó escrito:
+
+- `SummonerConfig`: las 30 en orden fijo con `Ref` = SkillId del maestro,
+  los cuatro arquetipos (perfil, IA, skin por defecto, sus 6), `Balance`
+  (valores del maestro y provisionales marcados), 16 skins (4 procedurales
+  por defecto; los 12 ejemplos del maestro registrados, deshabilitados y con
+  `ArtePendiente`, sin plantilla ni AssetId) y `Pendientes`.
+- `HabilidadTipos`: campos `Dueno`, `Arquetipo`, `Invoca`, `Selector`.
+- `Types.Clase` y `ClassConfig` (`Clases`, `Orden`) con `BarrasDerivadas` y
+  `SinAtaquePersonal`; `BarrasPorDefecto`/`BarrasDe` devuelven `{}` para
+  ella y `BarrasManager.Alternar` rechaza editar.
+- `TalentosConfig`: árbol de 9.
+- Pruebas: `summoner-catalogo.spec` (10 pruebas) y la regla estática 11
+  ampliada a la tabla de §6.1.
+
+Consecuencia hasta el hito H: la clase aparece en el selector, pero un
+Summoner no tiene nada en las barras, y el servidor rechaza las 30 (fuera de
+barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
+**NO-GO**.
+
 | Hito | Contenido | Estado |
 | --- | --- | --- |
 | A | auditoría, diseño y matrices (este documento) | **hecho** |
-| B | clase, catálogo de 30, configuración, talentos, pruebas de catálogo | Pendiente |
+| B | clase, catálogo de 30, configuración, talentos, pruebas de catálogo | **hecho** (sin verificar en Studio) |
 | C | registro de invocación en el motor, ciclo de vida, atribución, PvP, rig procedural | Pendiente |
 | D | IA y órdenes | Pendiente |
 | E | 12 del Físico y del Mágico | Pendiente |
