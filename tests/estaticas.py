@@ -911,6 +911,17 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "la Plaga copia solo debilitamientos y nunca una copia (sin cadena)"),
     ("Combate/EnemyManager.luau", "pensar", ["CombatManager.FactorCadencia(c)"], [],
      "la lentitud de ataque estira la cadencia de los NPC"),
+    # Summoner, hito G: personales y recargas.
+    ("Combate/SummonerManager.luau", "transferir", ["SummonerManager.Retirar(player)", "CombatManager.Reembolsar(c, hab)", "FraccionManaSacrificio", "math.floor(vida) - 1", "costo < 1", "c.Humanoid.Health = vida - costo", "CombatManager.Curar(c, inv, costo)"], [],
+     "el Sacrificio consume la entidad antes de dar maná; la Cura nunca mata al dueño ni transfiere de más"),
+    ("Combate/SummonerManager.luau", "puedeSobrecargar", ["s.Hasta > ahora()"], [],
+     "la Sobrecarga del Nexo no se apila"),
+    ("Combate/SummonerManager.luau", "enSobrecarga", ["e.Combatiente == inv", "s.Generacion == e.Generacion", "s.Hasta > ahora()"], [],
+     "la Sobrecarga solo vale para la entidad y la generación en que se lanzó"),
+    ("Combate/SummonerManager.luau", "escalarCosmetico", ["p ~= raiz"], [],
+     "la escala visual no toca la raíz (hitbox)"),
+    ("Combate/CombatManager.luau", "cobrar", ["c.EsInvocacion", "factorRecargaInvocacion(c, hab)", "ClassConfig.GCDMinimo, recarga * f"], [],
+     "el ×0,5 de la Sobrecarga es solo para lo que lanza la invocación, al cobrar y con piso"),
     # Arquero, hito B: tensión, munición y proyectiles.
     ("Combate/ArqueroManager.luau", "puedeDisparar", ["armaDe", "DireccionValida", "HasItem", "HayLugar"],
      ["RemoveItem", "AddItem", "Tension.Soltar", "Lanzar("],

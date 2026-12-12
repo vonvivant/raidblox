@@ -919,10 +919,7 @@ local Balance = {
 -- Las que todavía no tienen su mecánica: el servidor las rechaza con el
 -- motivo antes de cobrar. Cada hito saca las suyas. Una prueba compara esta
 -- lista con la tabla de estado de docs/summoner.md.
-local PENDIENTES: { [string]: string } = {
-	TransferenciaVital = "hito G",
-	SobrecargaNexo = "hito G",
-}
+local PENDIENTES: { [string]: string } = {}
 
 for _, h in Habilidades do
 	local hito = PENDIENTES[h.Id]

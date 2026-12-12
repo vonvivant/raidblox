@@ -961,6 +961,12 @@ local barrasDe: (Player, Types.DatosJugador) -> { string } = function(_player: P
 	return DataManager.Barras(datos)
 end
 
+-- Gancho del Summoner: factor de recarga de lo que lanza una invocación
+-- (Sobrecarga del Nexo: ×0,5 a lo que empieza durante ella). 1 = sin cambio.
+local factorRecargaInvocacion: (Combatiente, Habilidad) -> number = function(_c: Combatiente, _hab: Habilidad)
+	return 1
+end
+
 -- Gancho del Summoner: la invocación activa que puede lanzar `hab` (de su
 -- arquetipo, viva y vigente). Sin Summoner, nunca hay.
 local lanzadorInvocacion: (Player, Habilidad) -> Combatiente? = function(_player: Player, _hab: Habilidad)
@@ -1811,6 +1817,15 @@ local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 	-- Lentitud de ataque (Miasma Ralentizador): los ataques recargan más lento.
 	if esAtaque(hab) then
 		recarga *= CombatManager.FactorCadencia(c)
+	end
+	-- Sobrecarga del Nexo: lo que la invocación empieza durante ella recarga a
+	-- la mitad (única excepción expresa a la recarga exacta), con piso. Nada
+	-- retroactivo: se decide al cobrar.
+	if c.EsInvocacion then
+		local f = math.clamp(factorRecargaInvocacion(c, hab), 0.1, 1)
+		if f < 1 then
+			recarga = math.max(ClassConfig.GCDMinimo, recarga * f)
+		end
 	end
 	titular.Cooldowns[hab.Id] = t + recarga
 	if duenio and hab.Cooldown >= ClassConfig.CooldownLargo then
@@ -3048,6 +3063,10 @@ end
 
 function CombatManager.SetLanzadorInvocacion(fn: (Player, Habilidad) -> Combatiente?)
 	lanzadorInvocacion = fn
+end
+
+function CombatManager.SetFactorRecargaInvocacion(fn: (Combatiente, Habilidad) -> number)
+	factorRecargaInvocacion = fn
 end
 
 -- Un señuelo: un combatiente temporal del bando de su dueño. Los monstruos

@@ -11,6 +11,13 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner, hito G: personales y recargas
+
+- Transferencia Vital (Cura / Sacrificio, modo por `AccionClase`) y
+  Sobrecarga del Nexo (escala cosmética ×2, inmune a control, ×0,5 a lo
+  que la entidad empieza durante ella). Las 30 quedan habilitadas en el
+  servidor. 5 contratos nuevos. **Sin verificar en Studio; NO-GO.**
+
 ### 2026-12-12 · Summoner, hito F: Buffer y Debuffer
 
 - Las 12 del Buffer y el Debuffer; auras y escudos dependientes de la

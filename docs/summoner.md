@@ -421,8 +421,8 @@ pendiente no puede figurar como disponible.
 | 2 | `InvocarMagica` | Implementado sin verificar | SUMMONER_002, hito C |
 | 3 | `InvocarBuffer` | Implementado sin verificar | SUMMONER_003, hito C |
 | 4 | `InvocarDebuffer` | Implementado sin verificar | SUMMONER_004, hito C |
-| 5 | `TransferenciaVital` | Pendiente | SUMMONER_005, hito G |
-| 6 | `SobrecargaNexo` | Pendiente | SUMMONER_006, hito G |
+| 5 | `TransferenciaVital` | Implementado sin verificar | SUMMONER_005, hito G |
+| 6 | `SobrecargaNexo` | Implementado sin verificar | SUMMONER_006, hito G |
 | 7 | `ZarpazoBrutal` | Implementado sin verificar | SUMMON_PHYSICAL_001, hito E |
 | 8 | `DesgarroProfundo` | Implementado sin verificar | SUMMON_PHYSICAL_002, hito E |
 | 9 | `EmbestidaSismica` | Implementado sin verificar | SUMMON_PHYSICAL_003, hito E |
@@ -592,6 +592,26 @@ anti-cheat). Todo lo de la entidad se limpia al retirarla.
   `AcelerarCasteo`, `RalentizarAtaques`/`FactorCadencia` (también estira la
   cadencia de los NPC en `EnemyManager`), `CopiarDebuffs` y `QuitarEscudo`.
 
+**Hito G (12/12).** Las 30 habilidades están habilitadas en el servidor.
+
+- Transferencia Vital: el modo viaja por `AccionClase`
+  (`ModoTransferencia`, «Cura» o «Sacrificio»; por defecto «Cura») y lo
+  lee el servidor. Cura: 25 % de la vida actual del dueño, nunca hasta
+  morir (queda con al menos 1; con menos de 2 no se puede) y la entidad se
+  cura eso, sin pasar su máximo; se rechaza si la entidad está entera.
+  Sacrificio: se retira la entidad una sola vez (si ya no estaba, no hay
+  maná y se devuelve lo cobrado) y el dueño recupera el 30 % de su maná
+  máximo (provisional).
+- Sobrecarga del Nexo: 20 s; escala ×2 solo de las piezas cosméticas (la
+  raíz, que es la hitbox, no cambia); inmune a control; las habilidades de
+  la entidad que **empiezan** durante ella recargan a la mitad (al cobrar,
+  con piso `GCDMinimo`; nada retroactivo; su propia recarga de 1200 s no
+  cambia). No se apila; se cancela si la entidad se va o muere y vence
+  solo para su misma generación.
+- Recargas: todas son del dueño y del SkillId (`titularRecarga`); las de
+  60 s o más se persisten como en las demás clases, así que sobreviven a
+  reemplazo, muerte, cambio de skin y reconexión.
+
 Hasta el hito H, aunque estén habilitadas, el servidor las rechaza porque
 el Summoner no tiene barras armadas todavía.
 
@@ -608,7 +628,7 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 | D | IA y órdenes | **hecho** (sin verificar en Studio) |
 | E | 12 del Físico y del Mágico | **hecho** (sin verificar en Studio) |
 | F | 12 del Buffer y del Debuffer | **hecho** (sin verificar en Studio) |
-| G | 6 personales, recursos, Sobrecarga, recargas | Pendiente |
+| G | 6 personales, recursos, Sobrecarga, recargas | **hecho** (sin verificar en Studio) |
 | H | barras derivadas, selector, órdenes, estado, mando | Pendiente |
 | I | Grand Master, skins, persistencia | Pendiente |
 | J | auditoría, revisión independiente, guion de Studio, documentación | Pendiente |

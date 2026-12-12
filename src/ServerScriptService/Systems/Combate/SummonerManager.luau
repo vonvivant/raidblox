@@ -64,6 +64,11 @@ local MEMORIA_AGRESION = 6 -- s: pasado esto, ya no cuenta como «el que le pega
 local ATASCO = 3 -- s sin avanzar persiguiendo/siguiendo: se reubica
 
 local ciclos: { [Player]: CicloInvocacion.Ciclo } = {}
+-- Modo de la Transferencia Vital por jugador ("Cura" o "Sacrificio").
+local modos: { [Player]: string } = {}
+-- Sobrecarga del Nexo vigente, atada a una generación.
+type Sobrecarga = { Generacion: number, Hasta: number, Originales: { [BasePart]: { Size: Vector3, Offset: CFrame } } }
+local sobrecargas: { [Player]: Sobrecarga } = {}
 local entidades: { [Player]: Entidad } = {}
 local porCombatiente: { [Combatiente]: Player } = {}
 local carpeta: Folder? = nil
@@ -122,6 +127,7 @@ local function quitarEntidad(player: Player, generacion: number?)
 	end
 	entidades[player] = nil
 	porCombatiente[e.Combatiente] = nil
+	sobrecargas[player] = nil -- se cancela con su entidad
 	SummonerHabilidades.Limpiar(e.Combatiente)
 	CombatManager.QuitarInvocacion(e.Combatiente)
 	player:SetAttribute("InvocacionArquetipo", nil)
@@ -578,6 +584,155 @@ function SummonerManager.Ordenar(player: Player, orden: string, dato: unknown): 
 end
 
 ------------------------------------------------------------------------
+-- Personales (hito G): Transferencia Vital y Sobrecarga del Nexo
+------------------------------------------------------------------------
+
+local function modoDe(player: Player): string
+	return modos[player] or "Cura"
+end
+
+local function puedeTransferir(c: Combatiente, _hab: any): string?
+	local player = c.Player
+	if not player or c.EsInvocacion then
+		return "No podés."
+	end
+	local inv = SummonerManager.Activa(player)
+	if not inv then
+		return "Necesitás una entidad invocada."
+	end
+	if modoDe(player) == "Sacrificio" then
+		return nil
+	end
+	local vida = c.Humanoid.Health
+	if vida < B.Transferencia.VidaMinima then
+		return "No te queda vida para transferir."
+	end
+	if math.floor(vida * B.Transferencia.FraccionVidaActual) < 1 then
+		return "No te queda vida para transferir."
+	end
+	if inv.Humanoid.Health >= inv.Humanoid.MaxHealth then
+		return "Tu entidad está entera."
+	end
+	return nil
+end
+
+-- Modo Cura: el dueño entrega el 25 % de su vida ACTUAL (nunca hasta morir:
+-- queda con al menos 1) y la entidad se cura eso mismo, sin pasar su máximo.
+-- Modo Sacrificio: la entidad se retira UNA vez y el dueño recupera maná.
+local function transferir(c: Combatiente, hab: any)
+	local player = c.Player
+	local inv = player and SummonerManager.Activa(player)
+	if not player or not inv then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	if modoDe(player) == "Sacrificio" then
+		-- Primero se consume la entidad; si ya no estaba, no hay maná.
+		if not SummonerManager.Retirar(player) then
+			CombatManager.Reembolsar(c, hab)
+			return
+		end
+		local mana = math.floor(c.Stats.ManaMax * B.Transferencia.FraccionManaSacrificio)
+		CombatManager.AplicarEfecto(c, c, { Tipo = "Recurso", Cantidad = mana } :: any, hab.Id)
+		CombatManager.Anunciar(c, `+{mana} maná`)
+		return
+	end
+	local vida = c.Humanoid.Health
+	local costo = math.min(math.floor(vida * B.Transferencia.FraccionVidaActual), math.floor(vida) - 1)
+	if costo < 1 then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	c.Humanoid.Health = vida - costo -- directo: no es daño (sin amenaza ni muerte)
+	CombatManager.Curar(c, inv, costo)
+	CombatManager.EmitirVisual(inv.Raiz.Position, "Impacto", inv.Modelo, hab.Id)
+end
+
+-- Escala visual de la entidad: solo las piezas cosméticas (la raíz, que es
+-- la hitbox, no cambia: ni alcance, ni daño, ni velocidad).
+local function escalarCosmetico(inv: Combatiente, factor: number, s: Sobrecarga)
+	local raiz = inv.Raiz
+	for _, p in inv.Modelo:GetDescendants() do
+		if p:IsA("BasePart") and p ~= raiz then
+			local original = s.Originales[p]
+			if not original then
+				original = { Size = p.Size, Offset = raiz.CFrame:ToObjectSpace(p.CFrame) }
+				s.Originales[p] = original
+			end
+			local soldaduras: { WeldConstraint } = {}
+			for _, w in p:GetChildren() do
+				if w:IsA("WeldConstraint") then
+					table.insert(soldaduras, w)
+				end
+			end
+			for _, w in raiz:GetChildren() do
+				if w:IsA("WeldConstraint") and w.Part1 == p then
+					table.insert(soldaduras, w)
+				end
+			end
+			for _, w in soldaduras do
+				w.Enabled = false
+			end
+			local o = original.Offset
+			p.Size = original.Size * factor
+			p.CFrame = raiz.CFrame * (CFrame.new(o.Position * factor) * o.Rotation)
+			for _, w in soldaduras do
+				w.Enabled = true
+			end
+		end
+	end
+end
+
+local function puedeSobrecargar(c: Combatiente, _hab: any): string?
+	local player = c.Player
+	if not player or c.EsInvocacion or not SummonerManager.Activa(player) then
+		return "Necesitás una entidad invocada."
+	end
+	local s = sobrecargas[player]
+	if s and s.Hasta > ahora() then
+		return "La Sobrecarga ya está activa." -- no se apila
+	end
+	return nil
+end
+
+local function sobrecargar(c: Combatiente, hab: any)
+	local player = c.Player
+	local inv = player and SummonerManager.Activa(player)
+	local e = player and entidades[player]
+	if not player or not inv or not e then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
+	local b = B.SobrecargaNexo
+	local s: Sobrecarga = { Generacion = e.Generacion, Hasta = ahora() + b.Duracion, Originales = {} }
+	sobrecargas[player] = s
+	CombatManager.OtorgarEstado(inv, "InmuneControl", b.Duracion)
+	pcall(escalarCosmetico, inv, b.EscalaVisual, s)
+	inv.Modelo:SetAttribute("Sobrecarga", true)
+	CombatManager.Anunciar(inv, "¡Sobrecarga del Nexo!")
+	task.delay(b.Duracion, function()
+		-- Vence solo si sigue siendo ESA (misma generación y misma activación).
+		if sobrecargas[player] ~= s then
+			return
+		end
+		sobrecargas[player] = nil
+		local actual = entidades[player]
+		if actual and actual.Generacion == s.Generacion and actual.Combatiente.Modelo.Parent then
+			pcall(escalarCosmetico, actual.Combatiente, 1, s)
+			actual.Combatiente.Modelo:SetAttribute("Sobrecarga", nil)
+		end
+	end)
+end
+
+-- ¿La Sobrecarga del Nexo está activa para la entidad `inv`?
+local function enSobrecarga(inv: Combatiente): boolean
+	local player = porCombatiente[inv]
+	local s = player and sobrecargas[player]
+	local e = player and entidades[player]
+	return s ~= nil and e ~= nil and e.Combatiente == inv and s.Generacion == e.Generacion and s.Hasta > ahora()
+end
+
+------------------------------------------------------------------------
 -- Arranque y salidas
 ------------------------------------------------------------------------
 
@@ -607,6 +762,36 @@ function SummonerManager.Init()
 	end)
 
 	SummonerHabilidades.Registrar()
+
+	CombatManager.RegistrarEspecial("TransferenciaVital", {
+		Puede = function(c: Combatiente, hab: any): string?
+			return puedeTransferir(c, hab)
+		end,
+		Hacer = function(c: Combatiente, hab: any)
+			transferir(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("SobrecargaNexo", {
+		Puede = function(c: Combatiente, hab: any): string?
+			return puedeSobrecargar(c, hab)
+		end,
+		Hacer = function(c: Combatiente, hab: any)
+			sobrecargar(c, hab)
+		end,
+	})
+	-- ×0,5 a las habilidades de la entidad que empiezan durante la Sobrecarga.
+	CombatManager.SetFactorRecargaInvocacion(function(inv: Combatiente, hab: any): number
+		if hab.Dueno == "Invocacion" and enSobrecarga(inv) then
+			return B.SobrecargaNexo.FactorRecarga
+		end
+		return 1
+	end)
+	AccionesClase.Registrar("Summoner", "ModoTransferencia", function(player: Player, dato: unknown)
+		if dato == "Cura" or dato == "Sacrificio" then
+			modos[player] = dato :: string
+			player:SetAttribute("ModoTransferencia", dato)
+		end
+	end, 0.25)
 
 	for _, orden: string in IAInvocacion.Ordenes :: { any } do
 		AccionesClase.Registrar("Summoner", orden, function(player: Player, dato: unknown)
@@ -652,6 +837,7 @@ function SummonerManager.Init()
 					local g = e.Generacion
 					entidades[duenio] = nil
 					porCombatiente[c] = nil
+					sobrecargas[duenio] = nil
 					SummonerHabilidades.Limpiar(c)
 					duenio:SetAttribute("InvocacionArquetipo", nil)
 					CicloInvocacion.Terminar(ciclo, g)
@@ -695,6 +881,8 @@ function SummonerManager.Init()
 		end
 		quitarEntidad(player, nil)
 		ciclos[player] = nil
+		modos[player] = nil
+		sobrecargas[player] = nil
 	end)
 
 	game:BindToClose(function()
