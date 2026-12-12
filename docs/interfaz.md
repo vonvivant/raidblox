@@ -96,8 +96,8 @@ siendo la montura.
 | Botón | Sin R1 | Con R1 apretado |
 | --- | --- | --- |
 | X · Y · B · ↑ | posiciones 1–4 de la **barra activa** | elegir la barra **I · II · III · IV** |
-| ↓ | mochila | acción de clase 1 (Asesino: Sigilo) |
-| → | poción de maná | acción de clase 2 (Asesino: desarmar trampa/UNTRAP, solo con una detectada) |
+| ↓ | mochila | acción de clase 1 (Asesino: Sigilo · Summoner: abre/cierra el selector) |
+| → | poción de maná | acción de clase 2 (Asesino: desarmar trampa/UNTRAP, solo con una detectada · Summoner: abre/cierra las órdenes) |
 | ← | poción de vida | nada (tampoco toma la poción) |
 | R1 solo | — | **mapa**, al **soltar**, y solo si no se usó ninguna combinación |
 | L1 · L2/R2 · L3 · R3 | parry · objetivo · montura · mira (sin cambios) | sin cambios |
@@ -130,21 +130,43 @@ siendo la montura.
 - **Sin probar en un mando real**: pasos 56 a 66 de
   [arquero.md](arquero.md) §8.
 
-## Summoner (`SummonerUI`, hito H)
+## Summoner (`SummonerUI`, hitos H y K)
 
-Panel abajo a la izquierda, solo con la clase Summoner. **Implementado sin
-verificar en Studio.**
+Columna abajo a la izquierda (a la derecha con «Zurdo»; más arriba en
+táctil para no tapar la barra), solo con la clase Summoner. Escala con el
+HUD (`Hud.Registrar`). **Implementado sin verificar en Studio.**
 
-- Selector de invocaciones (Física, Mágica, Buffer, Debuffer), fuera de las
-  barras: manda `UsarHabilidad` con el índice 1–4 del catálogo.
-- Las ocho órdenes por `AccionClase`. «Atacar» y «Def. aliado» usan el
-  objetivo seleccionado; el clic con mira (`CombatClient`) da «Atacar» a lo
-  que esté bajo la mira y nunca usa la habilidad 1.
-- Botón del modo de la Transferencia Vital (Cura / Sacrificio).
-- Barras: las arma la entidad invocada (`SummonerConfig.BarrasDerivadas`);
+- **Estado de la entidad (K.3):** nombre, nivel, skin, vida y maná con
+  barras, lo que está haciendo la IA (y si va por ruta), la orden, el
+  objetivo, la distancia al dueño, hasta 6 efectos con su cuenta regresiva
+  y el ciclo («Invocando…», «Reemplazando…», «Sin entidad»). Todo viene del
+  servidor por `EstadoInvocacion` (foto al crear o reemplazar, cambios cada
+  0,5 s como mucho, fin al retirar o morir); el panel descarta lo que sea de
+  otra entidad o de una generación vieja, así que una respuesta tardía de la
+  anterior no vuelve a aparecer. Al abrirse pide la foto (`PedirEstado`).
+- **Selector** de invocaciones (Física, Mágica, Buffer, Debuffer), fuera de
+  las barras: `UsarHabilidad` con el índice 1–4 del catálogo.
+- **Órdenes** por `AccionClase`. «Atacar» y «Def. aliado» usan el objetivo
+  seleccionado; el clic con mira (`CombatClient`) da «Atacar» a lo que esté
+  bajo la mira y nunca usa la habilidad 1.
+- **Transferencia Vital:** botón del modo (dar vida / sacrificar).
+- **Apariencias (K.4):** ventana con la skin efectiva de cada entidad y las
+  demás (las de arte pendiente, bloqueadas). Elegir manda `ElegirSkin`; el
+  servidor valida la cercanía al Gran Maestro, la clase y la skin.
+- **Barras:** las arma la entidad invocada (`SummonerConfig.BarrasDerivadas`);
   sin botón ni ventana de edición (K).
-- Mando: las barras derivadas usan el esquema de la sección «Mando». No hay
-  botones del mando para el selector ni las órdenes (abierto).
+- **Mando (K.2):** R1 + ↓ abre o cierra el selector y R1 + → las órdenes
+  (ranuras de tipo `Interfaz` en `ControlesGamepad`; abrir no ejecuta
+  nada). Con un panel abierto: cruceta o stick mueven el foco (borde
+  dorado), **A** confirma (una vez por pulsación), **B** cierra; arriba se ve
+  qué hace cada botón. R1 + ↓ / → alternan entre los dos paneles. Mientras
+  hay uno abierto, `InterfazModal` hace que `CombatClient` no use
+  habilidades, no cambie de barra y no abra el mapa al soltar R1; X e Y no
+  hacen nada. Se cierra solo al desconectar el mando, perder la ventana el
+  foco, abrirse el menú de Roblox, otra interfaz tomar el mando o dejar de
+  ser Summoner. La navegación la decide `PanelGamepad` (puro, con pruebas).
+  El servidor valida y limita igual cada pedido. El menú radial de L3 no se
+  restauró y el Asesino no cambió.
 
 ## Mapa del mundo (`MapaMundoUI`)
 

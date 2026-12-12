@@ -1202,14 +1202,31 @@ def regla_acciones_gamepad() -> list[str]:
             hay += 1
             if (clase, accion) not in registradas:
                 fallas.append(f"ControlesGamepad: {clase}.{accion} no está registrada en el servidor")
+        # Una ranura de tipo Interfaz abre un panel del cliente: algún script
+        # del cliente tiene que atenderlo (AlternarInterfazClase con ese nombre).
+        for interfaz in re.findall(r'Interfaz\s*=\s*"(\w+)"', linea):
+            hay += 1
+            atendida = any(
+                "AlternarInterfazClase" in f.read_text(encoding="utf-8") and f'"{interfaz}"' in f.read_text(encoding="utf-8")
+                for f in (RAIZ / "src/StarterPlayer").rglob("*.luau")
+                if f.name != "CombatClient.client.luau"
+            )
+            if not atendida:
+                fallas.append(f"ControlesGamepad: {clase}.{interfaz} no la abre ninguna interfaz del cliente")
     if hay == 0:
         fallas.append("ControlesGamepad: no encontré ninguna acción (¿cambió el formato?)")
     # R1 es el modificador de las barras: solo CombatClient lo enlaza (el mapa
     # se abre con EventosCliente.AlternarMapa al soltarlo). Si otro script lo
     # enlazara, los dos procesarían la misma combinación.
+    # Leer su estado (IsGamepadButtonDown) no es enlazarlo: lo hace el panel
+    # del Summoner para saber si R1 + ↓ / → llegan con el panel abierto.
     for archivo in (RAIZ / "src/StarterPlayer").rglob("*.luau"):
-        if "KeyCode.ButtonR1" in archivo.read_text(encoding="utf-8") and archivo.name != "CombatClient.client.luau":
-            fallas.append(f"{archivo.name} enlaza ButtonR1: el modificador de las barras es de CombatClient")
+        if archivo.name == "CombatClient.client.luau":
+            continue
+        for linea in archivo.read_text(encoding="utf-8").splitlines():
+            if "KeyCode.ButtonR1" in linea and "IsGamepadButtonDown" not in linea:
+                fallas.append(f"{archivo.name} enlaza ButtonR1: el modificador de las barras es de CombatClient")
+                break
     return fallas
 
 

@@ -719,6 +719,31 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 - Política B sin cambios: se aplica en la próxima invocación. Sin AssetIds
   nuevos ni skins habilitadas sin modelo.
 
+### K.3 Estado del Summon
+
+- `EstadoInvocacion` (puro, 10 pruebas) define los paquetes (Foto,
+  Cambio, Ciclo, Fin) con `SummonId` (`UserId-generación`), `Generacion` y
+  `Secuencia`. El servidor arma los campos; el cliente solo los aplica y
+  muestra. Números redondeados (un decimal no manda un paquete), efectos
+  con tope de 6, un Cambio por jugador cada 0,5 s como mucho (los cambios
+  se juntan); Foto, Ciclo y Fin salen siempre.
+- El cliente rechaza: otra entidad, una generación anterior, una secuencia
+  ya vista, un Cambio sin Foto y paquetes mal formados.
+- Remote `EstadoInvocacion` solo servidor → cliente y solo al dueño.
+
+### K.2 Mando
+
+- `ControlesGamepad.AccionesClase.Summoner`: ranuras de tipo `Interfaz`
+  («Selector», «Ordenes»). La regla estática 14 comprueba que alguna
+  interfaz del cliente las atienda, y ahora distingue enlazar R1 (prohibido
+  fuera de `CombatClient`) de leer su estado.
+- `PanelGamepad` (puro, 11 pruebas con `ModificadorGamepad`): combinación,
+  pérdida de foco, ventanas superpuestas, desconexión, cambio de clase, A una
+  vez por pulsación, bordes de la grilla, stick con zona muerta.
+- `InterfazModal` (cliente): con un panel abierto, `CombatClient` considera
+  el mando bloqueado. El panel enlaza sus botones a prioridad alta y los
+  toma todos (también X e Y) mientras está abierto; los suelta al cerrar.
+
 ## 9. Riesgos conocidos
 
 - **Arte:** no hay modelos, animaciones, sonidos ni íconos. Todo será
@@ -733,9 +758,8 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 - **Pathfinding (K.1):** rutas de `PathfindingService` con agente de 2 × 5
   studs, sin saltar ni trepar. Un rig con arte de otro tamaño necesitará
   otros parámetros (`Balance.Navegacion`).
-- **Mando:** no hay botones del mando para el selector ni para las
-  órdenes (se usan con puntero o táctil). Las barras derivadas sí funcionan
-  con el esquema existente.
+- **Mando (K.2):** el selector y las órdenes se abren con R1 + ↓ / →; nada
+  de esto se probó con un mando real.
 - **Zonas sin invocaciones:** no hay en el repo una lista de zonas donde
   no se pueda invocar (santuarios, eventos); hoy solo se exige suelo y
   misma instancia.

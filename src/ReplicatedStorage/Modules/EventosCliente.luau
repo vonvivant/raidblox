@@ -11,6 +11,9 @@ local EventosCliente = {
 	AlternarMapa = Signal.new() :: Signal.Signal<>,
 	-- El Banquero de Clan abre la ventana de hermandad en la pestaña Banco.
 	AbrirBancoHermandad = Signal.new() :: Signal.Signal<>,
+	-- El mando (R1 + ↓ / →) abre o cierra un panel de la clase: el nombre es
+	-- el `Interfaz` de ControlesGamepad (Summoner: "Selector", "Ordenes").
+	AlternarInterfazClase = Signal.new() :: Signal.Signal<string>,
 }
 
 return EventosCliente

@@ -37,6 +37,7 @@ local HabilidadTipos = require(ReplicatedStorage.Configs.HabilidadTipos)
 local ControlesGamepad = require(ReplicatedStorage.Configs.ControlesGamepad)
 local ModificadorGamepad = require(ReplicatedStorage.Modules.ModificadorGamepad)
 local AccionesClaseCliente = require(ReplicatedStorage.Modules.AccionesClaseCliente)
+local InterfazModal = require(ReplicatedStorage.Modules.InterfazModal)
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 
@@ -1135,11 +1136,21 @@ local function accionClaseMando(ranura: number)
 	if not a then
 		return -- la clase no tiene acción en esa ranura: nada
 	end
-	if a.RequiereDisponible and not AccionesClaseCliente.Disponible(a.Accion) then
+	local interfaz = a.Interfaz
+	if interfaz then
+		-- Un panel de la clase (Summoner): solo se abre, no se ejecuta nada.
+		EventosCliente.AlternarInterfazClase:Fire(interfaz)
+		return
+	end
+	local accion = a.Accion
+	if not accion then
+		return
+	end
+	if a.RequiereDisponible and not AccionesClaseCliente.Disponible(accion) then
 		Avisos.Mostrar(`{a.Nombre}: no hay nada cerca.`)
 		return
 	end
-	NetworkBridge.Client.Fire("AccionClase", a.Accion)
+	NetworkBridge.Client.Fire("AccionClase", accion)
 end
 
 local function ejecutarMando(a: ModificadorGamepad.Accion): Enum.ContextActionResult
@@ -1177,7 +1188,11 @@ end
 -- Escribiendo en el chat, navegando una interfaz con el mando o con el menú
 -- de Roblox abierto, los botones son de la interfaz.
 local function mandoBloqueado(): boolean
-	return UserInputService:GetFocusedTextBox() ~= nil or GuiService.SelectedObject ~= nil or GuiService.MenuIsOpen
+	return UserInputService:GetFocusedTextBox() ~= nil
+		or GuiService.SelectedObject ~= nil
+		or GuiService.MenuIsOpen
+		-- Un panel abierto con el mando (selector u órdenes del Summoner).
+		or InterfazModal.Activa() ~= nil
 end
 
 ContextActionService:BindActionAtPriority(

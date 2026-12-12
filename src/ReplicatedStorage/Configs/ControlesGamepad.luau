@@ -7,9 +7,16 @@
 -- `RequiereDisponible`: la ranura solo actúa si la interfaz de la clase avisó
 -- que hay algo que hacer (UNTRAP: una trampa detectada cerca). Una clase sin
 -- entrada, o una ranura vacía, no hace nada.
+--
+-- Una ranura con `Interfaz` en vez de `Accion` no manda nada al servidor:
+-- abre o cierra un panel de la interfaz de esa clase (EventosCliente
+-- .AlternarInterfazClase). Así el Summoner abre su selector y sus órdenes
+-- (hito K.2): abrir no ejecuta nada; lo que se confirma en el panel es un
+-- pedido normal que el servidor valida.
 
 export type AccionGamepad = {
-	Accion: string,
+	Accion: string?,
+	Interfaz: string?,
 	Nombre: string,
 	RequiereDisponible: boolean?,
 }
@@ -20,6 +27,10 @@ ControlesGamepad.AccionesClase = {
 	Asesino = {
 		[1] = { Accion = "Sigilo", Nombre = "Sigilo" },
 		[2] = { Accion = "Desarmar", Nombre = "Desarmar trampa", RequiereDisponible = true },
+	},
+	Summoner = {
+		[1] = { Interfaz = "Selector", Nombre = "Selector de invocaciones" },
+		[2] = { Interfaz = "Ordenes", Nombre = "Órdenes" },
 	},
 } :: { [string]: { [number]: AccionGamepad } }
 
