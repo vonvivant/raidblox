@@ -779,6 +779,16 @@ function SummonerManager.Init()
 			sobrecargar(c, hab)
 		end,
 	})
+	-- Barras del Summoner: las arma la entidad activa (las del perfil no
+	-- cuentan). Las demás clases siguen con su lista guardada.
+	CombatManager.SetBarrasDe(function(player: Player, datos: any): { string }
+		if datos.Clase == "Summoner" then
+			local _, arquetipo = SummonerManager.Activa(player)
+			return SummonerConfig.BarrasDerivadas(arquetipo)
+		end
+		return DataManager.Barras(datos)
+	end)
+
 	-- ×0,5 a las habilidades de la entidad que empiezan durante la Sobrecarga.
 	CombatManager.SetFactorRecargaInvocacion(function(inv: Combatiente, hab: any): number
 		if hab.Dueno == "Invocacion" and enSobrecarga(inv) then

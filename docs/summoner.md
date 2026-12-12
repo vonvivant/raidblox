@@ -612,8 +612,26 @@ anti-cheat). Todo lo de la entidad se limpia al retirarla.
   60 s o más se persisten como en las demás clases, así que sobreviven a
   reemplazo, muerte, cambio de skin y reconexión.
 
-Hasta el hito H, aunque estén habilitadas, el servidor las rechaza porque
-el Summoner no tiene barras armadas todavía.
+**Hito H (12/12).**
+
+- `SummonerConfig.BarrasDerivadas(arquetipo)` (pura, probada): Barra I = 2
+  Cat I de la entidad; II = 2 Cat II + Transferencia; III = 1 Cat III;
+  IV = 1 Cat IV + Sobrecarga; el resto vacío. Sin entidad, solo las dos
+  personales. Las invocaciones nunca están en una barra.
+- Servidor: el gancho `SetBarrasDe` deriva las barras del Summoner de su
+  entidad activa (las guardadas no cuentan); las del selector pasan sin
+  barra.
+- Cliente (`CombatClient`): dibuja las barras derivadas y las rehace al
+  cambiar `InvocacionArquetipo`; sin botón ni ventana de edición (K) para
+  el Summoner; el clic con mira manda la orden «Atacar» a lo que está bajo
+  la mira o al objetivo seleccionado, nunca `usarHabilidad(1)`.
+- `SummonerUI` (nuevo): selector de las cuatro invocaciones, las ocho
+  órdenes (las que piden objetivo usan el seleccionado) y el modo de la
+  Transferencia.
+- Mando: las barras derivadas funcionan con el esquema existente (X/Y/B/↑
+  y R1 + X/Y/B/↑). **No** se agregaron botones del mando para el selector
+  ni las órdenes, para no pisar combinaciones: hoy se usan con puntero o
+  táctil. Queda abierto.
 
 Consecuencia hasta el hito H: la clase aparece en el selector, pero un
 Summoner no tiene nada en las barras, y el servidor rechaza las 30 (fuera de
@@ -629,7 +647,7 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 | E | 12 del Físico y del Mágico | **hecho** (sin verificar en Studio) |
 | F | 12 del Buffer y del Debuffer | **hecho** (sin verificar en Studio) |
 | G | 6 personales, recursos, Sobrecarga, recargas | **hecho** (sin verificar en Studio) |
-| H | barras derivadas, selector, órdenes, estado, mando | Pendiente |
+| H | barras derivadas, selector, órdenes, estado, mando | **hecho** (sin verificar en Studio) |
 | I | Grand Master, skins, persistencia | Pendiente |
 | J | auditoría, revisión independiente, guion de Studio, documentación | Pendiente |
 

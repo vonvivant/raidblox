@@ -323,3 +323,51 @@ prueba("summoner: números del hito F y ya no quedan pendientes de entidad", fun
 		end
 	end
 end)
+
+prueba("summoner: barras derivadas como pide el maestro", function()
+	local function porBarra(lista)
+		local cuenta = { 0, 0, 0, 0 }
+		for _, id in lista do
+			local h = nil
+			for _, x in S.Habilidades do
+				if x.Id == id then
+					h = x
+				end
+			end
+			exigir(h ~= nil, `{id} no existe`)
+			exigir(not h.Selector, `{id} es del selector y quedó en una barra`)
+			cuenta[h.Categoria] += 1
+		end
+		return cuenta
+	end
+	for _, arq in S.OrdenArquetipos do
+		local lista = S.BarrasDerivadas(arq)
+		local c = porBarra(lista)
+		exigir(
+			c[1] == 2 and c[2] == 3 and c[3] == 1 and c[4] == 2,
+			`{arq}: {c[1]}/{c[2]}/{c[3]}/{c[4]}, tendría que ser 2/3/1/2`
+		)
+		exigir(
+			table.find(lista, "TransferenciaVital") and table.find(lista, "SobrecargaNexo"),
+			`{arq}: faltan las personales`
+		)
+		for _, id in lista do
+			local h
+			for _, x in S.Habilidades do
+				if x.Id == id then
+					h = x
+				end
+			end
+			exigir(h.Dueno == nil or h.Arquetipo == arq, `{arq}: {id} es de otra entidad`)
+		end
+		for _, n in c do
+			exigir(n <= 4, `{arq}: una barra con más de 4`)
+		end
+	end
+	local sola = S.BarrasDerivadas(nil)
+	exigir(
+		#sola == 2 and sola[1] == "TransferenciaVital" and sola[2] == "SobrecargaNexo",
+		"sin entidad, solo las personales"
+	)
+	exigir(#S.BarrasDerivadas("NOEXISTE") == 2, "un arquetipo inventado no arma barras")
+end)

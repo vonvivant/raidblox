@@ -951,6 +951,28 @@ local function statsDe(arquetipo: Arquetipo, nivel: number)
 	}
 end
 
+-- Las barras del Summoner, derivadas de la entidad activa (docs/summoner.md
+-- §4.6, H10). Lista de ids como la de DataManager.Barras: la barra de cada
+-- una es su categoría.
+--   Barra I:   2 Cat I de la entidad            + 2 vacías
+--   Barra II:  2 Cat II de la entidad + Transferencia Vital + 1 vacía
+--   Barra III: 1 Cat III de la entidad          + 3 vacías
+--   Barra IV:  1 Cat IV de la entidad + Sobrecarga del Nexo + 2 vacías
+-- Sin entidad (o con un arquetipo que no existe): solo las dos personales.
+-- Las cuatro invocaciones NO están: van en el selector, fuera de las barras.
+local function barrasDerivadas(arquetipo: string?): { string }
+	local lista: { string } = {}
+	local def = if arquetipo then Arquetipos[arquetipo :: any] else nil
+	if def then
+		for _, id in def.Habilidades do
+			table.insert(lista, id)
+		end
+	end
+	table.insert(lista, "TransferenciaVital")
+	table.insert(lista, "SobrecargaNexo")
+	return lista
+end
+
 -- Arquetipo que invoca una habilidad personal (nil si no invoca).
 local function arquetipoDeInvocacion(id: string): Arquetipo?
 	for _, h in Habilidades do
@@ -964,6 +986,7 @@ end
 return {
 	Habilidades = Habilidades,
 	StatsDe = statsDe,
+	BarrasDerivadas = barrasDerivadas,
 	ArquetipoDeInvocacion = arquetipoDeInvocacion,
 	Arquetipos = Arquetipos,
 	OrdenArquetipos = ORDEN_ARQUETIPOS,

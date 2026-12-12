@@ -922,6 +922,9 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "la escala visual no toca la raíz (hitbox)"),
     ("Combate/CombatManager.luau", "cobrar", ["c.EsInvocacion", "factorRecargaInvocacion(c, hab)", "ClassConfig.GCDMinimo, recarga * f"], [],
      "el ×0,5 de la Sobrecarga es solo para lo que lanza la invocación, al cobrar y con piso"),
+    # Summoner, hito H: barras derivadas en el servidor.
+    ("Combate/CombatManager.luau", "intentarHabilidad", ["not hab.Selector", "barrasDe(player, datos)", "lanzadorInvocacion(player, hab)"], [],
+     "las barras las decide el servidor (derivadas para el Summoner) y una habilidad de entidad la lanza la entidad"),
     # Arquero, hito B: tensión, munición y proyectiles.
     ("Combate/ArqueroManager.luau", "puedeDisparar", ["armaDe", "DireccionValida", "HasItem", "HayLugar"],
      ["RemoveItem", "AddItem", "Tension.Soltar", "Lanzar("],

@@ -11,6 +11,13 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner, hito H: barras, selector y órdenes
+
+- Barras derivadas de la entidad (servidor y cliente), selector de
+  invocaciones y panel de órdenes (`SummonerUI`); el clic con mira es la
+  orden «Atacar». Sin bindings nuevos del mando (abierto). **Sin verificar
+  en Studio; NO-GO.**
+
 ### 2026-12-12 · Summoner, hito G: personales y recargas
 
 - Transferencia Vital (Cura / Sacrificio, modo por `AccionClase`) y

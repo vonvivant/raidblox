@@ -25,6 +25,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
+local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Avisos = require(ReplicatedStorage.Modules.Avisos)
 local Apuntado = require(ReplicatedStorage.Modules.Apuntado)
@@ -73,6 +74,12 @@ end
 -- barras guardadas dibujaba las del Chatarrero, y el servidor además no la
 -- dejaba lanzar ninguna propia.
 local function barrasActuales(): { string }
+	-- Summoner: las barras las arma la entidad invocada (el servidor hace lo
+	-- mismo con su estado; esto es solo lo que se dibuja).
+	if claseIdActual() == "Summoner" then
+		local arquetipo = jugador:GetAttribute("InvocacionArquetipo")
+		return SummonerConfig.BarrasDerivadas(if typeof(arquetipo) == "string" then arquetipo else nil)
+	end
 	local equipadas = EstadoCliente.Get("Barras")
 	if typeof(equipadas) == "table" then
 		return equipadas :: { string }
@@ -328,6 +335,17 @@ UserInputService.InputBegan:Connect(function(input: InputObject, procesado: bool
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 and Apuntado.Activo and not Apuntado.Libre then
+		local def = claseActual()
+		if def and def.SinAtaquePersonal then
+			-- Summoner: no ataca en persona y la habilidad 1 es una invocación.
+			-- El clic con mira es la orden «Atacar» a lo que esté bajo la mira
+			-- (o al objetivo seleccionado). Lo valida el servidor.
+			local bajoMira = combatienteEnPantalla(UserInputService:GetMouseLocation()) or objetivo
+			if bajoMira then
+				NetworkBridge.Client.Fire("AccionClase", "Atacar", bajoMira)
+			end
+			return
+		end
 		usarHabilidad(1) -- con la mira, clic izquierdo = ataque básico
 		return
 	end
@@ -929,7 +947,9 @@ local function ubicarHud()
 	for _, r in ranuras do
 		r.Tecla.Visible = not tactil
 	end
-	botonBarras.Visible = conBarras
+	-- Barras derivadas (Summoner): no hay nada que elegir.
+	local defBarras = claseActual()
+	botonBarras.Visible = conBarras and not (defBarras and defBarras.BarrasDerivadas)
 	botonBarras.AnchorPoint = barraAccion.AnchorPoint
 	botonBarras.Position = barraAccion.Position - UDim2.fromOffset(0, barraAccion.Size.Y.Offset + 8)
 end
@@ -1297,7 +1317,8 @@ local function dibujarHabilidades()
 end
 
 local function alternarVentanaHabilidades()
-	if not conBarras then
+	local defVentana = claseActual()
+	if not conBarras or (defVentana and defVentana.BarrasDerivadas) then
 		return
 	end
 	ventanaHab.Visible = not ventanaHab.Visible
@@ -1313,6 +1334,13 @@ ContextActionService:BindAction("HabilidadesRaidBlox", function(_, estado: Enum.
 	end
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.K)
+
+-- Summoner: invocar, reemplazar o perder la entidad cambia las barras.
+jugador:GetAttributeChangedSignal("InvocacionArquetipo"):Connect(function()
+	if claseIdActual() == "Summoner" then
+		armarBarra()
+	end
+end)
 
 EstadoCliente.Cambio:Connect(function(campo: string)
 	-- "Cosmeticos" llega seguido (cada XP del pase de batalla): las barras solo
