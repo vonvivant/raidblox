@@ -916,6 +916,17 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "la regla del Violeta vale para lo que pega una invocación"),
     ("Combate/CombatManager.luau", "CombatManager.AutoataqueInvocacion", ["CombatManager.AgresionPvP(c, objetivo)", "aplicarEfecto("], [],
      "el ataque básico de una invocación aplica la regla del Violeta antes de pegar"),
+    # Summoner, hito K.1: navegación.
+    ("Combate/SummonerManager.luau", "caminoLibre", ["paramsCamino.RespectCanCollide", "Workspace:Raycast("], [],
+     "el camino directo respeta la colisión: una puerta cerrada o un límite bloquean"),
+    ("Combate/SummonerManager.luau", "moverHacia", ["Nav.Avance(", "Nav.Decidir(", "Nav.Gastar(presupuestoRutas, t)", "pedirRuta(", "B.IA.DistanciaSeguir * 2"], ["ComputeAsync"],
+     "la ruta solo se pide con presupuesto y la reubicación es la excepción, lejos del dueño"),
+    ("Combate/SummonerManager.luau", "pedirRuta", ["Nav.Pedir(", "task.spawn(", "ComputeAsync", "vigente ~= e", "Nav.Responder(e.Nav, numero"], [],
+     "una ruta que llega tarde para otra entidad o con otro número se descarta"),
+    ("Combate/SummonerManager.luau", "reubicar", ["CombatManager.InstanciaDe(duenio) ~= e.Instancia", "SummonerManager.Retirar(player)", "lugarDeAparicion(duenio)", "Nav.Recuperado("], [],
+     "la recuperación va a un lugar con suelo junto al dueño y nunca a otra instancia"),
+    ("Combate/SummonerManager.luau", "pasoIA", ["CombatManager.InstanciaDe(duenio) ~= e.Instancia", "SetNetworkOwner(nil)", "Nav.CambiarClave("], [],
+     "cambiar de instancia retira la entidad; la física es del servidor; cambiar de objetivo u orden cancela la ruta"),
     ("Combate/EnemyManager.luau", "pensar", ["CombatManager.FactorCadencia(c)"], [],
      "la lentitud de ataque estira la cadencia de los NPC"),
     # Summoner, hito G: personales y recargas.

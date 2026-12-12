@@ -16,6 +16,7 @@
 --
 -- Estado: Implementado sin verificar en Studio.
 
+local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -24,12 +25,14 @@ local Workspace = game:GetService("Workspace")
 local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
 local CicloInvocacion = require(ReplicatedStorage.Modules.CicloInvocacion)
 local IAInvocacion = require(ReplicatedStorage.Modules.IAInvocacion)
+local Nav = require(ReplicatedStorage.Modules.NavegacionInvocacion)
 local DataManager = require(script.Parent.Parent.DataManager)
 local NpcManager = require(script.Parent.Parent.NpcManager)
 local GrupoManager = require(script.Parent.Parent.GrupoManager)
 local CombatManager = require(script.Parent.CombatManager)
 local AccionesClase = require(script.Parent.AccionesClase)
 local SummonerHabilidades = require(script.Parent.SummonerHabilidades)
+local MedidorRendimiento = require(ReplicatedStorage.Modules.MedidorRendimiento)
 
 type Combatiente = CombatManager.Combatiente
 -- Texto ya validado contra el catálogo (arquetipoDe): los cuatro de
@@ -53,16 +56,44 @@ type Entidad = {
 	Protegido: Combatiente?,
 	UltimoAtaque: number,
 	UltimoMovimiento: number,
-	-- Detección de atasco: dónde estaba y desde cuándo no avanza.
-	PosicionAnterior: Vector3,
-	AtascadaDesde: number?,
+	-- Navegación (hito K.1): estado puro y la Path reutilizable.
+	Nav: Nav.Navegacion,
+	Ruta: Path?,
+	-- Instancia del dueño al invocar: si cambia, la entidad se retira.
+	Instancia: string?,
 }
+
+-- Diagnóstico opcional (hito K.7), con el mismo medidor y el mismo patrón
+-- que el Arquero (ProyectilesManager): apagado no cuenta ni escribe nada.
+--   workspace:SetAttribute("DiagnosticoSummoner", true)
+-- escribe en F9 → Server una línea cada 5 s con: invocaciones activas,
+-- pasos de IA, búsquedas de objetivo, rutas pedidas/fallidas/sin presupuesto
+-- y su duración, recuperaciones por atasco y envíos del estado al HUD. Las
+-- invocaciones no disparan proyectiles simulados (la Descarga Etérea es un
+-- golpe directo), así que no suman a los de ProyectilesManager.
+local ATRIBUTO_DIAGNOSTICO = "DiagnosticoSummoner"
+local medidor = MedidorRendimiento.Nuevo(5)
+local function diagnosticoActivo(): boolean
+	return Workspace:GetAttribute(ATRIBUTO_DIAGNOSTICO) == true
+end
+local function contar(clave: string, n: number?)
+	if diagnosticoActivo() then
+		MedidorRendimiento.Sumar(medidor, clave, n or 1)
+	end
+end
+local function maximo(clave: string, n: number)
+	if diagnosticoActivo() then
+		MedidorRendimiento.Maximo(medidor, clave, n)
+	end
+end
+
+-- Presupuesto global de pedidos de ruta (todas las entidades).
+local presupuestoRutas = Nav.NuevoPresupuesto(B.Navegacion.PedidosPorSegundo, B.Navegacion.Rafaga)
 
 -- Último que le pegó a un combatiente de jugador (para «Defender»).
 type Agresion = { Fuente: Combatiente, Cuando: number }
 local agresores: { [Combatiente]: Agresion } = setmetatable({}, { __mode = "k" }) :: any
 local MEMORIA_AGRESION = 6 -- s: pasado esto, ya no cuenta como «el que le pega»
-local ATASCO = 3 -- s sin avanzar persiguiendo/siguiendo: se reubica
 
 local ciclos: { [Player]: CicloInvocacion.Ciclo } = {}
 -- Modo de la Transferencia Vital por jugador ("Cura" o "Sacrificio").
@@ -119,6 +150,17 @@ local function obtenerCarpeta(): Folder
 	return nueva
 end
 
+-- La ruta de una entidad que se va: cancelada (lo que llegue tarde se
+-- descarta) y la Path destruida.
+local function soltarNavegacion(e: Entidad)
+	Nav.Cancelar(e.Nav)
+	local r = e.Ruta
+	e.Ruta = nil
+	if r then
+		r:Destroy()
+	end
+end
+
 -- Saca del mundo la entidad de esa generación, si es la que está. Sin
 -- recompensas (QuitarInvocacion dispara Murio sin asesino).
 local function quitarEntidad(player: Player, generacion: number?)
@@ -129,6 +171,7 @@ local function quitarEntidad(player: Player, generacion: number?)
 	entidades[player] = nil
 	porCombatiente[e.Combatiente] = nil
 	sobrecargas[player] = nil -- se cancela con su entidad
+	soltarNavegacion(e)
 	SummonerHabilidades.Limpiar(e.Combatiente)
 	CombatManager.QuitarInvocacion(e.Combatiente)
 	player:SetAttribute("InvocacionArquetipo", nil)
@@ -324,8 +367,9 @@ local function invocar(c: Combatiente, hab: any)
 			Protegido = nil,
 			UltimoAtaque = 0,
 			UltimoMovimiento = 0,
-			PosicionAnterior = inv.Raiz.Position,
-			AtascadaDesde = nil,
+			Nav = Nav.Nueva(),
+			Ruta = nil,
+			Instancia = CombatManager.InstanciaDe(c),
 		}
 		porCombatiente[inv] = player
 		player:SetAttribute("InvocacionArquetipo", arquetipo)
@@ -398,12 +442,15 @@ local function distanciaEntre(a: Combatiente, b: Combatiente): number
 	return (a.Raiz.Position - b.Raiz.Position).Magnitude
 end
 
--- Lleva la entidad junto al dueño (correa o atasco). Es un modelo del
--- servidor, no el personaje de nadie: no pasa por el anti-cheat. Fuera de la
--- instancia del dueño no se reubica: se retira.
+-- Lleva la entidad junto al dueño. Es la EXCEPCIÓN, no la forma de
+-- esquivar obstáculos (para eso está la ruta): la piden la correa (más de 90
+-- studs) o la recuperación tras varios fallos seguidos de navegación. Es un
+-- modelo del servidor, no el personaje de nadie: no pasa por el anti-cheat.
+-- El destino es un lugar con suelo junto al dueño (lugarDeAparicion) y, por
+-- construcción, en su misma instancia; si la instancia cambió, se retira.
 local function reubicar(player: Player, e: Entidad, duenio: Combatiente)
 	local inv = e.Combatiente
-	if not CombatManager.MismaInstancia(inv, duenio) then
+	if CombatManager.InstanciaDe(duenio) ~= e.Instancia then
 		SummonerManager.Retirar(player)
 		return
 	end
@@ -414,8 +461,8 @@ local function reubicar(player: Player, e: Entidad, duenio: Combatiente)
 	local modelo = inv.Modelo
 	modelo:PivotTo(lugar)
 	e.Objetivo = nil
-	e.AtascadaDesde = nil
-	e.PosicionAnterior = lugar.Position
+	Nav.Recuperado(e.Nav, ahora())
+	contar("recuperaciones")
 end
 
 -- El objetivo de este paso: el vigente si sigue siendo atacable; si no, el
@@ -432,6 +479,7 @@ local function objetivoDe(e: Entidad, duenio: Combatiente, t: number): Combatien
 		e.Orden = IAInvocacion.OrdenInicial :: string
 	end
 	local candidato: Combatiente? = nil
+	contar("busquedas_objetivo")
 	if e.Orden == "DefenderDuenio" or e.Orden == "Mantener" then
 		candidato = agresorDe(duenio, t) or agresorDe(inv, t)
 	elseif e.Orden == "DefenderAliado" then
@@ -444,13 +492,115 @@ local function objetivoDe(e: Entidad, duenio: Combatiente, t: number): Combatien
 	return nil
 end
 
-local function moverHacia(e: Entidad, destino: Vector3, t: number)
-	local inv = e.Combatiente
-	if t - e.UltimoMovimiento < B.IA.RecalculoRuta then
-		return
+------------------------------------------------------------------------
+-- Navegación (hito K.1): directo si hay camino libre; si no, ruta de
+-- PathfindingService con presupuesto, intervalo mínimo y backoff.
+------------------------------------------------------------------------
+
+local paramsCamino = RaycastParams.new()
+paramsCamino.FilterType = Enum.RaycastFilterType.Exclude
+paramsCamino.RespectCanCollide = true
+
+-- ¿Hay pared entre la entidad y el destino? Dos rayos (pies y pecho) que
+-- respetan CanCollide: una puerta cerrada o un límite de mazmorra bloquean;
+-- la decoración sin colisión, no. Se ignoran los combatientes (no son
+-- paredes: los rodea el Humanoid) y las invocaciones.
+local function caminoLibre(e: Entidad, destino: Vector3, excluir: { Instance }): boolean
+	local raiz = e.Combatiente.Raiz.Position
+	paramsCamino.FilterDescendantsInstances = excluir
+	paramsCamino.RespectCanCollide = true
+	for _, alto in { -1.5, 1 } do
+		local desde = raiz + Vector3.new(0, alto, 0)
+		local hasta = destino + Vector3.new(0, alto, 0)
+		if Workspace:Raycast(desde, hasta - desde, paramsCamino) then
+			return false
+		end
 	end
-	e.UltimoMovimiento = t
-	inv.Humanoid:MoveTo(destino)
+	return true
+end
+
+local function rutaDe(e: Entidad): Path
+	local r = e.Ruta
+	if not r then
+		r = PathfindingService:CreatePath({
+			AgentRadius = B.Navegacion.RadioAgente,
+			AgentHeight = B.Navegacion.AltoAgente,
+			AgentCanJump = false,
+			AgentCanClimb = false,
+			WaypointSpacing = 4,
+		})
+		e.Ruta = r
+	end
+	return r :: Path
+end
+
+-- Pide la ruta sin frenar la IA (ComputeAsync cede el hilo). La respuesta
+-- solo se usa si la entidad, su generación y el número de pedido siguen
+-- siendo los mismos (NavegacionInvocacion.Responder).
+local function pedirRuta(player: Player, e: Entidad, destino: Vector3, t: number)
+	local numero = Nav.Pedir(e.Nav, destino, t, Nav.Defecto)
+	local desde = e.Combatiente.Raiz.Position
+	local ruta = rutaDe(e)
+	contar("rutas_pedidas")
+	task.spawn(function()
+		local inicio = os.clock()
+		local ok = pcall(function()
+			ruta:ComputeAsync(desde, destino)
+		end)
+		maximo("ruta_ms", (os.clock() - inicio) * 1000)
+		local vigente = entidades[player]
+		if vigente ~= e or not e.Combatiente.Modelo.Parent then
+			return -- la entidad ya no está: nada que hacer
+		end
+		local puntos: { Vector3 } = {}
+		local exito = ok and ruta.Status == Enum.PathStatus.Success
+		if exito then
+			for _, w in ruta:GetWaypoints() do
+				table.insert(puntos, w.Position)
+			end
+		end
+		if not exito then
+			contar("rutas_fallidas")
+		end
+		Nav.Responder(e.Nav, numero, exito, puntos, ahora(), Nav.Defecto)
+	end)
+end
+
+-- Mueve la entidad hacia `destino` este paso. `excluir`: los modelos que no
+-- cuentan como pared (la entidad, el dueño, el objetivo).
+local function moverHacia(player: Player, e: Entidad, destino: Vector3, t: number, excluir: { Instance })
+	local inv = e.Combatiente
+	local n = e.Nav
+	-- Bloqueo con ruta (puerta que se cerró, otro cuerpo): cancela y cuenta.
+	Nav.Avance(n, inv.Raiz.Position, t, Nav.Defecto)
+	local accion = Nav.Decidir(n, destino, caminoLibre(e, destino, excluir), t, Nav.Defecto)
+	if accion == "MoverDirecto" then
+		if t - e.UltimoMovimiento >= B.IA.RecalculoRuta then
+			e.UltimoMovimiento = t
+			inv.Humanoid:MoveTo(destino)
+		end
+	elseif accion == "SeguirRuta" then
+		local punto = Nav.Siguiente(n, inv.Raiz.Position, Nav.Defecto)
+		if punto then
+			inv.Humanoid:MoveTo(punto)
+		end
+	elseif accion == "PedirRuta" then
+		if Nav.Gastar(presupuestoRutas, t) then
+			pedirRuta(player, e, destino, t)
+		else
+			contar("rutas_sin_presupuesto")
+		end
+	elseif accion == "Recuperar" then
+		-- Varios fallos seguidos y lejos del dueño: excepción. Cerca del
+		-- dueño no se teletransporta: espera (backoff) a que se libere.
+		local duenio = inv.Duenio
+		if duenio and (inv.Raiz.Position - duenio.Raiz.Position).Magnitude > B.IA.DistanciaSeguir * 2 then
+			reubicar(player, e, duenio)
+		else
+			Nav.Recuperado(n, t + Nav.Defecto.BackoffMaximo)
+			n.ProximoPedido = t + Nav.Defecto.BackoffMaximo
+		end
+	end
 end
 
 local function pasoIA(player: Player, e: Entidad, t: number)
@@ -458,6 +608,18 @@ local function pasoIA(player: Player, e: Entidad, t: number)
 	local duenio = inv.Duenio
 	if not duenio or duenio.Estado == "Dead" or inv.Estado == "Dead" then
 		return
+	end
+	-- El dueño cambió de instancia (entró a una mazmorra, salió de la
+	-- arena): la entidad no lo sigue a otra instancia; se retira.
+	if CombatManager.InstanciaDe(duenio) ~= e.Instancia then
+		SummonerManager.Retirar(player)
+		return
+	end
+	-- Autoridad del servidor sobre la física de la entidad, aunque algo la
+	-- haya cambiado (p. ej. una pieza suelta que tocó un jugador).
+	local raiz = inv.Raiz
+	if raiz:CanSetNetworkOwnership() and raiz:GetNetworkOwner() ~= nil then
+		raiz:SetNetworkOwner(nil)
 	end
 	local def = SummonerConfig.Arquetipos[e.Arquetipo :: any]
 	local orden: IAInvocacion.Orden = e.Orden :: any
@@ -481,18 +643,15 @@ local function pasoIA(player: Player, e: Entidad, t: number)
 			else false,
 	}, B.IA)
 
-	-- Atasco: queriendo moverse y sin avanzar, se reubica junto al dueño.
-	local movio = (inv.Raiz.Position - e.PosicionAnterior).Magnitude > 0.5
-	e.PosicionAnterior = inv.Raiz.Position
-	local quiereMoverse = accion == "Seguir" or accion == "Volver" or accion == "Acercarse"
-	if quiereMoverse and not movio then
-		e.AtascadaDesde = e.AtascadaDesde or t
-		if t - (e.AtascadaDesde :: number) > ATASCO then
-			reubicar(player, e, duenio)
-			return
-		end
-	else
-		e.AtascadaDesde = nil
+	-- Clave de navegación: cambiar de objetivo, orden, generación o instancia
+	-- cancela la ruta vieja.
+	Nav.CambiarClave(
+		e.Nav,
+		Nav.Clave(e.Generacion, e.Orden, if objetivo then objetivo.Modelo:GetFullName() else nil, e.Instancia)
+	)
+	local excluir: { Instance } = { inv.Modelo, duenio.Modelo }
+	if objetivo then
+		table.insert(excluir, objetivo.Modelo)
 	end
 
 	if accion == "Reubicar" then
@@ -504,12 +663,12 @@ local function pasoIA(player: Player, e: Entidad, t: number)
 			e.Objetivo = nil
 		end
 		local atras = duenio.Raiz.CFrame * CFrame.new(3, 0, 4)
-		moverHacia(e, atras.Position, t)
+		moverHacia(player, e, atras.Position, t, excluir)
 	elseif accion == "Acercarse" and objetivo then
 		local desde = objetivo.Raiz.Position
 		local hacia = inv.Raiz.Position - desde
 		local dir = if hacia.Magnitude > 0.01 then hacia.Unit else Vector3.new(0, 0, 1)
-		moverHacia(e, desde + dir * math.max(def.IA.DistanciaCombate - 1, 2), t)
+		moverHacia(player, e, desde + dir * math.max(def.IA.DistanciaCombate - 1, 2), t, excluir)
 	elseif accion == "Atacar" and objetivo and auto then
 		inv.Humanoid:MoveTo(inv.Raiz.Position) -- frena
 		if
@@ -875,6 +1034,18 @@ function SummonerManager.Init()
 		end
 		acumulado = 0
 		local t = ahora()
+		if diagnosticoActivo() then
+			local n = 0
+			for _ in entidades do
+				n += 1
+			end
+			maximo("invocaciones_activas", n)
+			contar("pasos_ia", n)
+			local linea = MedidorRendimiento.Frame(medidor, os.clock())
+			if linea then
+				print(`[Summoner] diagnóstico: {linea}`)
+			end
+		end
 		for player, e in entidades do
 			local ok, err = pcall(function(): nil
 				pasoIA(player, e, t)
@@ -895,6 +1066,7 @@ function SummonerManager.Init()
 			if ciclo and e and e.Combatiente == c then
 				if CicloInvocacion.Morir(ciclo, e.Generacion) then
 					local g = e.Generacion
+					soltarNavegacion(e)
 					entidades[duenio] = nil
 					porCombatiente[c] = nil
 					sobrecargas[duenio] = nil

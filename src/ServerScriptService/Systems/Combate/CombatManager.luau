@@ -1326,6 +1326,12 @@ end
 
 -- Están en la misma instancia (o los dos en el mundo abierto). Un señuelo es
 -- de la instancia de su dueño.
+-- La instancia (mazmorra, arena…) en la que está `c`; una invocación, la de
+-- su dueño. nil = el mundo abierto. Para detectar cambios (Summoner, K.1).
+function CombatManager.InstanciaDe(c: Combatiente): string?
+	return instanciaDe(c.Duenio or c)
+end
+
 function CombatManager.MismaInstancia(a: Combatiente, b: Combatiente): boolean
 	local da = a.Duenio or a
 	local db = b.Duenio or b

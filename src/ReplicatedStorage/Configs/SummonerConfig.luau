@@ -883,6 +883,17 @@ local Balance = {
 		Tick = 0.25,
 		RecalculoRuta = 1,
 	},
+	-- Navegación (hito K.1). Presupuesto GLOBAL de pedidos a
+	-- PathfindingService (todas las entidades del servidor); lo demás está en
+	-- NavegacionInvocacion.Defecto. Provisional.
+	Navegacion = {
+		PedidosPorSegundo = 6,
+		Rafaga = 4,
+		-- Tamaño del agente: el de los rigs procedurales (sin saltar ni trepar:
+		-- nunca sube a lo que el jugador no podría).
+		RadioAgente = 2,
+		AltoAgente = 5,
+	},
 	-- Transferencia Vital (interpretación documentada, §5).
 	Transferencia = {
 		FraccionVidaActual = 0.25, -- maestro

@@ -481,7 +481,7 @@ pendiente no puede figurar como disponible.
 | Paquete con generación vieja | rechazado | Parcial: lo interno (modelo, muerte, reembolso, Sobrecarga) se ata a la generación; las órdenes del cliente no la llevan y se aplican a la entidad vigente |
 | Reemplazo | la anterior se retira entera antes de activar la nueva | Implementado sin verificar |
 | Falla tras cobrar | reembolso una vez, estado `None` | Implementado sin verificar |
-| Muerte, desconexión, clase, instancia | retiro completo | Parcial: muerte, reaparición, desconexión, clase y cierre sí; otra instancia, solo al reubicarse por la correa |
+| Muerte, desconexión, clase, instancia | retiro completo | Implementado sin verificar (instancia desde el hito K.1) |
 | Recarga al reemplazar, cambiar skin, morir, reconectar | se conserva (dueño + SkillId) | Implementado sin verificar |
 | Skin elegida | se aplica en la próxima invocación (B) | Implementado sin verificar |
 | Skin bloqueada o de otro arquetipo | rechazada | Implementado sin verificar |
@@ -554,9 +554,9 @@ están definidas en el repo y quedan abiertas.
 - `CombatManager.AutoataqueInvocacion`: el ataque básico (Físico y Mágico)
   por la tubería normal de daño, con línea de visión y alcance.
 
-Simplificaciones documentadas: movimiento con `Humanoid:MoveTo` directo y
-reubicación por atasco; **no** se usa `PathfindingService` todavía. La
-interfaz para dar órdenes llega en el hito H.
+Simplificaciones de este hito (resueltas en el K.1): movimiento con
+`Humanoid:MoveTo` directo y reubicación por atasco. La interfaz para dar
+órdenes llegó en el hito H.
 
 **Hito E (12/12).** Las 12 del Físico y el Mágico salen de pendientes.
 Zarpazo (cono), Desgarro (sangrado hasta 5 dosis), Rugido (provocar),
@@ -670,6 +670,36 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 | I | Grand Master, skins, persistencia | **hecho** (sin verificar en Studio) |
 | J | auditoría, revisión independiente, guion de Studio, documentación | **hecho** (guion sin ejecutar) |
 
+## 8.1 Hito K (12/12): cierre funcional
+
+### K.1 Navegación
+
+- `NavegacionInvocacion` (puro, 12 pruebas) decide cada paso: **directo**
+  si dos rayos (pies y pecho, con `RespectCanCollide`) no encuentran pared
+  hasta el destino; si no, **ruta** de `PathfindingService`. Una puerta
+  cerrada o un límite de mazmorra con colisión bloquean; la decoración sin
+  colisión, no.
+- Pedidos de ruta: uno en vuelo por entidad, mínimo 1 s entre pedidos,
+  backoff exponencial 1-2-4-8 s si falla, y un **presupuesto global** de 6
+  por segundo (ráfaga 4) para todo el servidor. `ComputeAsync` corre en su
+  propio hilo; nada por cuadro (la IA corre cada 0,25 s).
+- La ruta caduca a los 6 s o si el destino se movió más de 6 studs; si la
+  entidad no avanza 0,5 studs en 2 s con ruta, se cancela y cuenta como
+  fallo.
+- **Cancelación:** la clave `generación|orden|objetivo|instancia` cambia
+  con cualquiera de esas cosas y tira la ruta; una respuesta con otro número
+  de pedido, o para una entidad que ya no está, se descarta. Retirar o morir
+  destruye la `Path`.
+- **Recuperación** (reubicar junto al dueño) solo tras 3 fallos seguidos y
+  a más de 16 studs del dueño; cerca, espera el backoff. La correa de 90
+  studs sigue igual. El destino es un lugar con suelo junto al dueño.
+- **Instancia:** se guarda al invocar; si el dueño cambia de instancia, la
+  entidad se retira (antes `MismaInstancia` entre la entidad y su dueño era
+  siempre verdadero, porque la entidad toma la instancia del dueño).
+- Física: se reafirma `SetNetworkOwner(nil)` en cada paso si algo la
+  cambió.
+- `EnemyManager` no se tocó.
+
 ## 9. Riesgos conocidos
 
 - **Arte:** no hay modelos, animaciones, sonidos ni íconos. Todo será
@@ -681,9 +711,9 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
   Chatarrero.
 - **M2 del Arquero** (búsqueda de candidatos por flecha) sigue abierto. Las
   invocaciones mágicas suman proyectiles dentro de los mismos presupuestos.
-- **Pathfinding:** la IA usa `Humanoid:MoveTo` directo y se reubica junto
-  al dueño si se atasca 3 s; no rodea obstáculos grandes. Puede verse torpe
-  en mazmorras con pasillos.
+- **Pathfinding (K.1):** rutas de `PathfindingService` con agente de 2 × 5
+  studs, sin saltar ni trepar. Un rig con arte de otro tamaño necesitará
+  otros parámetros (`Balance.Navegacion`).
 - **Mando:** no hay botones del mando para el selector ni para las
   órdenes (se usan con puntero o táctil). Las barras derivadas sí funcionan
   con el esquema existente.
