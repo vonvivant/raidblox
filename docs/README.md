@@ -8,7 +8,7 @@
 | --- | --- |
 | [contratos-visuales.md](contratos-visuales.md) | **el principal.** Qué poner en el mundo, cómo etiquetarlo, qué atributos necesita, qué pasa si falta |
 | [inventario-contenido.md](inventario-contenido.md) | qué contenido existe y con qué números *(generado)* |
-| [npcs-matriz.md](npcs-matriz.md) | los 39 NPC, su oficio y su estado *(generado)* |
+| [npcs-matriz.md](npcs-matriz.md) | los 40 NPC (39 del pedido original + el Gran Maestro Invocador), su oficio y su estado *(generado)* |
 | [respaldos-visuales.md](respaldos-visuales.md) | cómo respaldar mapas, modelos y materiales. **Prioridad** |
 | [registro-places.md](registro-places.md) | qué place existe, está configurado, sincronizado y probado |
 | [instalacion.md](instalacion.md) | instalar, sincronizar y la guía de pruebas en Studio paso a paso |

@@ -371,3 +371,22 @@ prueba("summoner: barras derivadas como pide el maestro", function()
 	)
 	exigir(#S.BarrasDerivadas("NOEXISTE") == 2, "un arquetipo inventado no arma barras")
 end)
+
+prueba("summoner: skins (política B) con lo guardado validado", function()
+	for _, arq in S.OrdenArquetipos do
+		local def = S.Arquetipos[arq]
+		exigir(S.SkinValida(arq, def.SkinPorDefecto), `{arq}: la de por defecto es válida`)
+		exigir(S.SkinDe(nil, arq) == def.SkinPorDefecto, `{arq}: sin nada guardado, la de por defecto`)
+		exigir(S.SkinDe({ [arq] = "NoExiste" }, arq) == def.SkinPorDefecto, `{arq}: basura guardada vuelve al default`)
+		exigir(
+			S.SkinDe({ [arq] = 5 :: any }, arq) == def.SkinPorDefecto,
+			`{arq}: un número guardado vuelve al default`
+		)
+		-- Hoy hay una sola habilitada por arquetipo: no hay "siguiente".
+		exigir(S.SiguienteSkin(arq, def.SkinPorDefecto) == nil, `{arq}: no hay otra skin habilitada todavía`)
+	end
+	exigir(not S.SkinValida("PHYSICAL", "MagicaBase"), "una skin de otro arquetipo no vale")
+	exigir(not S.SkinValida("PHYSICAL", "StoneGolem"), "una skin con arte pendiente no vale")
+	exigir(S.SkinDe({ PHYSICAL = "StoneGolem" }, "PHYSICAL") == "FisicaBase", "arte pendiente: vuelve al default")
+	exigir(S.SkinDe({}, "NOEXISTE") == nil, "arquetipo inventado")
+end)

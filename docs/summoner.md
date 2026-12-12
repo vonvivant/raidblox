@@ -633,6 +633,25 @@ anti-cheat). Todo lo de la entidad se limpia al retirarla.
   ni las órdenes, para no pisar combinaciones: hoy se usan con puntero o
   táctil. Queda abierto.
 
+**Hito I (12/12).**
+
+- NPC-040 `SummonerGrandMaster` («Gran Maestro Invocador», neutral, en la
+  zona de pruebas en (−30, 0, 112), creado por código: no toca el mapa).
+  Servicios: un consejo y «Apariencia de la entidad …» para cada arquetipo
+  (pasa a la siguiente habilitada). NpcManager valida cercanía y facción.
+  Estado «Listo» en la matriz: lo que falta es contenido (arte de las 12
+  skins de ejemplo), anotado en `Requiere`.
+- Skins (política B, puro y probado): `SkinValida`, `SkinDe`,
+  `SiguienteSkin`. Lo guardado se valida al leer; lo inválido vuelve al
+  default. Solo estética: el atributo `Skin` del modelo, sin efecto en
+  estadísticas, alcance ni hitbox. Hoy hay una sola habilitada por
+  arquetipo, así que el servicio contesta que no hay otra.
+- Persistencia: campo opcional `SummonerSkins` en el perfil (sin
+  DataStore nuevo ni migración: nil = todo por defecto). Las recargas ya se
+  persistían (hito G).
+- Cambios de pruebas documentados: `datos.spec` pasa de 39 a 40
+  arquetipos.
+
 Consecuencia hasta el hito H: la clase aparece en el selector, pero un
 Summoner no tiene nada en las barras, y el servidor rechaza las 30 (fuera de
 barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
@@ -648,7 +667,7 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 | F | 12 del Buffer y del Debuffer | **hecho** (sin verificar en Studio) |
 | G | 6 personales, recursos, Sobrecarga, recargas | **hecho** (sin verificar en Studio) |
 | H | barras derivadas, selector, órdenes, estado, mando | **hecho** (sin verificar en Studio) |
-| I | Grand Master, skins, persistencia | Pendiente |
+| I | Grand Master, skins, persistencia | **hecho** (sin verificar en Studio) |
 | J | auditoría, revisión independiente, guion de Studio, documentación | Pendiente |
 
 ## 9. Riesgos conocidos

@@ -1177,6 +1177,65 @@ local Arquetipos: { [string]: Arquetipo } = {
 			Futuro = { "Las máquinas de asedio como objetos que se construyen" },
 		},
 	},
+	-- NPC-040 (docs/summoner.md §4.9): el maestro del Summoner. Elige la
+	-- apariencia de cada entidad (se aplica en la próxima invocación). Hoy
+	-- solo hay una apariencia habilitada por entidad: las 12 de ejemplo del
+	-- documento maestro esperan arte.
+	SummonerGrandMaster = {
+		Numero = 40,
+		Nombre = "Gran Maestro Invocador",
+		Categoria = "Misiones",
+		Descripcion = "Enseña el oficio del Summoner y cambia la apariencia de sus entidades.",
+		Interfaces = { "IServiceProvider" },
+		Facciones = TODAS,
+		-- Sus servicios tienen acción; lo que falta es contenido (arte), no
+		-- sistema: va en `Requiere` y lo muestra la matriz.
+		Estado = "Listo",
+		Sistema = "SummonerManager",
+		Color = Color3.fromRGB(110, 80, 170),
+		Servicios = {
+			{
+				Id = "SummonerConsejo",
+				Nombre = "¿Cómo se juega el Summoner?",
+				Descripcion = "Una entidad a la vez, órdenes y barras que arma la entidad invocada.",
+				Costo = 0,
+				Accion = "SummonerConsejo",
+			},
+			{
+				Id = "SummonerSkinFisica",
+				Nombre = "Apariencia de la entidad Física",
+				Descripcion = "Pasa a la siguiente apariencia disponible. Se ve en la próxima invocación.",
+				Costo = 0,
+				Accion = "SummonerSkinPHYSICAL",
+			},
+			{
+				Id = "SummonerSkinMagica",
+				Nombre = "Apariencia de la entidad Mágica",
+				Descripcion = "Pasa a la siguiente apariencia disponible. Se ve en la próxima invocación.",
+				Costo = 0,
+				Accion = "SummonerSkinMAGICAL",
+			},
+			{
+				Id = "SummonerSkinBuffer",
+				Nombre = "Apariencia de la entidad Buffer",
+				Descripcion = "Pasa a la siguiente apariencia disponible. Se ve en la próxima invocación.",
+				Costo = 0,
+				Accion = "SummonerSkinBUFFER",
+			},
+			{
+				Id = "SummonerSkinDebuffer",
+				Nombre = "Apariencia de la entidad Debuffer",
+				Descripcion = "Pasa a la siguiente apariencia disponible. Se ve en la próxima invocación.",
+				Costo = 0,
+				Accion = "SummonerSkinDEBUFFER",
+			},
+		} :: { Servicio },
+		Parametros = {
+			Skins = "4 procedurales habilitadas; 12 de ejemplo con arte pendiente",
+			Politica = "B: la apariencia elegida se aplica en la próxima invocación",
+			Requiere = "arte de las 12 apariencias de ejemplo (sin AssetIds todavía)",
+		},
+	},
 }
 
 return {
@@ -1261,5 +1320,6 @@ return {
 		{ Arquetipo = "Crupier", Faccion = "Neutral", Posicion = Vector3.new(-15, 0, 102) },
 		{ Arquetipo = "Arquitecto", Faccion = "Neutral", Posicion = Vector3.new(-30, 0, 102) },
 		{ Arquetipo = "Inscriptor", Faccion = "Neutral", Posicion = Vector3.new(-45, 0, 102) },
+		{ Arquetipo = "SummonerGrandMaster", Faccion = "Neutral", Posicion = Vector3.new(-30, 0, 112) },
 	} :: { { Arquetipo: string, Faccion: Faccion, Posicion: Vector3 } },
 }

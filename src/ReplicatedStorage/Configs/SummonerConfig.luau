@@ -973,6 +973,52 @@ local function barrasDerivadas(arquetipo: string?): { string }
 	return lista
 end
 
+-- Skins (política B: la elegida se aplica en la PRÓXIMA invocación).
+-- Una skin es válida para un arquetipo si existe, es de ese arquetipo y está
+-- habilitada (las de arte pendiente no lo están).
+local function skinValida(arquetipo: string, skinId: unknown): boolean
+	if type(skinId) ~= "string" then
+		return false
+	end
+	for _, s in Skins do
+		if s.Id == skinId then
+			return s.Arquetipo == arquetipo and s.Habilitada
+		end
+	end
+	return false
+end
+
+-- La skin a usar para un arquetipo según lo guardado: la elegida si sigue
+-- siendo válida; si no (borrada, deshabilitada, de otro arquetipo, basura),
+-- la de por defecto.
+local function skinDe(guardadas: { [string]: string }?, arquetipo: string): string?
+	local def = Arquetipos[arquetipo :: any]
+	if not def then
+		return nil
+	end
+	local elegida = if guardadas then guardadas[arquetipo] else nil
+	if elegida and skinValida(arquetipo, elegida) then
+		return elegida
+	end
+	return def.SkinPorDefecto
+end
+
+-- La siguiente skin habilitada del arquetipo después de `actual` (en el
+-- orden del catálogo, dando la vuelta). nil si no hay otra.
+local function siguienteSkin(arquetipo: string, actual: string?): string?
+	local habilitadas: { string } = {}
+	for _, s in Skins do
+		if s.Arquetipo == arquetipo and s.Habilitada then
+			table.insert(habilitadas, s.Id)
+		end
+	end
+	if #habilitadas <= 1 then
+		return nil
+	end
+	local i = if actual then table.find(habilitadas, actual) else nil
+	return habilitadas[if i then (i % #habilitadas) + 1 else 1]
+end
+
 -- Arquetipo que invoca una habilidad personal (nil si no invoca).
 local function arquetipoDeInvocacion(id: string): Arquetipo?
 	for _, h in Habilidades do
@@ -987,6 +1033,9 @@ return {
 	Habilidades = Habilidades,
 	StatsDe = statsDe,
 	BarrasDerivadas = barrasDerivadas,
+	SkinValida = skinValida,
+	SkinDe = skinDe,
+	SiguienteSkin = siguienteSkin,
 	ArquetipoDeInvocacion = arquetipoDeInvocacion,
 	Arquetipos = Arquetipos,
 	OrdenArquetipos = ORDEN_ARQUETIPOS,

@@ -34,7 +34,7 @@ src/
 │   │   ├── ArqueroConfig.luau        Las 30 habilidades del Arquero, armas, munición y presupuestos
 │   │   ├── ControlesGamepad.luau     Acciones de clase del mando (R1 + ↓/→) por clase
 │   │   ├── MecanismosConfig.luau     Cerraduras, cofres y trampas: minijuego, detección, fallos
-│   │   ├── NpcArquetiposConfig.luau  Los 39 arquetipos de NPC y sus facciones
+│   │   ├── NpcArquetiposConfig.luau  Los 40 arquetipos de NPC y sus facciones
 │   │   ├── ConsumiblesConfig.luau    Consumibles con efecto y mejoras temporales
 │   │   ├── ForjaConfig.luau          Durabilidad, reparación, desencantar, reforjar y gemas (reglas puras)
 │   │   ├── PersonalizadorConfig.luau NPC personalizador: formato, validadores y precio (reglas puras)

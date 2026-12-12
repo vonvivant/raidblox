@@ -11,6 +11,13 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner, hito I: Gran Maestro, skins y persistencia
+
+- NPC-040 Gran Maestro Invocador (40 arquetipos de NPC), skins con
+  política B validadas al leer, campo opcional `SummonerSkins` en el
+  perfil. Las 12 skins de ejemplo siguen sin arte. **Sin verificar en
+  Studio; NO-GO.**
+
 ### 2026-12-12 · Summoner, hito H: barras, selector y órdenes
 
 - Barras derivadas de la entidad (servidor y cliente), selector de

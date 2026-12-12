@@ -25,6 +25,7 @@ local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
 local CicloInvocacion = require(ReplicatedStorage.Modules.CicloInvocacion)
 local IAInvocacion = require(ReplicatedStorage.Modules.IAInvocacion)
 local DataManager = require(script.Parent.Parent.DataManager)
+local NpcManager = require(script.Parent.Parent.NpcManager)
 local GrupoManager = require(script.Parent.Parent.GrupoManager)
 local CombatManager = require(script.Parent.CombatManager)
 local AccionesClase = require(script.Parent.AccionesClase)
@@ -186,6 +187,13 @@ local function lugarDeAparicion(duenio: Combatiente): CFrame?
 	return CFrame.lookAt(pos, pos + base.LookVector * Vector3.new(1, 0, 1) + Vector3.new(0, 0, 0.001))
 end
 
+-- La skin de la próxima invocación de ese arquetipo (lo guardado, validado).
+local function skinDe(player: Player, arquetipo: Arquetipo): string
+	local datos = DataManager.GetData(player)
+	local guardadas = if datos then datos.SummonerSkins else nil
+	return SummonerConfig.SkinDe(guardadas, arquetipo) or SummonerConfig.Arquetipos[arquetipo :: any].SkinPorDefecto
+end
+
 local function armarRig(player: Player, arquetipo: Arquetipo, cframe: CFrame, generacion: number): Model
 	local def = SummonerConfig.Arquetipos[arquetipo :: any]
 	local color = COLORES[arquetipo]
@@ -228,7 +236,8 @@ local function armarRig(player: Player, arquetipo: Arquetipo, cframe: CFrame, ge
 	humanoid.Parent = modelo
 	modelo:SetAttribute("Arquetipo", arquetipo)
 	modelo:SetAttribute("Generacion", generacion)
-	modelo:SetAttribute("Skin", def.SkinPorDefecto)
+	-- Solo estética: la skin no toca estadísticas, alcance ni hitbox.
+	modelo:SetAttribute("Skin", skinDe(player, arquetipo))
 	modelo.Parent = obtenerCarpeta()
 	-- Autoridad del servidor: la física de la entidad no es de ningún cliente.
 	raiz:SetNetworkOwner(nil)
@@ -796,6 +805,39 @@ function SummonerManager.Init()
 		end
 		return 1
 	end)
+	-- Gran Maestro (NPC-040): NpcManager ya validó la cercanía y la facción.
+	NpcManager.RegistrarAccion("SummonerConsejo", function(player: Player): boolean
+		CombatManager.Anunciar(
+			CombatManager.DeJugador(player) :: any,
+			"Una entidad a la vez: elegila en el selector, dale órdenes y usá sus habilidades desde las barras."
+		)
+		return true
+	end)
+	for _, arq in SummonerConfig.OrdenArquetipos do
+		NpcManager.RegistrarAccion(`SummonerSkin{arq}`, function(player: Player): boolean
+			local datos = DataManager.GetData(player)
+			if not datos or datos.Clase ~= "Summoner" then
+				return false
+			end
+			local actual = skinDe(player, arq)
+			local siguiente = SummonerConfig.SiguienteSkin(arq, actual)
+			local c = CombatManager.DeJugador(player)
+			if not siguiente then
+				if c then
+					CombatManager.Anunciar(c, "No hay otra apariencia disponible todavía.")
+				end
+				return false
+			end
+			local mapa = datos.SummonerSkins or {}
+			mapa[arq] = siguiente
+			datos.SummonerSkins = mapa
+			if c then
+				CombatManager.Anunciar(c, "Apariencia elegida: se verá en la próxima invocación.")
+			end
+			return true
+		end)
+	end
+
 	AccionesClase.Registrar("Summoner", "ModoTransferencia", function(player: Player, dato: unknown)
 		if dato == "Cura" or dato == "Sacrificio" then
 			modos[player] = dato :: string

@@ -30,7 +30,6 @@ PuntoLlegada = etiqueta planificada; convenciones-nombres.md la lista como no im
 ZonaSegura = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 ActivadorMision = etiqueta planificada; convenciones-nombres.md la lista como no implementada
 Interactuable = etiqueta planificada para objetos sueltos con prompt (contratos-visuales.md)
-SummonerGrandMaster = arquetipo de NPC 40 planificado (summoner.md §4.9, hito I)
 
 [historicos]
 # Nombres que existieron y se cambiaron. El documento los nombra justamente

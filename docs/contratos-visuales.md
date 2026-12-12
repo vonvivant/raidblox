@@ -11,7 +11,7 @@ Qué documento usar para qué:
 
 - **Este**: qué poner y cómo etiquetarlo.
 - [inventario-contenido.md](inventario-contenido.md): qué contenido existe y con qué números (generado desde las configs).
-- [npcs-matriz.md](npcs-matriz.md): los 39 NPC, su oficio y su estado (generado desde la config).
+- [npcs-matriz.md](npcs-matriz.md): los 40 NPC, su oficio y su estado (generado desde la config).
 - [registro-places.md](registro-places.md): qué place existe, está configurado, sincronizado y probado.
 
 ---

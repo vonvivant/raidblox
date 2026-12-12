@@ -221,6 +221,9 @@ export type DatosJugador = {
 	}?,
 	Interes: { string }?,
 	ComprasRotativas: { [string]: { Ciclo: number, Items: { [string]: number } } }?,
+	-- Summoner: la skin elegida por arquetipo (opcional; sin DataStore nuevo).
+	-- Se valida al leer (SummonerConfig.SkinDe): lo inválido vuelve al default.
+	SummonerSkins: { [string]: string }?,
 	SkinsEstructura: { SkinEstructura }, -- desbloqueadas
 	SkinEstructuraEquipada: SkinEstructura,
 	-- v3: profesiones y economía

@@ -92,7 +92,8 @@ prueba("consumibles: definiciones completas y dentro de los límites", function(
 	end
 end)
 
-prueba("NPCs: 39 arquetipos numerados del 1 al 39 sin repetir", function()
+-- 40 desde el Gran Maestro Invocador (NPC-040, Summoner hito I).
+prueba("NPCs: 40 arquetipos numerados del 1 al 40 sin repetir", function()
 	local vistos, cantidad = {}, 0
 	for id, a in Npcs.Arquetipos do
 		cantidad += 1
@@ -105,8 +106,8 @@ prueba("NPCs: 39 arquetipos numerados del 1 al 39 sin repetir", function()
 		end
 		exigir(#a.Interfaces >= 1, id .. " sin interfaces")
 	end
-	exigir(cantidad == 39, "hay " .. cantidad .. " arquetipos")
-	for n = 1, 39 do
+	exigir(cantidad == 40, "hay " .. cantidad .. " arquetipos")
+	for n = 1, 40 do
 		exigir(vistos[n], "falta el NPC número " .. n)
 	end
 end)

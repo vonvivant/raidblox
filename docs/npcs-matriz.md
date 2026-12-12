@@ -1,6 +1,6 @@
-# Matriz de seguimiento de los 39 NPC
+# Matriz de seguimiento de los NPC (39 del pedido + el 040)
 
-Estado real de cada NPC del pedido "39 NPC". Se actualiza con cada etapa.
+Estado real de cada NPC del pedido "39 NPC", más el NPC-040 (Gran Maestro Invocador, Summoner). Se actualiza con cada etapa.
 
 **Cómo leer el estado.** Ningún NPC fue probado todavía dentro de Roblox Studio, así que ninguno figura como
 "Probado" ni "Integrado y validado":
@@ -28,7 +28,7 @@ Lo que comparten todos los NPC (ya implementado, sin verificar en Studio):
 Esta tabla se genera con `python3 tests/matriz.py` a partir de `NpcArquetiposConfig`.
 
 <!-- MATRIZ:INICIO -->
-Hoy: **39** implementados sin verificar, **0** en desarrollo y **0** pendientes (total 39).
+Hoy: **40** implementados sin verificar, **0** en desarrollo y **0** pendientes (total 40).
 
 ### Grupo A — Alquimia, magia y consumibles
 
@@ -108,6 +108,12 @@ Hoy: **39** implementados sin verificar, **0** en desarrollo y **0** pendientes 
 | NPC-037 | Intendente de Guerra (`IntendenteGuerra`) | Rojo, Azul | vende 3 ítems | Set de armadura PvP por bando | Implementado sin verificar |
 | NPC-038 | Reclutador de Arenas (`ReclutadorArenas`) | Rojo, Azul, Neutral | Anotarme en 1v1, Anotarme en 2v2, Anotarme en 3v3, Sacarme de la cola | — | Implementado sin verificar |
 | NPC-039 | Estratega de Asedio (`EstrategaAsedio`) | Rojo, Azul | fabrica en Yunque, Ver los castillos | Las máquinas de asedio como objetos que se construyen | Implementado sin verificar |
+
+### Grupo E — Misiones, facciones y progresión
+
+| ID | NPC (clave) | Versiones | Funciona hoy | Falta | Estado |
+|---|---|---|---|---|---|
+| NPC-040 | Gran Maestro Invocador (`SummonerGrandMaster`) | Rojo, Azul, Neutral | ¿Cómo se juega el Summoner?, Apariencia de la entidad Física, Apariencia de la entidad Mágica, Apariencia de la entidad Buffer, Apariencia de la entidad Debuffer | arte de las 12 apariencias de ejemplo (sin AssetIds todavía) | Implementado sin verificar |
 <!-- MATRIZ:FIN -->
 
 ## Pruebas del pedido (sección 13) y su estado

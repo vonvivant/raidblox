@@ -236,7 +236,7 @@ python3 tests/run.py
 Necesita el intérprete [`luau`](https://github.com/luau-lang/luau/releases) en el PATH. Carga los módulos de
 `ReplicatedStorage/Configs` con un entorno mínimo y revisa que los catálogos cierren entre sí: que lo que venden
 los NPC exista y no se pueda revender con ganancia, que las recetas usen ítems reales, que los consumibles tengan
-efecto, que haya 39 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `tests/*.spec.luau` cubren las reglas
+efecto, que haya 40 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `tests/*.spec.luau` cubren las reglas
 puras de cada sistema nuevo: arenas, pesca y cocina, minijuegos, parcelas, construcción, pergaminos, razas,
 stencils, cosméticos, subastas, talentos, asedios, rutas y recolección. **147 pruebas** en total.
 
