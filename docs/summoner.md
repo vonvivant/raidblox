@@ -1,0 +1,472 @@
+# Summoner (Invocador / Nexo de Entidades)
+
+> **Estado: hito A (auditoría y diseño).** Todavía no hay código del Summoner.
+> Ninguna de las 30 habilidades está implementada: todas figuran como
+> **Pendiente** en la matriz de la sección 6. Cuando se implementen pasarán a
+> «Implementado sin verificar», y la clase seguirá **NO-GO para producción**
+> hasta probarla en Roblox Studio y en multijugador.
+
+Origen: pedido del dueño del 12/12/2026, que contiene la orden de integración
+(Parte I) y el documento maestro del Summoner (Parte II). Este documento
+registra lo que hay en el repositorio, cómo encaja el Summoner en el motor
+existente y qué se decidió en cada punto que el maestro deja abierto.
+
+## 1. Punto de partida verificado
+
+| | |
+| --- | --- |
+| Rama | `fase-4-economia` |
+| HEAD al empezar | `a79e814603c7e483b83714a3623d3554c6e67bb4` (local igual al remoto, árbol limpio) |
+| Verificación de partida | `RESULTADO: APROBADO`: 429 pruebas puras en 36 archivos, 0 fallas; 14 reglas estáticas; 0 errores de tipo; lint 0 hallazgos con la biblioteca **mínima** de selene (sin la API de Roblox: este entorno no tiene red) |
+| Esquema de datos | v5 (`GameConfig.Datos.VersionEsquema`) |
+| Clases | 9 en `ClassConfig.Orden`; Chatarrero, Asesino y Arquero con 4 barras y 30 habilidades |
+| Arquetipos de NPC | 39 numerados (`NpcArquetiposConfig`); el 40 está libre |
+| Activos de arte del Summoner | **ninguno** en el repo: sin modelos, animaciones, sonidos ni íconos |
+
+## 2. Del maestro al motor real
+
+El maestro habla de servicios genéricos (ClassService, DamageService,
+SummonService y otros). RaidBlox no tiene esos nombres; tiene sus propios
+módulos, y el Summoner se arma sobre ellos sin un segundo motor.
+
+| Contrato del maestro | Módulo real | API confirmada | Extensión necesaria | Riesgo | Prueba | Estado |
+| --- | --- | --- | --- | --- | --- | --- |
+| ClassService, registro de clases | `ClassConfig`, `Shared/Types.luau` (`Clase`) | `ClassConfig.Clases`, `ClassConfig.Orden`, `DefinicionClase` | clave `Summoner` en los tres; barras derivadas (ver H10) | romper el orden o los defaults de otras clases | catálogo, orden, regresión de barras | Pendiente (hito B) |
+| SkillService, catálogo | `HabilidadTipos`, `ClassConfig.Clases[x].Habilidades` | índice de catálogo en `UsarHabilidad` | campos del Summoner (dueño, arquetipo, ref) | índices inestables | catálogo de 30 | Pendiente (B) |
+| SkillLoadoutService, barras | `BarrasManager`, `DataManager.Barras`, `ClassConfig.BarrasDe` | `CombatManager` rechaza lo que no está en las barras | autorizador por clase (H1) | dejar pasar habilidades de otro arquetipo | barras derivadas, rechazo | Pendiente (H) |
+| SkillExecutionService | `CombatManager` (`intentarHabilidad`, `ejecutar`, `RegistrarEspecial`) | `Puede`/`Hacer` antes y después de cobrar | lanzador distinto del jugador (H2) | cobrar a la entidad y perder la recarga | ejecución por invocación | Pendiente (C/E) |
+| CooldownService | `CombatManager` (`Cooldowns`, `cooldownsLargos`) + `DataManager.SetCooldownLargo` | largos ≥ `CooldownLargo` (60 s) se guardan | titular de la recarga = dueño (H2) | reiniciar al reemplazar | continuidad entre reemplazos | Pendiente (G) |
+| ResourceService | `CombatManager` (`Mana`, `costoDe`, `Reembolsar`) | maná del combatiente que lanza | maná propio de la entidad | doble débito | costos y reembolsos | Pendiente (C) |
+| DamageService, curas, escudos | `CombatManager` (`aplicarDanio`, `curar`, efecto `Escudo`) | señales `DanioAplicado`, `CuraAplicada`, `Murio` | ninguna para el daño en sí | — | daño y cura de invocación | Pendiente (C) |
+| BuffService, DebuffService, StatusEffectService | efectos `Aura` (porcentaje sobre `Ataque`/`Poder`/`Defensa`), `QuitarAuras`, `Ralentizar`, `Silenciar`, `Inmovilizar`, `DanioTiempo` | `QuitarAuras(c, fuente)` quita por fuente | tope de reducción de defensa; velocidad de ataque y de casteo (H8) | debuffs que se apilan sin techo | apilado y tope | Pendiente (E/F) |
+| BleedService | `DanioTiempo` con `Veneno`/`Dosis` (Asesino) | dosis máximas por nombre | ninguna: el sangrado es un `DanioTiempo` con nombre y dosis | acumulación infinita | tope de dosis | Pendiente (E) |
+| CrowdControlService | `CombatManager.Aturdir`, `Inmovilizar`, `Silenciar`, `EfectosCombate.InmunePorRango` | jefes inmunes a inmovilizar y empujar | derribo como aturdir corto | — | CC contra jefes | Pendiente (E/F) |
+| PartyService | `GrupoManager` | `MismoGrupo`, `MiembrosDe`, `GrupoDe` | ninguna | aplicar a todo el servidor | solo grupo y radio | Pendiente (F) |
+| ThreatService, EnemyAIService | `EnemyManager` (`Amenaza`, `Aportes`, `Recompensar`) | atribuye solo si `fuente.Player` existe | atribución por dueño (H4) | recompensas dobles o ninguna | atribución | Pendiente (C) |
+| ProjectileService, AreaEffectService | `ProyectilesManager`, `ZonasCombate` | presupuestos por jugador y servidor | dueño de la flecha = invocación, presupuesto del dueño | — | proyectiles de la entidad | Pendiente (E) |
+| NPCService, Grand Master | `NpcManager`, `NpcArquetiposConfig` | `RegistrarAccion`, `Cerca(player, npcId, arquetipo)` | arquetipo 40 | permiso por cercanía a cualquier NPC | cercanía estricta | Pendiente (I) |
+| Modelos | `ValidadorModelo`, `NpcFactory` | validación de modelos de ServerStorage | rig procedural de prueba | clonar modelos con scripts | validación | Pendiente (C/I) |
+| PersistenceService | `DataManager` (ProfileStore, `PLANTILLA`, `MIGRACIONES`, `AntesDeLiberar`) | campos opcionales sin subir versión (como `Talentos`, `Pvp`) | campo opcional `Summoner` | escribir sobre un perfil sin cargar | carga y migración | Pendiente (I) |
+| Remotes | `NetworkBridge` | `UsarHabilidad` (índice), `AccionClase` (acción + dato) | uno de estado de la invocación (servidor → cliente) | inundar al cliente | validación de payloads | Pendiente (C/H) |
+| Mando | `ModificadorGamepad`, `ControlesGamepad`, `CombatClient` | R1 modificador (regla 14) | selector y órdenes por navegación de interfaz | pisar combinaciones | regla 14 | Pendiente (H) |
+| Mascotas | `MascotaManager` | mascotas recolectoras, sin combate | ninguna: quedan aparte | que reciban crédito | sin crédito | — |
+| SummonService genérico | **no existe** | — | gestor de invocaciones propio sobre `CombatManager` | — | ciclo de vida | Pendiente (C) |
+
+## 3. Hallazgos que condicionan el diseño
+
+**H1. Las barras se validan por clase en `CombatManager`.** `intentarHabilidad`
+rechaza lo que no está en `DataManager.Barras(datos)` si la clase tiene
+`Barras`. El Summoner no usa barras guardadas: las deriva de la invocación
+activa. Se agrega un **autorizador por clase** registrable en `CombatManager`.
+Las demás clases siguen con la regla de siempre; el Summoner autoriza:
+- las cuatro invocaciones (ruta del selector);
+- Transferencia Vital y Sobrecarga del Nexo;
+- las seis del arquetipo **activo**, solo con una invocación viva.
+
+**H2. `ejecutar` cobra en el combatiente que lanza.** Maná y recarga van a
+`c`, y la recarga larga se guarda para `c.Player`. Una habilidad de invocación
+la lanza la entidad (la fuente del daño es ella), pero la recarga es **del
+dueño y del SkillId**. Se agrega un «titular de recarga»: la invocación
+devuelve a su dueño. El maná sí sale de la entidad. Así, reemplazar la
+invocación no reinicia nada.
+
+**H3. PvP resuelto con `c.Player`.** `puedeAtacar`, `sonRivales` y
+`enemigosEnRadio` comparan jugadores con `c.Player`. Una invocación es del
+bando `Jugadores` y no tiene `Player`: hoy no podría pegarle a nadie en PvP
+autorizado, y cualquier regla que mire solo el bando le daría vía libre. Se
+agrega `jugadorDe(c)`: el `Player` propio o, en una invocación ofensiva
+registrada, el de su dueño. Los señuelos y las mascotas no entran.
+
+**H4. Atribución en `EnemyManager`.** Aportes y amenaza se cuentan solo si
+`fuente.Player` existe. Con una invocación:
+- la **amenaza** va a la entidad (es la que tanquea y la que los NPC atacan);
+- los **aportes** van al `UserId` del dueño, con el mismo piso de
+  `EnemigosConfig.AporteMinimo` y una sola vez por dueño.
+
+`Recompensar` no cambia. Al retirar la entidad se borran sus claves de
+amenaza: es la señal `Murio`, que ya lo hace.
+
+**H5. Instancias.** `CombatManager.MismaInstancia` ya resuelve con `Duenio`.
+La invocación usa `Duenio` como el señuelo, pero con su propia marca
+(`EsInvocacion`): no es un señuelo.
+
+**H6. Rango.** `jerarquiaDe` da «Comun» a quien no tiene atributo `Rango`; la
+invocación queda Común (sin inmunidades de jefe).
+
+**H7. Estadísticas.** El motor tiene `Ataque`, `Poder`, `Defensa`, `Critico`,
+`VidaMax`, `ManaMax` y `RegenMana`; no distingue defensa física de mágica.
+Ningún poder del maestro trata distinto P.Def y M.Def: Égida (+20 %),
+Fragilidad (−20 %) y Dominio del Abismo (−70 %) mueven las dos por igual.
+Por eso P.Atk se mapea a `Ataque`, M.Atk a `Poder`, y P.Def y M.Def a
+`Defensa`. No se agregan defensas separadas mientras nada las necesite.
+
+**H8. Velocidades.** Movimiento: `AplicarFactorVelocidad`. Velocidad de
+ataque: `AceleracionAtaque` (factor sobre recargas de ataque y bloqueo
+global, con piso en `GCDMinimo`). La **velocidad de casteo** (+35 % del
+Cántico) no existe: es una extensión pequeña del motor (factor sobre
+`TiempoCasteo`, con regresión para las demás clases). La **reducción** de
+velocidad de ataque (Miasma, −30 %) se implementa como un factor de
+aceleración menor que 1, con su propio tope.
+
+**H9. El clic con mira.** `CombatClient` manda `usarHabilidad(1)` con el clic
+izquierdo en modo mira. Para el Summoner el índice 1 es una invocación: ese
+clic no puede invocar ni atacar en persona. En el Summoner el clic se
+convierte en la orden «Atacar» al objetivo bajo la mira.
+
+**H10. Barras por defecto.** Dos pruebas exigen que toda clase con `Barras`
+traiga cuatro habilidades por categoría (`barras-por-clase`, `regresion-clases`).
+El Summoner tiene 12 de Cat I (4 invocaciones y 8 de invocación), y su barra
+I muestra 2. Se marca la clase con barras **derivadas en sesión**:
+- `BarrasPorDefecto` y `BarrasDe` devuelven la lista **vacía** para ella;
+- `BarrasManager` rechaza guardar barras del Summoner;
+- las dos pruebas la excluyen con su motivo y una prueba propia cubre su
+  regla.
+
+No se toca `BarrasPorClase` de ninguna otra clase.
+
+**H11. Talentos.** `tests/talentos.spec.luau` exige un árbol para toda clase.
+El Summoner tendrá su árbol sobre habilidades propias (hito B). Los
+modificadores de recarga no tocan Cat II–IV (recarga exacta), como en el
+Arquero.
+
+**H12. Mascotas.** `MascotaManager` sigue igual. Una mascota no es invocación
+de combate, no cuenta para el límite de una y no recibe crédito.
+
+**H13. StreamingEnabled.** No está declarado en `default.project.json`: depende
+del place. El cliente no puede suponer que el modelo de la invocación está
+replicado. El estado (vida, maná, arquetipo, generación) le llega por evento,
+y la interfaz no lee el modelo.
+
+## 4. Diseño
+
+### 4.1 Identidad
+
+- Clase persistida: **`Summoner`**, como `Tanque` o `Arquero`. `SUMMONER` es solo
+  el alias del maestro; no se guarda ni existe una segunda clase.
+- Sin ataques personales. El catálogo del jugador tiene seis habilidades y
+  ninguna hace daño. El clic con mira da una orden (H9).
+- Arquetipos: `PHYSICAL`, `MAGICAL`, `BUFFER`, `DEBUFFER` (identificadores
+  estables del maestro).
+
+### 4.2 Catálogo: 30 habilidades, índices estables
+
+Las 30 viven en una configuración propia (como `ArqueroConfig`):
+- **SkillId del maestro** en el campo `Ref` (`SUMMONER_001`…`SUMMON_DEBUFFER_006`);
+- id interno PascalCase en `Id`, como las demás clases.
+
+El orden del catálogo es fijo (1–6 personales, 7–12 Físico, 13–18 Mágico,
+19–24 Buffer, 25–30 Debuffer), así que el índice de `UsarHabilidad` nunca
+cambia de significado. Un paquete viejo con el índice de una habilidad de
+otro arquetipo se rechaza: no pertenece al activo.
+
+### 4.3 Barras y selector
+
+| Lugar | Contenido |
+| --- | --- |
+| Selector (fuera de las barras) | las 4 invocaciones, Cat I, 3 s |
+| Barra I | 2 Cat I del arquetipo activo + 2 vacías |
+| Barra II | 2 Cat II del arquetipo + Transferencia Vital + 1 vacía |
+| Barra III | 1 Cat III del arquetipo + 3 vacías |
+| Barra IV | 1 Cat IV del arquetipo + Sobrecarga del Nexo + 2 vacías |
+
+Son 8 habilidades en barras y 4 en el selector. Las órdenes van aparte y no
+son habilidades.
+
+- **Sin invocación activa**, las barras muestran solo Transferencia y
+  Sobrecarga (deshabilitadas) y el selector.
+- **Recarga compartida de reemplazo:** las cuatro invocaciones conservan su
+  recarga propia de 3 s, y además invocar cualquiera bloquea las otras tres
+  esos 3 s. Sin esto, alternar arquetipos burlaría la recarga.
+
+### 4.4 Ciclo de vida
+
+Un coordinador por jugador con estados `None`, `Summoning`, `Active`,
+`Replacing`, `Dismissing`, `Dead` y `Destroyed`, y una **generación**
+monótona. La lógica de transiciones es un módulo puro con pruebas.
+
+1. **Prevalidación, sin cobrar:**
+   - clase;
+   - plantilla válida;
+   - maná y recargas;
+   - lugar seguro (`Desplazamiento.LugarSeguro`);
+   - que no haya otra operación en curso.
+2. **Reserva:** generación nueva y estado `Summoning`/`Replacing`. Una segunda
+   invocación en el mismo instante encuentra la reserva y se rechaza (política
+   determinista: gana la primera).
+3. **Retiro de la anterior:**
+   - IA cancelada y órdenes y objetivo borrados;
+   - auras dependientes quitadas (`QuitarAuras` por fuente);
+   - escudos dependientes quitados;
+   - `Murio` sin asesino (limpia amenaza);
+   - modelo destruido.
+4. **Creación:**
+   - rig de combate clonado;
+   - estadísticas del arquetipo;
+   - registro en `CombatManager` como invocación del dueño;
+   - IA atada a la generación.
+5. **Falla después de cobrar:** reembolso idempotente (una vez por
+   generación) y estado `None`. Nunca se revive una generación invalidada.
+
+Se retira la invocación en todos estos casos:
+- reemplazo;
+- orden «Retirar»;
+- muerte de la entidad;
+- muerte del dueño;
+- desconexión (`PlayerRemoving`);
+- `AntesDeLiberar`;
+- cambio de clase;
+- cambio de instancia o viaje;
+- remoción administrativa;
+- destrucción del modelo.
+
+Los daños periódicos ya aplicados siguen su curso con su duración, pero la
+entidad retirada no genera efectos nuevos.
+
+### 4.5 Combate y atribución
+
+`CombatManager` recibe una API dedicada para registrar una invocación. **No**
+se reutilizan `RegistrarNpc` (bando enemigo) ni `RegistrarSenuelo` (sin
+ataque). La invocación queda así:
+- del bando del dueño, con `Duenio` y la marca de invocación;
+- con las estadísticas de su arquetipo y su generación.
+
+Lo que cambia en el motor:
+- `jugadorDe(c)` resuelve el PvP (H3);
+- el titular de recarga es el dueño (H2);
+- `EnemyManager` toma el dueño para los aportes y deja la amenaza en la
+  entidad (H4).
+
+Las curas de la entidad también acreditan al dueño.
+
+### 4.6 IA y órdenes
+
+Una IA del servidor para los cuatro arquetipos.
+
+**Estados:** Idle, Following, MovingToTarget, Attacking, Casting, Defending,
+Returning, CrowdControlled, Dead y Despawning.
+
+**Órdenes** (no son habilidades): Seguir, Atacar, Defender al dueño, Defender
+aliado, Mantener posición, Pasivo, Volver y Retirar.
+
+**Movimiento:**
+- `Humanoid:MoveTo` con recálculo por intervalo y `PathfindingService` solo
+  cuando el camino directo está bloqueado, con reintentos limitados y
+  detección de atasco;
+- distancias configurables: seguir a 8, enganchar hasta 60 y correa de 90
+  studs;
+- recuperación a un lugar seguro cerca del dueño solo en la misma instancia.
+
+**Autoridad:** red del servidor (`SetNetworkOwner(nil)`), y nada del cliente
+como verdad.
+
+**Política de lanzamiento:**
+- autoataque básico automático en Físico y Mágico;
+- Buffer y Debuffer sin autoataque ofensivo;
+- las habilidades 001–006 de cada arquetipo las lanza **el jugador** desde
+  las barras, sin autolanzamiento de ultis.
+
+### 4.7 Recursos
+
+- Invocaciones y Sobrecarga: maná del Summoner.
+- Transferencia Vital:
+  - modo cura: 25 % de la vida **actual** del dueño, nunca hasta matarlo
+    (con menos de 2 de vida no se puede);
+  - modo sacrificio: retira la entidad una vez y devuelve una cantidad de maná
+    configurable.
+
+  Los dos modos son exclusivos por activación: el modo viaja como dato de
+  `AccionClase` y la habilidad lo lee del servidor.
+- Habilidades de la invocación: maná propio de la entidad, con su pool y su
+  regeneración por arquetipo. Los ataques básicos no cuestan.
+
+### 4.8 Sobrecarga del Nexo
+
+- 20 s de escala **visual** ×2: el rig de combate y la hitbox no cambian; se
+  escala solo el modelo cosmético.
+- Inmunidad a control elegible: `InmuneControlHasta`, que ya existe.
+- Recarga ×0,5 para las habilidades **de la invocación** que empiezan durante
+  la Sobrecarga, con allowlist explícita; nada retroactivo y respetando
+  `GCDMinimo`.
+- No reduce su propia recarga (1200 s).
+- No se apila.
+- Se cancela si la entidad muere o se retira.
+
+### 4.9 Grand Master y skins
+
+- **NPC:** arquetipo 40 `SummonerGrandMaster`, con la interfaz y la acción de
+  `NpcManager`. La cercanía se valida con `NpcManager.Cerca(player, npcId,
+  "SummonerGrandMaster")`.
+- **Disponibilidad:**
+  - en `ModoPruebas`, un NPC procedural;
+  - en el mapa real, con la etiqueta `NpcArquetipo`.
+- **Skins:**
+  - solo estéticas, aplicadas al modelo cosmético;
+  - política **B**: se aplican en la **próxima** invocación;
+  - se guarda la elegida por arquetipo y los desbloqueos, de forma
+    idempotente.
+- **Arte:** como no hay arte, cada arquetipo tiene **una** apariencia por
+  defecto procedural y distinguible. Las doce skins de ejemplo del maestro
+  quedan **registradas como bloqueadas y «arte pendiente»**: no se inventan
+  AssetIds ni se dice que existan.
+
+### 4.10 Persistencia
+
+Campo opcional `Summoner` en los datos del jugador. Guarda:
+- la skin elegida por arquetipo;
+- los desbloqueos;
+- una versión de sección;
+- preferencias de órdenes.
+
+No guarda modelos, posiciones, objetivos, buffs ni la Sobrecarga activa.
+
+Sin subir `VersionEsquema` (es opcional, como `Talentos`): se reconcilia al
+cargar. Las recargas largas usan `CooldownsLargos`, que ya existe, por
+SkillId. Al reconectar no se reconstruye la invocación.
+
+### 4.11 Red
+
+- Se reutilizan `UsarHabilidad` (índice estable) y `AccionClase`, que lleva:
+  - invocación por el selector;
+  - órdenes;
+  - modo de Transferencia;
+  - skin.
+- Se agrega **un** evento servidor → cliente con el estado de la invocación:
+  arquetipo, generación, vida, maná, estado de IA y objetivo. Se manda solo
+  al cambiar, con tope por segundo, y hay una foto inicial al entrar.
+- Toda petición lleva la generación que el cliente ve; si es vieja, se
+  rechaza.
+
+### 4.12 Mando
+
+No se toca el modificador R1 ni ninguna combinación existente:
+- las barras I–IV se usan como en las demás clases;
+- el selector y el panel de órdenes se navegan con la interfaz
+  (`GuiService.SelectedObject`), como la mochila;
+- R1 + ↓ y R1 + → siguen sin acción para el Summoner salvo que se decida
+  asignarlas (en ese caso, por `ControlesGamepad` y la regla 14).
+
+## 5. Interpretaciones y valores provisionales
+
+| Punto | Decisión | Por qué |
+| --- | --- | --- |
+| Transferencia Vital, 25 % | 25 % de la vida **actual** del dueño; no se puede con menos de 2 de vida | el maestro pide esta interpretación y que no mate |
+| Sacrificio | maná devuelto configurable (provisional: 30 % del maná máximo) | el maestro no fija la cantidad |
+| Recargas Cat I de invocación | 2,5 s y 3 s («propuesto» en el maestro) | se respetan; provisionales |
+| Costos de maná | todos provisionales, en la configuración | el maestro no los fija |
+| Calidad | sin calidad aprobada; campo configurable | el maestro no la especifica |
+| Sangrado | tope de 5 dosis por fuente (provisional) | «no permitir acumulaciones infinitas» |
+| Tope de reducción de defensa | −80 % sumando fuentes (provisional) | «no acumular reducciones sin límite» |
+| Jefes | Singularidad no atrae jefes; el empuje respeta `InmuneEmpuje`; Dominio del Abismo a jefes y Raid Bosses a la mitad (provisional) | reglas de Raid Boss del maestro |
+| Sobrecarga y Cat II–IV | ×0,5 solo sobre habilidades de la invocación que empiezan durante la Sobrecarga | única excepción expresa a la recarga exacta |
+| Skins | política B | recomendación del maestro |
+| Velocidades de IA | seguir 8, enganchar 60, correa 90 studs | propuesta del maestro, configurables |
+
+## 6. Matriz de las 30 habilidades
+
+Estados posibles:
+- Pendiente
+- En desarrollo
+- Implementado sin verificar
+- Probado
+- Integrado y validado
+- Bloqueado
+
+Todas empiezan **Pendiente**.
+
+| # | SkillId | Nombre | Dueño | Arquetipo | Cat | Recarga | Objetivo | Efecto del maestro | Pieza del motor | Hito | Estado |
+| ---: | --- | --- | --- | --- | :---: | ---: | --- | --- | --- | :---: | --- |
+| 1 | SUMMONER_001 | Invocar: Entidad Física | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor de invocaciones | C/G | Pendiente |
+| 2 | SUMMONER_002 | Invocar: Entidad Mágica | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor | C/G | Pendiente |
+| 3 | SUMMONER_003 | Invocar: Entidad Buffer | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor | C/G | Pendiente |
+| 4 | SUMMONER_004 | Invocar: Entidad Debuffer | jugador | — | I | 3 s | propio | invoca o reemplaza | gestor | C/G | Pendiente |
+| 5 | SUMMONER_005 | Transferencia Vital | jugador | — | II | 120 s | invocación | cura (25 % de la vida actual) o sacrificio (maná) | especial | G | Pendiente |
+| 6 | SUMMONER_006 | Sobrecarga del Nexo | jugador | — | IV | 1200 s | invocación | 20 s: ×2 visual, inmune a control, recarga ×0,5 | especial + titular de recarga | G | Pendiente |
+| 7 | SUMMON_PHYSICAL_001 | Zarpazo Brutal | invocación | PHYSICAL | I | 2,5 s | enemigo | golpe en arco frontal | `Cono` + `Danio` físico | E | Pendiente |
+| 8 | SUMMON_PHYSICAL_002 | Desgarro Profundo | invocación | PHYSICAL | I | 3 s | enemigo | sangrado acumulativo | `DanioTiempo` con dosis | E | Pendiente |
+| 9 | SUMMON_PHYSICAL_003 | Embestida Sísmica | invocación | PHYSICAL | II | 120 s | enemigo | carga y derribo 1,5 s | desplazamiento seguro + `Aturdir` | E | Pendiente |
+| 10 | SUMMON_PHYSICAL_004 | Rugido Intimidante | invocación | PHYSICAL | II | 120 s | área enemigos | amenaza en área | `Provocar` (amenaza real) | E | Pendiente |
+| 11 | SUMMON_PHYSICAL_005 | Frenesí de la Bestia | invocación | PHYSICAL | III | 600 s | propio | velocidad de ataque ×2, 10 s | `AceleracionAtaque` con piso | E | Pendiente |
+| 12 | SUMMON_PHYSICAL_006 | Cataclismo Telúrico | invocación | PHYSICAL | IV | 1200 s | área enemigos | onda de daño físico masivo | área + `Danio` | E | Pendiente |
+| 13 | SUMMON_MAGICAL_001 | Descarga Etérea | invocación | MAGICAL | I | 2,5 s | enemigo | proyectil rápido | `ProyectilesManager` | E | Pendiente |
+| 14 | SUMMON_MAGICAL_002 | Chispa en Cadena | invocación | MAGICAL | I | 3 s | enemigo | rebota hasta 3 sin repetir | cadena (`Balistica.Cadena`) | E | Pendiente |
+| 15 | SUMMON_MAGICAL_003 | Nova Elemental | invocación | MAGICAL | II | 120 s | área propia | explosión que repele | área + `Empujar` (respeta inmunes) | E | Pendiente |
+| 16 | SUMMON_MAGICAL_004 | Lluvia Arcana | invocación | MAGICAL | II | 120 s | suelo | 5 s de pulsos | `ZonasCombate` con visión e instancia | E | Pendiente |
+| 17 | SUMMON_MAGICAL_005 | Sobrecarga de Maná | invocación | MAGICAL | III | 600 s | propio | 10 s: básicos explotan en área | proc acotado, sin recursión | E | Pendiente |
+| 18 | SUMMON_MAGICAL_006 | Singularidad Astral | invocación | MAGICAL | IV | 1200 s | suelo | atrae y daña | atracción segura, sin jefes | E | Pendiente |
+| 19 | SUMMON_BUFFER_001 | Pulso de Vigor | invocación | BUFFER | I | 2,5 s | grupo | +15 % P.Atk y M.Atk, hasta 120 s, dependiente | `Aura` Ataque y Poder | F | Pendiente |
+| 20 | SUMMON_BUFFER_002 | Aura de Égida | invocación | BUFFER | I | 3 s | grupo | +20 % P.Def y M.Def, hasta 120 s, dependiente | `Aura` Defensa | F | Pendiente |
+| 21 | SUMMON_BUFFER_003 | Onda Revitalizante | invocación | BUFFER | II | 120 s | grupo, 25 studs | 20 % de vida máxima + maná | `Cura` + `Recurso` | F | Pendiente |
+| 22 | SUMMON_BUFFER_004 | Velo Protector | invocación | BUFFER | II | 120 s | dueño + aliado más herido | escudos, sin duplicar | `Escudo` | F | Pendiente |
+| 23 | SUMMON_BUFFER_005 | Cántico de Celeridad | invocación | BUFFER | III | 600 s | grupo | +35 % movimiento y casteo, 12 s | velocidad + casteo (extensión) | F | Pendiente |
+| 24 | SUMMON_BUFFER_006 | Bendición del Nexo Eterno | invocación | BUFFER | IV | 1200 s | grupo | 15 s inmune a estados + regeneración | `InmuneControlHasta` + `CuraTiempo` | F | Pendiente |
+| 25 | SUMMON_DEBUFFER_001 | Toque de Fragilidad | invocación | DEBUFFER | I | 2,5 s | enemigo | −20 % P.Def y M.Def, 8 s | `Aura` Defensa negativa con tope | F | Pendiente |
+| 26 | SUMMON_DEBUFFER_002 | Miasma Ralentizador | invocación | DEBUFFER | I | 3 s | enemigo | −30 % movimiento y ataque, 5 s | `Ralentizar` + aceleración < 1 | F | Pendiente |
+| 27 | SUMMON_DEBUFFER_003 | Grito Silenciador | invocación | DEBUFFER | II | 120 s | área 15 studs | silencio 4 s | `Silenciar` con rendimientos | F | Pendiente |
+| 28 | SUMMON_DEBUFFER_004 | Vínculo de Torpeza | invocación | DEBUFFER | II | 120 s | enemigo | inmoviliza 3,5 s | `Inmovilizar` | F | Pendiente |
+| 29 | SUMMON_DEBUFFER_005 | Plaga de Corrupción | invocación | DEBUFFER | III | 600 s | enemigo + cercanos | propaga debuffs transferibles | copia acotada, sin recursión | F | Pendiente |
+| 30 | SUMMON_DEBUFFER_006 | Dominio del Abismo | invocación | DEBUFFER | IV | 1200 s | zona 30 studs | −70 % defensas, 10 s | zona + `Aura` con tope | F | Pendiente |
+
+## 7. Otras matrices
+
+### Arquetipos
+
+| Arquetipo | Rol | IA | Autoataque | Apariencia por defecto | Estado |
+| --- | --- | --- | --- | --- | --- |
+| PHYSICAL | cuerpo a cuerpo, tanque secundario | protege al dueño, amenaza alta | sí, cuerpo a cuerpo | procedural (pendiente de arte) | Pendiente |
+| MAGICAL | daño mágico a distancia | mantiene distancia | sí, a distancia | procedural | Pendiente |
+| BUFFER | apoyo del grupo | solo aliados del grupo | no | procedural | Pendiente |
+| DEBUFFER | control y maldiciones | solo enemigos elegibles | no | procedural | Pendiente |
+
+### Órdenes
+
+| Orden | Efecto | Validación | Estado |
+| --- | --- | --- | --- |
+| Seguir | vuelve a seguir al dueño | dueño, generación | Pendiente |
+| Atacar | ataca al objetivo indicado | objetivo atacable, distancia, instancia, PvP | Pendiente |
+| Defender al dueño | ataca a quien ataca al dueño | — | Pendiente |
+| Defender aliado | ídem con un aliado del grupo | `GrupoManager.MismoGrupo` | Pendiente |
+| Mantener posición | no se mueve, ataca al alcance | — | Pendiente |
+| Pasivo | no ataca | — | Pendiente |
+| Volver | vuelve junto al dueño | — | Pendiente |
+| Retirar | retira la invocación | dueño, generación | Pendiente |
+
+### Ciclo de vida, recargas, skins y persistencia
+
+| Caso | Política | Estado |
+| --- | --- | --- |
+| Dos invocaciones a la vez | gana la primera; la segunda se rechaza sin cobrar | Pendiente |
+| Paquete con generación vieja | rechazado | Pendiente |
+| Reemplazo | la anterior se retira entera antes de activar la nueva | Pendiente |
+| Falla tras cobrar | reembolso una vez, estado `None` | Pendiente |
+| Muerte, desconexión, clase, instancia | retiro completo | Pendiente |
+| Recarga al reemplazar, cambiar skin, morir, reconectar | se conserva (dueño + SkillId) | Pendiente |
+| Skin elegida | se aplica en la próxima invocación (B) | Pendiente |
+| Skin bloqueada o de otro arquetipo | rechazada | Pendiente |
+| Reconexión | sin invocación; skins y recargas intactas | Pendiente |
+
+## 8. Hitos
+
+| Hito | Contenido | Estado |
+| --- | --- | --- |
+| A | auditoría, diseño y matrices (este documento) | **hecho** |
+| B | clase, catálogo de 30, configuración, talentos, pruebas de catálogo | Pendiente |
+| C | registro de invocación en el motor, ciclo de vida, atribución, PvP, rig procedural | Pendiente |
+| D | IA y órdenes | Pendiente |
+| E | 12 del Físico y del Mágico | Pendiente |
+| F | 12 del Buffer y del Debuffer | Pendiente |
+| G | 6 personales, recursos, Sobrecarga, recargas | Pendiente |
+| H | barras derivadas, selector, órdenes, estado, mando | Pendiente |
+| I | Grand Master, skins, persistencia | Pendiente |
+| J | auditoría, revisión independiente, guion de Studio, documentación | Pendiente |
+
+## 9. Riesgos conocidos
+
+- **Arte:** no hay modelos, animaciones, sonidos ni íconos. Todo será
+  procedural y quedará marcado como pendiente de arte.
+- **Studio y multijugador:** nada se ejecuta en Studio hasta que el dueño
+  diga «retomemos la validación».
+- **Cambios compartidos del motor (H1–H4, H8):** tocan la base de todas las
+  clases, así que cada uno lleva regresiones para el Asesino, el Arquero y el
+  Chatarrero.
+- **M2 del Arquero** (búsqueda de candidatos por flecha) sigue abierto. Las
+  invocaciones mágicas suman proyectiles dentro de los mismos presupuestos.
