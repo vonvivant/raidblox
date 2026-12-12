@@ -486,6 +486,14 @@ function EfectosCombate.EsJefe(rango: Rango): boolean
 	return rango == "Jefe" or rango == "RaidBoss"
 end
 
+-- ¿Una barricada temporal (Muro de Estacas) frena el golpe cuerpo a cuerpo de
+-- un NPC de este rango? Sí a comunes y élites; no a jefes ni Raid Bosses, que
+-- pegan igual (decisión del dueño, 11/12: misma regla que el Dominio). Es
+-- solo el golpe: la pieza sigue siendo sólida y nadie la atraviesa.
+function EfectosCombate.BarreraFrena(rango: Rango): boolean
+	return not EfectosCombate.EsJefe(rango)
+end
+
 -- Controles a los que un jefe es inmune (los jefes no se dejan mover).
 -- Desarmar (Arquero, hito E): un jefe no suelta el arma.
 local INMUNES_JEFE: { [string]: boolean } = { Inmovilizar = true, Empujar = true, Desarmar = true }

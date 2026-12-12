@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local AccionesClaseCliente = require(ReplicatedStorage.Modules.AccionesClaseCliente)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 
@@ -102,8 +103,8 @@ local function actualizarClase()
 	local esAsesino = jugador:GetAttribute("Clase") == "Asesino"
 	gui.Enabled = esAsesino
 	if esAsesino and not enlazada then
-		-- Sin botón de gamepad: L3 es la montura y no queda ninguno libre (ver
-		-- docs/deuda-tecnica.md, hito 6). En táctil, el botón de pantalla.
+		-- Teclado: B. Mando: R1 + ↓ (CombatClient, ControlesGamepad; no se
+		-- enlaza acá). En táctil, el botón de pantalla.
 		ContextActionService:BindAction(ACCION, alternar, true, Enum.KeyCode.B)
 		ContextActionService:SetTitle(ACCION, "Sigilo")
 		ContextActionService:SetPosition(ACCION, UDim2.new(1, -170, 1, -150))
@@ -139,8 +140,10 @@ end
 local desarmeEnlazado = false
 local function actualizarDesarme()
 	local hay = next(marcas) ~= nil and jugador:GetAttribute("Clase") == "Asesino"
+	AccionesClaseCliente.Marcar("Desarmar", hay)
 	if hay and not desarmeEnlazado then
-		-- N: G es la montura y X del gamepad es la habilidad 1 (hito 6).
+		-- N en el teclado. Mando: R1 + → (CombatClient, ControlesGamepad), que
+		-- solo actúa si acá se marcó una trampa detectada.
 		ContextActionService:BindAction(ACCION_DESARMAR, desarmar, true, Enum.KeyCode.N)
 		ContextActionService:SetTitle(ACCION_DESARMAR, "Desarmar")
 		desarmeEnlazado = true

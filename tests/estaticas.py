@@ -965,14 +965,16 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "la devolución pasa por el libro (una vez) y por devolverMunicion"),
     ("Combate/ArqueroManager.luau", "cerrarRafaga", ["Municion.Cerrar", "devolverMunicion"], ["DataManager.AddItem"],
      "las flechas no disparadas de una ráfaga vuelven una vez, con respaldo al buzón"),
-    ("Combate/ProyectilesManager.luau", "paso", ["balance.IntervaloRumbo", "Balistica.GastarCupo"], [],
+    ("Combate/ProyectilesManager.luau", "paso", ["balance.IntervaloRumbo", "Balistica.GastarCupo", "if enviar then"], [],
      "las trayectorias de flechas guiadas respetan el cupo de red del servidor"),
+    ("Combate/ProyectilesManager.luau", "paso", ["Workspace:GetAttribute(ATRIBUTO_DIAGNOSTICO) == true", "if diagnostico then", "MedidorRendimiento.Frame"], [],
+     "el diagnóstico de proyectiles es opcional y escribe una línea por ventana, no por frame"),
     ("Combate/ProyectilesManager.luau", "avanzar", ["Balistica.Subpasos(dt, balance.Subpaso, balance.MaxSubpasos)"], [],
      "subpasos por frame acotados"),
     # Revisión independiente del hito G.
     ("Combate/ArqueroManager.luau", "repeler", ["empujados += 1", "Geometria.DestinosRetroceso", "Desplazamiento.LugarSeguro"], [],
      "M1: el tope de empujes cuenta intentos, no éxitos"),
-    ("Combate/CombatManager.luau", "CombatManager.AtaqueNpc", ["not esJefe(npc) and hayBarrera"], [],
+    ("Combate/CombatManager.luau", "CombatManager.AtaqueNpc", ["EfectosCombate.BarreraFrena(jerarquiaDe(npc))", "hayBarrera"], [],
      "M3: una barricada temporal no anula el cuerpo a cuerpo de un jefe"),
     ("Combate/ArqueroManager.luau", "devolverMunicion", ["HttpService:GenerateGUID"], [],
      "M4: el id del buzón es único entre servidores"),
@@ -1082,6 +1084,41 @@ def regla_contratos() -> list[str]:
     return revisar_contratos(archivos)
 
 
+def regla_acciones_gamepad() -> list[str]:
+    """Regla 14: cada acción de clase del mando (ControlesGamepad) existe en el
+    servidor, registrada para esa clase con AccionesClase.Registrar. Así el
+    mando nunca manda una acción que el servidor no conoce."""
+    import re
+    fallas: list[str] = []
+    texto = (RAIZ / "src/ReplicatedStorage/Configs/ControlesGamepad.luau").read_text(encoding="utf-8")
+    bloque = texto[texto.index("ControlesGamepad.AccionesClase"):]
+    bloque = bloque[: bloque.index("} :: ")]
+    registradas: set[tuple[str, str]] = set()
+    for archivo in (RAIZ / "src/ServerScriptService").rglob("*.luau"):
+        for m in re.finditer(r'AccionesClase\.Registrar\(\s*"(\w+)"\s*,\s*"(\w+)"', archivo.read_text(encoding="utf-8")):
+            registradas.add((m.group(1), m.group(2)))
+    clase = None
+    hay = 0
+    for linea in bloque.splitlines():
+        m = re.match(r"\s*(\w+)\s*=\s*\{\s*$", linea)
+        if m:
+            clase = m.group(1)
+            continue
+        for accion in re.findall(r'Accion\s*=\s*"(\w+)"', linea):
+            hay += 1
+            if (clase, accion) not in registradas:
+                fallas.append(f"ControlesGamepad: {clase}.{accion} no está registrada en el servidor")
+    if hay == 0:
+        fallas.append("ControlesGamepad: no encontré ninguna acción (¿cambió el formato?)")
+    # R1 es el modificador de las barras: solo CombatClient lo enlaza (el mapa
+    # se abre con EventosCliente.AlternarMapa al soltarlo). Si otro script lo
+    # enlazara, los dos procesarían la misma combinación.
+    for archivo in (RAIZ / "src/StarterPlayer").rglob("*.luau"):
+        if "KeyCode.ButtonR1" in archivo.read_text(encoding="utf-8") and archivo.name != "CombatClient.client.luau":
+            fallas.append(f"{archivo.name} enlaza ButtonR1: el modificador de las barras es de CombatClient")
+    return fallas
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -1097,6 +1134,7 @@ def main() -> int:
         ("estado del Asesino coherente", regla_estado_asesino),
         ("estado del Arquero coherente", regla_estado_arquero),
         ("contratos de mecanismos y supremas", regla_contratos),
+        ("acciones de clase del mando registradas", regla_acciones_gamepad),
     )
     total = 0
     for nombre, regla in reglas:

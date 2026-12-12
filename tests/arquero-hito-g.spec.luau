@@ -194,3 +194,26 @@ prueba("carga: Gran Bombardeo acota golpes por oleada y en total", function()
 	exigir(golpes == 250, `{golpes} golpes en 20 s como mucho`)
 	exigir(Z.MaxImpactos >= oleadas, "un enemigo puede recibir todas las oleadas")
 end)
+
+------------------------------------------------------------- diagnóstico
+
+prueba("diagnóstico: una línea por ventana, con promedios y máximos, y se reinicia", function()
+	local MR = cargar("ReplicatedStorage/Modules/MedidorRendimiento")
+	local m = MR.Nuevo(5)
+	local lineas = 0
+	local ultima
+	for frame = 0, 600 do -- 10 s a 60 fps
+		MR.Sumar(m, "consultas", 300)
+		MR.Maximo(m, "activos", frame % 50)
+		local l = MR.Frame(m, frame / 60)
+		if l then
+			lineas += 1
+			ultima = l
+		end
+	end
+	exigir(lineas == 2, `{lineas} líneas en 10 s (una cada 5 s, no una por frame)`)
+	exigir(ultima:find("consultas 1.8") ~= nil, ultima) -- 300 por frame × 60 = 18000/s
+	exigir(ultima:find("activos máx 49") ~= nil, ultima)
+	exigir(next(m.Sumas) == nil and next(m.Maximos) == nil, "se reinicia")
+	exigir(MR.Frame(MR.Nuevo(5), 0) == nil, "sin datos ni ventana cumplida: nada")
+end)

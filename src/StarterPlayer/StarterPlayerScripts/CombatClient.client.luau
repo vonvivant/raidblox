@@ -33,14 +33,16 @@ local EstadoCliente = require(ReplicatedStorage.Modules.EstadoCliente)
 local Hud = require(ReplicatedStorage.Modules.Hud)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local HabilidadTipos = require(ReplicatedStorage.Configs.HabilidadTipos)
+local ControlesGamepad = require(ReplicatedStorage.Configs.ControlesGamepad)
+local ModificadorGamepad = require(ReplicatedStorage.Modules.ModificadorGamepad)
+local AccionesClaseCliente = require(ReplicatedStorage.Modules.AccionesClaseCliente)
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 
 local jugador = Players.LocalPlayer
 local playerGui = jugador:WaitForChild("PlayerGui")
 
 local ALCANCE_TAB = 60
-local BOTONES: { Enum.KeyCode } =
-	{ Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonB, Enum.KeyCode.DPadUp }
 
 ------------------------------------------------------------------------
 -- Estado local (solo para mostrar)
@@ -538,9 +540,12 @@ local barraCasteo, textoCasteo =
 ------------------------------------------------------------------------
 -- Barra de acción con recarga circular.
 --   * Clases comunes: 4 habilidades (1 2 3 4).
---   * Clases con barras (Chatarrero): 4 barras de 4 botones, una por
---     categoría de recarga: I = 1 2 3 4, II = Z X C V, III = 7 8 9 0,
---     IV = Y U H J. El botón "⚙ Habilidades" elige cuáles van en cada barra.
+--   * Clases con barras (Chatarrero, Asesino, Arquero): 4 barras de 4
+--     botones, una por categoría de recarga: I = 1 2 3 4, II = Z X C V,
+--     III = 7 8 9 0, IV = Y U H J. El botón "⚙ Habilidades" elige cuáles van
+--     en cada barra.
+--   * Mando: X Y B ↑ usan la barra ACTIVA; R1 + X/Y/B/↑ la eligen (I–IV).
+--     Ver ModificadorGamepad y la sección «Mando» más abajo.
 --   * Siempre al final: parry (F), pociones (5, 6) y montura (G).
 ------------------------------------------------------------------------
 
@@ -644,6 +649,8 @@ local function fijarRecarga(r: Ranura, p: number)
 end
 
 local usarRanura: (Ranura) -> ()
+-- Pinta la barra activa del mando (definida en la sección «Mando»).
+local actualizarMando: () -> ()
 
 local function crearRanura(
 	orden: number,
@@ -742,10 +749,38 @@ usarRanura = function(r: Ranura)
 	end
 end
 
--- Teclas de las 4 barras (la I también con los botones del gamepad).
+-- Una posición de barra: empezar y terminar, igual para teclado y mando.
+-- Con una habilidad del arco que se tensa, empezar pide la tensión y
+-- devuelve su índice; terminar la suelta (o la cancela). Sin tensión, se usa
+-- al empezar y terminar no hace nada.
+local function empezarPosicion(b: number, p: number): (boolean, number?)
+	for _, r in ranuras do
+		if r.Tipo == "Habilidad" and r.Barra == b and r.Pos == p then
+			if r.Indice > 0 and tensionDe(r.Indice) then
+				tensar(r.Indice)
+				return true, r.Indice
+			end
+			usarRanura(r)
+			return true, nil
+		end
+	end
+	return false, nil
+end
+
+local function terminarPosicion(tensando: number?, cancelado: boolean)
+	if not tensando then
+		return
+	end
+	if cancelado then
+		NetworkBridge.Client.Fire("AccionClase", "Cancelar")
+	else
+		soltarHabilidad(tensando)
+	end
+end
+
+-- Teclas de las 4 barras (solo teclado; el mando va por la sección «Mando»).
 for b = 1, 4 do
 	for p = 1, 4 do
-		local botonGamepad = if b == 1 then BOTONES[p] else nil
 		-- Habilidad del arco que se está tensando con esta tecla: se suelta al
 		-- levantarla.
 		local tensando: number? = nil
@@ -754,11 +789,7 @@ for b = 1, 4 do
 				local indice = tensando
 				tensando = nil
 				if indice then
-					if estado == Enum.UserInputState.End then
-						soltarHabilidad(indice)
-					else
-						NetworkBridge.Client.Fire("AccionClase", "Cancelar")
-					end
+					terminarPosicion(indice, estado == Enum.UserInputState.Cancel)
 					return Enum.ContextActionResult.Sink
 				end
 				return Enum.ContextActionResult.Pass
@@ -766,30 +797,11 @@ for b = 1, 4 do
 			if estado ~= Enum.UserInputState.Begin or UserInputService:GetFocusedTextBox() ~= nil then
 				return Enum.ContextActionResult.Pass
 			end
-			for _, r in ranuras do
-				if r.Tipo == "Habilidad" and r.Barra == b and r.Pos == p then
-					if tensionDe(r.Indice) then
-						tensando = r.Indice
-						tensar(r.Indice)
-					else
-						usarRanura(r)
-					end
-					return Enum.ContextActionResult.Sink
-				end
-			end
-			return Enum.ContextActionResult.Pass
+			local hay, indice = empezarPosicion(b, p)
+			tensando = indice
+			return if hay then Enum.ContextActionResult.Sink else Enum.ContextActionResult.Pass
 		end
-		if botonGamepad then
-			ContextActionService:BindAction(
-				`HabilidadRaidBlox{b}_{p}`,
-				alPulsar,
-				false,
-				TECLAS_BARRAS[b][p],
-				botonGamepad
-			)
-		else
-			ContextActionService:BindAction(`HabilidadRaidBlox{b}_{p}`, alPulsar, false, TECLAS_BARRAS[b][p])
-		end
+		ContextActionService:BindAction(`HabilidadRaidBlox{b}_{p}`, alPulsar, false, TECLAS_BARRAS[b][p])
 	end
 end
 
@@ -987,8 +999,185 @@ local function armarBarra()
 	ranuraMontura = extra("Montura", "G", "Montura", utilidad)
 	refrescarRanuras()
 	ubicarHud()
+	actualizarMando()
 end
 Hud.Cambio:Connect(ubicarHud)
+
+------------------------------------------------------------------------
+-- Mando: las cuatro barras con el modificador R1
+--
+--   X Y B ↑            posiciones 1–4 de la barra activa
+--   R1 + X / Y / B / ↑ barra I / II / III / IV
+--   R1 + ↓ / →         acciones de clase (ControlesGamepad: Sigilo, UNTRAP)
+--   R1 solo            mapa, al soltar y solo sin combinación
+--   ↓ ← → sin R1       mochila y pociones (sus propios bindings)
+--   L1 parry, L2/R2 objetivo, L3 montura, R3 mira: sin cambios
+--
+-- La decisión es de ModificadorGamepad (puro, con pruebas). Esta acción va a
+-- una prioridad apenas mayor que la normal: recibe el botón antes que la
+-- mochila y las pociones y, si no le toca, lo deja pasar; las interfaces
+-- que toman botones a prioridad alta (cerrar la mochila con B, el
+-- minijuego de recolección con X) siguen ganando. La barra elegida es
+-- local: no cambia el equipamiento ni las recargas, y cada uso sigue siendo
+-- `UsarHabilidad`, validado por el servidor. Teclado y táctil no cambian.
+------------------------------------------------------------------------
+
+local estadoMando = ModificadorGamepad.Nuevo()
+-- Tensión del arco empezada con el mando, por "barra:pos".
+local tensandoMando: { [string]: number } = {}
+
+local BOTON_MANDO: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.ButtonR1] = "R1",
+	[Enum.KeyCode.ButtonX] = "X",
+	[Enum.KeyCode.ButtonY] = "Y",
+	[Enum.KeyCode.ButtonB] = "B",
+	[Enum.KeyCode.DPadUp] = "Arriba",
+	[Enum.KeyCode.DPadDown] = "Abajo",
+	[Enum.KeyCode.DPadRight] = "Derecha",
+	[Enum.KeyCode.DPadLeft] = "Izquierda",
+}
+
+local indicadorMando = Instance.new("TextLabel")
+indicadorMando.Name = "BarraMando"
+indicadorMando.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+indicadorMando.BackgroundTransparency = 0.25
+indicadorMando.TextColor3 = Color3.fromRGB(255, 215, 90)
+indicadorMando.Font = Enum.Font.GothamBold
+indicadorMando.TextSize = 14
+indicadorMando.Size = UDim2.fromOffset(460, 24)
+indicadorMando.AnchorPoint = Vector2.new(0.5, 1)
+indicadorMando.Visible = false
+local esquinasMando = Instance.new("UICorner")
+esquinasMando.CornerRadius = UDim.new(0, 8)
+esquinasMando.Parent = indicadorMando
+indicadorMando.Parent = gui
+
+local function usandoMando(): boolean
+	local tipo = UserInputService:GetLastInputType()
+	return tipo.Name:sub(1, 7) == "Gamepad"
+end
+
+local function barrasDeClase(): number
+	local def = claseActual()
+	return if def and def.Barras then def.Barras else 1
+end
+
+actualizarMando = function()
+	ModificadorGamepad.AjustarBarras(estadoMando, barrasDeClase())
+	local mando = usandoMando()
+	local activa = estadoMando.Barra
+	for _, r in ranuras do
+		if r.Tipo ~= "Habilidad" then
+			continue
+		end
+		local trazo = r.Boton:FindFirstChild("BarraActiva")
+		if mando and r.Barra == activa then
+			if not trazo then
+				local nuevo = Instance.new("UIStroke")
+				nuevo.Name = "BarraActiva"
+				nuevo.Thickness = 2
+				nuevo.Color = Color3.fromRGB(255, 215, 90)
+				nuevo.Parent = r.Boton
+			end
+			r.Tecla.Text = ControlesGamepad.NombresPosiciones[r.Pos] or ""
+		else
+			if trazo then
+				trazo:Destroy()
+			end
+			r.Tecla.Text = if mando then "" else (NOMBRES_TECLAS[r.Barra] or {})[r.Pos] or ""
+		end
+	end
+	local nombre = ControlesGamepad.NombresBarras[activa] or tostring(activa)
+	indicadorMando.Visible = mando
+	indicadorMando.Text = if barrasDeClase() > 1
+		then `Mando · barra {nombre} · X Y B ↑ usan · R1 + X/Y/B/↑ cambia de barra · R1: mapa`
+		else "Mando · X Y B ↑ usan · R1: mapa"
+	indicadorMando.Position = barraAccion.Position - UDim2.fromOffset(0, barraAccion.Size.Y.Offset + 36)
+end
+
+local function accionClaseMando(ranura: number)
+	local clase = claseIdActual()
+	local acciones = if clase then ControlesGamepad.AccionesClase[clase] else nil
+	local a = if acciones then acciones[ranura] else nil
+	if not a then
+		return -- la clase no tiene acción en esa ranura: nada
+	end
+	if a.RequiereDisponible and not AccionesClaseCliente.Disponible(a.Accion) then
+		Avisos.Mostrar(`{a.Nombre}: no hay nada cerca.`)
+		return
+	end
+	NetworkBridge.Client.Fire("AccionClase", a.Accion)
+end
+
+local function ejecutarMando(a: ModificadorGamepad.Accion): Enum.ContextActionResult
+	if a.Tipo == "Pasar" then
+		return Enum.ContextActionResult.Pass
+	elseif a.Tipo == "Usar" then
+		local _, indice = empezarPosicion(a.Barra, a.Pos)
+		if indice then
+			tensandoMando[`{a.Barra}:{a.Pos}`] = indice
+		end
+	elseif a.Tipo == "Soltar" or a.Tipo == "Cancelar" then
+		local clave = `{a.Barra}:{a.Pos}`
+		local indice = tensandoMando[clave]
+		tensandoMando[clave] = nil
+		terminarPosicion(indice, a.Tipo == "Cancelar")
+	elseif a.Tipo == "Barra" then
+		actualizarMando()
+	elseif a.Tipo == "AccionClase" then
+		accionClaseMando(a.Ranura)
+	elseif a.Tipo == "AlternarMapa" then
+		EventosCliente.AlternarMapa:Fire()
+	end
+	return Enum.ContextActionResult.Sink
+end
+
+-- Escribiendo en el chat, navegando una interfaz con el mando o con el menú
+-- de Roblox abierto, los botones son de la interfaz.
+local function mandoBloqueado(): boolean
+	return UserInputService:GetFocusedTextBox() ~= nil or GuiService.SelectedObject ~= nil or GuiService.MenuIsOpen
+end
+
+ContextActionService:BindActionAtPriority(
+	"MandoRaidBlox",
+	function(_, estado: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
+		local boton = BOTON_MANDO[input.KeyCode]
+		local fase: ModificadorGamepad.Fase? = if estado == Enum.UserInputState.Begin
+			then "Begin"
+			elseif estado == Enum.UserInputState.End then "End"
+			elseif estado == Enum.UserInputState.Cancel then "Cancel"
+			else nil
+		if not boton or not fase then
+			return Enum.ContextActionResult.Pass
+		end
+		local ctx = { Bloqueado = mandoBloqueado(), Barras = barrasDeClase() }
+		return ejecutarMando(ModificadorGamepad.Entrada(estadoMando, boton :: ModificadorGamepad.Boton, fase, ctx))
+	end,
+	false,
+	Enum.ContextActionPriority.Medium.Value + 10,
+	Enum.KeyCode.ButtonR1,
+	Enum.KeyCode.ButtonX,
+	Enum.KeyCode.ButtonY,
+	Enum.KeyCode.ButtonB,
+	Enum.KeyCode.DPadUp,
+	Enum.KeyCode.DPadDown,
+	Enum.KeyCode.DPadRight,
+	Enum.KeyCode.DPadLeft
+)
+
+-- Mando desconectado o ventana sin foco: nada queda apretado ni tensado, y
+-- soltar R1 después no abre el mapa.
+local function reiniciarMando()
+	for _, a in ModificadorGamepad.Reiniciar(estadoMando) do
+		ejecutarMando(a)
+	end
+	table.clear(tensandoMando)
+end
+UserInputService.GamepadDisconnected:Connect(reiniciarMando)
+UserInputService.WindowFocusReleased:Connect(reiniciarMando)
+UserInputService.LastInputTypeChanged:Connect(function()
+	actualizarMando()
+end)
 
 ------------------------------------------------------------------------
 -- Ventana "Habilidades": elegir 4 por barra (clases con barras)

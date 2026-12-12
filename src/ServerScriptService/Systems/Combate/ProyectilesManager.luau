@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local MedidorRendimiento = require(ReplicatedStorage.Modules.MedidorRendimiento)
 local Balistica = require(ReplicatedStorage.Modules.Balistica)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local CombatManager = require(script.Parent.CombatManager)
@@ -120,6 +121,18 @@ local balance = {
 	RumbosPorSegundo = 120,
 	RafagaRumbos = 60,
 }
+-- Diagnóstico opcional (apagado por defecto: no cuenta ni escribe nada).
+-- Se prende en Studio, desde la barra de comandos del servidor:
+--   workspace:SetAttribute("DiagnosticoProyectiles", true)
+-- y escribe UNA línea `[Proyectiles] diagnóstico: ...` cada 5 s con:
+-- proyectiles activos (máximo), consultas de candidatos (EnemigosEnRadio),
+-- segundos de CPU de Luau en la balística (os.clock), trayectorias enviadas y
+-- recortadas por el cupo. Se apaga con `false`. No mide red ni memoria: eso
+-- es del panel de rendimiento de Studio.
+local ATRIBUTO_DIAGNOSTICO = "DiagnosticoProyectiles"
+local medidor = MedidorRendimiento.Nuevo(5)
+local diagnostico = false
+
 -- Cupo de eventos de trayectoria (ProyectilRumbo) de todo el servidor.
 local cupoRumbo = Balistica.Cupo(balance.RafagaRumbos)
 
@@ -401,6 +414,9 @@ local function avanzar(p: Proyectil, dt: number, ahora: number): string?
 	local centro = (p.Pos + finFrame) * 0.5
 	local alcance = (finFrame - p.Pos).Magnitude * 0.5 + EJE_ABAJO + RADIO_PERSONAJE + p.Radio
 	local candidatos = CombatManager.EnemigosEnRadio(p.Fuente, centro, alcance)
+	if diagnostico then
+		MedidorRendimiento.Sumar(medidor, "consultas", 1)
+	end
 	for _ = 1, n do
 		-- Guiado: corrige el rumbo hacia el objetivo, de a poco (Giro °/s),
 		-- mientras siga siendo elegible. Si deja de serlo, se pierde para
@@ -494,23 +510,33 @@ local function avanzar(p: Proyectil, dt: number, ahora: number): string?
 end
 
 local function paso(dt: number)
+	diagnostico = Workspace:GetAttribute(ATRIBUTO_DIAGNOSTICO) == true
 	if #vivos == 0 then
+		if diagnostico then
+			local linea = MedidorRendimiento.Frame(medidor, os.clock())
+			if linea then
+				print(`[Proyectiles] diagnóstico: {linea}`)
+			end
+		end
 		return
 	end
 	local ahora = os.clock()
+	if diagnostico then
+		MedidorRendimiento.Maximo(medidor, "activos", #vivos)
+	end
 	-- De atrás para adelante: terminar() mueve el último al hueco.
 	for i = #vivos, 1, -1 do
 		local p = vivos[i]
 		local ok, motivo = pcall(avanzar, p, dt, ahora)
 		-- Una flecha guiada cambia de rumbo: el cliente recibe la trayectoria
-		-- autorizada cada 0,1 s para dibujar lo mismo que simula el servidor.
-		if
-			ok
-			and not motivo
-			and p.Guiado
-			and ahora - p.UltimoRumbo >= balance.IntervaloRumbo
-			and Balistica.GastarCupo(cupoRumbo, ahora, balance.RumbosPorSegundo, balance.RafagaRumbos)
-		then
+		-- autorizada cada `IntervaloRumbo` para dibujar lo mismo que simula el
+		-- servidor, si queda cupo de red.
+		local toca = ok and not motivo and p.Guiado and ahora - p.UltimoRumbo >= balance.IntervaloRumbo
+		local enviar = toca and Balistica.GastarCupo(cupoRumbo, ahora, balance.RumbosPorSegundo, balance.RafagaRumbos)
+		if diagnostico and toca then
+			MedidorRendimiento.Sumar(medidor, if enviar then "trayectorias" else "trayectorias_recortadas", 1)
+		end
+		if enviar then
 			p.UltimoRumbo = ahora
 			pcall(function(): nil
 				CombatManager.EmitirVisual(p.Pos, "ProyectilRumbo", p.Fuente.Modelo, p.Habilidad.Id, {
@@ -527,6 +553,14 @@ local function paso(dt: number)
 			terminar(p, i, "Error")
 		elseif motivo then
 			terminar(p, i, motivo)
+		end
+	end
+	if diagnostico then
+		local fin = os.clock()
+		MedidorRendimiento.Sumar(medidor, "cpu_balistica_s", fin - ahora)
+		local linea = MedidorRendimiento.Frame(medidor, fin)
+		if linea then
+			print(`[Proyectiles] diagnóstico: {linea}`)
 		end
 	end
 end

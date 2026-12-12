@@ -1,7 +1,7 @@
 --!strict
 -- MapaMundoUI: mapa del mundo (de la zona actual). Solo visual.
 --
--- * Se abre y se cierra con la tecla M (R1 en gamepad) o con el botón "M" del
+-- * Se abre y se cierra con la tecla M (R1 tocado y soltado en el mando, vía CombatClient) o con el botón "M" del
 --   minimapa. Arriba a la derecha del marco hay un botón "X" para cerrarlo.
 --   Empieza cerrado.
 -- * Marco de pergamino con borde de metal, 70% de la pantalla, centrado.
@@ -297,12 +297,16 @@ cerrar.Activated:Connect(function()
 	marco.Visible = false
 end)
 EventosCliente.AlternarMapa:Connect(alternar)
+-- M en el teclado. En el mando, R1 es también el modificador de las barras:
+-- lo maneja CombatClient (ModificadorGamepad), que abre el mapa al SOLTAR R1
+-- sin combinación, con `EventosCliente.AlternarMapa`. Acá no se enlaza R1
+-- para que las dos cosas no procesen el mismo botón.
 ContextActionService:BindAction("MapaMundoRaidBlox", function(_, estado: Enum.UserInputState)
 	if estado == Enum.UserInputState.Begin and UserInputService:GetFocusedTextBox() == nil then
 		alternar()
 	end
 	return Enum.ContextActionResult.Pass
-end, false, Enum.KeyCode.M, Enum.KeyCode.ButtonR1)
+end, false, Enum.KeyCode.M)
 
 ------------------------------------------------------------------------
 -- Actualización (solo con el mapa abierto)
