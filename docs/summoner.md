@@ -423,18 +423,18 @@ pendiente no puede figurar como disponible.
 | 4 | `InvocarDebuffer` | Implementado sin verificar | SUMMONER_004, hito C |
 | 5 | `TransferenciaVital` | Pendiente | SUMMONER_005, hito G |
 | 6 | `SobrecargaNexo` | Pendiente | SUMMONER_006, hito G |
-| 7 | `ZarpazoBrutal` | Pendiente | SUMMON_PHYSICAL_001, hito E |
-| 8 | `DesgarroProfundo` | Pendiente | SUMMON_PHYSICAL_002, hito E |
-| 9 | `EmbestidaSismica` | Pendiente | SUMMON_PHYSICAL_003, hito E |
-| 10 | `RugidoIntimidante` | Pendiente | SUMMON_PHYSICAL_004, hito E |
-| 11 | `FrenesiBestia` | Pendiente | SUMMON_PHYSICAL_005, hito E |
-| 12 | `CataclismoTelurico` | Pendiente | SUMMON_PHYSICAL_006, hito E |
-| 13 | `DescargaEterea` | Pendiente | SUMMON_MAGICAL_001, hito E |
-| 14 | `ChispaCadena` | Pendiente | SUMMON_MAGICAL_002, hito E |
-| 15 | `NovaElemental` | Pendiente | SUMMON_MAGICAL_003, hito E |
-| 16 | `LluviaArcana` | Pendiente | SUMMON_MAGICAL_004, hito E |
-| 17 | `SobrecargaMana` | Pendiente | SUMMON_MAGICAL_005, hito E |
-| 18 | `SingularidadAstral` | Pendiente | SUMMON_MAGICAL_006, hito E |
+| 7 | `ZarpazoBrutal` | Implementado sin verificar | SUMMON_PHYSICAL_001, hito E |
+| 8 | `DesgarroProfundo` | Implementado sin verificar | SUMMON_PHYSICAL_002, hito E |
+| 9 | `EmbestidaSismica` | Implementado sin verificar | SUMMON_PHYSICAL_003, hito E |
+| 10 | `RugidoIntimidante` | Implementado sin verificar | SUMMON_PHYSICAL_004, hito E |
+| 11 | `FrenesiBestia` | Implementado sin verificar | SUMMON_PHYSICAL_005, hito E |
+| 12 | `CataclismoTelurico` | Implementado sin verificar | SUMMON_PHYSICAL_006, hito E |
+| 13 | `DescargaEterea` | Implementado sin verificar | SUMMON_MAGICAL_001, hito E |
+| 14 | `ChispaCadena` | Implementado sin verificar | SUMMON_MAGICAL_002, hito E |
+| 15 | `NovaElemental` | Implementado sin verificar | SUMMON_MAGICAL_003, hito E |
+| 16 | `LluviaArcana` | Implementado sin verificar | SUMMON_MAGICAL_004, hito E |
+| 17 | `SobrecargaMana` | Implementado sin verificar | SUMMON_MAGICAL_005, hito E |
+| 18 | `SingularidadAstral` | Implementado sin verificar | SUMMON_MAGICAL_006, hito E |
 | 19 | `PulsoVigor` | Pendiente | SUMMON_BUFFER_001, hito F |
 | 20 | `AuraEgida` | Pendiente | SUMMON_BUFFER_002, hito F |
 | 21 | `OndaRevitalizante` | Pendiente | SUMMON_BUFFER_003, hito F |
@@ -558,6 +558,22 @@ Simplificaciones documentadas: movimiento con `Humanoid:MoveTo` directo y
 reubicación por atasco; **no** se usa `PathfindingService` todavía. La
 interfaz para dar órdenes llega en el hito H.
 
+**Hito E (12/12).** Las 12 del Físico y el Mágico salen de pendientes.
+Zarpazo (cono), Desgarro (sangrado hasta 5 dosis), Rugido (provocar),
+Cataclismo, Descarga Etérea (golpe directo con línea de visión; sin
+proyectil simulado) y Nova (con empuje, que el motor no aplica a jefes ni
+jugadores) usan la tubería normal. Con mecánica propia
+(`SummonerHabilidades`): Embestida (carga por camino libre con
+`Desplazamiento.LugarSeguro`; sin camino no se cobra), Frenesí (×2 al ataque
+básico, 10 s), Chispa (3 enemigos sin repetir ni atravesar paredes),
+Lluvia Arcana (zona de 5 s con tope por pulso y por enemigo), Sobrecarga de
+Maná (el básico estalla 10 s, con tope y sin encadenar) y Singularidad
+(daño y atracción por camino libre; jefes no se mueven; jugadores por el
+anti-cheat). Todo lo de la entidad se limpia al retirarla.
+
+Hasta el hito H, aunque estén habilitadas, el servidor las rechaza porque
+el Summoner no tiene barras armadas todavía.
+
 Consecuencia hasta el hito H: la clase aparece en el selector, pero un
 Summoner no tiene nada en las barras, y el servidor rechaza las 30 (fuera de
 barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
@@ -569,7 +585,7 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 | B | clase, catálogo de 30, configuración, talentos, pruebas de catálogo | **hecho** (sin verificar en Studio) |
 | C | registro de invocación en el motor, ciclo de vida, atribución, PvP, rig procedural | **hecho** (sin verificar en Studio) |
 | D | IA y órdenes | **hecho** (sin verificar en Studio) |
-| E | 12 del Físico y del Mágico | Pendiente |
+| E | 12 del Físico y del Mágico | **hecho** (sin verificar en Studio) |
 | F | 12 del Buffer y del Debuffer | Pendiente |
 | G | 6 personales, recursos, Sobrecarga, recargas | Pendiente |
 | H | barras derivadas, selector, órdenes, estado, mando | Pendiente |

@@ -889,6 +889,17 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "el objetivo que manda el cliente es un modelo registrado del mundo, nada más"),
     ("Combate/CombatManager.luau", "CombatManager.AutoataqueInvocacion", ["not c.EsInvocacion", "CombatManager.PuedeAtacarA(c, objetivo)", "CombatManager.Controlado(c)", "distancia(c, objetivo) > rango", "hayObstaculo", "aplicarEfecto("], [],
      "el ataque básico de una invocación revalida todo y pasa por la tubería normal de daño"),
+    # Summoner, hito E: habilidades del Físico y del Mágico.
+    ("Combate/SummonerHabilidades.luau", "embestir", ["CombatManager.PuedeImpactar(c, objetivo)", "destinoEmbestida(c, objetivo)", "Desplazamiento.Mover(c, destino)", "CombatManager.Reembolsar(c, hab)", "aplicarEfectos(c, objetivo, hab, nil)"], [],
+     "la Embestida solo carga por un camino libre; si no puede, devuelve lo cobrado y no pega"),
+    ("Combate/SummonerHabilidades.luau", "chispa", ["golpeados[actual] = true", "not golpeados[otro]", "CombatManager.PuedeImpactar(c, otro)", "not pared("], [],
+     "la Chispa no repite objetivo ni salta a través de paredes"),
+    ("Combate/SummonerHabilidades.luau", "singularidad", ["CombatManager.PuedeImpactar(c, e)", "CombatManager.Desplazable(e)", "Desplazamiento.LugarSeguro(e", "Desplazamiento.Mover(e, destino)"], [],
+     "la Singularidad no mueve jefes ni a nadie por un camino bloqueado; a un jugador lo mueve el anti-cheat"),
+    ("Combate/SummonerHabilidades.luau", "SummonerHabilidades.AlAtacar", ["n >= e.MaxObjetivos", "otro ~= objetivo", "CombatManager.PuedeImpactar(c, otro)"], ["AutoataqueInvocacion"],
+     "la explosión de la Sobrecarga tiene tope y no encadena otro ataque básico"),
+    ("Combate/SummonerManager.luau", "quitarEntidad", ["SummonerHabilidades.Limpiar(e.Combatiente)", "CombatManager.QuitarInvocacion(e.Combatiente)"], [],
+     "una entidad retirada no deja zonas ni estados que sigan actuando"),
     # Arquero, hito B: tensión, munición y proyectiles.
     ("Combate/ArqueroManager.luau", "puedeDisparar", ["armaDe", "DireccionValida", "HasItem", "HayLugar"],
      ["RemoveItem", "AddItem", "Tension.Soltar", "Lanzar("],

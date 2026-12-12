@@ -272,3 +272,37 @@ prueba("summoner: estadísticas de las entidades por nivel", function()
 	exigir(S.ArquetipoDeInvocacion("InvocarBuffer") == "BUFFER", "InvocarBuffer invoca BUFFER")
 	exigir(S.ArquetipoDeInvocacion("ZarpazoBrutal") == nil, "una habilidad de entidad no invoca")
 end)
+
+prueba("summoner: números del hito E", function()
+	local b = S.Balance
+	exigir(b.Frenesi.Factor == 2 and b.Frenesi.Duracion == 10, "Frenesí: el doble, 10 s")
+	exigir(b.Sobrecarga.Duracion == 10, "Sobrecarga de Maná: 10 s")
+	exigir(b.Sobrecarga.MaxObjetivos >= 1 and b.Sobrecarga.Fraccion < 1, "la explosión tiene tope y pega menos")
+	exigir(b.Cadena.Saltos == 2, "Chispa: tres enemigos en total")
+	exigir(b.Singularidad.Atraccion > 0 and b.Singularidad.Atraccion < 1, "la atracción no cruza el centro")
+	local lluvia
+	for _, h in S.Habilidades do
+		if h.Id == "LluviaArcana" then
+			lluvia = h
+		end
+	end
+	exigir(lluvia.Zona.MaxObjetivos ~= nil and lluvia.Zona.MaxImpactos == 5, "Lluvia con presupuesto por pulso")
+	for _, id in
+		{
+			"ZarpazoBrutal",
+			"DesgarroProfundo",
+			"EmbestidaSismica",
+			"RugidoIntimidante",
+			"FrenesiBestia",
+			"CataclismoTelurico",
+			"DescargaEterea",
+			"ChispaCadena",
+			"NovaElemental",
+			"LluviaArcana",
+			"SobrecargaMana",
+			"SingularidadAstral",
+		}
+	do
+		exigir(S.Pendientes[id] == nil, `{id} sigue pendiente`)
+	end
+end)

@@ -11,6 +11,13 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner, hito E: Físico y Mágico
+
+- Las 12 habilidades de las entidades Física y Mágica, seis por la
+  tubería normal y seis con mecánica propia en `SummonerHabilidades`
+  (Embestida, Frenesí, Chispa, Lluvia Arcana, Sobrecarga de Maná,
+  Singularidad). 5 contratos nuevos. **Sin verificar en Studio; NO-GO.**
+
 ### 2026-12-12 · Summoner, hito D: IA y órdenes
 
 - `IAInvocacion` (puro) con las ocho órdenes y la decisión por paso;

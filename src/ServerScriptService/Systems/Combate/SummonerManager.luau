@@ -28,6 +28,7 @@ local DataManager = require(script.Parent.Parent.DataManager)
 local GrupoManager = require(script.Parent.Parent.GrupoManager)
 local CombatManager = require(script.Parent.CombatManager)
 local AccionesClase = require(script.Parent.AccionesClase)
+local SummonerHabilidades = require(script.Parent.SummonerHabilidades)
 
 type Combatiente = CombatManager.Combatiente
 -- Texto ya validado contra el catálogo (arquetipoDe): los cuatro de
@@ -121,6 +122,7 @@ local function quitarEntidad(player: Player, generacion: number?)
 	end
 	entidades[player] = nil
 	porCombatiente[e.Combatiente] = nil
+	SummonerHabilidades.Limpiar(e.Combatiente)
 	CombatManager.QuitarInvocacion(e.Combatiente)
 	player:SetAttribute("InvocacionArquetipo", nil)
 end
@@ -451,7 +453,7 @@ local function pasoIA(player: Player, e: Entidad, t: number)
 		DistanciaCombate = def.IA.DistanciaCombate,
 		Controlado = CombatManager.Controlado(inv),
 		AtaqueListo = if auto
-			then IAInvocacion.AtaqueListo(e.UltimoAtaque, t, auto.Cadencia, (inv :: any).AceleracionInvocacion or 1)
+			then IAInvocacion.AtaqueListo(e.UltimoAtaque, t, auto.Cadencia, SummonerHabilidades.Aceleracion(inv, t))
 			else false,
 	}, B.IA)
 
@@ -498,6 +500,7 @@ local function pasoIA(player: Player, e: Entidad, t: number)
 			)
 		then
 			e.UltimoAtaque = t
+			SummonerHabilidades.AlAtacar(inv, objetivo, t)
 		end
 	end
 	if e.Orden == "Volver" and distDuenio <= B.IA.DistanciaSeguir then
@@ -598,6 +601,8 @@ function SummonerManager.Init()
 		return nil
 	end)
 
+	SummonerHabilidades.Registrar()
+
 	for _, orden: string in IAInvocacion.Ordenes :: { any } do
 		AccionesClase.Registrar("Summoner", orden, function(player: Player, dato: unknown)
 			SummonerManager.Ordenar(player, orden, dato)
@@ -642,6 +647,7 @@ function SummonerManager.Init()
 					local g = e.Generacion
 					entidades[duenio] = nil
 					porCombatiente[c] = nil
+					SummonerHabilidades.Limpiar(c)
 					duenio:SetAttribute("InvocacionArquetipo", nil)
 					CicloInvocacion.Terminar(ciclo, g)
 					-- El cuerpo se va enseguida: no queda nada que se pueda

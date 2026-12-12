@@ -354,8 +354,7 @@ local Habilidades: { Habilidad } = {
 		Rango = 40,
 		TiempoCasteo = 0,
 		Objetivo = "Enemigo",
-		ResuelveEspecial = true,
-		Especial = "DescargaEterea",
+		-- Golpe directo a distancia por la tubería normal (con línea de visión).
 		Efectos = { { Tipo = "Danio", Escuela = "Magico", Base = 10, Escala = "Poder", Factor = 1 } },
 	},
 	{
@@ -892,6 +891,12 @@ local Balance = {
 	},
 	-- Sobrecarga del Nexo (maestro: 20 s, ×2 visual, ×0,5 recarga).
 	SobrecargaNexo = { Duracion = 20, EscalaVisual = 2, FactorRecarga = 0.5 },
+	-- Habilidades de las entidades (hito E). Duraciones y factores del
+	-- maestro (×2, 10 s, tres enemigos); el resto, provisional.
+	Frenesi = { Factor = 2, Duracion = 10 },
+	Sobrecarga = { Duracion = 10, Radio = 6, Fraccion = 0.5, MaxObjetivos = 6 },
+	Cadena = { Saltos = 2, Radio = 12, FactorSalto = 0.8 },
+	Singularidad = { Atraccion = 0.7 },
 	-- Topes (provisionales).
 	Topes = {
 		ReduccionDefensa = 80, -- % sumando todas las fuentes
@@ -907,18 +912,6 @@ local Balance = {
 local PENDIENTES: { [string]: string } = {
 	TransferenciaVital = "hito G",
 	SobrecargaNexo = "hito G",
-	ZarpazoBrutal = "hito E",
-	DesgarroProfundo = "hito E",
-	EmbestidaSismica = "hito E",
-	RugidoIntimidante = "hito E",
-	FrenesiBestia = "hito E",
-	CataclismoTelurico = "hito E",
-	DescargaEterea = "hito E",
-	ChispaCadena = "hito E",
-	NovaElemental = "hito E",
-	LluviaArcana = "hito E",
-	SobrecargaMana = "hito E",
-	SingularidadAstral = "hito E",
 	PulsoVigor = "hito F",
 	AuraEgida = "hito F",
 	OndaRevitalizante = "hito F",
