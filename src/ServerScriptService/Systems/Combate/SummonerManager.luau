@@ -62,9 +62,12 @@ type Entidad = {
 	Protegido: Combatiente?,
 	UltimoAtaque: number,
 	UltimoMovimiento: number,
-	-- Navegación (hito K.1): estado puro y la Path reutilizable.
+	-- Navegación (hito K.1): estado puro, la Path reutilizable y un
+	-- presupuesto propio (1 pedido/s, ráfaga 2) dentro del global: un jugador
+	-- no puede gastar el de todos (revisión del hito K, hallazgo 1).
 	Nav: Nav.Navegacion,
 	Ruta: Path?,
+	PresupuestoPropio: Nav.Presupuesto,
 	-- Instancia del dueño al invocar: si cambia, la entidad se retira.
 	Instancia: string?,
 	-- Lo último que hizo la IA, para el panel (hito K.3).
@@ -407,7 +410,9 @@ local function armarRig(player: Player, arquetipo: Arquetipo, cframe: CFrame, ge
 	local raiz = parte("HumanoidRootPart", Vector3.new(2, 2, 1), color, modelo)
 	raiz.Transparency = 1
 	raiz.Massless = false
-	raiz.CanCollide = false
+	-- La raíz choca con el mundo: la entidad no atraviesa paredes ni puertas
+	-- aunque un MoveTo apunte del otro lado (las piezas cosméticas no chocan).
+	raiz.CanCollide = true
 	local cuerpo = parte(
 		"Torso",
 		if arquetipo == "PHYSICAL" then Vector3.new(3, 2.5, 2) else Vector3.new(2, 2.2, 1.4),
@@ -537,6 +542,7 @@ local function invocar(c: Combatiente, hab: any)
 			UltimoMovimiento = 0,
 			Nav = Nav.Nueva(),
 			Ruta = nil,
+			PresupuestoPropio = Nav.NuevoPresupuesto(1, 2),
 			Instancia = CombatManager.InstanciaDe(c),
 			EstadoIA = "Quieta",
 		}
@@ -620,21 +626,22 @@ end
 -- modelo del servidor, no el personaje de nadie: no pasa por el anti-cheat.
 -- El destino es un lugar con suelo junto al dueño (lugarDeAparicion) y, por
 -- construcción, en su misma instancia; si la instancia cambió, se retira.
-local function reubicar(player: Player, e: Entidad, duenio: Combatiente)
+local function reubicar(player: Player, e: Entidad, duenio: Combatiente): boolean
 	local inv = e.Combatiente
 	if CombatManager.InstanciaDe(duenio) ~= e.Instancia then
 		SummonerManager.Retirar(player)
-		return
+		return true
 	end
 	local lugar = lugarDeAparicion(duenio)
 	if not lugar then
-		return
+		return false
 	end
 	local modelo = inv.Modelo
 	modelo:PivotTo(lugar)
 	e.Objetivo = nil
 	Nav.Recuperado(e.Nav, ahora())
 	contar("recuperaciones")
+	return true
 end
 
 -- El objetivo de este paso: el vigente si sigue siendo atacable; si no, el
@@ -688,6 +695,23 @@ local function caminoLibre(e: Entidad, destino: Vector3, excluir: { Instance }):
 			return false
 		end
 	end
+	-- Suelo a lo largo del camino (revisión del hito K, hallazgo 3): un pozo,
+	-- una cornisa o un desnivel grande no son «camino libre» aunque no haya
+	-- pared; ahí decide la ruta de PathfindingService.
+	local plano = Vector3.new(destino.X - raiz.X, 0, destino.Z - raiz.Z)
+	local largo = plano.Magnitude
+	if largo < 1 then
+		return true
+	end
+	local muestras = math.clamp(math.ceil(largo / 4), 1, 12)
+	local pies = raiz.Y - 3
+	for i = 1, muestras do
+		local punto = raiz + plano * (i / muestras)
+		local suelo = Workspace:Raycast(punto + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0), paramsCamino)
+		if not suelo or math.abs(suelo.Position.Y - pies) > ReglasInvocacion.DesnivelMaximo then
+			return false
+		end
+	end
 	return true
 end
 
@@ -720,6 +744,8 @@ local function pedirRuta(player: Player, e: Entidad, destino: Vector3, t: number
 			ruta:ComputeAsync(desde, destino)
 		end)
 		maximo("ruta_ms", (os.clock() - inicio) * 1000)
+		-- Terminó el cálculo sobre esta Path (sirva o no): se puede pedir otro.
+		Nav.Termino(e.Nav)
 		local vigente = entidades[player]
 		if vigente ~= e or not e.Combatiente.Modelo.Parent then
 			return -- la entidad ya no está: nada que hacer
@@ -756,21 +782,29 @@ local function moverHacia(player: Player, e: Entidad, destino: Vector3, t: numbe
 		if punto then
 			inv.Humanoid:MoveTo(punto)
 		end
-	elseif accion == "PedirRuta" then
-		if Nav.Gastar(presupuestoRutas, t) then
-			pedirRuta(player, e, destino, t)
-		else
-			contar("rutas_sin_presupuesto")
-		end
-	elseif accion == "Recuperar" then
-		-- Varios fallos seguidos y lejos del dueño: excepción. Cerca del
-		-- dueño no se teletransporta: espera (backoff) a que se libere.
-		local duenio = inv.Duenio
-		if duenio and (inv.Raiz.Position - duenio.Raiz.Position).Magnitude > B.IA.DistanciaSeguir * 2 then
-			reubicar(player, e, duenio)
-		else
-			Nav.Recuperado(n, t + Nav.Defecto.BackoffMaximo)
-			n.ProximoPedido = t + Nav.Defecto.BackoffMaximo
+	else
+		-- Sin camino directo ni ruta todavía: se frena (no sigue caminando
+		-- hacia el último destino directo; revisión del hito K, hallazgo 2).
+		inv.Humanoid:MoveTo(inv.Raiz.Position)
+		if accion == "PedirRuta" then
+			-- Primero el presupuesto propio y después el global.
+			if Nav.Gastar(e.PresupuestoPropio, t) and Nav.Gastar(presupuestoRutas, t) then
+				pedirRuta(player, e, destino, t)
+			else
+				contar("rutas_sin_presupuesto")
+			end
+		elseif accion == "Recuperar" then
+			-- Varios fallos seguidos y lejos del dueño: excepción. Cerca del
+			-- dueño no se teletransporta: espera (backoff) a que se libere.
+			local duenio = inv.Duenio
+			if duenio and (inv.Raiz.Position - duenio.Raiz.Position).Magnitude > B.IA.DistanciaSeguir * 2 then
+				if not reubicar(player, e, duenio) then
+					Nav.RecuperacionFallida(n, t, Nav.Defecto)
+				end
+			else
+				Nav.Recuperado(n, t)
+				n.ProximoPedido = t + Nav.Defecto.BackoffMaximo
+			end
 		end
 	end
 end

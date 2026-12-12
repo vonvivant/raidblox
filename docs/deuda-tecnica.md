@@ -126,6 +126,33 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
+### Summoner, hitos A a K (12/12)
+
+Todo «Implementado sin verificar»; la clase es **NO-GO** hasta el guion de
+`docs/summoner.md` §10. Lo que queda con filo, a propósito:
+
+- **Sin Studio:** ni la IA, ni las rutas de `PathfindingService`, ni el
+  mando, ni el panel se ejecutaron nunca. Los parámetros del agente (2 × 5
+  studs, sin saltar) son de los rigs procedurales.
+- **Arte:** rigs de bloques y 12 skins de ejemplo sin modelo ni AssetId.
+- **Balance provisional:** costos, daños, perfiles, escudo del Velo,
+  regeneración de la Bendición. Las auras de varios Summoners se **suman**
+  (cinco: +100 % de Defensa); la alternativa «solo el mayor» está preparada
+  y apagada (`ClassConfig.PoliticaAurasRepetidas`).
+- **Zonas sin invocaciones:** el mecanismo existe y nada está marcado.
+- **Órdenes sin generación:** una orden que llega después de un reemplazo
+  se aplica a la entidad nueva (el estado del panel y lo interno sí van
+  atados a la generación).
+- **Cambios compartidos del motor:** tope de −80 % de Defensa, velocidad de
+  casteo, lentitud de ataque en la cadencia de los NPC, `marcarCombate` que
+  marca al dueño, regla del Violeta con invocaciones. Tocan a todas las
+  clases; las pruebas estáticas los cubren, Studio no.
+- **Línea de visión del ataque básico:** usa los obstáculos registrados del
+  motor (como el resto de las habilidades), no toda la geometría.
+- **M2 del Arquero** sigue abierto: no se tocó la búsqueda compartida de
+  combatientes sin mediciones (para medir: `DiagnosticoSummoner` y
+  `DiagnosticoProyectiles`).
+
 ### Arquero, hitos A a F (08–09/12)
 
 - Nada del Arquero está probado en Studio ni en multijugador. Las 30 están

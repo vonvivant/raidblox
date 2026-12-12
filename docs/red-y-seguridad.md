@@ -200,5 +200,9 @@ flowchart TD
 | Leer dónde están las trampas ocultas | No tienen pieza en el Workspace; `TrampasDetectadas` va solo a quien las detectó y a su grupo en la misma instancia |
 | Reclamar un cofre dos veces, o el de otro grupo | Marca por jugador antes de generar el botín; solo miembros de la instancia |
 | Elegir qué trampa o cerradura forzar desde el cliente | `AccionClase` no lleva ids: el servidor elige la más cercana que corresponde |
+| Ordenarle a una invocación atacar algo prohibido | La orden manda un `Model`; el servidor exige que sea un combatiente registrado del Workspace, atacable (bando, PvP por el dueño, misma instancia) y a ≤ 60 studs del dueño; «Def. aliado», alguien de su grupo |
+| Ver el estado de la invocación de otro | `EstadoInvocacion` va solo al dueño; el cliente descarta paquetes de otra entidad o de una generación vieja |
+| Forzar una skin bloqueada o de otro arquetipo | `ElegirSkin` valida clase, cercanía al NPC-040, arquetipo y skin habilitada (`SummonerConfig.ResolverEleccion`); el perfil manda solo las skins efectivas |
+| Hacer que la entidad atraviese una pared o aparezca del otro lado | Camino directo con rayos que respetan la colisión, rutas de `PathfindingService` y aparición con línea libre desde el dueño (hitos K.1 y K.5) |
 | Farmear materiales con muñecos de práctica | El Spoil no funciona en muñecos |
 | Leer el webhook o la lista de admins | Viven en `ConfigServidor` (ServerScriptService): no se replican |

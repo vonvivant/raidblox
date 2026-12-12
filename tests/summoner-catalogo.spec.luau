@@ -427,3 +427,18 @@ prueba("summoner: skins del perfil — viejos, basura, falsificados y duplicados
 	local sucia = S.ResolverEleccion({ PHYSICAL = "StoneGolem", BUFFER = 9 }, "MAGICAL", "MagicaBase")
 	exigir(sucia.PHYSICAL == nil and sucia.BUFFER == nil and sucia.MAGICAL == "MagicaBase", "limpia al guardar")
 end)
+
+prueba("summoner: una skin con requisito no es elegible aunque se habilite (K, hallazgo 6)", function()
+	local copia
+	for _, sk in S.Skins do
+		if sk.Id == "StoneGolem" then
+			copia = sk
+		end
+	end
+	local antes = copia.Habilitada
+	copia.Habilitada = true -- simula que llegó el arte
+	local valida = S.SkinValida("PHYSICAL", "StoneGolem")
+	copia.Habilitada = antes
+	exigir(not valida, "con Desbloqueo pendiente, no se puede elegir gratis")
+	exigir(S.SkinValida("PHYSICAL", "FisicaBase"), "la de por defecto sí")
+end)

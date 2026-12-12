@@ -779,6 +779,32 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
   cada fuente con su expiración; efectos distintos y negativos se siguen
   sumando. Activarla es cambiar esa línea de `ClassConfig`, con aprobación.
 
+### K.7 Diagnóstico y revisión independiente
+
+- `workspace:SetAttribute("DiagnosticoSummoner", true)`: una línea cada 5 s
+  en F9 → Server (el mismo `MedidorRendimiento` del Arquero) con
+  invocaciones activas, pasos de IA, búsquedas de objetivo, rutas pedidas,
+  fallidas y sin presupuesto, la duración máxima de una ruta,
+  recuperaciones y envíos al panel. Apagado no cuenta nada. Las
+  invocaciones no tienen proyectiles simulados. M2 (la búsqueda compartida
+  de combatientes) no se tocó.
+- Revisión de seguridad independiente (lectura estática; el revisor no pudo
+  usar la terminal y leyó los archivos enteros): 3 medios, 2 bajos y 1
+  latente, todos corregidos:
+
+| # | Gravedad | Hallazgo | Corrección |
+| ---: | --- | --- | --- |
+| 1 | Media | Alternar órdenes cada 0,25 s forzaba un pedido de ruta por paso y agotaba el presupuesto global; dos cálculos a la vez en la misma `Path` | cambiar de clave ya no reinicia el intervalo ni los fallos; presupuesto propio por entidad (1/s, ráfaga 2) dentro del global; no se empieza otro cálculo hasta que termina el anterior (`Nav.Termino`) |
+| 2 | Media | Mientras esperaba una ruta, la entidad seguía caminando hacia el último destino directo; el rig no chocaba | se frena mientras no hay camino; la raíz tiene colisión |
+| 3 | Media | El camino «directo» no miraba el suelo (pozos, cornisas) | muestras de suelo cada 4 studs (máx. 12) con el desnivel máximo |
+| 4 | Baja | Un campo que pasaba a vacío (objetivo muerto) quedaba en el panel | los `Cambio` llevan `Borrados` |
+| 5 | Baja | Una recuperación sin lugar se reintentaba cada 0,25 s | backoff también para la recuperación (`RecuperacionFallida`) |
+| 6 | Latente | Una skin con requisito se podría elegir gratis el día que se habilite | `SkinValida` exige `Desbloqueo == nil` hasta que haya una comprobación de propiedad |
+
+Lo que el revisor no pudo confirmar sin Studio: que Roblox mande `Cancel`
+a la acción de menor prioridad cuando el panel enlaza un botón que ya
+estaba apretado (es lo que deja limpio el estado del modificador).
+
 ## 9. Riesgos conocidos
 
 - **Arte:** no hay modelos, animaciones, sonidos ni íconos. Todo será
@@ -920,7 +946,80 @@ Regresión:
 43. Asesino, Arquero y Chatarrero: una habilidad de cada barra, sin cambios.
     Un NPC común ataca con su cadencia normal.
 44. Mando: X/Y/B/↑ y R1 + X/Y/B/↑ con el Summoner usan las barras
-    derivadas; R1 + ↓/→ no hacen nada para el Summoner.
+    derivadas. (R1 + ↓/→ cambian en el hito K: ver 53–60.)
+
+Navegación (hito K.1), con `workspace:SetAttribute("DiagnosticoSummoner",
+true)` para leer la línea de F9 → Server:
+
+45. Campo abierto: la entidad sigue directo; `rutas_pedidas` queda en 0.
+46. Pasar una pared larga: la entidad la rodea por ruta (el panel dice
+    «(ruta)»); nunca la atraviesa. `rutas_pedidas` sube, sin pasar de 6/s.
+47. Puerta cerrada con colisión entre el dueño y la entidad: no la
+    atraviesa; la rodea o espera. Abrir la puerta: vuelve al camino directo.
+48. Encerrar a la entidad (cajas alrededor) lejos del dueño: tras 3 fallos
+    seguidos se reubica junto al dueño (`recuperaciones` +1); cerca del
+    dueño no se teletransporta.
+49. Cambiar de objetivo o de orden en medio de una ruta: la ruta vieja se
+    cancela (la entidad no sigue hacia el destino anterior).
+50. Entrar a una mazmorra (otra instancia) con la entidad activa: se
+    retira; no aparece dentro.
+51. Dos clientes [2C] con una entidad cada uno peleando: el servidor no
+    supera 6 rutas/s en total; `ruta_ms máx` anotado.
+52. Mazmorra con pasillos: la entidad sigue al dueño por los pasillos sin
+    quedar trabada; anotar cuántas recuperaciones hubo.
+
+Mando del Summoner (hito K.2), con un mando real:
+
+53. R1 + ↓: se abre el selector con foco en «Física» y la ayuda arriba; no
+    se invoca nada al abrir. R1 + ↓ otra vez: se cierra.
+54. Con el selector abierto: cruceta y stick mueven el foco; A invoca la
+    del foco, una sola vez aunque se mantenga apretado.
+55. R1 + → con el selector abierto: cambia a órdenes; A da la orden del
+    foco. B cierra y vuelve al combate.
+56. Con un panel abierto: X/Y/B no usan habilidades; soltar R1 no abre el
+    mapa; ←/→ no toman pociones; ↓ no abre la mochila.
+57. Abrir el chat o el menú de Roblox con un panel abierto: el panel se
+    cierra y el mando queda normal.
+58. Desconectar el mando con un panel abierto y reconectarlo: el panel está
+    cerrado y X/Y/B usan habilidades.
+59. Cambiar de clase (probador) con un panel abierto: se cierra y el panel
+    del Summoner desaparece.
+60. Asesino: R1 + ↓ sigue siendo Sigilo y R1 + → UNTRAP, sin cambios.
+
+Panel de estado (hito K.3):
+
+61. Invocar: el panel muestra nombre, nivel, skin, vida, maná, «Siguiendo»,
+    la orden y la distancia. Recibir daño: la vida baja en menos de 1 s.
+62. Reemplazar por otra: el panel pasa por «Reemplazando…» y muestra la
+    nueva; nunca vuelve a aparecer la vida de la anterior.
+63. Pulso de Vigor: aparece el efecto con su cuenta regresiva.
+64. Retirar o morir la entidad: «Sin entidad».
+65. Con latencia de 250 ms [L]: reemplazos rápidos no dejan datos de la
+    anterior. [2C]: el otro cliente no recibe el estado de esta entidad.
+
+Apariencias (hito K.4):
+
+66. «Apariencias» lejos del Gran Maestro y elegir: «Elegí la apariencia
+    junto al Gran Maestro…», sin cambios.
+67. Junto al Gran Maestro: las 12 de ejemplo aparecen bloqueadas («arte
+    pendiente»); la de por defecto marcada. Reconectar: la marca se
+    conserva.
+
+Zonas y aparición (hito K.5):
+
+68. Invocar pegado a una pared, mirándola de costado: la entidad aparece
+    del lado libre, nunca del otro lado de la pared.
+69. Invocar en una cornisa con vacío a los lados: aparece donde hay suelo,
+    o falla y devuelve el maná.
+70. Marcar a mano (en Studio, sin guardar el place) una parte con la
+    etiqueta `SinInvocaciones`: invocar dentro se rechaza sin cobrar;
+    entrar con la entidad la retira con aviso. Borrar la parte.
+
+Auras de varios Summoners (hito K.6), [2C] con dos Summoners Buffer:
+
+71. Los dos usan Pulso de Vigor sobre el mismo aliado: con la política
+    vigente el Ataque sube +30 %. Anotar el resultado; no cambiar la
+    política sin aprobación.
 
 ## 11. Auditoría final (hito J, 12/12)
 

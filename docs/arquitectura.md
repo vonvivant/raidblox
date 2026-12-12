@@ -32,6 +32,7 @@ src/
 │   │   ├── ChatarreroConfig.luau     Las 30 habilidades del Chatarrero, Spoil y construcciones
 │   │   ├── AsesinoConfig.luau        Las 30 habilidades del Asesino y su balance
 │   │   ├── ArqueroConfig.luau        Las 30 habilidades del Arquero, armas, munición y presupuestos
+│   │   ├── SummonerConfig.luau       Las 30 del Summoner, arquetipos, skins, barras derivadas y balance
 │   │   ├── ControlesGamepad.luau     Acciones de clase del mando (R1 + ↓/→) por clase
 │   │   ├── MecanismosConfig.luau     Cerraduras, cofres y trampas: minijuego, detección, fallos
 │   │   ├── NpcArquetiposConfig.luau  Los 40 arquetipos de NPC y sus facciones
@@ -81,6 +82,14 @@ src/
 │       ├── ModificadorGamepad.luau   Máquina de estados pura del modificador R1 (barras del mando)
 │       ├── AccionesClaseCliente.luau Qué acción de clase tiene algo que hacer (cliente)
 │       ├── MedidorRendimiento.luau   Contadores del diagnóstico opcional, una línea por ventana
+│       ├── CicloInvocacion.luau      Ciclo de vida de la invocación del Summoner (puro, generaciones)
+│       ├── IAInvocacion.luau         Órdenes y decisión de la IA de la invocación (puro)
+│       ├── NavegacionInvocacion.luau Directo o ruta, presupuesto, backoff y cancelación (puro)
+│       ├── EstadoInvocacion.luau     Estado de la invocación para el panel: foto y cambios (puro)
+│       ├── ReglasInvocacion.luau     Dónde se puede invocar y dónde aparece la entidad (puro)
+│       ├── AcumulacionAuras.luau     Suma de auras de porcentaje y su política (puro)
+│       ├── PanelGamepad.luau         Navegación con el mando de los paneles del Summoner (puro)
+│       ├── InterfazModal.luau        Qué interfaz tiene el mando ahora (cliente)
 │       ├── ItemInfo.luau             Descripción de ítems (cliente)
 │       └── PantallaCarga.luau        Pantalla de carga temática (cliente)
 ├── ServerScriptService/
@@ -133,6 +142,8 @@ src/
 │       │   ├── ChatarreroManager.luau Spoil y construcciones del Chatarrero
 │       │   ├── AsesinoManager.luau    Sigilo, combos y las especiales del Asesino
 │       │   ├── ArqueroManager.luau    Arma, munición, tensión y las especiales del Arquero
+│       │   ├── SummonerManager.luau   Invocación, IA, navegación, órdenes, panel, skins y personales del Summoner
+│       │   ├── SummonerHabilidades.luau Mecánicas propias de las habilidades de las entidades
 │       │   ├── ProyectilesManager.luau Proyectiles simulados en el servidor (gravedad, guiado, penetración)
 │       │   ├── Desplazamiento.luau    Destino seguro y movimiento por tipo (voltereta, retroceso, gancho)
 │       │   ├── AccionesClase.luau     Acciones de clase fuera de las barras (sigilo, desarmar)
@@ -255,6 +266,14 @@ flowchart TD
         ArqueroManager --> GrupoManager
         ArqueroManager --> Desplazamiento
         ArqueroManager --> Buzon
+        SummonerManager --> CombatManager
+        SummonerManager --> SummonerHabilidades
+        SummonerManager --> AccionesClase
+        SummonerManager --> NpcManager
+        SummonerManager --> BandoManager
+        SummonerHabilidades --> CombatManager
+        SummonerHabilidades --> ZonasCombate
+        SummonerHabilidades --> Desplazamiento
         ProyectilesManager --> CombatManager
         Desplazamiento --> AntiCheat
     end

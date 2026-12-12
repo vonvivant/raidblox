@@ -48,6 +48,9 @@ export type Paquete = {
 	Generacion: number,
 	Secuencia: number,
 	Campos: Campos?,
+	-- Cambio: campos que pasaron a vacío (un objetivo que murió). Una tabla no
+	-- puede llevar nil, así que se nombran aparte (revisión del hito K, 4).
+	Borrados: { string }?,
 }
 
 -- Lo que el cliente tiene (o el servidor sabe que el cliente tiene).
@@ -137,14 +140,20 @@ local function mismosEfectos(a: { Efecto }?, b: { Efecto }?): boolean
 	return true
 end
 
--- Qué cambió entre lo enviado y lo actual (ya normalizados). nil si nada.
-function EstadoInvocacion.Diferencia(antes: Campos, ahora: Campos): Campos?
+-- Qué cambió entre lo enviado y lo actual (ya normalizados): los campos
+-- con valor nuevo y los que pasaron a vacío. nil si nada.
+function EstadoInvocacion.Diferencia(antes: Campos, ahora: Campos): (Campos?, { string }?)
 	local d: Campos = {}
+	local borrados: { string } = {}
 	local hay = false
 	for _, k in SIMPLES do
 		local va, vb = (antes :: any)[k], (ahora :: any)[k]
 		if va ~= vb then
-			(d :: any)[k] = vb
+			if vb == nil then
+				table.insert(borrados, k)
+			else
+				(d :: any)[k] = vb
+			end
 			hay = true
 		end
 	end
@@ -152,7 +161,10 @@ function EstadoInvocacion.Diferencia(antes: Campos, ahora: Campos): Campos?
 		d.Efectos = ahora.Efectos or {}
 		hay = true
 	end
-	return if hay then d else nil
+	if not hay then
+		return nil, nil
+	end
+	return d, if #borrados > 0 then borrados else nil
 end
 
 ------------------------------------------------------------------------
@@ -176,6 +188,7 @@ function EstadoInvocacion.Valido(p: unknown): boolean
 		and esNumero(t.Generacion)
 		and esNumero(t.Secuencia)
 		and (t.Campos == nil or type(t.Campos) == "table")
+		and (t.Borrados == nil or type(t.Borrados) == "table")
 end
 
 -- Aplica el paquete a la vista. Devuelve si se aceptó. Rechaza:
@@ -206,6 +219,12 @@ function EstadoInvocacion.Aplicar(v: Vista, p: unknown): boolean
 		end
 		for k, valor in (paquete.Campos or {}) :: { [string]: any } do
 			(v.Campos :: any)[k] = valor
+		end
+		local borrados: { string } = paquete.Borrados or {}
+		for _, k in borrados do
+			if type(k) == "string" then
+				(v.Campos :: any)[k] = nil
+			end
 		end
 	elseif paquete.Tipo == "Fin" then
 		if v.SummonId ~= nil and v.SummonId ~= paquete.SummonId then
@@ -270,7 +289,7 @@ function EstadoInvocacion.Cambio(e: Emisor, id: string, gen: number, campos: Cam
 		return EstadoInvocacion.Foto(e, id, gen, campos, t)
 	end
 	local n = EstadoInvocacion.Normalizar(campos)
-	local d = EstadoInvocacion.Diferencia(e.Enviado, n)
+	local d, borrados = EstadoInvocacion.Diferencia(e.Enviado, n)
 	if not d then
 		e.Pendiente = false
 		return nil
@@ -282,7 +301,9 @@ function EstadoInvocacion.Cambio(e: Emisor, id: string, gen: number, campos: Cam
 	e.Enviado = n
 	e.UltimoCambio = t
 	e.Pendiente = false
-	return paquete(e, "Cambio", id, gen, d)
+	local p = paquete(e, "Cambio", id, gen, d)
+	p.Borrados = borrados
+	return p
 end
 
 function EstadoInvocacion.Ciclo(e: Emisor, id: string, gen: number, ciclo: string): Paquete

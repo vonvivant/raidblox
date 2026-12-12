@@ -56,6 +56,12 @@ export type Navegacion = {
 	-- Pedido en vuelo (ComputeAsync cede el hilo): su número, para descartar
 	-- una respuesta que llegue después de una cancelación.
 	PedidoEnVuelo: number?,
+	-- Hay un ComputeAsync corriendo para esta entidad (aunque su respuesta ya
+	-- no sirva): no se empieza otro sobre la misma Path hasta que termine.
+	Calculando: boolean,
+	-- Cuándo se hizo el último pedido (el intervalo mínimo no se reinicia
+	-- al cambiar de clave: alternar órdenes no fuerza pedidos).
+	UltimoPedido: number,
 	Pedidos: number,
 	-- Próximo momento en que se puede pedir (intervalo mínimo o backoff).
 	ProximoPedido: number,
@@ -96,6 +102,8 @@ function Nav.Nueva(): Navegacion
 		DestinoRuta = nil,
 		PedidaEn = -math.huge,
 		PedidoEnVuelo = nil,
+		Calculando = false,
+		UltimoPedido = -math.huge,
 		Pedidos = 0,
 		ProximoPedido = 0,
 		Fallos = 0,
@@ -120,16 +128,18 @@ function Nav.Cancelar(n: Navegacion)
 	n.QuietaDesde = nil
 end
 
--- Cambió lo que se persigue: ruta cancelada y backoff a cero (es otro
--- problema). Devuelve si cambió.
-function Nav.CambiarClave(n: Navegacion, clave: string): boolean
+-- Cambió lo que se persigue: la ruta se cancela. El intervalo mínimo y el
+-- backoff NO se reinician (revisión del hito K, hallazgo 1): alternar
+-- órdenes cada 0,25 s no fuerza un pedido por paso ni le borra los fallos.
+-- Devuelve si cambió.
+function Nav.CambiarClave(n: Navegacion, clave: string, p: Parametros?): boolean
 	if n.Clave == clave then
 		return false
 	end
+	local params = p or Nav.Defecto
 	n.Clave = clave
 	Nav.Cancelar(n)
-	n.Fallos = 0
-	n.ProximoPedido = 0
+	n.ProximoPedido = math.max(n.ProximoPedido, n.UltimoPedido + params.IntervaloMinimo)
 	return true
 end
 
@@ -185,14 +195,16 @@ function Nav.Decidir(n: Navegacion, destino: Vector3, directoLibre: boolean, t: 
 	if Nav.RutaVigente(n, destino, t, p) then
 		return "SeguirRuta"
 	end
-	if n.PedidoEnVuelo then
-		return "Esperar" -- ya se pidió: no se apilan pedidos
+	if n.PedidoEnVuelo or n.Calculando then
+		return "Esperar" -- ya se pidió (o sigue calculando): no se apilan
+	end
+	-- El intervalo y el backoff valen también para la recuperación: una que
+	-- falló no se reintenta en cada paso (hallazgo 5).
+	if t < n.ProximoPedido then
+		return "Esperar"
 	end
 	if n.Fallos >= p.FallosParaRecuperar then
 		return "Recuperar"
-	end
-	if t < n.ProximoPedido then
-		return "Esperar"
 	end
 	return "PedirRuta"
 end
@@ -202,10 +214,23 @@ end
 function Nav.Pedir(n: Navegacion, destino: Vector3, t: number, p: Parametros): number
 	n.Pedidos += 1
 	n.PedidoEnVuelo = n.Pedidos
+	n.Calculando = true
+	n.UltimoPedido = t
 	n.DestinoRuta = destino
 	n.ProximoPedido = t + p.IntervaloMinimo
 	n.Modo = "Esperando"
 	return n.Pedidos
+end
+
+-- Terminó el ComputeAsync (sirva o no su respuesta): se puede pedir otro.
+function Nav.Termino(n: Navegacion)
+	n.Calculando = false
+end
+
+-- La recuperación no se pudo hacer (no hay lugar junto al dueño): se
+-- espera el backoff máximo antes de volver a intentar.
+function Nav.RecuperacionFallida(n: Navegacion, t: number, p: Parametros)
+	n.ProximoPedido = t + p.BackoffMaximo
 end
 
 -- Llegó la respuesta del pedido `numero`. Si se canceló o hubo otro pedido

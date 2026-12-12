@@ -26,6 +26,7 @@ end)
 prueba("nav: intervalo mínimo entre pedidos", function()
 	local n = Nav.Nueva()
 	local k = Nav.Pedir(n, DEST, 0, P)
+	Nav.Termino(n)
 	Nav.Responder(n, k, true, { DEST }, 0.1, P)
 	Nav.Cancelar(n)
 	exigir(Nav.Decidir(n, DEST, false, 0.5, P) == "Esperar", "antes del intervalo no pide")
@@ -39,6 +40,7 @@ prueba("nav: backoff exponencial con tope, y recuperar solo tras varios fallos",
 	for i = 1, P.FallosParaRecuperar do
 		exigir(Nav.Decidir(n, DEST, false, t, P) == "PedirRuta", `pide en el intento {i}`)
 		local k = Nav.Pedir(n, DEST, t, P)
+		Nav.Termino(n)
 		Nav.Responder(n, k, false, nil, t, P)
 		esperas[i] = n.ProximoPedido - t
 		t = n.ProximoPedido
@@ -66,14 +68,15 @@ prueba("nav: una respuesta vieja se descarta", function()
 	exigir(Nav.Responder(n, k2, true, { DEST }, 2.2, P) == true, "la vigente sí")
 end)
 
-prueba("nav: cambiar la clave cancela y reinicia el backoff", function()
+prueba("nav: cambiar la clave cancela la ruta pero no el intervalo ni el backoff", function()
 	local n = Nav.Nueva()
 	Nav.CambiarClave(n, Nav.Clave(1, "Seguir", nil, "A"))
 	local k = Nav.Pedir(n, DEST, 0, P)
+	Nav.Termino(n)
 	Nav.Responder(n, k, false, nil, 0, P)
 	exigir(n.Fallos == 1, "un fallo")
 	exigir(not Nav.CambiarClave(n, Nav.Clave(1, "Seguir", nil, "A")), "la misma clave no cancela")
-	-- Cada parte de la clave cuenta.
+	-- Cada parte de la clave cuenta como cambio.
 	for _, clave in
 		{
 			Nav.Clave(2, "Seguir", nil, "A"),
@@ -82,15 +85,50 @@ prueba("nav: cambiar la clave cancela y reinicia el backoff", function()
 			Nav.Clave(2, "Atacar", "npc1", "B"),
 		}
 	do
-		n.Fallos = 2
 		exigir(Nav.CambiarClave(n, clave), `{clave} cambia`)
-		exigir(n.Fallos == 0 and n.ProximoPedido == 0 and n.PedidoEnVuelo == nil, "todo de cero")
+		exigir(n.PedidoEnVuelo == nil and n.Modo == "Directo", "ruta cancelada")
+		exigir(n.Fallos == 1 and n.ProximoPedido >= P.IntervaloMinimo, "intervalo y fallos intactos")
 	end
+end)
+
+prueba("nav: alternar órdenes no fuerza un pedido por paso (abuso del presupuesto)", function()
+	local n = Nav.Nueva()
+	local pedidos = 0
+	for i = 0, 39 do -- 10 s de pasos de 0,25 s alternando la orden
+		local t = i * 0.25
+		Nav.CambiarClave(n, Nav.Clave(1, if i % 2 == 0 then "Seguir" else "Mantener", nil, "A"))
+		if Nav.Decidir(n, DEST, false, t, P) == "PedirRuta" then
+			pedidos += 1
+			local k = Nav.Pedir(n, DEST, t, P)
+			Nav.Termino(n)
+			Nav.Responder(n, k, false, nil, t, P)
+		end
+	end
+	exigir(pedidos <= 6, `pidió {pedidos} rutas en 10 s`)
+end)
+
+prueba("nav: no empieza otro cálculo mientras corre el anterior", function()
+	local n = Nav.Nueva()
+	Nav.Pedir(n, DEST, 0, P)
+	Nav.CambiarClave(n, "otra") -- la respuesta ya no va a servir...
+	exigir(Nav.Decidir(n, DEST, false, 5, P) == "Esperar", "...pero el cálculo sigue en la Path")
+	Nav.Termino(n)
+	exigir(Nav.Decidir(n, DEST, false, 5, P) == "PedirRuta", "terminado, sí")
+end)
+
+prueba("nav: una recuperación fallida espera el backoff", function()
+	local n = Nav.Nueva()
+	n.Fallos = P.FallosParaRecuperar
+	exigir(Nav.Decidir(n, DEST, false, 0, P) == "Recuperar", "recupera")
+	Nav.RecuperacionFallida(n, 0, P)
+	exigir(Nav.Decidir(n, DEST, false, 0.25, P) == "Esperar", "no reintenta en el paso siguiente")
+	exigir(Nav.Decidir(n, DEST, false, P.BackoffMaximo, P) == "Recuperar", "después del backoff, otra vez")
 end)
 
 prueba("nav: la ruta caduca o se recalcula si el destino se mueve", function()
 	local n = Nav.Nueva()
 	local k = Nav.Pedir(n, DEST, 0, P)
+	Nav.Termino(n)
 	Nav.Responder(n, k, true, { Vector3.new(5, 0, 0), DEST }, 0, P)
 	exigir(Nav.Decidir(n, DEST, false, 1, P) == "SeguirRuta", "vigente")
 	exigir(
@@ -98,6 +136,7 @@ prueba("nav: la ruta caduca o se recalcula si el destino se mueve", function()
 		"el destino se movió"
 	)
 	local k2 = Nav.Pedir(n, DEST, 2, P)
+	Nav.Termino(n)
 	Nav.Responder(n, k2, true, { DEST }, 2, P)
 	exigir(Nav.Decidir(n, DEST, false, 2 + P.Caducidad + 0.1, P) == "PedirRuta", "caducó")
 end)

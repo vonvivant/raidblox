@@ -162,6 +162,17 @@ hostil (controles incluidos). Hoy ningún encuentro lo usa.
 | Healer | Sanador | Castigo · Sanar · Renovar · Plegaria | Cura directa y en el tiempo |
 | Druida | Sanador natural | Espinas · Rejuvenecer · Raíces · Florecer | Curas sostenidas, inmoviliza |
 | Buffer | Apoyo | Golpe Rúnico · Aura de Fuerza · Aura de Protección · Inspiración | Auras de grupo |
+| Summoner | Invocador | **30 habilidades**: 6 personales y 6 por cada una de sus cuatro entidades; no ataca en persona; las barras las arma la entidad invocada: [summoner.md](summoner.md) | Una invocación a la vez, órdenes, IA con rutas del servidor |
+
+**Cambios del motor por el Summoner que valen para todas las clases**
+([summoner.md](summoner.md)): las invocaciones son combatientes propios del
+dueño (`RegistrarInvocacion`: PvP, recompensas, combate y recargas del
+dueño; la amenaza queda en la entidad); ninguna suma de debuffs baja la
+Defensa más del 80 % (`ReduccionDefensaMaxima`); hay velocidad de casteo
+(`AcelerarCasteo`) y lentitud de ataque (`RalentizarAtaques`, que también
+estira la cadencia de los NPC); la suma de auras pasa por
+`AcumulacionAuras` con la política `PoliticaAurasRepetidas` («Sumar»,
+la de siempre).
 
 Los números exactos (costos, cooldowns, rangos, fórmulas) están en `ClassConfig.luau` (el Asesino, en `AsesinoConfig.luau`; el
 Chatarrero, en `ChatarreroConfig.luau`). Las cuatro habilidades viejas del Asesino (Puñalada, Hoja Envenenada, Sombras, Ejecución)

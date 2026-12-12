@@ -11,6 +11,30 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner, hito K: cierre funcional y accesibilidad
+
+- **K.1 Navegación:** `PathfindingService` solo cuando el camino directo
+  está bloqueado, con presupuesto global, intervalo mínimo, backoff y
+  cancelación por objetivo, orden, generación o instancia; la reubicación
+  queda como recuperación excepcional; cambiar de instancia retira la
+  entidad.
+- **K.2 Mando:** R1 + ↓ abre el selector y R1 + → las órdenes; cruceta o
+  stick, A confirma, B cierra; con un panel abierto el mando no usa
+  habilidades ni abre el mapa. Asesino sin cambios.
+- **K.3 Panel de estado:** vida, maná, nivel, IA, orden, objetivo,
+  distancia, efectos y ciclo, enviados por el servidor con foto y cambios,
+  descartando lo de otra entidad o generación.
+- **K.4 Skins:** se guardan por `DataManager.Mutar` y el cliente recibe solo
+  las efectivas; elección explícita junto al NPC-040.
+- **K.5 Zonas:** mecanismo `SinInvocaciones` (zona y etiqueta) sin nada
+  marcado; la entidad ya no aparece del otro lado de una pared.
+- **K.6 Auras:** se mide la acumulación (cinco Summoners, +100 % de
+  Defensa) y se deja preparada, sin activar, la regla «solo el mayor».
+- **K.7:** diagnóstico opcional `DiagnosticoSummoner`; revisión
+  independiente.
+- Guion de Studio ampliado a 71 pasos, **sin ejecutar**. La clase sigue
+  **NO-GO**.
+
 ### 2026-12-12 · Summoner, hito J: auditoría, revisión independiente y guion
 
 - Revisión de seguridad independiente (solo lectura): 9 hallazgos, 8

@@ -987,13 +987,18 @@ end
 -- Skins (política B: la elegida se aplica en la PRÓXIMA invocación).
 -- Una skin es válida para un arquetipo si existe, es de ese arquetipo y está
 -- habilitada (las de arte pendiente no lo están).
+-- Una skin con requisito de desbloqueo (`Desbloqueo`) NO es elegible
+-- hasta que exista una comprobación de propiedad contra el perfil: así,
+-- habilitar una skin paga el día que llegue su arte no la regala
+-- (revisión del hito K, hallazgo 6). Hoy solo las de por defecto, que no
+-- piden nada, son elegibles.
 local function skinValida(arquetipo: string, skinId: unknown): boolean
 	if type(skinId) ~= "string" then
 		return false
 	end
 	for _, s in Skins do
 		if s.Id == skinId then
-			return s.Arquetipo == arquetipo and s.Habilitada
+			return s.Arquetipo == arquetipo and s.Habilitada and s.Desbloqueo == nil
 		end
 	end
 	return false
