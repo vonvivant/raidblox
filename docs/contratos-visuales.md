@@ -262,3 +262,20 @@ Lo que hace falta de tu lado, en orden de lo que más desbloquea:
    interfaz ([plan-interfaces.md](plan-interfaces.md)).
 5. **Arte que falta**: modelos `.glb` de armas y armaduras, texturas de decals, pares ColorMap+NormalMap de las
    marcas, accesorios de peinado del barbero, y modelos para enemigos y jefes cuando exista su contrato.
+
+## Altar elemental (Mago Elemental)
+
+| Campo | Valor |
+|---|---|
+| Etiqueta | `AltarElemental` |
+| Clase | `BasePart` (el punto de interacción) |
+| Atributos | `TempleId` (clave de `ElementalTempleConfig.Templos`), `ElementId` (el del templo), `ZoneId` opcional (si está, igual al del registro) |
+| Sistema | `TemplosElementales` |
+| Lo agrega el software | un `ProximityPrompt` `PromptConsagracion` en ejecución (marcado `Temporal`) |
+
+La etiqueta sola no legitima nada: el servidor exige que el registro del
+templo esté `Enabled`, con `ZoneId` igual a la zona del place y `PlaceId`
+igual a `game.PlaceId` (`ElementalTempleConfig.ValidarAltar`), al descubrir
+el altar y en cada uso. Un altar inválido se ignora con un aviso
+`[Templos] altar ignorado …` en la salida. El software no mueve, crea ni
+borra nada del mapa. El AuditorWorkspace conoce la etiqueta.

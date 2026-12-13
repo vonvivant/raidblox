@@ -462,3 +462,21 @@ tira dos veces (`CombatManager.evitado`):
 
 No se esquivan los daños en el tiempo ni las zonas rojas de los jefes (de esas
 hay que salir). Los números están en `ClassConfig` (`Esquiva*`, `Fallo*`).
+
+## Mago Elemental: autorización por elemento (13/12)
+
+Detalle completo en `docs/mago-elemental.md`. Lo que cambió en el motor:
+
+- `intentarHabilidad`: si la clase es elemental (`ClassConfig.Clases[x].Elemental`),
+  antes de cobrar nada se llama `ReglasElementales.Autoriza` con el elemento
+  del **perfil** (`DataManager.EstadoElemental`). Sin consagración o con una
+  habilidad de otro elemento, se rechaza con su motivo. Vale para toda vía de
+  entrada (`UsarHabilidad`, `IntentarPorId`, mando), porque todas pasan por ahí.
+- El casteo guarda `GenElemental`; `completarCasteo` lo revalida y cancela
+  («Cambiaste de elemento: se canceló el hechizo.») si la generación cambió.
+- Elementos de daño nuevos: `Aire`, `Tierra`, `Agua`, `Vida`, `Muerte`
+  (`HabilidadTipos.Elemento`), con la misma resistencia `Resistencia<Elemento>`
+  de siempre. Los de las demás clases no cambiaron.
+- API nueva (retrocompatible): `CombatManager.CancelarCasteo`,
+  `PurificarUno`, `ProbabilidadCritico`, `DosisVeneno`, y `ConsumirVenenos`
+  con un nombre de veneno opcional (`EfectosCombate.ExtraerVenenos` igual).

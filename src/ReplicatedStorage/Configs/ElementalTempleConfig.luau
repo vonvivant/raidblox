@@ -91,6 +91,17 @@ ElementalTempleConfig.Pruebas = {
 	Radio = 10,
 }
 
+-- ¿Hay algún templo habilitado en el mundo? Sin ninguno, la clase no se
+-- puede elegir fuera de las pruebas (no habría dónde consagrarse).
+function ElementalTempleConfig.AlgunoHabilitado(): boolean
+	for _, t in ElementalTempleConfig.Templos do
+		if t.Enabled and t.Estado == "Enabled" and t.PlaceId ~= 0 and t.ZoneId ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
 -- Templo de un elemento.
 function ElementalTempleConfig.DeElemento(elemento: string): Templo?
 	for _, id in ElementalTempleConfig.Orden do

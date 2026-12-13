@@ -217,3 +217,16 @@ flowchart TD
 | Guardar barras en otra clase, otro jugador o con datos basura | `BarraVisualEditar` toma jugador y clase de la sesión (rechaza si la clase cambió con el pedido en vuelo); `BarrasVisuales.LeerPedido` y `Aplicar` validan filas 1–6, botones 1–16, SkillId de la clase y fuera del selector, casillas 1–16 en cada barra válida, clases y SkillIds autorizados (sin restricción visual de categoría), y Visibles 1–6; pedidos repetidos no suman dos veces; frecuencia limitada; se guarda en el perfil (ProfileStore) y se replica solo al dueño |
 | Farmear materiales con muñecos de práctica | El Spoil no funciona en muñecos |
 | Leer el webhook o la lista de admins | Viven en `ConfigServidor` (ServerScriptService): no se replican |
+
+## Consagración del Mago Elemental
+
+- `ConsagracionOferta` (servidor → cliente): la oferta tras el
+  `ProximityPrompt` validado en el servidor (o `{ Cerrar = true }`).
+- `ConsagracionResponder` (cliente → servidor, `Critico`): `(token, aceptar)`.
+  Token string ≤ 64; `aceptar` boolean; si el token no es el de la oferta
+  vigente del jugador, se ignora. Al aceptar se revalida todo (clase, vida,
+  perfil, altar legítimo, distancia real, visión, combate, viaje, token,
+  vencimiento, generación) y se escribe sin ceder el hilo.
+- No existe un remote para elegir o cambiar el elemento (regla estática 20).
+  El atributo `ElementoActivo` es solo visual: el servidor autoriza con el
+  perfil.

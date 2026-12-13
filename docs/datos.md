@@ -256,3 +256,14 @@ sequenceDiagram
 | `Mutar(player, seccion, fn)` | `boolean` | Cambio genérico sin pausas; avisa la sección al cliente |
 
 Señales: `PerfilCargado(player, datos)` y `DatosCambiados(player, seccion)`.
+
+## Mago Elemental (campo opcional, sin subir la versión)
+
+`MagoElemental: { Elemento: string?, Generacion: number }?` — elemento
+consagrado (`"FIRE"` … `"POISON"`) y generación. Opcional como
+`SummonerSkins`: un perfil sin el campo es «sin consagración». Se sanea al
+leer (`ReglasElementales.Sanear`) y solo lo escribe `DataManager.Consagrar`
+(lo llama `TemplosElementales` al confirmar en un altar), atómico contra la
+generación. No se toca al cambiar de clase. Las barras de cada elemento van
+en `BarrasVisualesPorClase` con la clave `MagoElemental/<ELEMENTO>`. Las
+recargas de Cat II–IV usan `CooldownsLargos` como las de todas las clases.

@@ -32,6 +32,7 @@ local Signal = require(ReplicatedStorage.Modules.Signal)
 local Geometria = require(ReplicatedStorage.Modules.Geometria)
 local EfectosCombate = require(ReplicatedStorage.Modules.EfectosCombate)
 local ReglasElementales = require(ReplicatedStorage.Modules.ReglasElementales)
+local ElementalTempleConfig = require(ReplicatedStorage.Configs.ElementalTempleConfig)
 local LibroCobros = require(ReplicatedStorage.Modules.LibroCobros)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ForjaConfig = require(ReplicatedStorage.Configs.ForjaConfig)
@@ -1898,6 +1899,11 @@ local function resolverObjetivo(c: Combatiente, hab: Habilidad, pedido: Combatie
 	elseif tipo == "Aliado" or (tipo == "AreaAliados" and centro == "Objetivo") then
 		if pedido == nil or pedido.Bando ~= c.Bando or sonRivales(c, pedido) or not vivo(pedido) then
 			return true, c, nil -- sin aliado válido: se lanza sobre uno mismo
+		end
+		-- Mago Elemental: su soporte nunca cruza a otra instancia (las demás
+		-- clases siguen con la regla de siempre).
+		if hab.ElementId and not CombatManager.MismaInstancia(c, pedido) then
+			return true, c, nil
 		end
 		if distancia(c, pedido) > alcance then
 			return false, nil, "Tu aliado está demasiado lejos."
@@ -4093,6 +4099,19 @@ function CombatManager.Init()
 		-- hermandades y de las mazmorras.
 		local primeraVez = datos.Clase == "SinClase"
 		if not primeraVez and not (Pruebas.Activas() and NpcsPrueba.Permitido(player)) then
+			return NetworkBridge.Fail("NOT_ALLOWED")
+		end
+		-- Mago Elemental: sin ningún templo habilitado no se podría consagrar
+		-- (y sin consagración no lanza nada): no se deja elegir. Los
+		-- probadores sí, para usar los altares de prueba.
+		local defNueva = ClassConfig.Clases[id]
+		if
+			defNueva
+			and defNueva.Elemental
+			and not ElementalTempleConfig.AlgunoHabilitado()
+			and not (Pruebas.Activas() and NpcsPrueba.Permitido(player))
+		then
+			avisar(player, "El Mago Elemental todavía no está disponible: sus templos no están abiertos.")
 			return NetworkBridge.Fail("NOT_ALLOWED")
 		end
 		-- Elegir la misma clase no hace nada (revisión L.11: borraba las

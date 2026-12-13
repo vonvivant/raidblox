@@ -103,3 +103,11 @@ ya existen en el place.
 2. Copiá cada PlaceId a `ZoneConfig.Zonas`.
 3. Cada place necesita el mismo código (sincronizá el mismo proyecto Rojo en todos) y su propio mapa.
 4. El teleport real solo funciona desde Roblox (no desde Studio).
+
+## Templos del Mago Elemental
+
+Los ocho templos (`ElementalTempleConfig`) todavía no tienen ciudad, zona ni
+place: están registrados con `Enabled = false` y `PlaceId = 0`. Cuando se
+decida en qué zona va cada uno, se completa ahí su `ZoneId` y `PlaceId` y se
+coloca el altar con su contrato (`docs/contratos-visuales.md`). Mientras
+tanto, la zona de pruebas tiene ocho altares temporales para probadores.

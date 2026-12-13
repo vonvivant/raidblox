@@ -151,3 +151,11 @@ mecanismo, con la clave de reserva por facción en vez de por grupo. El patrón 
 `MazmorraManager`, así que es copiable; no está hecho porque arrastra una decisión de diseño: con instancias por
 facción, Rojo y Azul **nunca se cruzan** en esa isla, y eso cambia qué significan las zonas PvP ahí y qué sentido
 tiene la regla del neutral que toma bando al atacar.
+
+## Templos del Mago Elemental (pendientes)
+
+Ningún place tiene templos. Los ocho (`TEMPLE_FIRE` … `TEMPLE_POISON`) están
+en `ElementalTempleConfig` como `PendingPlacement`. Al crear el place de cada
+ciudad con templo: anotar acá el place, poner su `PlaceId` y `ZoneId` en el
+registro del templo, `Enabled = true`, y colocar el altar. Matriz en
+`docs/mago-elemental.md` §4.

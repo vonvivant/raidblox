@@ -11,6 +11,25 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Mago Elemental: duodécima clase (80 habilidades, templos y consagración)
+
+- Clase `MagoElemental`, independiente del Mago: 8 elementos × 10 habilidades
+  (`FIRE_001` … `POISON_010`) con el catálogo del diseñador (nombres, 4/3/2/1,
+  recargas 2–3/120/600/1200, maná propuesto, ocho legendarias). Solo se
+  lanzan las diez del elemento consagrado del perfil, sin equipar nada.
+- Consagración en el altar de un templo, validada en el servidor (oferta
+  con token de un solo uso, revalidación, commit atómico). Los ocho templos
+  quedan registrados y pendientes de mapa (sin ciudades ni PlaceIds
+  inventados); ocho altares temporales en la zona de pruebas.
+- HUD compartido con una disposición por elemento (clave
+  `MagoElemental/<ELEMENTO>`), insignia y panel de confirmación.
+- 5 specs nuevas, regla estática 20 y contratos; mutaciones detectadas.
+  Docs: `docs/mago-elemental.md` (matriz 80/80, guion de Studio).
+- Revisión independiente: puntos apuntados acotados y cortados en paredes;
+  la clase no se puede elegir sin templos habilitados (salvo probadores);
+  soporte a un aliado sin cruzar instancias.
+- Sin probar en Studio. Producción: NO-GO.
+
 ### 2026-12-13 · Bardo sin restricciones de composición: regla pura, pruebas y verificación
 
 - La selección de receptores de Cantos y Bailes (ya sin afinidad desde los

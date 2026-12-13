@@ -114,8 +114,23 @@ local function validar(player: Player, parte: BasePart, altar: Altar): string?
 		return "Acercate al altar."
 	end
 	if altar.Templo.RequiereVision then
-		paramsVision.FilterDescendantsInstances = { c.Modelo, parte }
-		if Workspace:Raycast(raiz.Position, parte.Position - raiz.Position, paramsVision) then
+		-- Ni el propio altar (ni su modelo) ni otros personajes tapan la vista.
+		local excluir: { Instance } = { c.Modelo, parte }
+		local modeloAltar = parte:FindFirstAncestorOfClass("Model")
+		if modeloAltar then
+			table.insert(excluir, modeloAltar)
+		end
+		for _ = 1, 8 do
+			paramsVision.FilterDescendantsInstances = excluir
+			local r = Workspace:Raycast(raiz.Position, parte.Position - raiz.Position, paramsVision)
+			if not r then
+				break
+			end
+			local modelo = r.Instance:FindFirstAncestorOfClass("Model")
+			if modelo and modelo:FindFirstChildOfClass("Humanoid") then
+				table.insert(excluir, modelo)
+				continue
+			end
 			return "No llegás a ver el altar."
 		end
 	end
@@ -189,6 +204,7 @@ local function alResponder(player: Player, tokenCrudo: unknown, aceptarCrudo: un
 	if not parte or not altar or altar.Templo.TempleId ~= p.TempleId then
 		p.Fase = "Failed"
 		procesos[player] = nil
+		altarDeProceso[player] = nil
 		avisar(player, "Ese altar ya no está disponible.")
 		cerrarOferta(player)
 		return
@@ -199,17 +215,21 @@ local function alResponder(player: Player, tokenCrudo: unknown, aceptarCrudo: un
 		p.Fase = "Failed"
 		p.Motivo = motivo
 		procesos[player] = nil
+		altarDeProceso[player] = nil
 		avisar(player, motivo)
 		cerrarOferta(player)
 		return
 	end
 	local datos = DataManager.GetData(player)
 	if not datos then
+		procesos[player] = nil
+		altarDeProceso[player] = nil
 		return
 	end
 	local rechazo = ReglasElementales.Confirmar(p, token, DataManager.EstadoElemental(datos), ahora())
 	if rechazo then
 		procesos[player] = nil
+		altarDeProceso[player] = nil
 		avisar(player, rechazo)
 		cerrarOferta(player)
 		return
@@ -225,6 +245,7 @@ local function alResponder(player: Player, tokenCrudo: unknown, aceptarCrudo: un
 		p.Fase = "Failed"
 		p.Motivo = "Perfil"
 		procesos[player] = nil
+		altarDeProceso[player] = nil
 		avisar(player, "No se pudo registrar la consagración: probá de nuevo.")
 		cerrarOferta(player)
 		return
@@ -289,6 +310,12 @@ end
 local function quitarDelMapa(inst: Instance)
 	if inst:IsA("BasePart") then
 		altares[inst] = nil
+		-- El prompt lo puso el software: se va con el registro (si vuelve la
+		-- etiqueta, se pone uno nuevo, nunca dos).
+		local prompt = inst:FindFirstChild("PromptConsagracion")
+		if prompt then
+			prompt:Destroy()
+		end
 	end
 end
 

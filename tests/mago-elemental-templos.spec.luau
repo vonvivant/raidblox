@@ -45,6 +45,9 @@ prueba("templos: ninguno inventa ciudad, Place ni posición (todos pendientes de
 	for _, fila in T.Matriz() do
 		exigir(fila.Registrado and not fila.PlaceConfigurado, `{fila.TempleId}: matriz`)
 	end
+	-- Sin templos habilitados la clase no se ofrece fuera de las pruebas
+	-- (CombatManager.ElegirClase lo exige con AlgunoHabilitado).
+	exigir(T.AlgunoHabilitado() == false, "figura un templo habilitado")
 end)
 
 prueba("altar: una etiqueta sola no legitima nada", function()

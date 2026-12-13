@@ -321,3 +321,15 @@ activá **Permitir solicitudes HTTP** en Configuración del juego → Seguridad.
   reino: etapa, barra, lo que falta de cada recurso (🪵 🪨 ⛓) y el almacén.
   Tu reino lleva borde dorado. Lo que cargás va en una pastilla arriba de la
   barra de acción (naranja si está lleno).
+
+## Mago Elemental (`MagoElementalUI` y la barra de siempre)
+
+- No hay barra propia: usa el HUD compartido. `CombatClient` pide la vista con
+  `ClassConfig.ClaveVista(clase, ElementoActivo)` → `MagoElemental/<ELEMENTO>`:
+  una disposición por elemento, 4/3/2/1 tarjetas iniciales y seis huecos; K
+  muestra solo las diez del elemento. Se redibuja al cambiar `ElementoActivo`
+  aunque el candado esté cerrado. Para las demás clases la clave es la clase.
+- `MagoElementalUI`: insignia «Consagrado: X» / «Sin consagración» arriba al
+  centro y el panel de confirmación de la oferta de un altar (Consagrarme /
+  Ahora no; cerrar = rechazar; vence a los 20 s).
+- Sin probar en Studio (guion en `docs/mago-elemental.md` §10).

@@ -821,3 +821,22 @@ etiquetas esperadas vacías. Es la red contra la falla que ya rompió el juego d
 `pcall` de `Main.server` que lo contiene para que no se lleve a los demás, y nada que lo diga salvo el jugador
 apretando un botón que no responde. Lo que **no** cubren: nada que necesite Roblox de verdad (DataStore, MemoryStore,
 ProximityPrompt, render, física, replicación). Eso es exactamente la primera deuda de la tabla de arriba.
+
+## Mago Elemental (13/12)
+
+- **Templos sin mundo:** los ocho están registrados pero deshabilitados (sin
+  ciudad ni place). Hasta colocarlos, solo se consagra en los altares de
+  prueba (probadores, zona Pruebas).
+- **Sin probar en Studio** ninguna de las 80 habilidades ni la consagración.
+- **Cat I entre sesiones:** no se guarda (dura menos que una reconexión). Si
+  algún día se exige, sumar a `CooldownsLargos` un snapshot al salir, sin
+  escribir cada 2–3 s.
+- **Escarcha Superficial:** solo ralentiza; el deslizamiento no se simula.
+- **Arrastres y empujes:** solo NPC desplazables (regla del motor); a los
+  jugadores solo los ralentiza.
+- **Críticos extra (Marca, Supernova):** se implementan como crítico forzado
+  con la probabilidad justa para no pasar `CriticoMaximo`; la Finta
+  Humillante del Bardo los puede anular (anula críticos forzados).
+- **VFX:** procedurales y provisionales.
+- **Talento «Brote generoso»** usa el modificador de potencia (`Danio`), que
+  el motor aplica también a curas.

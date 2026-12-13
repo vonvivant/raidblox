@@ -61,8 +61,9 @@ local marcas: { [Combatiente]: { Marca } } = setmetatable({}, { __mode = "k" }) 
 local conductivos: { [Combatiente]: { Hasta: number, Bono: number } } = setmetatable({}, { __mode = "k" }) :: any
 local lazos: { [Combatiente]: { Hasta: number, Factor: number } } = setmetatable({}, { __mode = "k" }) :: any
 local pactos: { [Combatiente]: { Hasta: number, Bono: number } } = setmetatable({}, { __mode = "k" }) :: any
--- Punto apuntado al empezar un casteo (el motor no lo pasa al terminar).
-local puntos: { [Combatiente]: { Id: string, Punto: Vector3 } } = setmetatable({}, { __mode = "k" }) :: any
+-- Punto apuntado al empezar un casteo (el motor no lo pasa al terminar). Vale
+-- solo para ESE casteo: vence con el tiempo de casteo más un margen.
+local puntos: { [Combatiente]: { Id: string, Punto: Vector3, Hasta: number } } = setmetatable({}, { __mode = "k" }) :: any
 -- Destino de un dash ya validado en `Puede` (mismo frame que `Hacer`).
 local destinos: { [Combatiente]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -237,8 +238,10 @@ local function escudoPara(
 end
 
 -- Centro de una habilidad apuntada: el punto de la mira (o el guardado al
--- empezar el casteo), si no el objetivo, si no al frente; acotado al alcance
--- y apoyado en el suelo.
+-- empezar ESE casteo), si no el objetivo, si no al frente. El punto viene
+-- del cliente: se acota al alcance en el plano, a una altura razonable
+-- respecto del Mago y se corta en la primera pared entre los ojos del Mago y
+-- el punto (no se lanza una zona del otro lado de una pared ni en otra sala).
 local function centroDe(
 	c: Combatiente,
 	hab: Habilidad,
@@ -252,18 +255,26 @@ local function centroDe(
 	local guardado = puntos[c]
 	puntos[c] = nil
 	local punto = apunte
-	if not punto and guardado and guardado.Id == hab.Id then
+	if not punto and guardado and guardado.Id == hab.Id and ahora() <= guardado.Hasta then
 		punto = guardado.Punto
 	end
 	if not punto and objetivo and objetivo ~= c then
 		punto = objetivo.Raiz.Position
 	end
+	local origen = c.Raiz.Position
 	local alcance = math.max(CombatManager.AlcanceDe(c, hab), 1)
 	if not punto then
-		punto = c.Raiz.Position + c.Raiz.CFrame.LookVector * math.min(alcance, 15)
+		punto = origen + c.Raiz.CFrame.LookVector * math.min(alcance, 15)
 	end
-	local acotado = ReglasElementales.PuntoAcotado(c.Raiz.Position, punto :: Vector3, alcance + B.ToleranciaPunto)
-	return ZonasCombate.AlSuelo(acotado, { c.Modelo })
+	local p = ReglasElementales.PuntoAcotado(origen, punto :: Vector3, alcance + B.ToleranciaPunto)
+	p = Vector3.new(p.X, math.clamp(p.Y, origen.Y - B.AlturaParty, origen.Y + B.AlturaParty), p.Z)
+	local ojos = origen + Vector3.new(0, 1.5, 0)
+	local pared = primeraPared(ojos, p, { c.Modelo })
+	if pared then
+		local dir = p - ojos
+		p = pared.Position - (if dir.Magnitude > 1e-3 then dir.Unit else Vector3.zero) * 1.5
+	end
+	return ZonasCombate.AlSuelo(p, { c.Modelo })
 end
 
 -- Pieza visual temporal del servidor (sin colisión ni consultas). Es un
@@ -505,7 +516,9 @@ end
 -- al terminar). Solo eso: no impide nada.
 local function guardarPunto(c: Combatiente, hab: Habilidad, _objetivo: Combatiente?, apunte: Vector3?): string?
 	if apunte then
-		puntos[c] = { Id = hab.Id, Punto = apunte }
+		puntos[c] = { Id = hab.Id, Punto = apunte, Hasta = ahora() + hab.TiempoCasteo + 1 }
+	else
+		puntos[c] = nil
 	end
 	return nil
 end
