@@ -39,6 +39,7 @@ prueba("regresión: las barras de una clase no aceptan habilidades de otra", fun
 	local barras = ClassConfig.BarrasDe("Asesino", { Asesino = { "DisparoRapido", "EstocadaRapida" } }, nil)
 	exigir(table.find(barras, "DisparoRapido") == nil, "un id del Arquero no entra en las barras del Asesino")
 	exigir(table.find(barras, "EstocadaRapida") ~= nil, "el del Asesino sí")
+	exigir(#barras == #ClassConfig.HabilidadesDisponibles("Asesino"), "no deben limitarse a cuatro por categoria")
 end)
 
 prueba("regresión: el Asesino y el Chatarrero conservan sus 30 y su configuración", function()
