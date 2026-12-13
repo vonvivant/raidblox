@@ -243,7 +243,7 @@ Las barras son solo presentación: **no existe equipamiento manual ni límite de
 4 habilidades por categoría**. Todas las habilidades de la clase están
 accesibles, aunque no estén colocadas en una tarjeta. La primera fila conserva
 sus 16 teclas, y las barras adicionales aceptan cualquier skill de la clase.
-El panel K solo muestra el catálogo con «Colocar» para elegir el hueco visual.
+Un clic en el `+` de una casilla vacía abre automáticamente Habilidades (K), incluso sin activar ✎. Un clic sobre la fila/nombre de una skill la coloca en ese hueco y cierra K. Si K se abre normalmente, el botón «Colocar» busca la primera casilla vacía de las barras visibles (1 a 6) o muestra un aviso si no hay ninguna; no reemplaza tarjetas ocupadas ni despliega barras ocultas.
 El editor ✎ cambia posiciones; editar nunca lanza habilidades. Una tarjeta pide
 `UsarHabilidad` como cualquier botón, y `CombatManager` sigue validando maná,
 recarga, requisitos, estado y clase. Para el Summoner, la entidad invocada
