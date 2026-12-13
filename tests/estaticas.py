@@ -959,6 +959,17 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "el canal se cancela una vez y solo devuelve el costo si no llegó a pegar"),
     ("Combate/BardoBufonManager.luau", "serie", ["CombatManager.PuedeActuar(c)", "escuelaDe(c)", "CombatManager.PuedeImpactar(c, o)", "pared("], [],
      "cada golpe de una serie revalida control, arma, objetivo y pared"),
+    # Bardo, hito K: costo efectivo y concurrencia.
+    ("Combate/CombatManager.luau", "costoDe", ["mods(c, hab.Id).Costo", "m.Costo", "EfectosCombate.CostoEfectivo(hab.CostoMana, factor)"], [],
+     "el costo efectivo se calcula en un solo lugar"),
+    ("Combate/CombatManager.luau", "intentarHabilidad", ["EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab))", "ejecutar("], ["hab.CostoMana", "task.wait", ":Wait("],
+     "se valida con el costo EFECTIVO y sin ceder el hilo antes de ejecutar"),
+    ("Combate/CombatManager.luau", "ejecutar", ["EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab))", "cobrar(c, hab, t)"], ["hab.CostoMana", "task.wait", ":Wait("],
+     "al ejecutar (fin del casteo) se revalida y se cobra el mismo costo, sin ceder el hilo"),
+    ("Combate/CombatManager.luau", "cobrar", ["local costo = costoDe(c, hab)", "c.Mana -= costo", "registro[hab.Id] = costo"], ["hab.CostoMana", "task.wait"],
+     "se cobra exactamente el costo efectivo y se anota para el reembolso"),
+    ("Combate/CombatManager.luau", "CombatManager.CobrarDiferido", ["EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab))", "cobrar(c, hab, t)"], ["hab.CostoMana"],
+     "el cobro diferido también usa el costo efectivo"),
     # Revisión independiente (hito J).
     ("Combate/CombatManager.luau", "marcarCombate", ["c.EsInvocacion and duenio", "duenio.UltimoCombate = t"], [],
      "la pelea de la invocación pone en combate al dueño"),

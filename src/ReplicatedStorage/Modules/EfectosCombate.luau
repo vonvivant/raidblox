@@ -337,6 +337,27 @@ function EfectosCombate.EsCuerpoACuerpo(hab: HabilidadTipos.Habilidad, alcance: 
 	return false
 end
 
+-- Costo efectivo de maná (hito K del Bardo): base × factor, entero hacia
+-- abajo, nunca negativo. El factor junta talentos y modificadores (ya
+-- acotados por el motor); uno que no es un número finito y positivo vale 1.
+-- Es lo ÚNICO que se compara y se cobra: validar con un número y cobrar
+-- otro es lo que rechazaba a quien sí podía pagar.
+function EfectosCombate.CostoEfectivo(base: number, factor: number): number
+	if base ~= base or base <= 0 then
+		return 0
+	end
+	if base == math.huge then
+		return math.huge
+	end
+	local f = if factor == factor and factor > 0 and factor < math.huge then factor else 1
+	return math.max(0, math.floor(base * f))
+end
+
+-- ¿Alcanza el maná para ese costo efectivo? Igual alcanza; NaN no alcanza.
+function EfectosCombate.PuedePagar(mana: number, costo: number): boolean
+	return mana == mana and costo == costo and mana >= costo
+end
+
 -- Recarga que cobra una habilidad. `exacta` (HabilidadTipos.RecargaExacta,
 -- Arquero Cat II–IV: 120/600/1200 s del documento) ignora talentos de recarga
 -- y prisa; el resto de las clases no lleva la marca y sigue igual.

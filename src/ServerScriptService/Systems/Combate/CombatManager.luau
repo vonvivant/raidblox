@@ -2026,7 +2026,7 @@ local function costoDe(c: Combatiente, hab: Habilidad): number
 			factor *= numeroMod(fn, 1, 0.5, 1, c, hab)
 		end
 	end
-	return math.max(0, math.floor(hab.CostoMana * factor))
+	return EfectosCombate.CostoEfectivo(hab.CostoMana, factor)
 end
 
 -- Lo que se cobró de verdad en el último uso de cada habilidad: el reembolso
@@ -2122,7 +2122,9 @@ local function ejecutar(
 )
 	local t = ahora()
 	local m = mods(c, hab.Id)
-	if c.Mana < costoDe(c, hab) then
+	-- Se revalida al ejecutar (al final de un casteo los buffs pueden haber
+	-- cambiado): el mismo costo que se cobra abajo.
+	if not EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab)) then
 		avisar(c.Player, `No tenés {nombreRecurso(c)} suficiente.`)
 		c.Estado = "Idle"
 		return
@@ -2463,7 +2465,9 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	if t < (titularRecarga(c).Cooldowns[hab.Id] or 0) then
 		return
 	end
-	if c.Mana < hab.CostoMana then
+	-- Costo EFECTIVO (talentos y modificadores), el mismo que se cobra: con
+	-- 90 de maná y un costo de 100 rebajado a 80, se puede (hito K del Bardo).
+	if not EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab)) then
 		avisar(player, `No tenés {nombreRecurso(c)} suficiente.`)
 		return
 	end
@@ -2973,7 +2977,7 @@ function CombatManager.CobrarDiferido(c: Combatiente, id: string): boolean
 		return false
 	end
 	local t = ahora()
-	if t < (c.Cooldowns[hab.Id] or 0) or c.Mana < costoDe(c, hab) then
+	if t < (c.Cooldowns[hab.Id] or 0) or not EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab)) then
 		return false
 	end
 	cobrar(c, hab, t)
