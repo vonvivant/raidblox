@@ -689,6 +689,7 @@ local marcarSeleccion: () -> ()
 -- presionar una tarjeta, cancelar un arrastre en curso y cuándo terminó el
 -- último (el clic que sigue a soltar no cuenta como elegir).
 local presionarTarjeta: (Ranura, InputObject) -> () = function() end
+local quitarTarjeta: (Ranura) -> () = function() end
 local cancelarArrastre: () -> () = function() end
 local ultimoSoltado = 0
 -- Pinta la barra activa del mando (definida en la sección «Mando»).
@@ -1048,7 +1049,11 @@ local function ranuraTarjeta(
 	-- Editando: mantener presionado y mover arrastra la tarjeta (la conexión
 	-- se va con el botón al rearmar).
 	r.Boton.InputBegan:Connect(function(input: InputObject)
-		if editando then
+		-- El clic derecho siempre vacía esta casilla visual, sin ejecutar
+		-- la habilidad ni cambiar su equipamiento real.
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			quitarTarjeta(r)
+		elseif editando then
 			presionarTarjeta(r, input)
 		end
 	end)
@@ -2038,8 +2043,27 @@ local function moverVisual(origen: OrigenArrastre, x: number, y: number)
 	end
 end
 
--- Se soltó (o se canceló el toque). Un clic sin arrastre no hace nada acá:
--- lo maneja Activated (elegir). Afuera de toda casilla: se cancela.
+-- Vacía una casilla usando exactamente el mismo pedido validado en el
+-- servidor que el clic derecho. Se preserva el SkillId esperado.
+local function solicitarVaciado(fila: number, slot: number, skillId: string)
+	if enVuelo then
+		return
+	end
+	local resultado, args, motivo =
+		BarrasVisuales.VaciarTarjeta(claseIdActual(), disposicionActual(), barrasActuales(), fila, slot, skillId)
+	if resultado == "Pedir" and args then
+		seleccion = nil
+		pedir(table.unpack(args))
+		marcarSeleccion()
+	elseif resultado == "Invalido" then
+		local texto = (BarrasVisuales.Motivos :: { [string]: string })[motivo or ""]
+		Avisos.Mostrar(texto or "No se puede quitar esa tarjeta.", "Error")
+	end
+end
+
+-- Un clic sin arrastre no hace nada acá: lo maneja Activated. Soltar una
+-- tarjeta fuera de las barras la quita; cancelar el toque o perder el foco
+-- nunca la quita. Soltar una habilidad de catálogo afuera sigue cancelando.
 local function soltarArrastre(x: number, y: number, cancelado: boolean)
 	local era, origen = ArrastreTarjetas.Soltar(arrastre)
 	local destino = if era and not cancelado then tarjetaEn(x, y) else nil
@@ -2048,7 +2072,13 @@ local function soltarArrastre(x: number, y: number, cancelado: boolean)
 		return
 	end
 	ultimoSoltado = os.clock()
-	if not destino or not origen then
+	if cancelado or not origen then
+		return
+	end
+	if not destino then
+		if origen.Tipo == "Tarjeta" and origen.Fila and origen.Slot and origen.SkillId then
+			solicitarVaciado(origen.Fila, origen.Slot, origen.SkillId)
+		end
 		return
 	end
 	local resultado, args, motivo = evaluarArrastre(origen, destino)
@@ -2108,7 +2138,19 @@ presionarTarjeta = function(r: Ranura, input: InputObject)
 	if not r.SkillId or (r.Fila == 1 and def and def.BarrasDerivadas) then
 		return -- casilla vacía o fila 1 del Summoner: no hay nada que arrastrar
 	end
-	presionar({ Tipo = "Tarjeta", Fila = r.Fila, Slot = r.Slot }, input)
+	presionar({ Tipo = "Tarjeta", Fila = r.Fila, Slot = r.Slot, SkillId = r.SkillId }, input)
+end
+
+quitarTarjeta = function(r: Ranura)
+	if not r.SkillId then
+		return
+	end
+	local def = claseActual()
+	if r.Fila == 1 and def and def.BarrasDerivadas then
+		Avisos.Mostrar("La barra principal del Summoner la arma la entidad invocada.", "Error")
+		return
+	end
+	solicitarVaciado(r.Fila, r.Slot, r.SkillId)
 end
 
 -- Morir o perder el foco de la ventana cancela el arrastre (cambiar de clase
