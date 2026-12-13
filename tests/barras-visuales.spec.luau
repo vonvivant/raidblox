@@ -184,26 +184,28 @@ prueba("barras visuales: asignar, quitar, mover e intercambiar no pierden otras 
 	end
 end)
 
-prueba("barras visuales: la fila 1 solo se reordena dentro de su bloque", function()
+prueba("barras visuales: ubicaciones libres y persistentes en todas las filas", function()
 	local eq = equipadas(CON_BARRAS)
 	local base = BV.Vista(CON_BARRAS, nil, eq).Filas[1]
 	-- Dentro del bloque I: sí.
 	local d = aplicar(CON_BARRAS, nil, eq, "Mover", 1, 1, base[1], 1, 4, base[4])
 	local f1 = BV.Vista(CON_BARRAS, d, eq).Filas[1]
 	exigir(f1[1] == base[4] and f1[4] == base[1], "no reordenó dentro del bloque")
-	-- Del bloque IV al I: no.
-	local nada, motivo = aplicar(CON_BARRAS, nil, eq, "Mover", 1, 1, base[1], 1, 13, base[13])
-	exigir(nada == nil and motivo == "CATEGORIA", "dejó una tarjeta de Cat IV en el bloque I")
-	-- Asignar en la fila 1: no (lo equipado se elige en ⚙ Habilidades).
-	nada, motivo = aplicar(CON_BARRAS, nil, eq, "Asignar", 1, 1, base[2])
-	exigir(nada == nil and motivo == "PRINCIPAL", "dejó asignar en la fila 1")
-	-- De la fila 1 a una extra: no.
-	d = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
-	nada, motivo = aplicar(CON_BARRAS, d, eq, "Mover", 1, 1, base[1], 2, 1, "")
-	exigir(nada == nil and motivo == "PRINCIPAL", "movió de la fila 1 a una extra")
-	-- Quitar una equipada de la fila 1: no.
-	nada, motivo = aplicar(CON_BARRAS, nil, eq, "Quitar", 1, 1)
-	exigir(nada == nil and motivo == "EQUIPADA", "quitó una equipada de la fila 1")
+	-- Los bloques ya no limitan la ubicación visual.
+	local cruzada = aplicar(CON_BARRAS, nil, eq, "Mover", 1, 1, base[1], 1, 13, base[13])
+	exigir(BV.Vista(CON_BARRAS, cruzada, eq).Filas[1][13] == base[1], "no cruzó bloques")
+	-- Asignar no cambia lo equipado; puede duplicar en la barra 1.
+	local asignada = aplicar(CON_BARRAS, nil, eq, "Asignar", 1, 1, base[2])
+	exigir(BV.Vista(CON_BARRAS, asignada, eq).Filas[1][1] == base[2], "no asignó en barra 1")
+	-- Mover entre barras libera el origen, sin que Vista lo autocomplemente.
+	local d2 = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
+	d2 = aplicar(CON_BARRAS, d2, eq, "Mover", 1, 4, base[4], 2, 4, "")
+	local v2 = BV.Vista(CON_BARRAS, d2, eq)
+	exigir(v2.Filas[1][4] == nil and v2.Filas[2][4] == base[4], "no movió 1.4 a 2.4")
+	exigir(d2.Version == 2, "movimiento no migró a v2")
+	-- Quitar una equipada solo borra su tarjeta, nunca la desequipa.
+	local quitada = aplicar(CON_BARRAS, nil, eq, "Quitar", 1, 1)
+	exigir(BV.Vista(CON_BARRAS, quitada, eq).Filas[1][1] == nil, "no conservó el hueco")
 	-- Un guardado manipulado con Cat IV en el bloque I no se lee.
 	local cats = porCategoria(CON_BARRAS)
 	local s = BV.Sanear(CON_BARRAS, { Version = 1, Visibles = 1, Barras = { ["1"] = { ["1"] = cats[4][1] } } })
@@ -311,7 +313,7 @@ prueba("barras visuales: equipar y desequipar solo cambia si la tarjeta se puede
 		local con = table.clone(sin)
 		table.insert(con, nueva)
 		local v2 = BV.Vista(CON_BARRAS, d, con)
-		exigir(table.find(v2.Filas[1], nueva) ~= nil, "lo recién equipado no aparece en la fila 1")
+		exigir(table.find(v2.Filas[1], nueva) == nil, "v2 no debe rellenar tarjetas al equipar")
 		exigir(v2.Filas[2][5] == quitada, "equipar otra tocó la fila 2")
 	end
 	-- Re-equipar: vuelve a su lugar de siempre.
@@ -372,9 +374,9 @@ prueba("barras visuales: pedidos malformados, repetidos y guardados corruptos", 
 		end
 	end
 	-- Versión desconocida: no se pisa.
-	nada, motivo = aplicar(CON_BARRAS, { Version = 2, Visibles = 3, Barras = {} }, eq, "Agregar", 3)
+	nada, motivo = aplicar(CON_BARRAS, { Version = 3, Visibles = 3, Barras = {} }, eq, "Agregar", 3)
 	exigir(nada == nil and motivo == "VERSION", "pisó una disposición de una versión más nueva")
-	exigir(BV.ParaCliente(CON_BARRAS, { [CON_BARRAS] = { Version = 2 } }) == false, "mandó una versión desconocida")
+	exigir(BV.ParaCliente(CON_BARRAS, { [CON_BARRAS] = { Version = 3 } }) == false, "mandó una versión desconocida")
 	-- Sin perfil o sin clase.
 	exigir(
 		BV.ParaCliente(nil, {}) == false and BV.ParaCliente(CON_BARRAS, nil) == false,
