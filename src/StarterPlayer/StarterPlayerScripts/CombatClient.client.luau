@@ -819,7 +819,7 @@ local function empezarPosicion(b: number, p: number): (boolean, number?)
 	for _, r in ranuras do
 		if r.Tipo == "Habilidad" and r.Barra == b and r.Pos == p then
 			if editando or not r.Ejecutable then
-				usarRanura(r) -- elige (editando) o avisa «no equipada»; no tensa
+				usarRanura(r) -- elige (editando) o avisa si falta invocación; no tensa
 				return true, nil
 			end
 			if r.Indice > 0 and tensionDe(r.Indice) then
@@ -1625,7 +1625,7 @@ UserInputService.LastInputTypeChanged:Connect(function()
 end)
 
 ------------------------------------------------------------------------
--- Ventana "Habilidades": elegir 4 por barra (clases con barras)
+-- Ventana Habilidades (K): catálogo completo, sin equipamiento manual
 ------------------------------------------------------------------------
 
 local firmaBarras = ""
@@ -1695,8 +1695,8 @@ local function dibujarHabilidades()
 			desc.TextWrapped = true
 			desc.Font = Enum.Font.Gotham
 			desc.TextColor3 = UIKit.Colores.TextoSuave
-			-- Catálogo sin botones Equipar/Quitar: todas las habilidades
-			-- de esta clase ya están disponibles automáticamente.
+			-- Todas las habilidades de esta clase están disponibles automáticamente;
+			-- K solo coloca tarjetas visuales en una casilla seleccionada.
 			local id = hab.Id
 			local colocar = UIKit.Boton(
 				fila, "Colocar", UDim2.new(0.2, -10, 0, 34),
@@ -1758,7 +1758,7 @@ end
 
 EstadoCliente.Cambio:Connect(function(campo: string)
 	-- "Cosmeticos" llega seguido (cada XP del pase de batalla): las barras solo
-	-- se rehacen si de verdad cambió qué habilidades están equipadas o dónde
+	-- se rehacen si cambió el catálogo sincronizado o la posición visual
 	-- se ve cada tarjeta (barras expandibles).
 	if campo == "Cosmeticos" or campo == "*" then
 		local equipadas = EstadoCliente.Get("Barras")
