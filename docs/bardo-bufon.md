@@ -174,30 +174,30 @@ I.3A, los costos de maná, los daños y las estadísticas de la clase son
 | ---: | --- | --- | --- |
 | 1 | `BaladaBastionArcano` | Implementado sin verificar | BARDO_001, hito C |
 | 2 | `HimnoMuroBronce` | Implementado sin verificar | BARDO_002, hito C |
-| 3 | `DanzaFilo` | Pendiente | BARDO_003, hito D |
-| 4 | `ZapateoChispas` | Pendiente | BARDO_004, hito D |
+| 3 | `DanzaFilo` | Implementado sin verificar | BARDO_003, hito D |
+| 4 | `ZapateoChispas` | Implementado sin verificar | BARDO_004, hito D |
 | 5 | `BurlaDesconcertante` | Pendiente | BARDO_005, hito E |
 | 6 | `ZancadillaGrotesca` | Pendiente | BARDO_006, hito E |
 | 7 | `AcordeAsalto` | Pendiente | BARDO_007, hito G |
 | 8 | `MalabarismoOfensivo` | Pendiente | BARDO_008, hito G |
 | 9 | `AriaRefugioAstral` | Implementado sin verificar | BARDO_009, hito C |
 | 10 | `SinfoniaGuardianHierro` | Implementado sin verificar | BARDO_010, hito C |
-| 11 | `DanzaBerserker` | Pendiente | BARDO_011, hito D |
-| 12 | `BalletConjuroAcelerado` | Pendiente | BARDO_012, hito D |
+| 11 | `DanzaBerserker` | Implementado sin verificar | BARDO_011, hito D |
+| 12 | `BalletConjuroAcelerado` | Implementado sin verificar | BARDO_012, hito D |
 | 13 | `RisaSardonica` | Pendiente | BARDO_013, hito E |
 | 14 | `ImitacionBurlesca` | Pendiente | BARDO_014, hito E |
 | 15 | `OndasChoqueSonicas` | Pendiente | BARDO_015, hito G |
 | 16 | `CorteArmonico` | Pendiente | BARDO_016, hito G |
 | 17 | `CantoArchimagoProtector` | Implementado sin verificar | BARDO_017, hito C |
-| 18 | `DanzaDiosGuerra` | Pendiente | BARDO_018, hito D |
+| 18 | `DanzaDiosGuerra` | Implementado sin verificar | BARDO_018, hito D |
 | 19 | `BromaMacabra` | Pendiente | BARDO_019, hito E |
 | 20 | `FintaHumillante` | Pendiente | BARDO_020, hito E |
 | 21 | `ConciertoRuina` | Pendiente | BARDO_021, hito G |
 | 22 | `DanzaCuchillosAcordes` | Pendiente | BARDO_022, hito G |
 | 23 | `OdaCorazonMontana` | Implementado sin verificar | BARDO_023, hito C |
-| 24 | `ZapateoArcanista` | Pendiente | BARDO_024, hito D |
+| 24 | `ZapateoArcanista` | Implementado sin verificar | BARDO_024, hito D |
 | 25 | `SinfoniaCelestialGranJuglar` | Implementado sin verificar | BARDO_025, hito C |
-| 26 | `BalletEpicoHorda` | Pendiente | BARDO_026, hito D |
+| 26 | `BalletEpicoHorda` | Implementado sin verificar | BARDO_026, hito D |
 | 27 | `BanqueteBufon` | Pendiente | BARDO_027, hito F |
 | 28 | `CaosAbsolutoJuglar` | Pendiente | BARDO_028, hito F |
 | 29 | `GranFinale` | Pendiente | BARDO_029, hito G |

@@ -684,13 +684,6 @@ local EscuelaArma: { [string]: Escuela } = {
 }
 
 local PENDIENTES: { [string]: string } = {
-	DanzaFilo = "hito D",
-	ZapateoChispas = "hito D",
-	DanzaBerserker = "hito D",
-	BalletConjuroAcelerado = "hito D",
-	DanzaDiosGuerra = "hito D",
-	ZapateoArcanista = "hito D",
-	BalletEpicoHorda = "hito D",
 	BurlaDesconcertante = "hito E",
 	ZancadillaGrotesca = "hito E",
 	RisaSardonica = "hito E",
