@@ -1026,7 +1026,7 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
     ("DataManager.luau", "DataManager.SetBarrasVisuales", ["DataManager.Mutar(player", "datos.BarrasVisualesPorClase = mapa"], ["BarrasPorClase =", "SetAsync", "UpdateAsync"],
      "las barras visuales van al perfil de ProfileStore, por clase, sin DataStore aparte"),
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "usarRanura", ["if editando then", "elegirTarjeta(r)", "return", "if not r.Ejecutable then", "usarHabilidad(r.Indice)"], [],
-     "editando, tocar una tarjeta solo la elige; una tarjeta no equipada no se pide"),
+     "editando, tocar una tarjeta solo la elige; el uso no depende del loadout visual"),
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "armarExtras", ["table.clear(tarjetasExtra)", "ranuraTarjeta("], ["BindAction", "RenderStepped", "Heartbeat", "KeyCode"],
      "las filas 2-6 no crean teclas ni bucles por frame: solo tarjetas"),
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "pedir", ["if enVuelo or not clase then", "NetworkBridge.Client.Invoke"], ["armarBarra", "SetAttribute"],
