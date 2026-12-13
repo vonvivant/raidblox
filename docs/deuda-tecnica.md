@@ -1,5 +1,8 @@
 # Deuda técnica
 
+> **RAIDBLOX — 13/12/2026, barra de habilidades centrada sin utilidades (NO-GO):** retiradas del HUD las cuatro tarjetas F/5/6/G (Parry, pociones, montura), manteniendo sus atajos independientes. Barra principal centrada en PC/táctil; separador final retirado y barras extra alineadas. Pendiente validar en Roblox Studio resoluciones estrechas, UIScale, zurdo/derecho, controles del candado, 16/4 habilidades, 6 barras, atajos F/5/6/G y gamepad. Conserva algunas ramas históricas de renderizado de tipos de ranura de utilidad sin instanciarlas, a limpiar solo tras validar compatibilidad.
+
+
 > **RAIDBLOX — 13/12/2026, Bardo sin filtros de afinidad (NO-GO):** el servidor incluye al Bardo vivo y a compañeros válidos de Party, sin restricciones por raza, clase, profesión, arma o afinidad. Removidas las tablas de afinidad por clase/arma y corregidos los textos del catálogo. Falta validar en Studio canto/baile solo, Party de Magos con buff físico, Party de Guerreros con buff mágico, varios Bardos, rango, instancia, escudos, regeneración y duración de los 14 buffs. Tests estáticos y de configuración actualizados sin ejecución real en este entorno.
 
 
