@@ -692,6 +692,7 @@ local presionarTarjeta: (Ranura, InputObject) -> () = function() end
 local cancelarArrastre: () -> () = function() end
 local ultimoSoltado = 0
 -- Pinta la barra activa del mando (definida en la sección «Mando»).
+local colocarDesdeHabilidades: (string) -> () = function() end
 local actualizarMando: () -> ()
 
 local function crearRanura(
@@ -917,7 +918,7 @@ local COLOR_NO_EQUIPADA = Color3.fromRGB(230, 110, 100)
 local function refrescarRanura(r: Ranura, def: ClassConfig.DefinicionClase?)
 	if r.Tipo == "Habilidad" then
 		local hab = def and def.Habilidades[r.Indice]
-		if r.Fila >= 2 and not hab then
+		if r.Fila >= 1 and not hab then
 			-- Lugar vacío de una fila extra: solo se ve editando.
 			r.Nombre.Text = if editando then "+" else ""
 			r.Costo.Text = ""
@@ -1705,13 +1706,17 @@ local function dibujarHabilidades()
 			local boton = UIKit.Boton(
 				fila,
 				if puesta then "✔ Quitar" else "Equipar",
-				UDim2.new(0.2, -10, 0, 34),
-				UDim2.new(0.8, 0, 0, 12),
+				UDim2.new(0.12, -8, 0, 34),
+				UDim2.new(0.88, 0, 0, 12),
 				if puesta then UIKit.Colores.Boton else UIKit.Colores.BotonPrimario
 			)
 			local id = hab.Id
 			boton.Activated:Connect(function()
 				NetworkBridge.Client.Invoke("BarraAlternar", id)
+			end)
+			local colocar = UIKit.Boton(fila, "Colocar", UDim2.new(0.12, -8, 0, 34), UDim2.new(0.76, 0, 0, 12))
+			colocar.Activated:Connect(function()
+				colocarDesdeHabilidades(id)
 			end)
 		end
 	end
@@ -1794,27 +1799,7 @@ end)
 -- hay teclas nuevas para las filas extra.
 ------------------------------------------------------------------------
 
-local guiEditor = UIKit.Gui("BarrasEditorUI", 63)
-local ventanaEditor, contenidoEditor =
-	UIKit.Ventana(guiEditor, "Barras: dónde va cada tarjeta", UDim2.fromScale(0.3, 0.56))
-ventanaEditor.AnchorPoint = Vector2.new(1, 0)
-ventanaEditor.Position = UDim2.new(1, -16, 0, 70)
-local textoEditor = UIKit.Texto(contenidoEditor, "", UDim2.new(1, 0, 0, 58))
-textoEditor.TextWrapped = true
-textoEditor.TextXAlignment = Enum.TextXAlignment.Left
-textoEditor.TextYAlignment = Enum.TextYAlignment.Top
-textoEditor.Font = Enum.Font.GothamMedium
-local botonVaciar = UIKit.Boton(
-	contenidoEditor,
-	"Vaciar",
-	UDim2.new(0.48, 0, 0, 30),
-	UDim2.fromOffset(0, 62),
-	UIKit.Colores.BotonPeligro
-)
-local botonSoltar =
-	UIKit.Boton(contenidoEditor, "Soltar selección", UDim2.new(0.48, 0, 0, 30), UDim2.new(0.52, 0, 0, 62))
-local listaEditor = UIKit.Lista(contenidoEditor, UDim2.new(1, 0, 1, -100), UDim2.fromOffset(0, 100))
-
+-- Editor sobre el HUD, sin modal ni lista duplicada.
 type Seleccion = { Fila: number, Slot: number, SkillId: string? }
 local seleccion: Seleccion? = nil
 local enVuelo = false
@@ -1834,7 +1819,6 @@ local function pedir(accion: string, ...: any)
 	end)
 end
 
-local NUMEROS = { "I", "II", "III", "IV" }
 
 ------------------------------------------------------------------------
 -- Arrastrar y soltar (editor ✎). Mouse: clic sostenido y arrastre; táctil:
@@ -1941,7 +1925,6 @@ local function limpiarArrastre()
 	desmarcar(MARCA_VALIDA)
 	desmarcar(MARCA_ENCIMA)
 	desmarcar(MARCA_ORIGEN)
-	listaEditor.ScrollingEnabled = true
 	barrasExtra.ScrollingEnabled = true
 end
 cancelarArrastre = limpiarArrastre
@@ -1994,7 +1977,6 @@ local function empezarVisual(origen: OrigenArrastre)
 	end
 	-- Ni la lista del catálogo ni el contenedor de las barras se desplazan con
 	-- el dedo mientras se arrastra (el contenedor lo mueve el código, abajo).
-	listaEditor.ScrollingEnabled = false
 	barrasExtra.ScrollingEnabled = false
 	-- Desplazamiento automático del contenedor al acercarse a sus bordes.
 	table.insert(
@@ -2143,81 +2125,6 @@ if jugador.Character then
 	task.spawn(vigilarMuerte, jugador.Character)
 end
 
-local function dibujarEditor()
-	UIKit.Limpiar(listaEditor)
-	local def = claseActual()
-	local clase = claseIdActual()
-	local sel = seleccion
-	botonSoltar.Visible = sel ~= nil
-	botonVaciar.Visible = false
-	if not def or not clase then
-		textoEditor.Text = "Elegí una clase primero."
-		return
-	end
-	local base = "Solo cambia dónde se ve cada tarjeta. Lo que podés usar se equipa en ⚙ Habilidades (K)."
-	if not sel then
-		textoEditor.Text =
-			`{base}\nArrastrá una tarjeta a otra casilla o una habilidad de la lista a las barras 2 a 6 (con mando: A elige, A en otra intercambia).`
-	else
-		local hab = if sel.SkillId then BarrasVisuales.Tarjeta(clase, sel.SkillId) else nil
-		local nombre = if hab then hab.Nombre else "vacía"
-		if sel.Fila == 1 then
-			local equipada = sel.SkillId ~= nil and table.find(barrasActuales(), sel.SkillId) ~= nil
-			textoEditor.Text =
-				`Barra principal, botón {sel.Slot}: {nombre}.\nTocá otra del mismo bloque para intercambiarlas.`
-			botonVaciar.Text = "Quitar (no equipada)"
-			botonVaciar.Visible = sel.SkillId ~= nil and not equipada and not def.BarrasDerivadas
-		else
-			textoEditor.Text =
-				`Barra {sel.Fila}, botón {sel.Slot}: {nombre}.\nElegí qué poner o tocá otra tarjeta para intercambiar.`
-			botonVaciar.Text = "Vaciar"
-			botonVaciar.Visible = sel.SkillId ~= nil
-		end
-	end
-	local equipadas = barrasActuales()
-	local categorias = ClassConfig.Categorias(clase)
-	local t = ahora()
-	local orden = 0
-	for indice, h in def.Habilidades do
-		if not BarrasVisuales.Tarjeta(clase, h.Id) then
-			continue -- las del selector del Summoner no van en tarjetas
-		end
-		orden += 1
-		local usable = BarrasVisuales.Ejecutable(clase, h.Id, 2, equipadas)
-		local resta = (cooldowns[indice] or 0) - t
-		local cat = h.Categoria or 1
-		local nombreCat = if categorias[cat] then NUMEROS[cat] or tostring(cat) else ""
-		local estado = if usable then "Equipada" else "No equipada"
-		local recarga = if resta > 0 then ` · en recarga {math.ceil(resta)} s` else ""
-		local fila = UIKit.Boton(
-			listaEditor,
-			`{h.Nombre}{if nombreCat ~= "" then ` · Cat {nombreCat}` else ""} · {estado}{recarga}`,
-			UDim2.new(1, -4, 0, 30),
-			nil,
-			if usable then UIKit.Colores.Boton else UIKit.Colores.Panel
-		)
-		fila.LayoutOrder = orden
-		fila.TextXAlignment = Enum.TextXAlignment.Left
-		fila.TextSize = 13
-		local id = h.Id
-		fila.Activated:Connect(function()
-			if os.clock() - ultimoSoltado <= 0.25 then
-				return -- era el final de un arrastre desde la lista
-			end
-			local destino = seleccion
-			if destino and destino.Fila >= 2 then
-				pedir("Asignar", destino.Fila, destino.Slot, id)
-			else
-				Avisos.Mostrar("Arrastrala a una casilla de las barras 2 a 6, o elegí primero esa casilla.")
-			end
-		end)
-		-- Arrastrar desde la lista a una casilla de las barras 2 a 6.
-		fila.InputBegan:Connect(function(input: InputObject)
-			presionar({ Tipo = "Catalogo", SkillId = id }, input)
-		end)
-	end
-end
-
 local SELECCION = "SeleccionTarjeta"
 
 -- Marca la tarjeta elegida y, tras un rearmado (lo guardado llegó), toma lo
@@ -2247,9 +2154,6 @@ marcarSeleccion = function()
 	if seleccion and not encontrada then
 		seleccion = nil
 	end
-	if editando then
-		dibujarEditor()
-	end
 end
 
 elegirTarjeta = function(r: Ranura)
@@ -2264,82 +2168,62 @@ elegirTarjeta = function(r: Ranura)
 	elseif sel.Fila == r.Fila and sel.Slot == r.Slot then
 		seleccion = nil
 	else
-		if (sel.Fila == 1) ~= (r.Fila == 1) then
-			Avisos.Mostrar("La barra principal solo se reordena por dentro.", "Error")
-			return
+		local origen = sel
+		local destinoFila, destinoSlot, destinoId = r.Fila, r.Slot, r.SkillId
+		if not sel.SkillId and r.SkillId then
+			origen = { Fila = r.Fila, Slot = r.Slot, SkillId = r.SkillId }
+			destinoFila, destinoSlot, destinoId = sel.Fila, sel.Slot, nil
 		end
-		pedir("Mover", sel.Fila, sel.Slot, sel.SkillId or "", r.Fila, r.Slot, r.SkillId or "")
+		if origen.SkillId then
+			pedir("Mover", origen.Fila, origen.Slot, origen.SkillId, destinoFila, destinoSlot, destinoId or "")
+		end
 		seleccion = nil
 	end
 	marcarSeleccion()
 end
 
-local ACCION_B_EDITOR = "EditorBarrasB"
-
-local function cerrarEditor()
-	if not editando then
+colocarDesdeHabilidades = function(id: string)
+	if not editando or not seleccion then
+		Avisos.Mostrar("Activá ✎ y seleccioná primero una casilla con +.")
 		return
 	end
-	limpiarArrastre() -- cerrar el editor corta cualquier arrastre
+	local sel = seleccion
+	pedir("Asignar", sel.Fila, sel.Slot, id)
+	seleccion = nil
+	ventanaHab.Visible = false
+	marcarSeleccion()
+end
+
+local ACCION_B_EDITOR = "EditorBarrasB"
+local function cerrarEditor()
+	if not editando then return end
+	limpiarArrastre()
 	editando = false
 	seleccion = nil
-	ventanaEditor.Visible = false
-	InterfazModal.Cerrar("EditorBarras")
 	ContextActionService:UnbindAction(ACCION_B_EDITOR)
-	armarBarra() -- vuelven a ocultarse los lugares vacíos
+	armarBarra()
 end
 
 local function abrirEditor()
-	if editando or not claseActual() then
-		return
-	end
+	if editando or not claseActual() then return end
 	editando = true
 	seleccion = nil
-	ventanaEditor.Visible = true
-	-- Con el editor abierto, los botones del mando son de la interfaz.
-	InterfazModal.Abrir("EditorBarras")
 	ContextActionService:BindActionAtPriority(ACCION_B_EDITOR, function(_, estado: Enum.UserInputState)
 		if estado == Enum.UserInputState.Begin then
 			if seleccion then
 				seleccion = nil
 				marcarSeleccion()
-				dibujarEditor()
 			else
 				cerrarEditor()
 			end
 		end
 		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
-	armarBarra() -- muestra los lugares vacíos con «+»
-	dibujarEditor()
-	UIKit.EnfocarPrimero(ventanaEditor)
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB, Enum.KeyCode.Escape)
+	armarBarra()
 end
 
-ventanaEditor:GetPropertyChangedSignal("Visible"):Connect(function()
-	if not ventanaEditor.Visible then
-		cerrarEditor() -- la X de la ventana
-	end
-end)
 botonEditar.Activated:Connect(function()
-	if editando then
-		cerrarEditor()
-	else
-		abrirEditor()
-	end
-end)
-botonSoltar.Activated:Connect(function()
-	seleccion = nil
-	marcarSeleccion()
-	dibujarEditor()
-end)
-botonVaciar.Activated:Connect(function()
-	local sel = seleccion
-	if sel then
-		pedir("Quitar", sel.Fila, sel.Slot)
-		seleccion = nil
-		marcarSeleccion()
-		dibujarEditor()
-	end
+	if editando then cerrarEditor() else abrirEditor() end
 end)
 botonMas.Activated:Connect(function()
 	if visiblesActuales < BarrasVisuales.MaxFilas then
