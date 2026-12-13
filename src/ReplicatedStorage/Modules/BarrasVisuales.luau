@@ -12,10 +12,9 @@
 --     botón se ve cada tarjeta. Es solo personalización del HUD: una tarjeta
 --     no da permiso para nada.
 --
--- Fila 1 mantiene sus teclas y empieza con lo equipado en perfiles antiguos;
--- desde Version 2 todas las casillas se pueden reorganizar libremente.
--- el jugador solo puede reordenar dentro de un bloque o quitar una tarjeta
--- que ya no está equipada. Filas 2 a 6: 16 posiciones libres, sin teclas;
+-- Fila 1 conserva sus teclas y muestra 16 tarjetas iniciales por categoría.
+-- Desde Version 2 todas las casillas se pueden reorganizar libremente;
+-- filas 2 a 6 admiten 16 posiciones sin teclas;
 -- pueden repetir tarjetas (comparten la recarga, que es por SkillId).
 -- Summoner: su fila 1 la arma la invocación (no se guarda ni se edita).
 --
@@ -32,8 +31,9 @@ export type Disposicion = {
 	Barras: { [string]: { [string]: string } }, -- fila -> slot -> SkillId
 }
 
--- Lo que se dibuja: la disposición guardada más lo equipado completado en la
--- fila 1. Filas[f][s] = SkillId (nil = vacío). No se guarda tal cual.
+-- Lo que se dibuja: en perfiles nuevos/legados, primeras tarjetas del catálogo;
+-- con disposición v2 se respetan los huecos de barra 1 sin rellenarlos.
+-- Filas[f][s] = SkillId (nil = vacío).
 export type Vista = {
 	Visibles: number,
 	Filas: { { [number]: string } },
@@ -235,8 +235,8 @@ end
 
 -- ¿La tarjeta se puede usar? Solo una comodidad del cliente: el servidor
 -- vuelve a validar todo en `UsarHabilidad` (recarga, maná, estados...).
--- `equipadas`: lo que el servidor dice que está en las barras (en el Summoner,
--- lo que arma la invocación activa).
+-- `equipadas` es un argumento de compatibilidad; solamente para el Summoner
+-- representa las habilidades de la invocación activa.
 function BarrasVisuales.Ejecutable(claseId: string?, id: string?, fila: number, equipadas: { string }): boolean
 	local i = info(claseId)
 	if not i or not id then
@@ -344,11 +344,9 @@ local function filasVacias(): { { [number]: string } }
 	return filas
 end
 
--- Lo que se dibuja. Perfil sin disposición: la fila 1 de siempre (lo equipado
--- en el orden del catálogo) y una sola barra visible. Lo equipado que no está
--- en la fila 1 ocupa el primer lugar vacío de su bloque o, si no hay, el de
--- una tarjeta que ya no está equipada (el bloque tiene 4 lugares y no puede
--- haber más de 4 equipadas por categoría).
+-- Perfil sin disposición: una barra visible con las primeras cuatro tarjetas
+-- por categoría. El resto del catálogo está disponible desde K y el servidor.
+-- Perfil con disposición v2: se respetan todos los huecos explícitos.
 function BarrasVisuales.Vista(claseId: string?, d: Disposicion?, equipadas: { string }): Vista
 	local i = info(claseId)
 	local filas = filasVacias()
