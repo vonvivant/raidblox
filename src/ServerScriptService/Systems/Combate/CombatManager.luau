@@ -174,6 +174,52 @@ export type Especial = {
 	Hacer: (c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?) -> (),
 }
 
+-- Modificadores de clase por escuela y por recurso (Bardo y Bufón, hito B).
+-- Genéricos: el motor no sabe de qué clase vienen. Cada campo es opcional y
+-- el motor acota lo que devuelven (un modificador roto o que devuelve NaN no
+-- cambia nada). Sin modificadores registrados, todo es igual que antes.
+--   Stat         % extra de Ataque/Poder/Defensa (se suma a las auras, dentro
+--                del tope de reducción de Defensa)
+--   Defensa      % extra de defensa contra una escuela (después del tope)
+--   Critico      probabilidad extra de crítico (0..1) por escuela, antes del tope
+--   AnularCriticoForzado  ¿se anula este crítico FORZADO de `fuente`? (lo consume)
+--   Fallo        probabilidad extra de fallar un golpe directo de `fuente`
+--   Infligido    × al daño que `fuente` inflige con esa escuela
+--   Recibido     × al daño que recibe `objetivo` de esa escuela
+--   Absorber     escudos por escuela: cuánto absorbe de `cantidad`
+--   Cadencia     ≥ 1: cuántas veces más rápido recarga ese ataque (Cat I)
+--   Casteo       ≥ 1: velocidad de casteo
+--   Costo        ≤ 1: factor del costo de esa habilidad
+--   Recarga      ≤ 1: factor de la recarga (nunca en `RecargaExacta`)
+--   RegenMana    ≥ 1: factor de la regeneración de maná
+--   VidaMaxima   ≥ 1: factor de la vida máxima (RecalcularJugador)
+--   CuraRecibida 0..1: factor de las curas que recibe
+--   Empuje       0..1: factor del empuje que recibe
+--   Restriccion  motivo por el que no puede lanzar esa habilidad (antes de cobrar)
+--   Efectos      estados extra para el marco de objetivo
+--   Purificar    quita sus debilitamientos (CombatManager.Purificar); cuántos
+export type Modificadores = {
+	Stat: ((c: Combatiente, stat: Stat) -> number)?,
+	Defensa: ((objetivo: Combatiente, escuela: Escuela) -> number)?,
+	Critico: ((fuente: Combatiente, escuela: Escuela) -> number)?,
+	AnularCriticoForzado: ((fuente: Combatiente, objetivo: Combatiente) -> boolean)?,
+	Fallo: ((fuente: Combatiente) -> number)?,
+	Infligido: ((fuente: Combatiente, objetivo: Combatiente, escuela: Escuela) -> number)?,
+	Recibido: ((objetivo: Combatiente, escuela: Escuela) -> number)?,
+	Absorber: ((objetivo: Combatiente, escuela: Escuela, cantidad: number) -> number)?,
+	Cadencia: ((c: Combatiente, hab: Habilidad) -> number)?,
+	Casteo: ((c: Combatiente) -> number)?,
+	Costo: ((c: Combatiente, hab: Habilidad) -> number)?,
+	Recarga: ((c: Combatiente, hab: Habilidad) -> number)?,
+	RegenMana: ((c: Combatiente) -> number)?,
+	VidaMaxima: ((c: Combatiente) -> number)?,
+	CuraRecibida: ((c: Combatiente) -> number)?,
+	Empuje: ((c: Combatiente) -> number)?,
+	Restriccion: ((c: Combatiente, hab: Habilidad) -> string?)?,
+	Efectos: ((c: Combatiente) -> { { Nombre: string, Hasta: number, Bueno: boolean } })?,
+	Purificar: ((c: Combatiente) -> number)?,
+}
+
 local CombatManager = {}
 
 -- Señales para otros sistemas (amenaza, aportes a jefes, recompensas).
@@ -198,6 +244,17 @@ local especiales: { [string]: Especial } = {}
 type PrevencionMuerte = (Combatiente, Combatiente?, number) -> number?
 local prevencionesMuerte: { PrevencionMuerte } = {}
 local modificadoresGolpe: { ModificadorGolpe } = {}
+local modificadores: { Modificadores } = {}
+
+-- Llama a un modificador numérico; lo que no es un número finito, o falla,
+-- vale `neutro`. Acota a [minimo, maximo].
+local function numeroMod(fn: any, neutro: number, minimo: number, maximo: number, ...: any): number
+	local ok, v = pcall(fn, ...)
+	if ok and typeof(v) == "number" and v == v and v > -math.huge and v < math.huge then
+		return math.clamp(v, minimo, maximo)
+	end
+	return neutro
+end
 -- Multiplicador del impacto balístico en curso (caída por distancia). Solo
 -- vale distinto de 1 dentro de CombatManager.ImpactoBalistico, que es
 -- sincrónico: lo pone, aplica los efectos y lo vuelve a 1.
@@ -216,12 +273,20 @@ local lentitudesAtaque: { [Combatiente]: { [string]: Factor } } = setmetatable({
 
 -- Cuánto más rápido castea `c` ahora (≥ 1): la mayor de sus fuentes vigentes.
 local function factorCasteo(c: Combatiente): number
+	local mejor = 1
+	-- Modificadores (Ballet del Conjuro Acelerado): vale el mayor, como las
+	-- fuentes de abajo; nunca se multiplican entre sí.
+	for _, m in modificadores do
+		local fn = m.Casteo
+		if fn then
+			mejor = math.max(mejor, numeroMod(fn, 1, 1, 2, c))
+		end
+	end
 	local lista = velocidadesCasteo[c]
 	if not lista then
-		return 1
+		return mejor
 	end
 	local t = Workspace:GetServerTimeNow()
-	local mejor = 1
 	for fuente, v in lista do
 		if v.Hasta <= t then
 			lista[fuente] = nil
@@ -314,10 +379,16 @@ local function inmuneControl(c: Combatiente): boolean
 	return c.InmuneControlHasta > ahora()
 end
 
-local function statEfectivo(c: Combatiente, stat: Stat): number
+local function statEfectivo(c: Combatiente, stat: Stat, escuela: Escuela?): number
 	local valor = c.Stats[stat]
 	local t = ahora()
 	local extra = 0
+	for _, m in modificadores do
+		local fn = m.Stat
+		if fn then
+			extra += numeroMod(fn, 0, -100, 200, c, stat)
+		end
+	end
 	-- La suma de auras la decide AcumulacionAuras: entre auras idénticas del
 	-- Buffer de varios Summoners cuenta solo la mayor (política aprobada el
 	-- 12/12); todo lo demás se suma como siempre.
@@ -330,14 +401,36 @@ local function statEfectivo(c: Combatiente, stat: Stat): number
 	)
 	if stat == "Defensa" then
 		extra = math.max(extra, -ClassConfig.ReduccionDefensaMaxima)
+		-- Defensa contra una escuela (Cantos del Bardo): se suma después del
+		-- tope de reducción, así no compensa a medias un debuff ajeno.
+		if escuela then
+			for _, m in modificadores do
+				local fn = m.Defensa
+				if fn then
+					extra += numeroMod(fn, 0, 0, 200, c, escuela)
+				end
+			end
+		end
 	end
 	return valor * (1 + extra / 100)
 end
 
+-- Probabilidad extra de crítico de los modificadores para esa escuela.
+local function criticoExtra(c: Combatiente, escuela: Escuela): number
+	local extra = 0
+	for _, m in modificadores do
+		local fn = m.Critico
+		if fn then
+			extra += numeroMod(fn, 0, 0, 1, c, escuela)
+		end
+	end
+	return extra
+end
+
 -- Probabilidad efectiva de crítico o esquiva, con bonos y tope.
-local function probabilidad(c: Combatiente, stat: "Critico" | "Esquiva"): number
+local function probabilidad(c: Combatiente, stat: "Critico" | "Esquiva", extra: number?): number
 	local tope = if stat == "Critico" then ClassConfig.CriticoMaximo else ClassConfig.EsquivaMaximaTemporal
-	return EfectosCombate.Probabilidad(c.Stats[stat], c.Bonos, stat, ahora(), tope)
+	return EfectosCombate.Probabilidad(c.Stats[stat] + (extra or 0), c.Bonos, stat, ahora(), tope)
 end
 
 local function distancia(a: Combatiente, b: Combatiente): number
@@ -661,6 +754,13 @@ local function curar(fuente: Combatiente, objetivo: Combatiente, cantidad: numbe
 	if not vivo(objetivo) then
 		return
 	end
+	-- Curas bloqueadas o recortadas (Banquete del Bufón).
+	for _, m in modificadores do
+		local fn = m.CuraRecibida
+		if fn then
+			cantidad *= numeroMod(fn, 1, 0, 1, objetivo)
+		end
+	end
 	local h = objetivo.Humanoid
 	local real = math.min(math.floor(cantidad), math.floor(h.MaxHealth - h.Health))
 	if real <= 0 then
@@ -696,13 +796,47 @@ aplicarDanio = function(
 		objetivo.ParryHasta = 0
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "¡PARRY!")
 		-- El golpe devuelto se mitiga con la defensa del agresor, no con la del que paró.
-		local defensaFuente = statEfectivo(fuente, "Defensa")
+		local defensaFuente = statEfectivo(fuente, "Defensa", escuela)
 		local devuelto = (bruto or cantidad) * (1 - defensaFuente / (defensaFuente + 100))
 		aplicarDanio(objetivo, fuente, devuelto, escuela, false, false)
 		CombatManager.Aturdir(fuente, ClassConfig.AturdimientoParry)
 		return 0
 	end
 
+	-- Modificadores por escuela (Bardo): daño infligido por la fuente, daño
+	-- recibido por el objetivo y escudos que solo absorben esa escuela. Los
+	-- escudos por escuela van antes que el escudo común: no se gasta el de
+	-- otra clase (Velo Protector, DarEscudo) mientras quede uno específico.
+	if #modificadores > 0 then
+		for _, m in modificadores do
+			local inf = m.Infligido
+			if inf and fuente then
+				cantidad *= numeroMod(inf, 1, 0, 3, fuente, objetivo, escuela)
+			end
+			local rec = m.Recibido
+			if rec then
+				cantidad *= numeroMod(rec, 1, 0, 3, objetivo, escuela)
+			end
+		end
+		local absorbidoEscuela = 0
+		for _, m in modificadores do
+			local abs = m.Absorber
+			if abs and cantidad > 0 then
+				local a = numeroMod(abs, 0, 0, cantidad, objetivo, escuela, cantidad)
+				cantidad -= a
+				absorbidoEscuela += a
+			end
+		end
+		if absorbidoEscuela > 0 and cantidad < 1 then
+			marcarCombate(objetivo)
+			if fuente then
+				marcarCombate(fuente)
+			end
+			emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Absorbido")
+			CombatManager.DanioAplicado:Fire(fuente, objetivo, 0, absorbidoEscuela)
+			return 0
+		end
+	end
 	if objetivo.ReduccionHasta > t then
 		cantidad *= 1 - objetivo.ReduccionDanio
 	end
@@ -793,6 +927,13 @@ local function evitado(fuente: Combatiente, objetivo: Combatiente, escuela: Escu
 	if escuela == "Fisico" and fuente.CegadoHasta > ahora() and math.random() < ClassConfig.FalloCeguera then
 		return "Fallo"
 	end
+	-- Precisión reducida (Burla Desconcertante): fallo extra de golpes directos.
+	for _, m in modificadores do
+		local fn = m.Fallo
+		if fn and math.random() < numeroMod(fn, 0, 0, 0.9, fuente) then
+			return "Fallo"
+		end
+	end
 	local diferencia = objetivo.Nivel - fuente.Nivel
 	if diferencia > 0 then
 		local p = math.min(ClassConfig.FalloMaximo, diferencia * ClassConfig.FalloPorNivel)
@@ -823,10 +964,14 @@ local function calcularDanio(
 	base: number,
 	escala: Stat,
 	factor: number,
-	hab: Habilidad?
+	hab: Habilidad?,
+	escuela: Escuela
 ): (number, boolean, boolean)
 	local bruto = base + statEfectivo(fuente, escala) * factor
-	local critico = math.random() < probabilidad(fuente, "Critico")
+	local critico = math.random() < probabilidad(fuente, "Critico", criticoExtra(fuente, escuela))
+	-- ¿El crítico lo forzó una regla (no la tirada)? Solo esos los anula la
+	-- Finta Humillante.
+	local forzado = false
 	local mult = fuente.MultiplicadorDanio * multiplicadorImpacto
 
 	-- Por la espalda: una habilidad con multiplicador propio (Ejecución
@@ -841,6 +986,7 @@ local function calcularDanio(
 			mult *= multHabilidad
 		elseif multClase then
 			critico = true
+			forzado = true
 			mult *= multClase
 		end
 	end
@@ -854,18 +1000,35 @@ local function calcularDanio(
 			end
 			if forzar == true then
 				critico = true
+				forzado = true
 			end
 		end
 	end
 	-- Danza de Sombras: todos los golpes son críticos mientras dure.
 	if fuente.CriticoGarantizadoHasta > ahora() then
 		critico = true
+		forzado = true
 	end
 	-- Flecha potenciada (Ojo del Caza-Dioses): crítico forzado para este
 	-- golpe; no toca la probabilidad ni su tope.
 	local potencia = potenciaImpacto
 	if potencia and potencia.Critico then
 		critico = true
+		forzado = true
+	end
+	-- Finta Humillante: el próximo crítico garantizado no es crítico. Se
+	-- consume acá, al resolver el golpe (una sola vez), no al castear.
+	if forzado then
+		for _, m in modificadores do
+			local fn = m.AnularCriticoForzado
+			if fn then
+				local ok, si = pcall(fn, fuente, objetivo)
+				if ok and si == true then
+					critico = false
+					break
+				end
+			end
+		end
 	end
 	if critico then
 		mult *= ClassConfig.MultiplicadorCritico
@@ -878,7 +1041,7 @@ local function calcularDanio(
 		mult *= 1.15
 	end
 
-	local defensa = statEfectivo(objetivo, "Defensa")
+	local defensa = statEfectivo(objetivo, "Defensa", escuela)
 	-- Ignorar armadura solo quita la mitigación por defensa: escudos,
 	-- reducciones, inmunidades e invulnerabilidad se aplican después igual.
 	local ignora = fuente.IgnoraArmaduraHasta > ahora() or (potencia ~= nil and potencia.IgnorarArmadura)
@@ -1035,6 +1198,17 @@ local function publicarEfectos(c: Combatiente)
 			agregar(extra.Nombre, extra.Hasta, true)
 		end
 	end
+	for _, m in modificadores do
+		local fn = m.Efectos
+		if fn then
+			local ok, lista = pcall(fn, c)
+			if ok and typeof(lista) == "table" then
+				for _, x in lista do
+					agregar(x.Nombre, x.Hasta, x.Bueno)
+				end
+			end
+		end
+	end
 	local texto = table.concat(partes, ";")
 	if c.Modelo:GetAttribute("Efectos") ~= texto then
 		c.Modelo:SetAttribute("Efectos", texto)
@@ -1101,7 +1275,7 @@ local function aplicarEfecto(
 			return
 		end
 		local cantidad, critico, espalda =
-			calcularDanio(fuente, objetivo, efecto.Base, efecto.Escala, efecto.Factor, hab)
+			calcularDanio(fuente, objetivo, efecto.Base, efecto.Escala, efecto.Factor, hab, efecto.Escuela)
 		local real = aplicarDanio(fuente, objetivo, cantidad * potencia, efecto.Escuela, critico, false)
 		CombatManager.GolpeResuelto:Fire(fuente, objetivo, hab, {
 			Impacto = true,
@@ -1133,7 +1307,7 @@ local function aplicarEfecto(
 			PorDosis = 0,
 		})
 	elseif efecto.Tipo == "DanioTiempo" then
-		local defensa = statEfectivo(objetivo, "Defensa")
+		local defensa = statEfectivo(objetivo, "Defensa", efecto.Escuela)
 		local porTick = (efecto.Base + statEfectivo(fuente, efecto.Escala) * efecto.Factor)
 			* fuente.MultiplicadorDanio
 			* potencia
@@ -1215,9 +1389,15 @@ local function aplicarEfecto(
 		then
 			local d = objetivo.Raiz.Position - fuente.Raiz.Position
 			local plano = Vector3.new(d.X, 0, d.Z)
-			if plano.Magnitude > 0.1 then
-				objetivo.Raiz.AssemblyLinearVelocity = plano.Unit * efecto.Fuerza
-					+ Vector3.new(0, efecto.Fuerza * 0.35, 0)
+			local fuerza = efecto.Fuerza
+			for _, m in modificadores do
+				local fn = m.Empuje
+				if fn then
+					fuerza *= numeroMod(fn, 1, 0, 1, objetivo)
+				end
+			end
+			if plano.Magnitude > 0.1 and fuerza > 0 then
+				objetivo.Raiz.AssemblyLinearVelocity = plano.Unit * fuerza + Vector3.new(0, fuerza * 0.35, 0)
 			end
 		end
 	elseif efecto.Tipo == "Interrumpir" then
@@ -1308,10 +1488,23 @@ end
 
 -- Para otros sistemas (trampas, torretas): aplica un efecto como si viniera de
 -- una habilidad de `fuente`. No cobra recurso ni revisa rango.
-function CombatManager.AplicarEfecto(fuente: Combatiente, objetivo: Combatiente, efecto: Efecto, id: string)
+-- `hab` (opcional): la habilidad, para los modificadores de golpe y el
+-- rechazo cuerpo a cuerpo (el daño adaptativo del Bardo la pasa).
+function CombatManager.AplicarEfecto(
+	fuente: Combatiente,
+	objetivo: Combatiente,
+	efecto: Efecto,
+	id: string,
+	hab: Habilidad?
+)
 	if vivo(objetivo) then
-		aplicarEfecto(fuente, objetivo, efecto, id, nil, true)
+		aplicarEfecto(fuente, objetivo, efecto, id, hab, true)
 	end
+end
+
+-- Registra modificadores de clase (ver el tipo `Modificadores`).
+function CombatManager.RegistrarModificadores(m: Modificadores)
+	table.insert(modificadores, m)
 end
 
 -- Una clase cambia un golpe antes de calcularlo: devuelve (multiplicador,
@@ -1393,6 +1586,12 @@ function CombatManager.Purificar(c: Combatiente, conservar: string): number
 	end
 	-- Ralentizaciones y ceguera también son debilitamientos (hito 3).
 	quitados += CombatManager.LimpiarRalentizaciones(c)
+	for _, m in modificadores do
+		local fn = m.Purificar
+		if fn then
+			quitados += numeroMod(fn, 0, 0, 1000, c)
+		end
+	end
 	if c.CegadoHasta > ahora() then
 		c.CegadoHasta = 0
 		quitados += 1
@@ -1817,9 +2016,40 @@ local function esAtaque(hab: Habilidad): boolean
 	return false
 end
 
--- Costo real de una habilidad: los talentos pueden abaratarla.
+-- Costo real de una habilidad: los talentos pueden abaratarla, y los
+-- modificadores (Zapateo del Arcanista) también, hasta la mitad como mucho.
 local function costoDe(c: Combatiente, hab: Habilidad): number
-	return math.max(0, math.floor(hab.CostoMana * mods(c, hab.Id).Costo))
+	local factor = mods(c, hab.Id).Costo
+	for _, m in modificadores do
+		local fn = m.Costo
+		if fn then
+			factor *= numeroMod(fn, 1, 0.5, 1, c, hab)
+		end
+	end
+	return math.max(0, math.floor(hab.CostoMana * factor))
+end
+
+-- Lo que se cobró de verdad en el último uso de cada habilidad: el reembolso
+-- devuelve eso (si un buff de costo vence entre el cobro y el reembolso, no
+-- se devuelve de más).
+local cobrados: { [Combatiente]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Factor de tiempo de un ataque (Cat I con daño): el menor entre la Danza
+-- (AceleracionAtaque) y la cadencia de los modificadores. No se multiplican:
+-- vale el más rápido, con el piso de siempre al aplicarlo.
+local function factorTiempoAtaque(c: Combatiente, hab: Habilidad, t: number): number
+	local f = 1
+	local acel = c.AceleracionAtaque
+	if acel and acel.Hasta > t then
+		f = acel.Factor
+	end
+	for _, m in modificadores do
+		local fn = m.Cadencia
+		if fn then
+			f = math.min(f, 1 / numeroMod(fn, 1, 1, 2, c, hab))
+		end
+	end
+	return f
 end
 
 -- Cobra maná y recarga. Talentos y consumibles (prisa) acortan la recarga
@@ -1827,7 +2057,11 @@ end
 -- largas sobreviven a morir y se guardan en el perfil.
 local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 	local m = mods(c, hab.Id)
-	c.Mana -= costoDe(c, hab)
+	local costo = costoDe(c, hab)
+	c.Mana -= costo
+	local registro = cobrados[c] or {}
+	cobrados[c] = registro
+	registro[hab.Id] = costo
 	sincronizarMana(c)
 	local duenio = jugadorDe(c)
 	-- La recarga va al titular: el jugador, o el dueño de la invocación.
@@ -1835,11 +2069,25 @@ local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 	-- Recarga exacta (Arquero Cat II–IV): ni talentos ni prisa la acortan.
 	local recarga =
 		EfectosCombate.Recarga(hab.Cooldown, m.Recarga, if duenio then prisaDe(duenio) else 0, hab.RecargaExacta)
+	-- Recarga reducida por un modificador (Zapateo del Arcanista: −10 %
+	-- solo a hechizos): nunca a una recarga exacta. Se decide acá, al cobrar:
+	-- no es retroactiva.
+	if not hab.RecargaExacta then
+		for _, mod in modificadores do
+			local fn = mod.Recarga
+			if fn then
+				recarga *= numeroMod(fn, 1, 0.5, 1, c, hab)
+			end
+		end
+	end
 	-- Danza: «velocidad de ataque» acelera SOLO los ataques (Cat I con daño),
-	-- con piso; el resto de las recargas no cambia.
-	local acel = c.AceleracionAtaque
-	if acel and acel.Hasta > t and esAtaque(hab) then
-		recarga = EfectosCombate.Acelerado(recarga, acel.Factor, ClassConfig.GCDMinimo)
+	-- con piso; el resto de las recargas no cambia. La cadencia del Bardo
+	-- entra por el mismo lugar y no se multiplica con la Danza.
+	if esAtaque(hab) then
+		local f = factorTiempoAtaque(c, hab, t)
+		if f < 1 then
+			recarga = EfectosCombate.Acelerado(recarga, f, ClassConfig.GCDMinimo)
+		end
 	end
 	-- Lentitud de ataque (Miasma Ralentizador): los ataques recargan más lento.
 	if esAtaque(hab) then
@@ -1886,9 +2134,11 @@ local function ejecutar(
 	end
 	c.Estado = "Attacking"
 	local gcd = ClassConfig.GCD
-	local acel = c.AceleracionAtaque
-	if acel and acel.Hasta > t and esAtaque(hab) then
-		gcd = EfectosCombate.Acelerado(gcd, acel.Factor, ClassConfig.GCDMinimo)
+	if esAtaque(hab) then
+		local f = factorTiempoAtaque(c, hab, t)
+		if f < 1 then
+			gcd = EfectosCombate.Acelerado(gcd, f, ClassConfig.GCDMinimo)
+		end
 	end
 	c.BloqueoHasta = t + gcd
 	c.Casteo = nil
@@ -2140,6 +2390,18 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	if deshabilitada then
 		avisar(player, deshabilitada)
 		return
+	end
+	-- Restricciones de los modificadores (silencio selectivo, banquete,
+	-- canal en curso): antes de cobrar nada.
+	for _, m in modificadores do
+		local fn = m.Restriccion
+		if fn then
+			local ok, motivo = pcall(fn, c, hab)
+			if ok and typeof(motivo) == "string" then
+				avisar(player, motivo)
+				return
+			end
+		end
 	end
 	-- Desarmado (Disparo de Desarme): las acciones de arma o escudo se
 	-- rechazan en el servidor, antes de cobrar. El equipo no se toca.
@@ -2443,9 +2705,19 @@ function CombatManager.RecalcularJugador(player: Player)
 	local fraccionMana = if c.Stats.ManaMax > 0 then c.Mana / c.Stats.ManaMax else 1
 	c.Stats = Estadisticas.DeJugador(datos)
 	c.Nivel = datos.Nivel
-	c.Humanoid.MaxHealth = c.Stats.VidaMax
+	-- Vida máxima temporal (Sinfonía Celestial): se conserva el PORCENTAJE de
+	-- vida al sumarla o quitarla; nunca mata (piso 1) ni cura de más.
+	local factorVida = 1
+	for _, m in modificadores do
+		local fn = m.VidaMaxima
+		if fn then
+			factorVida *= numeroMod(fn, 1, 1, 1.5, c)
+		end
+	end
+	local vidaMax = c.Stats.VidaMax * math.min(factorVida, 1.5)
+	c.Humanoid.MaxHealth = vidaMax
 	if c.Estado ~= "Dead" then
-		c.Humanoid.Health = math.max(1, c.Stats.VidaMax * fraccionVida)
+		c.Humanoid.Health = math.max(1, vidaMax * fraccionVida)
 	end
 	c.Mana = c.Stats.ManaMax * fraccionMana
 	c.Modelo:SetAttribute("Nivel", datos.Nivel)
@@ -2970,7 +3242,12 @@ end
 -- recarga larga persistida (Cat II del Arquero: 120 s) también se borra del
 -- perfil: si no, reconectar la volvía a poner aunque se hubiera devuelto.
 function CombatManager.Reembolsar(c: Combatiente, hab: Habilidad)
-	c.Mana = math.min(c.Stats.ManaMax, c.Mana + costoDe(c, hab))
+	local registro = cobrados[c]
+	local cobrado = registro and registro[hab.Id]
+	if registro then
+		registro[hab.Id] = nil
+	end
+	c.Mana = math.min(c.Stats.ManaMax, c.Mana + (cobrado or costoDe(c, hab)))
 	sincronizarMana(c)
 	titularRecarga(c).Cooldowns[hab.Id] = nil
 	local player = jugadorDe(c)
@@ -3300,7 +3577,7 @@ function CombatManager.AtaqueNpc(npc: Combatiente, objetivo: Combatiente, multip
 		emitir(npc.Raiz.Position, "Accion", npc.Modelo, "AtaqueNpc", { Objetivo = objetivo.Modelo })
 		return
 	end
-	local defensa = statEfectivo(objetivo, "Defensa")
+	local defensa = statEfectivo(objetivo, "Defensa", "Fisico")
 	local critico = math.random() < probabilidad(npc, "Critico")
 	local bruto = npc.Stats.Ataque
 		* multiplicador
@@ -3316,7 +3593,7 @@ function CombatManager.DanioArea(fuente: Combatiente, objetivo: Combatiente, mul
 	if not vivo(objetivo) then
 		return
 	end
-	local defensa = statEfectivo(objetivo, "Defensa")
+	local defensa = statEfectivo(objetivo, "Defensa", "Magico")
 	local bruto = fuente.Stats.Ataque * multiplicador * fuente.MultiplicadorDanio
 	aplicarDanio(fuente, objetivo, bruto * (1 - defensa / (defensa + 100)), "Magico", false, false)
 end
@@ -3457,7 +3734,14 @@ local function tick(dt: number): nil
 				end
 			end
 			if c.Mana < c.Stats.ManaMax then
-				c.Mana = math.min(c.Stats.ManaMax, c.Mana + c.Stats.RegenMana)
+				local regen = c.Stats.RegenMana
+				for _, m in modificadores do
+					local fn = m.RegenMana
+					if fn then
+						regen *= numeroMod(fn, 1, 1, 3, c)
+					end
+				end
+				c.Mana = math.min(c.Stats.ManaMax, c.Mana + regen)
 				sincronizarMana(c)
 			end
 			local h = c.Humanoid

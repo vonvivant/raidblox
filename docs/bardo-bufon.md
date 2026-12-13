@@ -70,6 +70,88 @@ Las versiones viejas de 017/025/026 (crítico mágico, maná cero, casteo
 instantáneo, inmunidad a control, daño maximizado) **no existen** en el
 código: la prueba de catálogo exige que cada eje sea uno de la I.3A.
 
+## 3. Reglas de estado (buffs, escudos, debuffs)
+
+El estado vive en `EstadosBardo` (módulo puro, probado con reloj simulado
+en `tests/bardo-estados.spec.luau`) y lo administra `BardoBufonManager`.
+
+### 3.1 Snapshot de receptores
+
+Cada lanzamiento exitoso toma en el servidor, en ese instante, a los
+receptores: el Bardo y los de su grupo (`GrupoManager`), vivos, aliados (sin
+rivales ni la regla del Violeta: `CombatManager.AliadosEnRadio`), en la misma
+instancia, a `RadioBuffParty` del Bardo, sin pasar de piso
+(`AlturaBuffParty`) y con la afinidad del buff. Nadie fuera de la Party. El
+Bardo recibe solo si él mismo cumple la afinidad por su arma real. Si nadie
+cumple, la habilidad se rechaza **antes de cobrar**.
+
+### 3.2 Duración, refresco y acumulación
+
+- Cada receptor guarda, por (SkillId, fuente), `Desde` y `Hasta` =
+  hora del servidor + 120. El cliente no decide nada de esto.
+- Vigente mientras `Hasta > ahora`: a los 120,00 s ya venció.
+- La misma habilidad de la misma fuente **refresca** hasta 120 s desde el
+  nuevo lanzamiento (con su recarga real), sin copias ni porcentaje doble.
+- Varios Bardos con el **mismo SkillId**: cuenta solo el más potente; cada
+  fuente conserva su reloj, y al vencer la mayor pasa a contar la siguiente.
+  Es la misma idea que las dos auras del Summoner, pero **delimitada** a los 14
+  buffs del Bardo (su propio estado); no cambia la política de las auras del
+  motor ni la de ninguna otra clase.
+- Habilidades distintas **se suman** (001 + 009 = +50 % de defensa mágica),
+  y Cantos y Bailes conviven: bailar no borra un Canto.
+- El total de cada eje se corta en su tope (`Balance.Topes`). Un eje sin tope
+  vale 0. El resultado no depende del orden de aplicación ni de vencimiento.
+- Con buffs de otras clases (auras del Summoner, Buffer, consumibles) rige el
+  motor: el ataque y la defensa del Bardo se suman a las auras en el mismo
+  porcentaje (no se multiplican), dentro del tope de defensa.
+
+### 3.3 Limpieza anticipada
+
+| Evento | Qué pasa con los buffs del Bardo |
+| --- | --- |
+| El receptor muere | Se pierden todos (como las auras del motor). |
+| El receptor se desconecta o reaparece | Se pierden (estado de sesión). |
+| El Bardo muere, se va o cambia de clase | Los ya aplicados siguen hasta sus 120 s. |
+| Cambio de postura, de barra o de arma | Nada: siguen hasta sus 120 s. |
+| El receptor sale de la Party | Siguen hasta sus 120 s (ya los recibió). |
+| Purificación | Quita los debuffs del Bufón, nunca los buffs. |
+
+Rearmar el grupo una y otra vez no multiplica nada: la misma fuente refresca.
+
+### 3.4 Escudos por escuela
+
+La Oda (023) absorbe **solo daño físico** y la Sinfonía Celestial (025)
+**solo daño mágico**, con reserva del 25 % de la vida máxima al aplicar (la
+025, de la vida máxima original, sin su propio +20 %). Van antes del escudo
+común: no se gasta el de otra clase (Velo Protector, `DarEscudo`) mientras
+quede uno específico, ni el de la otra escuela. Uno por habilidad: otro
+Bardo lo renueva al mayor de los dos, no lo suma.
+
+## 4. Integración con el motor
+
+`CombatManager.RegistrarModificadores` (genérico: el motor no sabe de qué
+clase viene) agrega puntos de consulta acotados. Un modificador que falla o
+devuelve NaN no cambia nada (`numeroMod`). Sin modificadores, el motor es el
+de antes. Lo que cambió del motor:
+
+- `statEfectivo` recibe la escuela del golpe: la defensa por escuela se suma
+  después del tope de reducción.
+- `calcularDanio` conoce la escuela: crítico por escuela antes del tope
+  global (75 %), y la Finta anula solo críticos **forzados**.
+- `aplicarDanio`: daño infligido y recibido por escuela, y escudos por
+  escuela, después de la invulnerabilidad y antes del escudo común.
+- Costo (hasta −50 %), recarga (nunca en `RecargaExacta`), cadencia de
+  ataques (vale la más rápida entre la Danza y el Bardo; piso `GCDMinimo`),
+  velocidad de casteo, regeneración de maná, vida máxima
+  (`RecalcularJugador` conserva el porcentaje), curas recibidas, empuje,
+  restricciones antes de cobrar, estados del marco de objetivo y
+  purificación.
+- `CombatManager.AplicarEfecto` acepta la habilidad (opcional).
+- `CombatManager.Reembolsar` devuelve lo que se cobró de verdad.
+
+Contratos estáticos (`tests/estaticas.py`, regla 12) atan el orden de estas
+garantías.
+
 ## 5. Balance provisional
 
 Fijo por el maestro: 120 s de buff, recargas 2–3/120/600/1200, 25 % de vida
