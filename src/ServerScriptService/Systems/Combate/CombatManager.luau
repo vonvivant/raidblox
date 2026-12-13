@@ -31,6 +31,7 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Signal = require(ReplicatedStorage.Modules.Signal)
 local Geometria = require(ReplicatedStorage.Modules.Geometria)
 local EfectosCombate = require(ReplicatedStorage.Modules.EfectosCombate)
+local LibroCobros = require(ReplicatedStorage.Modules.LibroCobros)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ForjaConfig = require(ReplicatedStorage.Configs.ForjaConfig)
 local DataManager = require(script.Parent.Parent.DataManager)
@@ -2025,10 +2026,17 @@ local function costoDe(c: Combatiente, hab: Habilidad): number
 	return EfectosCombate.CostoEfectivo(hab.CostoMana, factor)
 end
 
--- Lo que se cobró de verdad en el último uso de cada habilidad: el reembolso
--- devuelve eso (si un buff de costo vence entre el cobro y el reembolso, no
--- se devuelve de más).
-local cobrados: { [Combatiente]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
+-- Lo que se cobró de verdad en cada uso de cada habilidad (hito L.11): el
+-- reembolso devuelve exactamente eso, una sola vez, y solo si el pagador
+-- sigue en la misma clase, vivo y conectado (LibroCobros, puro y probado).
+local cobrados: { [Combatiente]: LibroCobros.Libro } = setmetatable({}, { __mode = "k" }) :: any
+-- Generación de clase de cada jugador: sube con cada cambio de clase. Un
+-- cobro de una generación anterior no se devuelve, aunque el jugador haya
+-- vuelto a la misma clase.
+local generacionClase: { [Player]: number } = {}
+-- Ganchos que corren ANTES de cambiar la clase, sin ceder el hilo (el Bardo
+-- corta su Danza sin reembolso). Ver CombatManager.RegistrarCambioClase.
+local antesDeCambiarClase: { (Player, Combatiente?) -> () } = {}
 
 -- Factor de tiempo de un ataque (Cat I con daño): el menor entre la Danza
 -- (AceleracionAtaque) y la cadencia de los modificadores. No se multiplican:
@@ -2055,9 +2063,6 @@ local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 	local m = mods(c, hab.Id)
 	local costo = costoDe(c, hab)
 	c.Mana -= costo
-	local registro = cobrados[c] or {}
-	cobrados[c] = registro
-	registro[hab.Id] = costo
 	sincronizarMana(c)
 	local duenio = jugadorDe(c)
 	-- La recarga va al titular: el jugador, o el dueño de la invocación.
@@ -2105,6 +2110,23 @@ local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 		largos[hab.Id] = t + recarga
 		DataManager.SetCooldownLargo(duenio, hab.Id, t + recarga)
 	end
+	-- Se anota lo descontado de verdad, con la clase y la generación del
+	-- pagador y la recarga que puso esta ejecución.
+	local libro = cobrados[c]
+	if not libro then
+		libro = LibroCobros.Nuevo()
+		cobrados[c] = libro
+	end
+	local datos = if duenio then DataManager.GetData(duenio) else nil
+	LibroCobros.Anotar(
+		libro,
+		hab.Id,
+		costo,
+		if datos then datos.Clase else nil,
+		if duenio then generacionClase[duenio] or 0 else 0,
+		t + recarga,
+		t
+	)
 end
 
 local function ejecutar(
@@ -3284,28 +3306,82 @@ function CombatManager.QuitarBonos(c: Combatiente, fuente: string): number
 	return n
 end
 
+-- Número del último cobro de `id` hecho por `c` (para atar un reembolso
+-- posterior a esa ejecución concreta; la Danza de la Muerte lo guarda).
+function CombatManager.UltimoCobro(c: Combatiente, id: string): number?
+	local libro = cobrados[c]
+	return if libro then LibroCobros.Ultimo(libro, id) else nil
+end
+
 -- Devuelve el maná y la recarga cobrados por `hab` cuando la mecánica no
 -- llegó a ocurrir después de cobrar (p. ej. el proyectil no se pudo crear).
--- Quien llama garantiza que sea una sola vez por uso (Municion.Libro). La
--- recarga larga persistida (Cat II del Arquero: 120 s) también se borra del
--- perfil: si no, reconectar la volvía a poner aunque se hubiera devuelto.
-function CombatManager.Reembolsar(c: Combatiente, hab: Habilidad)
-	local registro = cobrados[c]
-	local cobrado = registro and registro[hab.Id]
-	if registro then
-		registro[hab.Id] = nil
-	end
-	c.Mana = math.min(c.Stats.ManaMax, c.Mana + (cobrado or costoDe(c, hab)))
-	sincronizarMana(c)
-	titularRecarga(c).Cooldowns[hab.Id] = nil
+-- Hito L.11 (contrato): se devuelve EXACTAMENTE lo cobrado en una ejecución
+-- (la pedida por `seq` o la más vieja vigente), una sola vez, y solo si el
+-- pagador sigue en la misma clase y generación, vivo y conectado. Sin cobro
+-- anotado no se devuelve nada (antes se recalculaba un costo hipotético).
+-- Nunca se acredita en el recurso de otra clase. La recarga (y la larga
+-- persistida) solo se borra si sigue siendo la que puso esa ejecución.
+-- Devuelve si devolvió algo.
+function CombatManager.Reembolsar(c: Combatiente, hab: Habilidad, seq: number?): boolean
+	local libro = cobrados[c]
+	local cobro = if libro then LibroCobros.Tomar(libro, hab.Id, seq, ahora()) else nil
 	local player = jugadorDe(c)
+	local datos = if player then DataManager.GetData(player) else nil
+	local decision = LibroCobros.Decidir(
+		cobro,
+		if datos then datos.Clase else nil,
+		if player then generacionClase[player] or 0 else 0,
+		vivo(c),
+		player == nil or player.Parent ~= nil
+	)
+	if decision ~= "Reembolsar" or not cobro then
+		return false
+	end
+	c.Mana = math.min(c.Stats.ManaMax, c.Mana + cobro.Costo)
+	sincronizarMana(c)
+	local titular = titularRecarga(c)
+	if LibroCobros.EsSuRecarga(cobro, titular.Cooldowns[hab.Id]) then
+		titular.Cooldowns[hab.Id] = nil
+	end
 	if player then
 		local largos = cooldownsLargos[player]
-		if largos then
+		if largos and LibroCobros.EsSuRecarga(cobro, largos[hab.Id]) then
 			largos[hab.Id] = nil
-		end
-		if hab.Cooldown >= ClassConfig.CooldownLargo then
 			DataManager.SetCooldownLargo(player, hab.Id, nil)
+		end
+	end
+	return true
+end
+
+-- Registra un gancho que corre ANTES de que cambie la clase de un jugador,
+-- en el mismo hilo y sin pausas (cortar canales sin reembolso, etc.). Lo
+-- usan los managers de clase; CombatManager no depende de ellos.
+function CombatManager.RegistrarCambioClase(fn: (Player, Combatiente?) -> ())
+	table.insert(antesDeCambiarClase, fn)
+end
+
+-- Cierra todo lo de la clase anterior antes de cambiarla: sube la
+-- generación (ningún cobro de antes se devuelve), olvida los cobros
+-- pendientes, corta el casteo en curso y corre los ganchos de las clases.
+-- No cede el hilo: quien llama cambia la clase enseguida.
+local function cerrarClaseAnterior(player: Player)
+	generacionClase[player] = (generacionClase[player] or 0) + 1
+	local c = porJugador[player]
+	if c then
+		local libro = cobrados[c]
+		if libro then
+			LibroCobros.Vaciar(libro)
+		end
+		if c.Casteo then
+			cancelarCasteo(c, "Cambiaste de clase: se cortó el casteo.")
+		end
+	end
+	for _, fn in antesDeCambiarClase do
+		local ok, err = pcall(function()
+			fn(player, c)
+		end)
+		if not ok then
+			warn(`[Combate] Gancho de cambio de clase: {err}`)
 		end
 	end
 end
@@ -3833,6 +3909,7 @@ function CombatManager.Init()
 			CombatManager.Quitar(c.Modelo)
 		end
 		cooldownsLargos[player] = nil
+		generacionClase[player] = nil
 	end)
 
 	-- Si el perfil tardó más que la espera inicial, se registra al terminar de cargar.
@@ -3845,6 +3922,16 @@ function CombatManager.Init()
 
 	-- Cambios de nivel, clase o equipo recalculan las estadísticas.
 	DataManager.DatosCambiados:Connect(function(player: Player, seccion: Types.SeccionDatos)
+		if seccion == "Clase" then
+			-- Red de seguridad por si la clase cambia por otra vía: ningún
+			-- cobro anterior se devuelve en la clase nueva.
+			generacionClase[player] = (generacionClase[player] or 0) + 1
+			local c = porJugador[player]
+			local libro = c and cobrados[c]
+			if libro then
+				LibroCobros.Vaciar(libro)
+			end
+		end
 		if seccion == "Nivel" or seccion == "Equipamiento" or seccion == "Clase" then
 			CombatManager.RecalcularJugador(player)
 		end
@@ -3899,6 +3986,12 @@ function CombatManager.Init()
 		local primeraVez = datos.Clase == "SinClase"
 		if not primeraVez and not (Pruebas.Activas() and NpcsPrueba.Permitido(player)) then
 			return NetworkBridge.Fail("NOT_ALLOWED")
+		end
+		-- Hito L.11: lo de la clase anterior se cierra antes de cambiarla, en
+		-- el mismo hilo (canales, casteos y cobros pendientes: sin reembolsos
+		-- hacia la clase nueva).
+		if datos.Clase ~= id then
+			cerrarClaseAnterior(player)
 		end
 		DataManager.SetClase(player, id :: any)
 		local c = porJugador[player]

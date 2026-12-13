@@ -313,4 +313,20 @@ function ReglasBardo.VidaConservada(vida: number, maxAntes: number, maxDespues: 
 	return math.clamp(maxDespues * fraccion, 1, maxDespues)
 end
 
+-- Por qué se corta la Danza de la Muerte (hito L.11).
+--   Manual       «Cancelar Danza» del jugador.
+--   Interrumpido moverse, aturdimiento, silencio, arma, Imitación, Banquete.
+--   CambioClase  la clase cambia (o ya no es Bardo en un pulso).
+--   Muerte, Desconexion.
+export type MotivoCorte = "Manual" | "Interrumpido" | "CambioClase" | "Muerte" | "Desconexion"
+
+-- ¿Se devuelve lo cobrado por la Danza? Solo antes del primer pulso y
+-- siguiendo Bardo, vivo y conectado. Al cambiar de clase NUNCA: el maná se
+-- conserva en proporción al pasar de clase (RecalcularJugador), así que
+-- devolver antes o después del cambio acreditaría el costo del Bardo en el
+-- recurso de la clase nueva; y la recarga (20 min, persistida) se conserva.
+function ReglasBardo.ReembolsoCanal(pulsos: number, motivo: MotivoCorte): boolean
+	return pulsos == 0 and (motivo == "Manual" or motivo == "Interrumpido")
+end
+
 return ReglasBardo

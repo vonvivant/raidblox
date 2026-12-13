@@ -66,6 +66,7 @@ local silencioInmune: { [Combatiente]: number } = setmetatable({}, { __mode = "k
 type Canal = {
 	Id: number,
 	Hab: Habilidad,
+	Cobro: number?, -- el cobro de ESTA ejecución (CombatManager.UltimoCobro)
 	Origen: Vector3,
 	Pulsos: number,
 	Golpeados: { [Combatiente]: boolean },
@@ -520,7 +521,7 @@ local function interrumpirMagia(c: Combatiente, o: Combatiente)
 	end
 end
 
-local cancelarCanal: (c: Combatiente, motivo: string) -> ()
+local cancelarCanal: (c: Combatiente, motivo: string, causa: ReglasBardo.MotivoCorte?) -> ()
 
 -- Resultado del último debuff aplicado, para las pruebas de Studio y el
 -- diagnóstico: "Aplicado", "Refrescado", "Resistido", "Bloqueado", "Invalido".
@@ -833,30 +834,49 @@ end
 -- La Danza de la Muerte: canal de 6 s con pulsos
 ------------------------------------------------------------------------
 
-cancelarCanal = function(c: Combatiente, motivo: string)
+cancelarCanal = function(c: Combatiente, motivo: string, causa: ReglasBardo.MotivoCorte?)
 	local canal = canales[c]
 	if not canal then
-		return
+		return -- ya cortada: una segunda cancelación no devuelve nada
 	end
 	canales[c] = nil
-	-- Retorno definido: cancelada antes del primer pulso, se devuelve todo;
-	-- después, lo pegado queda y no se devuelve nada.
+	-- Retorno definido (L.11): cancelada antes del primer pulso siguiendo
+	-- Bardo, se devuelve lo cobrado por ESTA ejecución (maná y recarga);
+	-- después del primer pulso, al cambiar de clase, al morir o al irse, nada.
+	-- CombatManager.Reembolsar además rechaza un cobro de otra clase o
+	-- generación, de un muerto o de un desconectado (doble llave).
 	local p = c.Player
-	if canal.Pulsos == 0 and (p == nil or p.Parent ~= nil) then
-		CombatManager.Reembolsar(c, canal.Hab)
+	local efectiva: ReglasBardo.MotivoCorte = if p and p.Parent == nil then "Desconexion" else causa or "Interrumpido"
+	if ReglasBardo.ReembolsoCanal(canal.Pulsos, efectiva) then
+		CombatManager.Reembolsar(c, canal.Hab, canal.Cobro)
 	end
 	CombatManager.Anunciar(c, motivo)
 	c.Modelo:SetAttribute("CanalBardo", nil)
 end
 
 function BardoBufonManager.CancelarCanal(c: Combatiente, motivo: string)
-	cancelarCanal(c, motivo)
+	cancelarCanal(c, motivo, "Interrumpido")
+end
+
+-- ¿El jugador de `c` sigue siendo Bardo según su perfil? (Un pulso de una
+-- Danza de antes de cambiar de clase no hace nada.)
+local function sigueBardo(c: Combatiente): boolean
+	local p = c.Player
+	local datos = if p then DataManager.GetData(p) else nil
+	return datos ~= nil and datos.Clase == "BardoBufon"
 end
 
 function BardoBufonManager.IniciarCanal(c: Combatiente, hab: Habilidad)
 	contadorCanal += 1
 	local id = contadorCanal
-	local canal: Canal = { Id = id, Hab = hab, Origen = c.Raiz.Position, Pulsos = 0, Golpeados = {} }
+	local canal: Canal = {
+		Id = id,
+		Hab = hab,
+		Cobro = CombatManager.UltimoCobro(c, hab.Id),
+		Origen = c.Raiz.Position,
+		Pulsos = 0,
+		Golpeados = {},
+	}
 	canales[c] = canal
 	local C = B.Canal
 	local dan = FICHAS[hab.Id].Danio :: any
@@ -865,6 +885,10 @@ function BardoBufonManager.IniciarCanal(c: Combatiente, hab: Habilidad)
 	local function pulso()
 		local actual = canales[c]
 		if not actual or actual.Id ~= id then
+			return
+		end
+		if not sigueBardo(c) then
+			cancelarCanal(c, "Cambiaste de clase: se cortó la Danza.", "CambioClase")
 			return
 		end
 		if not CombatManager.PuedeActuar(c) then
@@ -1115,7 +1139,7 @@ function BardoBufonManager.Init()
 	AccionesClase.Registrar("BardoBufon", "CancelarCanal", function(player: Player, _dato: unknown)
 		local c = CombatManager.DeJugador(player)
 		if c then
-			cancelarCanal(c, "Cancelaste la Danza.")
+			cancelarCanal(c, "Cancelaste la Danza.", "Manual")
 		end
 	end, 0.3)
 
@@ -1138,12 +1162,19 @@ function BardoBufonManager.Init()
 		end
 	end)
 
-	-- Cambiar de clase corta la Danza de la Muerte en curso (eso se conserva).
+	-- Cambiar de clase corta la Danza de la Muerte SIN reembolso (L.11):
+	-- antes de cambiar la clase, en el mismo hilo (gancho de CombatManager),
+	-- y, como red, al cambiar el atributo `Clase`.
+	CombatManager.RegistrarCambioClase(function(_player: Player, c: Combatiente?)
+		if c and canales[c] then
+			cancelarCanal(c, "Cambiaste de clase: se cortó la Danza.", "CambioClase")
+		end
+	end)
 	local function vigilarClase(player: Player)
 		player:GetAttributeChangedSignal("Clase"):Connect(function()
 			local c = CombatManager.DeJugador(player)
 			if c and canales[c] then
-				cancelarCanal(c, "Cambiaste de clase.")
+				cancelarCanal(c, "Cambiaste de clase: se cortó la Danza.", "CambioClase")
 			end
 		end)
 	end
