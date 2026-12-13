@@ -176,6 +176,17 @@ export type DatosJugador = {
 	-- Las habilidades equipadas en las barras, por clase. Campo opcional: no
 	-- hace falta subir la versión del esquema.
 	BarrasPorClase: { [string]: { string } }?,
+	-- Barras expandibles (13/12): en qué fila (1-6) y botón (1-16) se ve cada
+	-- tarjeta, por clase. Solo presentación: no equipa ni autoriza nada (eso
+	-- es BarrasPorClase). Campo opcional, sin subir la versión del esquema.
+	-- Se valida con BarrasVisuales.Sanear al leerlo.
+	BarrasVisualesPorClase: {
+		[string]: {
+			Version: number,
+			Visibles: number,
+			Barras: { [string]: { [string]: string } },
+		},
+	}?,
 	CooldownsLargos: { [string]: number }?,
 	CodigosCanjeados: { [string]: number }?, -- código -> os.time()
 	Vault: Vault?, -- bóveda global (se crea al usarla por primera vez)

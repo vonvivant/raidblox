@@ -26,6 +26,7 @@ local Workspace = game:GetService("Workspace")
 local Signal = require(ReplicatedStorage.Modules.Signal)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
+local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
 
 type DatosJugador = Types.DatosJugador
 type ItemInstancia = Types.ItemInstancia
@@ -259,6 +260,20 @@ function DataManager.SetBarras(player: Player, clase: string, lista: { string })
 	end)
 end
 
+-- Disposición visual de las barras (hito de barras expandibles) de una clase,
+-- sin tocar las de las demás. La valida quien llama (BarrasVisuales.Aplicar);
+-- acá solo se guarda en el perfil y se avisa al dueño (sección Cosmeticos).
+function DataManager.SetBarrasVisuales(player: Player, clase: string, d: BarrasVisuales.Disposicion): boolean
+	return DataManager.Mutar(player, "Cosmeticos", function(datos)
+		local mapa = datos.BarrasVisualesPorClase
+		if typeof(mapa) ~= "table" then
+			mapa = {}
+		end
+		(mapa :: any)[clase] = d
+		datos.BarrasVisualesPorClase = mapa
+	end)
+end
+
 -- Valor de una sección tal como se manda al cliente.
 local function valorSeccion(datos: DatosJugador, seccion: SeccionDatos): any
 	if seccion == "Nivel" then
@@ -312,6 +327,8 @@ local function valorSeccion(datos: DatosJugador, seccion: SeccionDatos): any
 			CosmeticosAnterior = datos.CosmeticosAnterior or {},
 			Transmog = datos.Transmog or {},
 			Barras = DataManager.Barras(datos),
+			-- Solo la de la clase actual, saneada (false = sin guardar).
+			BarrasVisuales = BarrasVisuales.ParaCliente(datos.Clase, datos.BarrasVisualesPorClase),
 			Apariencia = datos.Apariencia or {},
 			MonturasCompradas = datos.MonturasCompradas or {},
 			MonturaAlquiler = datos.MonturaAlquiler or false,
@@ -508,6 +525,7 @@ local function snapshotCliente(d: DatosJugador): { [string]: any }
 		Apariencias = d.Apariencias or {},
 		Transmog = d.Transmog or {},
 		Barras = DataManager.Barras(d),
+		BarrasVisuales = BarrasVisuales.ParaCliente(d.Clase, d.BarrasVisualesPorClase),
 		Profesiones = d.Profesiones,
 		Ajustes = d.Ajustes,
 		Vault = d.Vault or false,

@@ -1,0 +1,406 @@
+--!nocheck
+-- Barras expandibles (13/12): hasta seis barras de tarjetas por clase.
+-- Pruebas puras de BarrasVisuales: perfil viejo, +/−, guardado y reingreso,
+-- clases separadas, asignar/quitar/mover, fila 1 por bloque, ids malos,
+-- selector del Summoner, cooldown compartido, equipar/desequipar, pedidos
+-- malformados y repetidos. La UI y Studio no se prueban acá (ver el guion).
+
+local ClassConfig = cargar("ReplicatedStorage/Configs/ClassConfig")
+local BV = cargar("ReplicatedStorage/Modules/BarrasVisuales")
+
+local CON_BARRAS = "Chatarrero"
+local BASICA = "Guerrero"
+
+local function porCategoria(clase)
+	local cats = {}
+	for _, h in ClassConfig.Clases[clase].Habilidades do
+		local c = h.Categoria or 1
+		cats[c] = cats[c] or {}
+		table.insert(cats[c], h.Id)
+	end
+	return cats
+end
+
+local function equipadas(clase)
+	return ClassConfig.BarrasPorDefecto(clase)
+end
+
+-- Aplica un pedido armado como lo arma el remote y devuelve la disposición.
+local function aplicar(clase, crudo, eq, ...)
+	local p = BV.LeerPedido(...)
+	exigir(p ~= nil, "pedido inválido en la prueba")
+	return BV.Aplicar(clase, crudo, eq, p)
+end
+
+-- Simula la persistencia: lo que se guarda pasa por JSON-like (copia) y se
+-- vuelve a leer con Sanear, como al reingresar.
+local function copia(t)
+	if type(t) ~= "table" then
+		return t
+	end
+	local c = {}
+	for k, v in t do
+		c[k] = copia(v)
+	end
+	return c
+end
+
+prueba("barras visuales: perfil viejo sin campo = la barra de siempre, una sola fila", function()
+	for id, def in ClassConfig.Clases do
+		if def.BarrasDerivadas then
+			continue
+		end
+		local eq = equipadas(id)
+		local v = BV.Vista(id, nil, eq)
+		exigir(v.Visibles == 1, `{id}: un perfil viejo tiene que ver 1 barra`)
+		if def.Barras then
+			-- Igual que armarBarra: en el orden del catálogo, por bloque.
+			for b = 1, def.Barras do
+				local pos = 0
+				for _, h in def.Habilidades do
+					if h.Categoria == b and table.find(eq, h.Id) and pos < 4 then
+						pos += 1
+						exigir(v.Filas[1][(b - 1) * 4 + pos] == h.Id, `{id}: la fila 1 no coincide en el bloque {b}`)
+					end
+				end
+			end
+		else
+			for i = 1, BV.SlotsFila1(id) do
+				exigir(v.Filas[1][i] == def.Habilidades[i].Id, `{id}: la fila 1 de 4 habilidades cambió`)
+			end
+		end
+		for f = 2, 6 do
+			exigir(next(v.Filas[f]) == nil, `{id}: la fila {f} tendría que estar vacía`)
+		end
+	end
+end)
+
+prueba("barras visuales: + de 1 a 6; el séptimo no crea fila", function()
+	local eq = equipadas(CON_BARRAS)
+	local d = nil
+	for n = 1, 5 do
+		local nueva, motivo = aplicar(CON_BARRAS, d, eq, "Agregar", n)
+		exigir(nueva and nueva.Visibles == n + 1, `+ con {n} visibles: {tostring(motivo)}`)
+		d = nueva
+	end
+	local nada, motivo = aplicar(CON_BARRAS, d, eq, "Agregar", 6)
+	exigir(nada == nil and motivo == "MAXIMO", "el séptimo + tendría que rechazarse")
+end)
+
+prueba("barras visuales: − de 6 a 1 sin borrar; + restaura las tarjetas exactas", function()
+	local eq = equipadas(CON_BARRAS)
+	local cats = porCategoria(CON_BARRAS)
+	local d = nil
+	for n = 1, 5 do
+		d = aplicar(CON_BARRAS, d, eq, "Agregar", n)
+	end
+	-- Una tarjeta distinta en cada fila extra.
+	for f = 2, 6 do
+		d = aplicar(CON_BARRAS, d, eq, "Asignar", f, f, cats[4][1])
+		d = aplicar(CON_BARRAS, d, eq, "Asignar", f, 16, cats[1][f - 1])
+	end
+	local antes = copia(d.Barras)
+	for n = 6, 2, -1 do
+		d = aplicar(CON_BARRAS, d, eq, "Ocultar", n)
+		exigir(d.Visibles == n - 1, "− tendría que bajar de a una")
+	end
+	local nada, motivo = aplicar(CON_BARRAS, d, eq, "Ocultar", 1)
+	exigir(nada == nil and motivo == "MINIMO", "la fila 1 no se oculta")
+	for n = 1, 5 do
+		d = aplicar(CON_BARRAS, d, eq, "Agregar", n)
+	end
+	for f = 2, 6 do
+		for s, id in antes[tostring(f)] do
+			exigir(d.Barras[tostring(f)][s] == id, `la fila {f} perdió la tarjeta {s} al ocultar`)
+		end
+	end
+end)
+
+prueba("barras visuales: guardar y reingresar deja cada tarjeta en su botón", function()
+	local eq = equipadas(CON_BARRAS)
+	local cats = porCategoria(CON_BARRAS)
+	local d = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
+	d = aplicar(CON_BARRAS, d, eq, "Agregar", 2)
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 3, 7, cats[2][3])
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 2, 1, cats[3][1])
+	local perfil = { [CON_BARRAS] = copia(d) }
+	local vuelta = BV.ParaCliente(CON_BARRAS, perfil)
+	exigir(vuelta and vuelta.Visibles == 3, "al reingresar tienen que verse 3 barras")
+	local v1, v2 = BV.Vista(CON_BARRAS, d, eq), BV.Vista(CON_BARRAS, vuelta, eq)
+	for f = 1, 6 do
+		for s = 1, 16 do
+			exigir(v1.Filas[f][s] == v2.Filas[f][s], `fila {f} botón {s} cambió al reingresar`)
+		end
+	end
+	exigir(v2.Filas[3][7] == cats[2][3] and v2.Filas[2][1] == cats[3][1], "las tarjetas no volvieron a su lugar")
+end)
+
+prueba("barras visuales: cada clase guarda su propia distribución", function()
+	local perfil = {}
+	local eqA, eqB = equipadas(CON_BARRAS), equipadas(BASICA)
+	local a = aplicar(CON_BARRAS, perfil[CON_BARRAS], eqA, "Agregar", 1)
+	perfil[CON_BARRAS] = a
+	local b = aplicar(BASICA, perfil[BASICA], eqB, "Agregar", 1)
+	b = aplicar(BASICA, b, eqB, "Agregar", 2)
+	b = aplicar(BASICA, b, eqB, "Asignar", 3, 2, ClassConfig.Clases[BASICA].Habilidades[1].Id)
+	perfil[BASICA] = b
+	-- Volver a la primera clase: la suya, intacta.
+	local vueltaA = BV.ParaCliente(CON_BARRAS, perfil)
+	exigir(vueltaA.Visibles == 2 and vueltaA.Barras["3"] == nil, "la clase A tomó la distribución de la B")
+	local vueltaB = BV.ParaCliente(BASICA, perfil)
+	exigir(vueltaB.Visibles == 3, "la clase B perdió sus barras")
+	-- Una habilidad de otra clase no entra.
+	local ajena = ClassConfig.Clases[CON_BARRAS].Habilidades[1].Id
+	local nada, motivo = aplicar(BASICA, b, eqB, "Asignar", 2, 1, ajena)
+	exigir(nada == nil and motivo == "HABILIDAD", "aceptó una habilidad de otra clase")
+end)
+
+prueba("barras visuales: asignar, quitar, mover e intercambiar no pierden otras tarjetas", function()
+	local eq = equipadas(CON_BARRAS)
+	local cats = porCategoria(CON_BARRAS)
+	local d = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
+	d = aplicar(CON_BARRAS, d, eq, "Agregar", 2)
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 2, 1, cats[1][1])
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 2, 2, cats[2][1])
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 3, 9, cats[3][1])
+	-- Intercambio entre filas extra.
+	d = aplicar(CON_BARRAS, d, eq, "Mover", 2, 1, cats[1][1], 3, 9, cats[3][1])
+	exigir(d.Barras["2"]["1"] == cats[3][1] and d.Barras["3"]["9"] == cats[1][1], "no intercambió")
+	exigir(d.Barras["2"]["2"] == cats[2][1], "el intercambio tocó otra tarjeta")
+	-- Mover a un lugar vacío.
+	d = aplicar(CON_BARRAS, d, eq, "Mover", 2, 2, cats[2][1], 2, 16, "")
+	exigir(d.Barras["2"]["2"] == nil and d.Barras["2"]["16"] == cats[2][1], "no movió al vacío")
+	-- Quitar una deja las demás.
+	d = aplicar(CON_BARRAS, d, eq, "Quitar", 2, 16)
+	exigir(d.Barras["2"]["16"] == nil and d.Barras["2"]["1"] == cats[3][1], "quitar borró de más")
+	-- Repetir la misma tarjeta en dos lugares está permitido.
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 3, 1, cats[3][1])
+	exigir(d.Barras["3"]["1"] == cats[3][1] and d.Barras["2"]["1"] == cats[3][1], "no deja repetir")
+	-- La fila 1 queda como estaba.
+	local v = BV.Vista(CON_BARRAS, d, eq)
+	local base = BV.Vista(CON_BARRAS, nil, eq)
+	for s = 1, 16 do
+		exigir(v.Filas[1][s] == base.Filas[1][s], "editar las filas extra cambió la fila 1")
+	end
+end)
+
+prueba("barras visuales: la fila 1 solo se reordena dentro de su bloque", function()
+	local eq = equipadas(CON_BARRAS)
+	local base = BV.Vista(CON_BARRAS, nil, eq).Filas[1]
+	-- Dentro del bloque I: sí.
+	local d = aplicar(CON_BARRAS, nil, eq, "Mover", 1, 1, base[1], 1, 4, base[4])
+	local f1 = BV.Vista(CON_BARRAS, d, eq).Filas[1]
+	exigir(f1[1] == base[4] and f1[4] == base[1], "no reordenó dentro del bloque")
+	-- Del bloque IV al I: no.
+	local nada, motivo = aplicar(CON_BARRAS, nil, eq, "Mover", 1, 1, base[1], 1, 13, base[13])
+	exigir(nada == nil and motivo == "CATEGORIA", "dejó una tarjeta de Cat IV en el bloque I")
+	-- Asignar en la fila 1: no (lo equipado se elige en ⚙ Habilidades).
+	nada, motivo = aplicar(CON_BARRAS, nil, eq, "Asignar", 1, 1, base[2])
+	exigir(nada == nil and motivo == "PRINCIPAL", "dejó asignar en la fila 1")
+	-- De la fila 1 a una extra: no.
+	d = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
+	nada, motivo = aplicar(CON_BARRAS, d, eq, "Mover", 1, 1, base[1], 2, 1, "")
+	exigir(nada == nil and motivo == "PRINCIPAL", "movió de la fila 1 a una extra")
+	-- Quitar una equipada de la fila 1: no.
+	nada, motivo = aplicar(CON_BARRAS, nil, eq, "Quitar", 1, 1)
+	exigir(nada == nil and motivo == "EQUIPADA", "quitó una equipada de la fila 1")
+	-- Un guardado manipulado con Cat IV en el bloque I no se lee.
+	local cats = porCategoria(CON_BARRAS)
+	local s = BV.Sanear(CON_BARRAS, { Version = 1, Visibles = 1, Barras = { ["1"] = { ["1"] = cats[4][1] } } })
+	exigir(s.Barras["1"] == nil, "Sanear dejó una Cat IV en el bloque I")
+end)
+
+prueba("barras visuales: ids inexistentes, ajenos y el selector del Summoner", function()
+	local eq = equipadas(CON_BARRAS)
+	local d = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
+	for _, malo in { "NoExiste", string.rep("x", 41) } do
+		local p = BV.LeerPedido("Asignar", 2, 1, malo)
+		if p then
+			local nada, motivo = BV.Aplicar(CON_BARRAS, d, eq, p)
+			exigir(nada == nil and motivo == "HABILIDAD", `aceptó {malo}`)
+		end
+	end
+	-- Summoner: las invocaciones (Selector) no van en tarjetas; su fila 1 no se edita.
+	local sel = nil
+	for _, h in ClassConfig.Clases.Summoner.Habilidades do
+		if h.Selector then
+			sel = h.Id
+		end
+	end
+	exigir(sel ~= nil, "el Summoner tendría que tener habilidades del selector")
+	local ds = aplicar("Summoner", nil, {}, "Agregar", 1)
+	local nada, motivo = aplicar("Summoner", ds, {}, "Asignar", 2, 1, sel)
+	exigir(nada == nil and motivo == "HABILIDAD", "dejó poner una invocación en una tarjeta")
+	nada, motivo = aplicar("Summoner", ds, {}, "Mover", 1, 1, "", 1, 2, "")
+	exigir(nada == nil and motivo == "DERIVADA", "dejó editar la fila 1 del Summoner")
+	exigir(not BV.Ejecutable("Summoner", sel, 2, { sel }), "una invocación sería ejecutable desde una tarjeta")
+	-- Una habilidad de un arquetipo que no está activo: tarjeta deshabilitada.
+	local otra = nil
+	for _, h in ClassConfig.Clases.Summoner.Habilidades do
+		if not h.Selector and h.Dueno == "Invocacion" then
+			otra = h.Id
+			break
+		end
+	end
+	if otra then
+		exigir(not BV.Ejecutable("Summoner", otra, 2, {}), "una habilidad de otro arquetipo sería ejecutable")
+	end
+	-- Clase inexistente.
+	local x, m = BV.Aplicar("NoEsClase", nil, {}, BV.LeerPedido("Agregar", 1))
+	exigir(x == nil and m == "CLASE", "aceptó una clase inexistente")
+end)
+
+prueba("barras visuales: una tarjeta repetida usa la misma habilidad (recarga por SkillId)", function()
+	local eq = equipadas(CON_BARRAS)
+	local id = eq[1]
+	local d = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 2, 1, id)
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 2, 9, id)
+	local v = BV.Vista(CON_BARRAS, d, eq)
+	-- Las tres tarjetas apuntan al mismo índice: el cliente dibuja una sola
+	-- recarga (cooldowns[indice]) y el servidor cobra por SkillId.
+	local indice = BV.Indice(CON_BARRAS, id)
+	exigir(indice > 0, "sin índice")
+	local vistas = 0
+	for f = 1, 2 do
+		for s = 1, 16 do
+			if v.Filas[f][s] == id then
+				vistas += 1
+				exigir(BV.Indice(CON_BARRAS, v.Filas[f][s]) == indice, "dos tarjetas con distinto índice")
+			end
+		end
+	end
+	exigir(vistas == 3, `la habilidad tendría que verse 3 veces y se ve {vistas}`)
+	-- La guarda no lleva recargas por tarjeta.
+	for _, fila in d.Barras do
+		for _, valor in fila do
+			exigir(type(valor) == "string", "se guardó algo que no es un SkillId")
+		end
+	end
+end)
+
+prueba("barras visuales: equipar y desequipar solo cambia si la tarjeta se puede usar", function()
+	local eq = table.clone(equipadas(CON_BARRAS))
+	local cats = porCategoria(CON_BARRAS)
+	local quitada = eq[2] -- de la categoría I
+	local base = BV.Vista(CON_BARRAS, nil, eq).Filas[1]
+	local lugar = table.find(base, quitada)
+	local d = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 2, 5, quitada)
+	-- Desequipar: la tarjeta queda en su lugar, deshabilitada («No equipada»).
+	local sin = {}
+	for _, id in eq do
+		if id ~= quitada then
+			table.insert(sin, id)
+		end
+	end
+	local v = BV.Vista(CON_BARRAS, d, sin)
+	exigir(v.Filas[1][lugar] == quitada, "desequipar movió la tarjeta de la fila 1")
+	exigir(v.Filas[2][5] == quitada, "desequipar borró la tarjeta de la fila 2")
+	exigir(not BV.Ejecutable(CON_BARRAS, quitada, 1, sin), "una tarjeta no equipada sería ejecutable")
+	exigir(not BV.Ejecutable(CON_BARRAS, quitada, 2, sin), "una tarjeta no equipada sería ejecutable (fila 2)")
+	-- Equipar otra de la misma categoría: ocupa el lugar de la no equipada.
+	local nueva = nil
+	for _, id in cats[1] do
+		if not table.find(eq, id) then
+			nueva = id
+			break
+		end
+	end
+	if nueva then
+		local con = table.clone(sin)
+		table.insert(con, nueva)
+		local v2 = BV.Vista(CON_BARRAS, d, con)
+		exigir(table.find(v2.Filas[1], nueva) ~= nil, "lo recién equipado no aparece en la fila 1")
+		exigir(v2.Filas[2][5] == quitada, "equipar otra tocó la fila 2")
+	end
+	-- Re-equipar: vuelve a su lugar de siempre.
+	local v3 = BV.Vista(CON_BARRAS, d, eq)
+	exigir(v3.Filas[1][lugar] == quitada and BV.Ejecutable(CON_BARRAS, quitada, 1, eq), "re-equipar no la reactivó")
+	-- Quitar de la fila 1 una que ya no está equipada: sí.
+	local fuera = aplicar(CON_BARRAS, d, sin, "Quitar", 1, lugar)
+	exigir(fuera ~= nil, "no deja quitar una tarjeta no equipada de la fila 1")
+end)
+
+prueba("barras visuales: pedidos malformados, repetidos y guardados corruptos", function()
+	local malos = {
+		{ "Borrar", 1 },
+		{ "Agregar", 0 },
+		{ "Agregar", 7 },
+		{ "Agregar", 0 / 0 },
+		{ "Agregar", 1.5 },
+		{ "Asignar", 2, 17, "X" },
+		{ "Asignar", 7, 1, "X" },
+		{ "Asignar", 2, 1, "" },
+		{ "Asignar", 2, 1, {} },
+		{ "Quitar", 2, math.huge },
+		{ "Mover", 2, 1, "a", 2 },
+		{ "Mover", 2, 1, nil, 2, 2, "" },
+		{ {}, 1 },
+	}
+	for i, args in malos do
+		exigir(BV.LeerPedido(table.unpack(args, 1, 7)) == nil, `aceptó el pedido malformado {i}`)
+	end
+	local eq = equipadas(CON_BARRAS)
+	-- Repetido: un segundo + con el mismo conteo no suma otra fila.
+	local d = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
+	local nada, motivo = aplicar(CON_BARRAS, d, eq, "Agregar", 1)
+	exigir(nada == nil and motivo == "DESACTUALIZADO", "un + repetido sumó dos filas")
+	-- Mover con lo que el cliente veía desactualizado.
+	nada, motivo = aplicar(CON_BARRAS, d, eq, "Mover", 2, 1, "algo", 2, 2, "")
+	exigir(nada == nil and motivo == "DESACTUALIZADO", "movió con datos viejos")
+	-- Editar una fila oculta.
+	nada, motivo = aplicar(CON_BARRAS, d, eq, "Asignar", 4, 1, eq[1])
+	exigir(nada == nil and motivo == "OCULTA", "editó una fila oculta")
+	-- Guardados corruptos: se leen sin romper.
+	local corruptos = {
+		"texto",
+		{ Version = 1, Visibles = 0 / 0, Barras = { ["2"] = { ["1"] = 5, ["2"] = {}, ["99"] = eq[1] } } },
+		{ Version = 1, Visibles = 3.5, Barras = "x" },
+		{ Version = 1, Visibles = 99, Barras = { ["9"] = { ["1"] = eq[1] }, [1] = { eq[1] } } },
+	}
+	for i, crudo in corruptos do
+		local s = BV.Sanear(CON_BARRAS, crudo)
+		if s then
+			exigir(s.Visibles >= 1 and s.Visibles <= 6, `corrupto {i}: Visibles fuera de rango`)
+			for f, fila in s.Barras do
+				exigir(tonumber(f) and tonumber(f) >= 1 and tonumber(f) <= 6, `corrupto {i}: fila {f}`)
+				for k, id in fila do
+					exigir(tonumber(k) and tonumber(k) <= 16 and type(id) == "string", `corrupto {i}: slot {k}`)
+				end
+			end
+		end
+	end
+	-- Versión desconocida: no se pisa.
+	nada, motivo = aplicar(CON_BARRAS, { Version = 2, Visibles = 3, Barras = {} }, eq, "Agregar", 3)
+	exigir(nada == nil and motivo == "VERSION", "pisó una disposición de una versión más nueva")
+	exigir(BV.ParaCliente(CON_BARRAS, { [CON_BARRAS] = { Version = 2 } }) == false, "mandó una versión desconocida")
+	-- Sin perfil o sin clase.
+	exigir(
+		BV.ParaCliente(nil, {}) == false and BV.ParaCliente(CON_BARRAS, nil) == false,
+		"sin datos tendría que ser false"
+	)
+end)
+
+prueba("barras visuales: 6 filas de 16 entran y la guarda es chica", function()
+	local eq = equipadas(CON_BARRAS)
+	local habs = ClassConfig.Clases[CON_BARRAS].Habilidades
+	local d = nil
+	for n = 1, 5 do
+		d = aplicar(CON_BARRAS, d, eq, "Agregar", n)
+	end
+	for f = 2, 6 do
+		for s = 1, 16 do
+			d = aplicar(CON_BARRAS, d, eq, "Asignar", f, s, habs[((f * 16 + s) % #habs) + 1].Id)
+		end
+	end
+	local total = 0
+	for _, fila in d.Barras do
+		for _ in fila do
+			total += 1
+		end
+	end
+	exigir(total == 96, `tendrían que ser 96 tarjetas y son {total}`)
+	local v = BV.Vista(CON_BARRAS, d, eq)
+	exigir(v.Visibles == 6, "no se ven las 6")
+end)

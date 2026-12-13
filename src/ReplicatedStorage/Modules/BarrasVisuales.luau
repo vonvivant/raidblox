@@ -1,0 +1,589 @@
+--!strict
+-- BarrasVisuales: hasta seis barras de tarjetas de habilidades por clase
+-- (hito de barras expandibles, 13/12). Puro: sin servicios ni Instances; lo
+-- usan el servidor (BarrasManager, DataManager) y el cliente (CombatClient),
+-- y lo prueban tests/barras-visuales.spec.luau.
+--
+-- Dos cosas distintas que no hay que mezclar:
+--   * EQUIPAMIENTO (`BarrasPorClase`, ClassConfig.BarrasDe): qué habilidades
+--     puede lanzar el jugador. Lo decide el servidor (`BarraAlternar`) y
+--     `CombatManager` rechaza lo que no esté equipado. Este módulo NO lo toca.
+--   * PRESENTACIÓN (`BarrasVisualesPorClase`, este módulo): en qué fila y
+--     botón se ve cada tarjeta. Es solo personalización del HUD: una tarjeta
+--     no da permiso para nada.
+--
+-- Fila 1 = la barra de siempre (teclas 1-4, Z-V, 7-0, Y-J): en clases con
+-- barras, 16 posiciones en 4 bloques de 4 y cada bloque solo admite su
+-- categoría; en las clases de 4 habilidades, sus 4 de siempre. Lo equipado
+-- siempre aparece en la fila 1 (se completa solo, en el orden del catálogo);
+-- el jugador solo puede reordenar dentro de un bloque o quitar una tarjeta
+-- que ya no está equipada. Filas 2 a 6: 16 posiciones libres, sin teclas;
+-- pueden repetir tarjetas (comparten la recarga, que es por SkillId).
+-- Summoner: su fila 1 la arma la invocación (no se guarda ni se edita).
+--
+-- Se guarda con claves string ("1".."6", "1".."16") para que un hueco no
+-- corte un arreglo al serializar, y solo SkillIds estables.
+
+local ClassConfig = require(script.Parent.Parent.Configs.ClassConfig)
+
+type Habilidad = ClassConfig.Habilidad
+
+export type Disposicion = {
+	Version: number,
+	Visibles: number, -- 1..6
+	Barras: { [string]: { [string]: string } }, -- fila -> slot -> SkillId
+}
+
+-- Lo que se dibuja: la disposición guardada más lo equipado completado en la
+-- fila 1. Filas[f][s] = SkillId (nil = vacío). No se guarda tal cual.
+export type Vista = {
+	Visibles: number,
+	Filas: { { [number]: string } },
+}
+
+export type Accion = "Agregar" | "Ocultar" | "Asignar" | "Quitar" | "Mover"
+
+export type Pedido = {
+	Accion: Accion,
+	Fila: number,
+	Slot: number,
+	SkillId: string?, -- Asignar
+	Esperado: string?, -- Mover: lo que el cliente ve en (Fila, Slot); "" = vacío
+	Fila2: number?,
+	Slot2: number?,
+	Esperado2: string?,
+	Visibles: number?, -- Agregar/Ocultar: cuántas filas ve el cliente
+}
+
+local BarrasVisuales = {}
+
+BarrasVisuales.Version = 1
+BarrasVisuales.MaxFilas = 6
+BarrasVisuales.SlotsPorFila = 16
+BarrasVisuales.LargoMaxId = 40
+
+-- Motivos de rechazo, con el texto que ve el jugador.
+BarrasVisuales.Motivos = {
+	CLASE = "Tu clase no tiene barras de habilidades.",
+	VERSION = "Tus barras se guardaron con una versión más nueva: no se tocan.",
+	ACCION = "Pedido inválido.",
+	FILA = "Esa barra no existe.",
+	SLOT = "Esa posición no existe.",
+	OCULTA = "Esa barra está oculta: mostrala con + primero.",
+	MAXIMO = "Ya tenés las 6 barras visibles.",
+	MINIMO = "La barra principal no se oculta.",
+	HABILIDAD = "Esa habilidad no es de tu clase o no va en una tarjeta.",
+	PRINCIPAL = "La barra principal muestra lo equipado: equipá en ⚙ Habilidades (K).",
+	DERIVADA = "La barra principal del Summoner la arma la entidad invocada.",
+	EQUIPADA = "Está equipada: para sacarla de la barra principal, desequipala en ⚙ Habilidades (K).",
+	CATEGORIA = "En la barra principal cada bloque solo admite su categoría.",
+	DESACTUALIZADO = "Tus barras cambiaron: probá de nuevo.",
+}
+
+local CLAVES: { string } = {}
+for i = 1, BarrasVisuales.SlotsPorFila do
+	CLAVES[i] = tostring(i)
+end
+
+local ACCIONES: { [string]: Accion } = {
+	Agregar = "Agregar",
+	Ocultar = "Ocultar",
+	Asignar = "Asignar",
+	Quitar = "Quitar",
+	Mover = "Mover",
+}
+
+local function entero(v: unknown, min: number, max: number): number?
+	if typeof(v) ~= "number" then
+		return nil
+	end
+	local n = v :: number
+	if n ~= n or n < min or n > max or n ~= math.floor(n) then
+		return nil
+	end
+	return n
+end
+
+local function texto(v: unknown, vacioPermitido: boolean): string?
+	if typeof(v) ~= "string" then
+		return nil
+	end
+	local s = v :: string
+	if #s > BarrasVisuales.LargoMaxId or (#s == 0 and not vacioPermitido) then
+		return nil
+	end
+	return s
+end
+
+------------------------------------------------------------------------
+-- Catálogo de la clase
+------------------------------------------------------------------------
+
+type InfoClase = {
+	PorId: { [string]: Habilidad },
+	Indice: { [string]: number },
+	Fila1: { [string]: boolean }, -- puede ir en la fila 1
+	Slots1: number, -- posiciones de la fila 1
+	ConBarras: boolean,
+	Derivada: boolean,
+	Orden: { Habilidad },
+}
+
+local cache: { [string]: InfoClase } = {}
+
+local function info(claseId: string?): InfoClase?
+	if typeof(claseId) ~= "string" then
+		return nil
+	end
+	local id = claseId :: string
+	local hecho = cache[id]
+	if hecho then
+		return hecho
+	end
+	local def = ClassConfig.Clases[id]
+	if not def then
+		return nil
+	end
+	local conBarras = def.Barras ~= nil
+	local slots1 = if conBarras
+		then math.min((def.Barras or 4) * ClassConfig.RanurasPorBarra, BarrasVisuales.SlotsPorFila)
+		else math.min(4, #def.Habilidades)
+	local i: InfoClase = {
+		PorId = {},
+		Indice = {},
+		Fila1 = {},
+		Slots1 = slots1,
+		ConBarras = conBarras,
+		Derivada = def.BarrasDerivadas == true,
+		Orden = def.Habilidades,
+	}
+	for indice, h in def.Habilidades do
+		i.PorId[h.Id] = h
+		i.Indice[h.Id] = indice
+		local cat = h.Categoria or 1
+		if (conBarras and cat >= 1 and cat * 4 <= slots1) or (not conBarras and indice <= slots1) then
+			i.Fila1[h.Id] = true
+		end
+	end
+	cache[id] = i
+	return i
+end
+
+-- Posiciones de la fila 1 de una clase (16 con barras, 4 sin barras, 0 si no existe).
+function BarrasVisuales.SlotsFila1(claseId: string?): number
+	local i = info(claseId)
+	return if i then i.Slots1 else 0
+end
+
+-- Rango de posiciones de la fila 1 donde puede ir una habilidad.
+local function rango1(i: InfoClase, h: Habilidad): (number, number)
+	if i.ConBarras then
+		local cat = h.Categoria or 1
+		return (cat - 1) * 4 + 1, cat * 4
+	end
+	return 1, i.Slots1
+end
+
+-- Bloque (categoría) de una posición de la fila 1; nil = clase sin barras.
+function BarrasVisuales.BloqueFila1(claseId: string?, slot: number): number?
+	local i = info(claseId)
+	if not i or not i.ConBarras then
+		return nil
+	end
+	return (slot - 1) // 4 + 1
+end
+
+local function vaEnFila1(i: InfoClase, slot: number, id: string): boolean
+	local h = i.PorId[id]
+	if not h or not i.Fila1[id] then
+		return false
+	end
+	local desde, hasta = rango1(i, h)
+	return slot >= desde and slot <= hasta
+end
+
+-- Habilidad que puede ir en una tarjeta de las filas 2-6: de la clase y no
+-- del selector (las invocaciones del Summoner viven en su selector).
+function BarrasVisuales.Tarjeta(claseId: string?, id: unknown): Habilidad?
+	local i = info(claseId)
+	local s = texto(id, false)
+	if not i or not s then
+		return nil
+	end
+	local h = i.PorId[s]
+	if not h or h.Selector then
+		return nil
+	end
+	return h
+end
+
+-- Índice de la habilidad en la clase (lo que pide `UsarHabilidad`); 0 si no es.
+function BarrasVisuales.Indice(claseId: string?, id: string?): number
+	local i = info(claseId)
+	if not i or not id then
+		return 0
+	end
+	return i.Indice[id] or 0
+end
+
+local function conjunto(lista: { string }): { [string]: boolean }
+	local s: { [string]: boolean } = {}
+	for _, id in lista do
+		s[id] = true
+	end
+	return s
+end
+
+-- ¿La tarjeta se puede usar? Solo una comodidad del cliente: el servidor
+-- vuelve a validar todo en `UsarHabilidad` (equipada, recarga, maná...).
+-- `equipadas`: lo que el servidor dice que está en las barras (en el Summoner,
+-- lo que arma la invocación activa).
+function BarrasVisuales.Ejecutable(claseId: string?, id: string?, fila: number, equipadas: { string }): boolean
+	local i = info(claseId)
+	if not i or not id then
+		return false
+	end
+	local h = i.PorId[id]
+	if not h then
+		return false
+	end
+	if fila > 1 and h.Selector then
+		return false
+	end
+	if i.ConBarras then
+		return table.find(equipadas, id) ~= nil or (fila == 1 and h.Selector == true)
+	end
+	return true
+end
+
+------------------------------------------------------------------------
+-- Guardado: saneo de lo que venga del perfil
+------------------------------------------------------------------------
+
+-- Disposición guardada de UNA clase, saneada. nil sin datos; con motivo
+-- "VERSION" si es de una versión que este código no conoce (no se pisa) o
+-- "CLASE" si la clase no existe. Solo lee claves conocidas: claves de más,
+-- NaN, números fraccionarios, tablas gigantes o Instances no pasan.
+function BarrasVisuales.Sanear(claseId: string?, crudo: unknown): (Disposicion?, string?)
+	local i = info(claseId)
+	if not i then
+		return nil, "CLASE"
+	end
+	if typeof(crudo) ~= "table" then
+		return nil, nil
+	end
+	local t = crudo :: { [any]: any }
+	if t.Version ~= BarrasVisuales.Version then
+		return nil, "VERSION"
+	end
+	local d: Disposicion = {
+		Version = BarrasVisuales.Version,
+		Visibles = entero(t.Visibles, 1, BarrasVisuales.MaxFilas) or 1,
+		Barras = {},
+	}
+	local crudas = t.Barras
+	if typeof(crudas) ~= "table" then
+		return d, nil
+	end
+	for f = 1, BarrasVisuales.MaxFilas do
+		if f == 1 and i.Derivada then
+			continue
+		end
+		local fila = (crudas :: { [any]: any })[CLAVES[f]]
+		if typeof(fila) ~= "table" then
+			continue
+		end
+		local salida: { [string]: string } = {}
+		local vistos: { [string]: boolean } = {}
+		local hay = false
+		local max = if f == 1 then i.Slots1 else BarrasVisuales.SlotsPorFila
+		for s = 1, max do
+			local id = texto((fila :: { [any]: any })[CLAVES[s]], false)
+			if not id then
+				continue
+			end
+			local ok = if f == 1
+				then vaEnFila1(i, s, id) and not vistos[id]
+				else BarrasVisuales.Tarjeta(claseId, id) ~= nil
+			if ok then
+				salida[CLAVES[s]] = id
+				vistos[id] = true
+				hay = true
+			end
+		end
+		if hay then
+			d.Barras[CLAVES[f]] = salida
+		end
+	end
+	return d, nil
+end
+
+-- Lo que se manda al cliente para la clase actual: la disposición saneada o
+-- false (sin datos, versión desconocida o clase inválida).
+function BarrasVisuales.ParaCliente(claseId: string?, porClase: unknown): Disposicion | false
+	if typeof(porClase) ~= "table" or typeof(claseId) ~= "string" then
+		return false
+	end
+	local d = BarrasVisuales.Sanear(claseId, (porClase :: { [any]: any })[claseId])
+	return d or false
+end
+
+------------------------------------------------------------------------
+-- Vista: guardado + equipado
+------------------------------------------------------------------------
+
+local function filasVacias(): { { [number]: string } }
+	local filas: { { [number]: string } } = {}
+	for f = 1, BarrasVisuales.MaxFilas do
+		filas[f] = {}
+	end
+	return filas
+end
+
+-- Lo que se dibuja. Perfil sin disposición: la fila 1 de siempre (lo equipado
+-- en el orden del catálogo) y una sola barra visible. Lo equipado que no está
+-- en la fila 1 ocupa el primer lugar vacío de su bloque o, si no hay, el de
+-- una tarjeta que ya no está equipada (el bloque tiene 4 lugares y no puede
+-- haber más de 4 equipadas por categoría).
+function BarrasVisuales.Vista(claseId: string?, d: Disposicion?, equipadas: { string }): Vista
+	local i = info(claseId)
+	local filas = filasVacias()
+	local v: Vista = { Visibles = if d then d.Visibles else 1, Filas = filas }
+	if not i then
+		v.Visibles = 1
+		return v
+	end
+	if d then
+		for f = 1, BarrasVisuales.MaxFilas do
+			if f == 1 and i.Derivada then
+				continue
+			end
+			local fila = d.Barras[CLAVES[f]]
+			if fila then
+				for s = 1, BarrasVisuales.SlotsPorFila do
+					local id = fila[CLAVES[s]]
+					if id then
+						filas[f][s] = id
+					end
+				end
+			end
+		end
+	end
+	local eq = conjunto(equipadas)
+	local fila1 = filas[1]
+	local presentes: { [string]: boolean } = {}
+	for _, id in fila1 do
+		presentes[id] = true
+	end
+	for _, h in i.Orden do
+		if not eq[h.Id] or presentes[h.Id] or not i.Fila1[h.Id] then
+			continue
+		end
+		local desde, hasta = rango1(i, h)
+		local lugar: number? = nil
+		for s = desde, hasta do
+			if fila1[s] == nil then
+				lugar = s
+				break
+			end
+		end
+		if not lugar then
+			for s = desde, hasta do
+				local actual = fila1[s]
+				if actual and not eq[actual] then
+					lugar = s
+					break
+				end
+			end
+		end
+		if lugar then
+			local viejo = fila1[lugar]
+			if viejo then
+				presentes[viejo] = nil
+			end
+			fila1[lugar] = h.Id
+			presentes[h.Id] = true
+		end
+	end
+	return v
+end
+
+local function aDisposicion(i: InfoClase, v: Vista): Disposicion
+	local d: Disposicion = { Version = BarrasVisuales.Version, Visibles = v.Visibles, Barras = {} }
+	for f = 1, BarrasVisuales.MaxFilas do
+		if f == 1 and i.Derivada then
+			continue
+		end
+		local salida: { [string]: string } = {}
+		local hay = false
+		for s = 1, BarrasVisuales.SlotsPorFila do
+			local id = v.Filas[f][s]
+			if id then
+				salida[CLAVES[s]] = id
+				hay = true
+			end
+		end
+		if hay then
+			d.Barras[CLAVES[f]] = salida
+		end
+	end
+	return d
+end
+
+------------------------------------------------------------------------
+-- Pedidos del cliente
+------------------------------------------------------------------------
+
+-- Arma un pedido con los argumentos del remote; nil si algo no es válido.
+--   Agregar / Ocultar: (accion, visiblesQueVeElCliente)
+--   Asignar:           (accion, fila, slot, skillId)
+--   Quitar:            (accion, fila, slot)
+--   Mover:             (accion, fila, slot, esperado, fila2, slot2, esperado2)
+function BarrasVisuales.LeerPedido(
+	accion: unknown,
+	a: unknown,
+	b: unknown,
+	c: unknown,
+	d: unknown,
+	e: unknown,
+	f: unknown
+): Pedido?
+	local nombre = if typeof(accion) == "string" then ACCIONES[accion :: string] else nil
+	if not nombre then
+		return nil
+	end
+	local MAXF, MAXS = BarrasVisuales.MaxFilas, BarrasVisuales.SlotsPorFila
+	if nombre == "Agregar" or nombre == "Ocultar" then
+		local vis = entero(a, 1, MAXF)
+		return if vis then { Accion = nombre, Fila = 1, Slot = 1, Visibles = vis } else nil
+	end
+	local fila, slot = entero(a, 1, MAXF), entero(b, 1, MAXS)
+	if not fila or not slot then
+		return nil
+	end
+	if nombre == "Asignar" then
+		local id = texto(c, false)
+		return if id then { Accion = nombre, Fila = fila, Slot = slot, SkillId = id } else nil
+	elseif nombre == "Quitar" then
+		return { Accion = nombre, Fila = fila, Slot = slot }
+	end
+	local esperado, fila2, slot2, esperado2 = texto(c, true), entero(d, 1, MAXF), entero(e, 1, MAXS), texto(f, true)
+	if esperado == nil or not fila2 or not slot2 or esperado2 == nil then
+		return nil
+	end
+	local mover: Pedido = {
+		Accion = "Mover",
+		Fila = fila,
+		Slot = slot,
+		Esperado = esperado,
+		Fila2 = fila2,
+		Slot2 = slot2,
+		Esperado2 = esperado2,
+	}
+	return mover
+end
+
+-- Aplica un pedido a la disposición guardada de una clase. Devuelve la nueva
+-- disposición (para guardar tal cual) o nil y el motivo. Todo en una sola
+-- operación: un intercambio nunca deja una tarjeta perdida a mitad de camino.
+-- Pedidos repetidos son seguros: Agregar/Ocultar llevan cuántas filas ve el
+-- cliente y Mover lo que ve en cada posición; si no coincide, DESACTUALIZADO.
+function BarrasVisuales.Aplicar(
+	claseId: string?,
+	crudo: unknown,
+	equipadas: { string },
+	p: Pedido
+): (Disposicion?, string?)
+	local i = info(claseId)
+	if not i then
+		return nil, "CLASE"
+	end
+	local d, motivo = BarrasVisuales.Sanear(claseId, crudo)
+	if motivo then
+		return nil, motivo
+	end
+	local v = BarrasVisuales.Vista(claseId, d, equipadas)
+	local MAXF, MAXS = BarrasVisuales.MaxFilas, BarrasVisuales.SlotsPorFila
+	local eq = conjunto(equipadas)
+
+	if p.Accion == "Agregar" or p.Accion == "Ocultar" then
+		if p.Visibles ~= v.Visibles then
+			return nil, "DESACTUALIZADO"
+		end
+		if p.Accion == "Agregar" then
+			if v.Visibles >= MAXF then
+				return nil, "MAXIMO"
+			end
+			v.Visibles += 1
+		else
+			if v.Visibles <= 1 then
+				return nil, "MINIMO"
+			end
+			v.Visibles -= 1 -- las tarjetas de la fila que se oculta quedan guardadas
+		end
+		return aDisposicion(i, v), nil
+	end
+
+	local function posicionValida(f: number, s: number): string?
+		if f < 1 or f > MAXF then
+			return "FILA"
+		end
+		if s < 1 or s > (if f == 1 then i.Slots1 else MAXS) then
+			return "SLOT"
+		end
+		if f > v.Visibles then
+			return "OCULTA"
+		end
+		if f == 1 and i.Derivada then
+			return "DERIVADA"
+		end
+		return nil
+	end
+
+	local error1 = posicionValida(p.Fila, p.Slot)
+	if error1 then
+		return nil, error1
+	end
+
+	if p.Accion == "Asignar" then
+		if p.Fila == 1 then
+			return nil, "PRINCIPAL"
+		end
+		if not BarrasVisuales.Tarjeta(claseId, p.SkillId) then
+			return nil, "HABILIDAD"
+		end
+		v.Filas[p.Fila][p.Slot] = p.SkillId :: string
+		return aDisposicion(i, v), nil
+	elseif p.Accion == "Quitar" then
+		local id = v.Filas[p.Fila][p.Slot]
+		if p.Fila == 1 and id and eq[id] then
+			return nil, "EQUIPADA"
+		end
+		v.Filas[p.Fila][p.Slot] = nil
+		return aDisposicion(i, v), nil
+	elseif p.Accion == "Mover" then
+		local f2, s2 = p.Fila2, p.Slot2
+		if not f2 or not s2 then
+			return nil, "ACCION"
+		end
+		local error2 = posicionValida(f2, s2)
+		if error2 then
+			return nil, error2
+		end
+		local a, b = v.Filas[p.Fila][p.Slot], v.Filas[f2][s2]
+		if (a or "") ~= p.Esperado or (b or "") ~= p.Esperado2 then
+			return nil, "DESACTUALIZADO"
+		end
+		if (p.Fila == 1) ~= (f2 == 1) then
+			return nil, "PRINCIPAL" -- la fila 1 solo se reordena por dentro
+		end
+		if p.Fila == 1 and BarrasVisuales.BloqueFila1(claseId, p.Slot) ~= BarrasVisuales.BloqueFila1(claseId, s2) then
+			return nil, "CATEGORIA"
+		end
+		v.Filas[p.Fila][p.Slot], v.Filas[f2][s2] = b, a
+		return aDisposicion(i, v), nil
+	end
+	return nil, "ACCION"
+end
+
+return BarrasVisuales
