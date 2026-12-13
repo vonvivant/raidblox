@@ -14,6 +14,10 @@ local EventosCliente = {
 	-- El mando (R1 + ↓ / →) abre o cierra un panel de la clase: el nombre es
 	-- el `Interfaz` de ControlesGamepad (Summoner: "Selector", "Ordenes").
 	AlternarInterfazClase = Signal.new() :: Signal.Signal<string>,
+	-- La mochila soltó una poción sobre el HUD. Señal LOCAL: el servidor
+	-- sigue validando la propiedad real del ítem al guardar la tarjeta.
+	-- La posición está normalizada al espacio de AbsolutePosition.
+	SoltarPocionEnBarra = Signal.new() :: Signal.Signal<string, Vector2>,
 }
 
 return EventosCliente
