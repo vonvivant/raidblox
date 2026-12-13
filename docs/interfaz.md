@@ -18,10 +18,7 @@ flowchart TB
   debuffs** con cuenta regresiva (Aturdido, Provocado, Invisible, +X% de un
   stat, Regeneración, Quemadura, Sangrado). El servidor los publica en el
   atributo `Efectos` del modelo (`Nombre|Hasta|B/D;...`), solo cuando cambian.
-- **Barra de acción (8 ranuras):** habilidades 1–4, parry (F), poción de vida
-  (5), poción de maná (6) y montura (G). Cada una con su tecla, el costo de
-  maná o la cantidad de pociones y un **barrido circular** de recarga (dos
-  mitades con UIGradient, sin imágenes). En mando: ver «Mando (gamepad)».
+- **Barra principal de habilidades centrada:** contiene **únicamente habilidades**: 16 posiciones (4 categorías de 4) en clases con barras, o 4 posiciones en clases básicas. Ninguna tarjeta de Parry (F), poción de vida (5), poción de maná (6) ni montura (G) ocupa la barra. Las habilidades conservan sus teclas, costo, contador y barrido circular de recarga (UIGradient). Las funciones retiradas de la barra se siguen usando mediante atajos independientes: F/L1 para parry, 5/6 y cruceta izquierda/derecha para pociones y G/L3 o el menú lateral para montura. En mando: ver «Mando (gamepad)».
 - **Barras expandibles (hasta 6):** ver la sección propia, más abajo.
 - **Asesino (`AsesinoUI`, provisional):** cinco marcas de combo, estado del
   sigilo con su cuenta regresiva (B; mando R1 + ↓), marcas locales de las
@@ -32,6 +29,8 @@ flowchart TB
   `UIScale` = tamaño de pantalla × ajuste del jugador.
 
 ## Barras expandibles — edición directa (13/12, revisión v2)
+
+**Disposición vigente:** barra principal horizontal centrada (PC), cuadrícula de 4 columnas centrada (táctil). Solo muestra habilidades; se retiran las cuatro tarjetas adicionales de Parry, poción de vida, poción de maná y montura. No se alteran las habilidades de la clase, sus posiciones persistidas, los controles del candado ni las barras extra.
 
 **Regla vigente:** **todas las habilidades válidas del catálogo de cada clase están disponibles automáticamente, sin botón «Equipar» ni máximo de 4 por categoría**. Las tarjetas de habilidades se pueden mover entre cualquier casilla válida de las barras visibles (1 a 6); mover solo cambia la posición visual. La barra principal conserva las teclas de cada posición y no autocompleta espacios que el jugador vacía voluntariamente. Un movimiento a una casilla ocupada intercambia las tarjetas. En clases con barra 1 derivada (Summoner), esa barra sigue controlada por la invocación.
 
@@ -77,6 +76,10 @@ flowchart TB
 25. Con candado abierto, arrastrar entre barras, intercambiar, usar + y clic derecho para quitar funcionan; pulsar habilidades no las ejecuta en modo edición.
 26. Bloquear la barra en medio de un arrastre o selección de dos clics: cancela el gesto, limpia los resaltados y no modifica el perfil.
 27. Con candado cerrado, los + de cada casilla desaparecen y no son clicables, los controles +/- de filas tampoco aparecen, K sigue mostrando habilidades sin botón Colocar y el clic en filas del catálogo no modifica nada. Abrir candado y repetir: +→K y Colocar vuelven a funcionar.
+28. En PC verificar que el centro geométrico del conjunto de habilidades coincide con el centro horizontal de la pantalla, sin separador final ni tarjetas Parry, pociones o montura al extremo derecho. Repetir con barras adicionales (filas 2–6) y UIScale diferente.
+29. En pantalla táctil verificar cuadrícula 4 columnas centrada, con barras adicionales y candado sin tapar las habilidades. Repetir con ajustes Zurdo y Derecho.
+30. F/L1 parry, 5/6 (cruceta izquierda/derecha) pociones y G/L3 montura siguen funcionando con las tarjetas retiradas; el menú lateral de montura conserva su botón y los cooldowns siguen siendo autoritativos.
+31. Tras cambio de clase y reconexión, confirmar que las 16 tarjetas o las 4 de clase básica permanecen centradas, sin perder el orden ni la persistencia visual.
 
 **Histórico:** los pasos de la guía original de 33 pruebas (anteriores a la revisión v2) describían restricciones de categoría y la antigua ventana. Se reemplazan por este guion y no deben usarse como criterios actuales.
 
@@ -96,8 +99,11 @@ avisos. Al volver a "Participar" se lo asigna a un equipo de nuevo. En el mismo 
 
 **Zurdo** espeja el HUD: el menú lateral pasa al borde derecho, el minimapa a
 la izquierda y el marco del jugador a la derecha. En pantallas táctiles la
-barra de acción es un bloque de 4×2 del lado de la mano hábil (derecha, o
-izquierda con Zurdo). Son campos opcionales: no cambia la versión de datos.
+barra principal de habilidades conserva el diseño de 4 columnas, pero está
+**centrada horizontalmente** igual que en PC; las barras adicionales se
+alinean con ella. El ajuste Zurdo sigue invirtiendo el lado del candado y otros
+controles laterales, no la posición central de las habilidades. Son campos
+opcionales: no cambia la versión de datos.
 
 ## Números flotantes (`CombatEffectsClient`)
 
