@@ -7,7 +7,7 @@
 -- modificadores que el motor consulta (CombatManager.RegistrarModificadores).
 --
 -- Autoridad: todo lo decide el servidor. El cliente pide la habilidad, el
--- objetivo y la postura; quién recibe, cuánto, cuánto dura, la escuela del
+-- objetivo; quién recibe, cuánto, cuánto dura, la escuela del
 -- arma, el daño y el crítico salen de acá y del perfil.
 --
 -- Estado por combatiente (EstadosBardo): buffs con fuente y vencimiento, escudos
@@ -44,7 +44,6 @@ type Estado = EstadosBardo.Estado
 -- Local (no el del config): las uniones de literales se ensanchan a string
 -- al cruzar módulos. `aEscuela` la vuelve a estrechar.
 type Escuela = "Fisico" | "Magico"
-type Postura = BardoBufonConfig.Postura
 
 local B = BardoBufonConfig.Balance
 local FICHAS = BardoBufonConfig.Fichas
@@ -61,8 +60,6 @@ end
 
 local estados: { [Combatiente]: Estado } = setmetatable({}, { __mode = "k" }) :: any
 local publicados: { [Combatiente]: string } = setmetatable({}, { __mode = "k" }) :: any
-local posturas: { [Player]: Postura } = {}
-local ultimoCambio: { [Player]: number } = {}
 -- Silencio selectivo (Imitación Burlesca) en PvP: ventana de inmunidad.
 local silencioInmune: { [Combatiente]: number } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -245,34 +242,12 @@ local function publicar(c: Combatiente)
 end
 
 ------------------------------------------------------------------------
--- Posturas (SONG / DANCE): estado de sesión del servidor
+-- Sin posturas (hito L): los Cantos y Bailes se usan directo desde la barra.
+-- `CambiarPostura` de un cliente viejo o modificado se ignora sin efectos.
 ------------------------------------------------------------------------
 
-local function posturaDe(player: Player): Postura
-	return posturas[player] or BardoBufonConfig.PosturaInicial
-end
-
-local function fijarPostura(player: Player, postura: Postura)
-	posturas[player] = postura
-	player:SetAttribute("PosturaBardo", postura)
-end
-
-local function cambiarPostura(player: Player, dato: unknown)
-	if dato ~= "SONG" and dato ~= "DANCE" then
-		return
-	end
-	local t = os.clock()
-	if t - (ultimoCambio[player] or 0) < B.EsperaPostura then
-		return
-	end
-	local c = CombatManager.DeJugador(player)
-	if not c or not CombatManager.PuedeActuar(c) then
-		return
-	end
-	ultimoCambio[player] = t
-	-- Cambiar de postura no toca armas, recargas ni buffs ya aplicados.
-	fijarPostura(player, dato)
-	CombatManager.Anunciar(c, if dato == "SONG" then "Postura: Canto" else "Postura: Baile")
+local function posturaObsoleta(_player: Player, _dato: unknown)
+	-- Nada: no cambia estado, no toca buffs, no cobra, no lanza habilidades.
 end
 
 ------------------------------------------------------------------------
@@ -459,10 +434,8 @@ local function puedeBuff(c: Combatiente, hab: Habilidad): string?
 	if not p or not f or not f.Afinidad then
 		return "Solo un Bardo puede usarla."
 	end
-	local requerida = BardoBufonConfig.PosturaDe(hab.Id)
-	if requerida and posturaDe(p) ~= requerida then
-		return if requerida == "SONG" then "Necesitás la postura Canto." else "Necesitás la postura Baile."
-	end
+	-- Sin postura (hito L): el resto (clase, barra, maná, recarga, GCD, casteo,
+	-- silencio y controles) ya lo validó el motor antes de llegar acá.
 	if #receptores(c, f.Afinidad) == 0 then
 		return if f.Afinidad == "MAGICAL"
 			then "Nadie de tu Party cerca tiene afinidad mágica."
@@ -1135,13 +1108,16 @@ function BardoBufonManager.Init()
 		return 1, false
 	end)
 
-	AccionesClase.Registrar("BardoBufon", "CambiarPostura", cambiarPostura, B.EsperaPostura)
+	-- Acción obsoleta con su propio reloj: un cliente viejo que la mande no
+	-- cambia nada ni gasta el turno compartido de AccionClase (que demoraría
+	-- «Cancelar Danza»).
+	AccionesClase.Registrar("BardoBufon", "CambiarPostura", posturaObsoleta, 0.5)
 	AccionesClase.Registrar("BardoBufon", "CancelarCanal", function(player: Player, _dato: unknown)
 		local c = CombatManager.DeJugador(player)
 		if c then
 			cancelarCanal(c, "Cancelaste la Danza.")
 		end
-	end)
+	end, 0.3)
 
 	-- Muerte: se vacían sus buffs, escudos y debuffs del Bardo (como las auras
 	-- del motor) y se corta su canal.
@@ -1162,13 +1138,18 @@ function BardoBufonManager.Init()
 		end
 	end)
 
-	-- Reaparecer o cambiar de clase: postura inicial segura (sin DataStore).
-	CombatManager.JugadorListo:Connect(function(player: Player)
-		fijarPostura(player, BardoBufonConfig.PosturaInicial)
-	end)
+	-- Atributo de las sesiones con posturas (hasta el hito K): se borra al
+	-- entrar o reaparecer y no se vuelve a crear.
+	local function limpiarPosturaVieja(player: Player)
+		if player:GetAttribute("PosturaBardo") ~= nil then
+			player:SetAttribute("PosturaBardo", nil)
+		end
+	end
+	CombatManager.JugadorListo:Connect(limpiarPosturaVieja)
+	-- Cambiar de clase corta la Danza de la Muerte en curso (eso se conserva).
 	local function vigilarClase(player: Player)
+		limpiarPosturaVieja(player)
 		player:GetAttributeChangedSignal("Clase"):Connect(function()
-			fijarPostura(player, BardoBufonConfig.PosturaInicial)
 			local c = CombatManager.DeJugador(player)
 			if c and canales[c] then
 				cancelarCanal(c, "Cambiaste de clase.")
@@ -1179,10 +1160,6 @@ function BardoBufonManager.Init()
 		vigilarClase(player)
 	end
 	Players.PlayerAdded:Connect(vigilarClase)
-	Players.PlayerRemoving:Connect(function(player: Player)
-		posturas[player] = nil
-		ultimoCambio[player] = nil
-	end)
 
 	RunService.Heartbeat:Connect(tick)
 end
