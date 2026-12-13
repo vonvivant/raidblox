@@ -136,10 +136,15 @@ Todo «Implementado sin verificar»; la clase es **NO-GO** hasta el guion de
   studs, sin saltar) son de los rigs procedurales.
 - **Arte:** rigs de bloques y 12 skins de ejemplo sin modelo ni AssetId.
 - **Balance provisional:** costos, daños, perfiles, escudo del Velo,
-  regeneración de la Bendición. Las auras de varios Summoners se **suman**
-  (cinco: +100 % de Defensa); la alternativa «solo el mayor» está preparada
-  y apagada (`ClassConfig.PoliticaAurasRepetidas`).
-- **Zonas sin invocaciones:** el mecanismo existe y nada está marcado.
+  regeneración de la Bendición. Auras de varios Summoners: decidido (12/12)
+  que no se acumulan (cuenta la mayor), delimitado a Pulso de Vigor y Aura
+  de Égida.
+- **Zonas sin invocaciones:** decidido (12/12) no marcar ninguna; el
+  mecanismo queda para una decisión posterior.
+- **Skins:** decidido (12/12): las 12 de ejemplo siguen deshabilitadas
+  hasta tener modelo y comprobación de desbloqueo (hoy no existe ninguna
+  comprobación de propiedad: `SkinValida` rechaza cualquier skin con
+  `Desbloqueo`).
 - **Órdenes sin generación:** una orden que llega después de un reemplazo
   se aplica a la entidad nueva (el estado del panel y lo interno sí van
   atados a la generación).

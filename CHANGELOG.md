@@ -11,6 +11,20 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Summoner: decisiones de cierre del hito K
+
+- **Auras (aprobado):** entre el Pulso de Vigor o el Aura de Égida de varios
+  Summoners cuenta solo el más potente (`PoliticaAurasRepetidas =
+  "MayorPorEfecto"`), delimitado explícitamente a esas dos auras
+  (`SummonerConfig.AurasNoAcumulables`). Las auras de las demás clases, los
+  consumibles y los debilitamientos no cambian. Cinco Summoners pasan de
+  +75/+100 % a +15/+20 %.
+- **Zonas (aprobado):** ninguna zona nueva sin invocaciones; mecanismo
+  conservado.
+- **Skins (aprobado):** 4 procedurales; 12 de ejemplo deshabilitadas hasta
+  tener modelos y desbloqueo.
+- Summoner congelado funcionalmente. **Sin verificar en Studio; NO-GO.**
+
 ### 2026-12-12 · Summoner, hito K: cierre funcional y accesibilidad
 
 - **K.1 Navegación:** `PathfindingService` solo cuando el camino directo

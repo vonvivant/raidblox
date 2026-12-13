@@ -1087,8 +1087,19 @@ local function arquetipoDeInvocacion(id: string): Arquetipo?
 	return nil
 end
 
+-- Auras positivas del Summoner que NO se acumulan entre Summoners (política
+-- "MayorPorEfecto", aprobada el 12/12): las del Buffer que usan la mecánica
+-- de auras dependientes. Sale del catálogo, no de una lista a mano.
+local AURAS_NO_ACUMULABLES: { [string]: boolean } = {}
+for _, h in Habilidades do
+	if h.Especial == "AuraBuffer" then
+		AURAS_NO_ACUMULABLES[h.Id] = true
+	end
+end
+
 return {
 	Habilidades = Habilidades,
+	AurasNoAcumulables = AURAS_NO_ACUMULABLES,
 	StatsDe = statsDe,
 	BarrasDerivadas = barrasDerivadas,
 	SkinValida = skinValida,

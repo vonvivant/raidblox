@@ -905,7 +905,7 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "las auras y escudos del Buffer dependen de su entidad: se van con ella"),
     ("Combate/SummonerHabilidades.luau", "grupoCercano", ["po == p or GrupoManager.MismoGrupo(p, po)", "CombatManager.MismaInstancia(c, o)"], [],
      "el apoyo del Buffer es para el dueño y su grupo, en la misma instancia"),
-    ("Combate/CombatManager.luau", "statEfectivo", ["AcumulacionAuras.Total(", "ClassConfig.PoliticaAurasRepetidas", 'stat ==', "math.max(extra, -ClassConfig.ReduccionDefensaMaxima)"], [],
+    ("Combate/CombatManager.luau", "statEfectivo", ["AcumulacionAuras.Total(", "ClassConfig.PoliticaAurasRepetidas", "SummonerConfig.AurasNoAcumulables", 'stat ==', "math.max(extra, -ClassConfig.ReduccionDefensaMaxima)"], [],
      "ninguna suma de debuffs baja la defensa más que el tope"),
     ("Combate/CombatManager.luau", "CombatManager.CopiarDebuffs", ["esJefe(hacia)", "b.Porcentaje < 0", "~= prefijo", "b.Porcentaje * escala", "not p.Copia", "not repetida", "copia.Copia = true"], ["copia.Fuente ="],
      "la Plaga copia solo debilitamientos, respeta jefes, no duplica ni roba la autoría, y nunca copia una copia"),
@@ -1237,6 +1237,34 @@ def regla_acciones_gamepad() -> list[str]:
     return fallas
 
 
+def regla_fuente_auras_summoner() -> list[str]:
+    """Regla 16 (12/12): la política de auras del Summoner depende de un
+    formato de texto. `fuenteDe` arma `Habilidad#UserId`; AcumulacionAuras
+    reconoce el efecto por lo que está antes de `#`; `auraBuffer` aplica con
+    esa fuente y la anota para que `Limpiar` la quite al irse la entidad.
+    Si alguno cambia sin el otro, la regla del mayor deja de aplicarse (o
+    las auras quedan pegadas) sin que ninguna prueba pura lo vea."""
+    import re
+    fallas: list[str] = []
+    hab = (RAIZ / "src/ServerScriptService/Systems/Combate/SummonerHabilidades.luau").read_text(encoding="utf-8")
+    acu = (RAIZ / "src/ReplicatedStorage/Modules/AcumulacionAuras.luau").read_text(encoding="utf-8")
+
+    def cuerpo(texto: str, nombre: str) -> str:
+        m = re.search(rf"local function {nombre}\b.*?\nend\n", texto, re.S)
+        return m.group(0) if m else ""
+
+    fuente = cuerpo(hab, "fuenteDe")
+    if "`{hab.Id}#{" not in fuente:
+        fallas.append("SummonerHabilidades.fuenteDe ya no arma `Habilidad#UserId`")
+    aura = cuerpo(hab, "auraBuffer")
+    for token in ("fuenteDe(c, hab)", "AplicarEfecto(c, o, efecto, fuente)", ".Auras[fuente] = true"):
+        if token not in aura:
+            fallas.append(f"SummonerHabilidades.auraBuffer: falta {token!r}")
+    if '"^([^#]+)#"' not in acu:
+        fallas.append("AcumulacionAuras ya no reconoce el efecto antes de `#`")
+    return fallas
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -1254,6 +1282,7 @@ def main() -> int:
         ("estado del Summoner coherente", regla_estado_summoner),
         ("contratos de mecanismos y supremas", regla_contratos),
         ("acciones de clase del mando registradas", regla_acciones_gamepad),
+        ("fuente de las auras del Summoner coherente", regla_fuente_auras_summoner),
     )
     total = 0
     for nombre, regla in reglas:

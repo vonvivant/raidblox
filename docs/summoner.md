@@ -752,8 +752,10 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 - Mecanismo nuevo con las mismas dos formas: `ZoneConfig.Zonas[…]
   .SinInvocaciones` y la etiqueta `SinInvocaciones` (registrada en el
   auditor del Workspace; «estar dentro» con `BandoManager.DentroDeArea`, la
-  misma regla que `ZonaPvP`). **Nada está marcado**: el comportamiento no
-  cambia hasta que el dueño marque algo.
+  misma regla que `ZonaPvP`). **Nada está marcado**, por decisión
+  **aprobada** del dueño (12/12): todas las zonas actuales (mapas, ciudades,
+  mazmorras, PvP) siguen sin prohibiciones. Marcar una zona o un área nueva
+  necesita otra decisión del dueño.
 - Con una marca: no se puede invocar (rechazo antes de cobrar) y entrar con
   la entidad activa la retira, con aviso.
 - Aparición (`ReglasInvocacion`, puro, 7 pruebas): cuatro lugares
@@ -765,19 +767,36 @@ barra o `Deshabilitada`) antes de cobrar. Es esperado: la clase sigue
 
 ### K.6 Auras de varios Summoners
 
-- `AcumulacionAuras` (puro, 7 pruebas) suma las auras de porcentaje; la usa
-  `statEfectivo`. Política vigente `ClassConfig.PoliticaAurasRepetidas =
-  "Sumar"`: idéntica a la de antes.
-- Medido: un Summoner, +15 % (Pulso) y +20 % (Égida); cinco en un grupo,
-  +75 % de Ataque y Poder y +100 % de Defensa. Las auras positivas no
-  tienen tope; las negativas de Defensa sí (−80 %). Un mismo Summoner no
-  se suma a sí mismo (su fuente renueva).
-- Abuso posible: un grupo de cinco Summoners con Buffer apila +100 % de
-  Defensa sobre todo el grupo.
-- Alternativa preparada, **no activa**: `"MayorPorEfecto"`, solo el mayor
-  entre auras idénticas (misma habilidad, fuentes distintas) del mismo stat,
-  cada fuente con su expiración; efectos distintos y negativos se siguen
-  sumando. Activarla es cambiar esa línea de `ClassConfig`, con aprobación.
+- `AcumulacionAuras` suma las auras de porcentaje; la usa `statEfectivo`.
+- Medido con la política anterior («Sumar»): un Summoner, +15 % (Pulso) y
+  +20 % (Égida); cinco en un grupo, +75 % de Ataque y Poder y +100 % de
+  Defensa, sin tope positivo.
+- **Decisión aprobada por el dueño (12/12):** entre auras positivas
+  idénticas de varios Summoners cuenta solo la más potente.
+  `ClassConfig.PoliticaAurasRepetidas = "MayorPorEfecto"`.
+  - **Delimitación explícita:** la regla del mayor solo alcanza a
+    `SummonerConfig.AurasNoAcumulables` (Pulso de Vigor y Aura de Égida, las
+    habilidades con `Especial = "AuraBuffer"`), y solo a fuentes con la
+    marca de un Summoner (`Habilidad#UserId`). Las auras de las demás clases
+    (Guerrero, Buffer, Chatarrero…), los consumibles y los debilitamientos
+    se suman exactamente como antes; una prueba lo comprueba para cada aura
+    de cada clase de `ClassConfig`.
+  - Cada fuente conserva su expiración: si vence o se quita la mayor
+    (muerte, desconexión, reemplazo o cambio de clase de ese Summoner quitan
+    sus auras dependientes), cuenta la siguiente.
+  - Auras distintas (Pulso + Grito de Guerra + Aura de Fuerza) se siguen
+    sumando; el tope de −80 % de Defensa no cambió.
+  - Ahora: dos o cinco Summoners dan +15 % de Ataque y Poder y +20 % de
+    Defensa, como uno solo (o el mayor, si alguno tiene talentos).
+  - Pruebas: 13 en `summoner-auras.spec.luau` y la regla estática 16, que
+    ata el formato de la fuente (`fuenteDe` arma `Habilidad#UserId`,
+    `auraBuffer` la anota para `Limpiar`, `AcumulacionAuras` reconoce el
+    efecto antes de `#`); comprobada con una mutación.
+  - Revisión de seguridad independiente de la política (lectura estática):
+    sin defectos de seguridad ni de corrección. Tres observaciones menores
+    corregidas: sin tabla nueva por llamada en el camino caliente de
+    `statEfectivo`, `Total` genérico en el tipo del stat (sin `:: any`) y la
+    regla 16.
 
 ### K.7 Diagnóstico y revisión independiente
 
@@ -821,12 +840,14 @@ estaba apretado (es lo que deja limpio el estado del modificador).
   otros parámetros (`Balance.Navegacion`).
 - **Mando (K.2):** el selector y las órdenes se abren con R1 + ↓ / →; nada
   de esto se probó con un mando real.
-- **Zonas sin invocaciones (K.5):** el mecanismo existe pero **ninguna**
-  zona ni área está marcada; marcarlas es decisión del dueño.
-- **Auras de varios Summoners (K.6):** con la política vigente se suman
-  (cinco Summoners: +75 % de Ataque y Poder y +100 % de Defensa, sin tope
-  positivo). La alternativa «solo el mayor» está preparada y **no**
-  activada: decisión de balance pendiente.
+- **Zonas sin invocaciones (K.5):** decisión aprobada: ninguna zona ni área
+  marcada; el mecanismo queda listo para una decisión posterior.
+- **Auras de varios Summoners (K.6):** decisión aprobada: no se acumulan
+  entre Summoners (cuenta la mayor), solo para Pulso de Vigor y Aura de
+  Égida.
+- **Skins:** decisión aprobada: las 4 procedurales habilitadas; las 12 de
+  ejemplo deshabilitadas hasta tener modelos definitivos y la comprobación
+  de desbloqueo; sin AssetIds; el cambio se ve en la próxima invocación.
 
 ## 10. Guion de Studio (preparado, **sin ejecutar**)
 
@@ -1017,9 +1038,22 @@ Zonas y aparición (hito K.5):
 
 Auras de varios Summoners (hito K.6), [2C] con dos Summoners Buffer:
 
-71. Los dos usan Pulso de Vigor sobre el mismo aliado: con la política
-    vigente el Ataque sube +30 %. Anotar el resultado; no cambiar la
-    política sin aprobación.
+71. Los dos usan Pulso de Vigor sobre el mismo aliado: el Ataque sube
+    **+15 %**, no +30 % (política aprobada). Retirar la entidad del primero:
+    sigue en +15 % (la del segundo). Retirar las dos: vuelve a 0.
+72. Un Guerrero con Grito de Guerra en el mismo grupo: su bono se suma al
+    Pulso como antes.
+
+## 10.2 Decisiones del dueño al cierre del hito K (12/12)
+
+Aprobadas; el Summoner queda **congelado funcionalmente** (solo correcciones
+hasta la validación en Studio):
+
+| Tema | Decisión | Estado en el código |
+| --- | --- | --- |
+| Auras idénticas de varios Summoners | no se acumulan: cuenta la más potente | `PoliticaAurasRepetidas = "MayorPorEfecto"`, delimitada a Pulso de Vigor y Aura de Égida |
+| Zonas sin invocaciones | ninguna zona nueva prohibida | mecanismo `SinInvocaciones` conservado, sin marcas |
+| Skins | 4 procedurales habilitadas; 12 de ejemplo deshabilitadas hasta tener modelos y desbloqueo | sin AssetIds; `SkinValida` exige habilitada y sin `Desbloqueo`; política B |
 
 ## 11. Auditoría final (hito J, 12/12)
 

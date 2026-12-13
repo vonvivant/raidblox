@@ -171,8 +171,11 @@ dueño; la amenaza queda en la entidad); ninguna suma de debuffs baja la
 Defensa más del 80 % (`ReduccionDefensaMaxima`); hay velocidad de casteo
 (`AcelerarCasteo`) y lentitud de ataque (`RalentizarAtaques`, que también
 estira la cadencia de los NPC); la suma de auras pasa por
-`AcumulacionAuras` con la política `PoliticaAurasRepetidas` («Sumar»,
-la de siempre).
+`AcumulacionAuras` con la política `PoliticaAurasRepetidas`
+(«MayorPorEfecto», aprobada el 12/12): entre el Pulso de Vigor o el Aura de
+Égida de varios Summoners cuenta solo el mayor; **todas las demás auras de
+todas las clases se suman como siempre** (delimitación explícita en
+`SummonerConfig.AurasNoAcumulables`).
 
 Los números exactos (costos, cooldowns, rangos, fórmulas) están en `ClassConfig.luau` (el Asesino, en `AsesinoConfig.luau`; el
 Chatarrero, en `ChatarreroConfig.luau`). Las cuatro habilidades viejas del Asesino (Puñalada, Hoja Envenenada, Sombras, Ejecución)

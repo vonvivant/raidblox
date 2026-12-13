@@ -25,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 local Types = require(ReplicatedStorage.Shared.Types)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local AcumulacionAuras = require(ReplicatedStorage.Modules.AcumulacionAuras)
+local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
 local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Signal = require(ReplicatedStorage.Modules.Signal)
@@ -317,9 +318,16 @@ local function statEfectivo(c: Combatiente, stat: Stat): number
 	local valor = c.Stats[stat]
 	local t = ahora()
 	local extra = 0
-	-- La suma de auras la decide AcumulacionAuras (hito K.6). Con la política
-	-- vigente ("Sumar") es exactamente la suma de siempre.
-	extra += AcumulacionAuras.Total(c.Buffs :: any, stat, t, ClassConfig.PoliticaAurasRepetidas)
+	-- La suma de auras la decide AcumulacionAuras: entre auras idénticas del
+	-- Buffer de varios Summoners cuenta solo la mayor (política aprobada el
+	-- 12/12); todo lo demás se suma como siempre.
+	extra += AcumulacionAuras.Total(
+		c.Buffs,
+		stat,
+		t,
+		ClassConfig.PoliticaAurasRepetidas,
+		SummonerConfig.AurasNoAcumulables
+	)
 	if stat == "Defensa" then
 		extra = math.max(extra, -ClassConfig.ReduccionDefensaMaxima)
 	end
