@@ -222,8 +222,8 @@ local function perfilActivo(player: Player): Perfil?
 	return nil
 end
 
--- Habilidades equipadas en las barras (clases con barras). Sin elección
--- guardada: las barras por defecto.
+-- Catálogo disponible automáticamente: ningún loadout del perfil puede
+-- impedir usar habilidades propias de la clase.
 -- Summoner (hito K.4): guarda la skin elegida para un arquetipo y avisa al
 -- cliente (sección «Cosmeticos»). Valida todo acá (arquetipo, skin
 -- habilitada y de ese arquetipo); la cercanía al NPC-040 y la clase las
@@ -249,15 +249,6 @@ function DataManager.Barras(datos: DatosJugador): { string }
 	-- antiguas del perfil ya no pueden limitar el acceso a una habilidad.
 	-- El Summoner conserva sus barras derivadas mediante su propio gancho.
 	return ClassConfig.HabilidadesDisponibles(datos.Clase)
-end
-
--- Guarda las barras de una clase sin tocar las de las demás.
-function DataManager.SetBarras(player: Player, clase: string, lista: { string }): boolean
-	return DataManager.Mutar(player, "Cosmeticos", function(d)
-		local porClase = d.BarrasPorClase or {}
-		porClase[clase] = lista
-		d.BarrasPorClase = porClase
-	end)
 end
 
 -- Disposición visual de las barras (hito de barras expandibles) de una clase,
