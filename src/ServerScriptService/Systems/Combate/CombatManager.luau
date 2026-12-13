@@ -3018,7 +3018,7 @@ local function habilidadPorId(player: Player, id: string): (number?, Habilidad?)
 end
 
 -- Lanza una habilidad por su id, por el MISMO camino que la barra: clase,
--- barras equipadas, arma, recarga, maná, silencio, aturdimiento y su `Puede`.
+-- arma, recarga, maná, silencio, aturdimiento y su `Puede`.
 -- La usan las interacciones contextuales (forzar una cerradura desde su
 -- prompt): no hay una ruta paralela que se saltee nada.
 function CombatManager.IntentarPorId(player: Player, id: string)
@@ -3608,7 +3608,7 @@ function CombatManager.ReiniciarCooldowns(c: Combatiente, filtro: (Habilidad) ->
 	end
 end
 
--- ¿La habilidad está en recarga? (para no dejar cambiarla de barra)
+-- ¿La habilidad está en recarga? La recarga pertenece al SkillId, no a una tarjeta.
 function CombatManager.EnRecarga(player: Player, idHabilidad: string): boolean
 	local c = porJugador[player]
 	local largos = cooldownsLargos[player]
