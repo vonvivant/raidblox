@@ -28,9 +28,10 @@ end
 --     clase que cree tener, y si no coincide (cambió de clase con el pedido
 --     en vuelo) se rechaza: nunca se guarda en otra clase.
 --   * Toda la validación es de BarrasVisuales.Aplicar (pura, con pruebas):
---     filas 1-6, botones 1-16, SkillId de la clase y no del selector,
+--     filas 1-6, botones 1-16, SkillId propio o referencia a poción
+--     real del catálogo e inventario (nunca el selector),
 --     Visibles 1-6, pedidos repetidos seguros.
---   * Una tarjeta solo ubica una habilidad de la clase. El servidor sigue
+--   * Una tarjeta ubica una habilidad o una poción del inventario. El servidor sigue
 --     validando maná, recargas y requisitos propios; no hay equipamiento.
 --   * Se guarda con DataManager.Mutar (ProfileStore) y solo se replica al
 --     dueño (DataSync, sección Cosmeticos).
