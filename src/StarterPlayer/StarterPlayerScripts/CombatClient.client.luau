@@ -784,10 +784,12 @@ local function usarPocion(itemId: string)
 end
 
 usarRanura = function(r: Ranura)
-	-- El + de una casilla vacía abre K directamente, sin requerir ✎.
-	-- Una ranura vacía no puede lanzar ninguna habilidad.
+	-- En modo bloqueado, ningún hueco permite agregar una tarjeta.
+	-- Las teclas vacías tampoco abren K.
 	if r.Tipo == "Habilidad" and r.Fila >= 1 and not r.SkillId then
-		abrirCatalogoParaCasilla(r)
+		if editando then
+			abrirCatalogoParaCasilla(r)
+		end
 		return
 	end
 	-- Editando, tocar una tarjeta la elige: nunca ejecuta nada. El clic que
@@ -928,9 +930,12 @@ local function refrescarRanura(r: Ranura, def: ClassConfig.DefinicionClase?)
 	if r.Tipo == "Habilidad" then
 		local hab = def and def.Habilidades[r.Indice]
 		if r.Fila >= 1 and not hab then
-			-- Siempre mostrar +: un clic abre Habilidades (K), también
-			-- cuando el modo de edición ✎ está desactivado.
-			r.Nombre.Text = "+"
+			-- La casilla vacía no muestra + ni toma clics si está
+			-- bloqueada. LIBRE habilita +, mouse, tactil y mando.
+			r.Nombre.Text = if editando then "+" else ""
+			r.Boton.Active = editando
+			r.Boton.Selectable = editando
+			r.Boton.AutoButtonColor = editando
 			r.Costo.Text = ""
 			return
 		end
@@ -1047,10 +1052,12 @@ local function ranuraTarjeta(
 		r.Boton.Size = UDim2.fromOffset(TAM_EXTRA, TAM_EXTRA)
 	end
 	if not hab then
-		-- Un hueco en cualquier barra es un + interactivo, incluso sin ✎:
-		-- abre el catálogo y permite elegir una habilidad de inmediato.
+		-- Los huecos permanecen como casillas visuales; solo LIBRE
+		-- los convierte en botones + para abrir el catálogo.
 		r.Boton.BackgroundTransparency = 0.6
-		r.Boton.AutoButtonColor = true
+		r.Boton.Active = editando
+		r.Boton.Selectable = editando
+		r.Boton.AutoButtonColor = editando
 	elseif not r.Ejecutable then
 		r.Boton.BackgroundTransparency = 0.45
 		r.Nombre.TextTransparency = 0.35
@@ -1058,8 +1065,8 @@ local function ranuraTarjeta(
 	-- Editando: mantener presionado y mover arrastra la tarjeta (la conexión
 	-- se va con el botón al rearmar).
 	r.Boton.InputBegan:Connect(function(input: InputObject)
-		-- Clic derecho y arrastre modifican tarjetas: no pueden actuar si
-		-- la barra está FIJA. El + sigue abriendo K incluso bloqueada.
+		-- Clic derecho y arrastre solo modifican tarjetas en modo LIBRE.
+		-- Con candado cerrado tampoco se puede colocar desde + ni desde K.
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
 			if editando then
 				quitarTarjeta(r)
@@ -1087,7 +1094,7 @@ local filasExtra = 0 -- filas extra dibujadas
 local visiblesActuales = 1 -- lo que confirmó el servidor (1..6)
 local desplazamientoExtra = 0 -- cuánto se suben, en píxeles, lo que va encima de la barra
 
--- Controles «+» / «−» / n/6 / ✎, al costado de la barra principal.
+-- Controles de barras: candado, +/- solo al desbloquear y contador.
 local controlBarras = Instance.new("Frame")
 controlBarras.Name = "ControlBarras"
 controlBarras.BackgroundTransparency = 1
@@ -1125,12 +1132,44 @@ local function botonControl(texto: string, orden: number, alto: number, titulo: 
 	b.Parent = controlBarras
 	return b
 end
--- Los glifos de lápiz/candado no se renderizan de forma consistente con
--- Gotham en Roblox (aparecían como un cuadrado). Texto ASCII inequívoco.
--- FIJA = no se mueven ni quitan tarjetas; LIBRE = edición habilitada.
-local botonEditar = botonControl("FIJA", 1, 28, "EditarBarras")
-botonEditar.TextSize = 12
-botonEditar.TextColor3 = Color3.fromRGB(230, 230, 245)
+-- Candado dibujado con Frames/UIStroke en vez de usar un emoji: evita
+-- caracteres cuadrados en fuentes sin glifos de candado.
+local botonEditar = botonControl("", 1, 28, "BloquearBarras")
+botonEditar.Text = ""
+local arcoCandado = Instance.new("Frame")
+arcoCandado.Name = "ArcoCandado"
+arcoCandado.Size = UDim2.fromOffset(17, 18)
+arcoCandado.BackgroundTransparency = 1
+arcoCandado.Position = UDim2.new(0.5, -8, 0, 3)
+arcoCandado.ZIndex = botonEditar.ZIndex + 1
+local curvaCandado = Instance.new("UICorner")
+curvaCandado.CornerRadius = UDim.new(0, 8)
+curvaCandado.Parent = arcoCandado
+local contornoCandado = Instance.new("UIStroke")
+contornoCandado.Thickness = 3
+contornoCandado.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+contornoCandado.Color = Color3.fromRGB(235, 235, 245)
+contornoCandado.Parent = arcoCandado
+arcoCandado.Parent = botonEditar
+local cuerpoCandado = Instance.new("Frame")
+cuerpoCandado.Name = "CuerpoCandado"
+cuerpoCandado.Size = UDim2.fromOffset(24, 13)
+cuerpoCandado.Position = UDim2.new(0.5, -12, 0, 13)
+cuerpoCandado.BorderSizePixel = 0
+cuerpoCandado.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+cuerpoCandado.ZIndex = botonEditar.ZIndex + 2
+local esquinasCandado = Instance.new("UICorner")
+esquinasCandado.CornerRadius = UDim.new(0, 3)
+esquinasCandado.Parent = cuerpoCandado
+cuerpoCandado.Parent = botonEditar
+local ojoCandado = Instance.new("Frame")
+ojoCandado.Name = "OjoCandado"
+ojoCandado.Size = UDim2.fromOffset(3, 5)
+ojoCandado.Position = UDim2.new(0.5, -1, 0.5, -2)
+ojoCandado.BorderSizePixel = 0
+ojoCandado.BackgroundColor3 = Color3.fromRGB(28, 28, 40)
+ojoCandado.ZIndex = cuerpoCandado.ZIndex + 1
+ojoCandado.Parent = cuerpoCandado
 local botonMenos = botonControl("−", 2, 28, "OcultarBarra")
 local botonMas = botonControl("+", 3, 28, "AgregarBarra")
 local cuentaBarras = Instance.new("TextLabel")
@@ -1148,15 +1187,21 @@ local function dibujarControles()
 	local hay = claseActual() ~= nil
 	controlBarras.Visible = hay
 	cuentaBarras.Text = `{visiblesActuales}/{BarrasVisuales.MaxFilas}`
-	botonMenos.Visible = visiblesActuales > 1
 	local lleno = visiblesActuales >= BarrasVisuales.MaxFilas
+	-- Con candado cerrado no hay botones para añadir ni ocultar barras.
+	botonMas.Visible = editando
+	botonMenos.Visible = editando and visiblesActuales > 1
 	botonMas.BackgroundTransparency = if lleno then 0.6 else 0.1
 	botonMas.TextTransparency = if lleno then 0.5 else 0
 	botonEditar.BackgroundColor3 = if editando then Color3.fromRGB(150, 120, 40) else Color3.fromRGB(28, 28, 40)
-	botonEditar.Text = if editando then "LIBRE" else "FIJA"
 	botonEditar:SetAttribute("Bloqueada", not editando)
-	-- El estado es visible sin depender del color: cuando dice FIJA el clic
-	-- habilita edición y cuando dice LIBRE vuelve a bloquearla.
+	-- Cerrado: arco alineado y enganchado al cuerpo. Abierto: desplazado
+	-- y girado para dejar visualmente libre uno de los extremos.
+	arcoCandado.Position = if editando then UDim2.new(0.5, 1, 0, -2) else UDim2.new(0.5, -8, 0, 3)
+	arcoCandado.Rotation = if editando then 29 else 0
+	local color = if editando then Color3.fromRGB(255, 226, 140) else Color3.fromRGB(235, 235, 245)
+	contornoCandado.Color = color
+	cuerpoCandado.BackgroundColor3 = color
 end
 
 -- Arma las filas 2..vista.Visibles. Las ocultas no se dibujan (sus tarjetas
@@ -1213,7 +1258,8 @@ local function armarExtras(vista: BarrasVisuales.Vista, equipadas: { string })
 			end
 			orden += 1
 			local id = vista.Filas[f][s]
-			-- Los huecos también son TextButtons fuera de ✎: el + abre K.
+			-- Cada hueco se dibuja como ranura, pero el + solo se muestra
+			-- cuando se desbloquea la barra.
 			local r =
 				ranuraTarjeta(orden, f, s, id, if s == 1 then tostring(f) else "", COLORES_BARRA[1], fila, equipadas)
 			r.Tecla.TextColor3 = Color3.fromRGB(150, 150, 170) -- número de fila, discreto
@@ -1660,6 +1706,8 @@ local function dibujarHabilidades()
 			fila.Name = "HabilidadCatalogo"
 			fila.Text = ""
 			fila.AutoButtonColor = false
+			fila.Active = editando
+			fila.Selectable = editando
 			fila.Size = UDim2.new(1, 0, 0, 58)
 			fila.BackgroundColor3 = UIKit.Colores.Fondo
 			fila.BackgroundTransparency = 0
@@ -1702,8 +1750,13 @@ local function dibujarHabilidades()
 				fila, "Colocar", UDim2.new(0.2, -10, 0, 34),
 				UDim2.new(0.8, 0, 0, 12), UIKit.Colores.BotonPrimario
 			)
+			colocar.Visible = editando
+			colocar.Active = editando
+			colocar.Selectable = editando
 			colocar.Activated:Connect(function()
-				colocarDesdeHabilidades(id)
+				if editando then
+					colocarDesdeHabilidades(id)
+				end
 			end)
 		end
 	end
@@ -1778,8 +1831,9 @@ end)
 ------------------------------------------------------------------------
 -- Barras expandibles: «+», «−» y el editor de tarjetas (solo aspecto)
 --
--- ✎ permite arrastrar y mover tarjetas con dos clics. Los + vacíos abren
--- Habilidades (K) sin ✎, y Colocar desde K utiliza el primer hueco visible.
+-- Candado abierto: habilita +, K/Colocar, clic derecho y Drag & Drop.
+-- Candado cerrado: uso normal de habilidades, sin modificar el HUD.
+-- K en modo cerrado permite consultar el catálogo, nunca colocar tarjetas.
 -- La barra es solo presentación; las habilidades están siempre disponibles.
 -- Mando: foco con GuiService.SelectedObject; A elige y B cancela.
 ------------------------------------------------------------------------
@@ -1794,7 +1848,7 @@ local enVuelo = false
 -- lo guardado (DataSync); si falla, el servidor ya avisó el motivo.
 local function pedir(accion: string, ...: any): boolean
 	local clase = claseIdActual()
-	if enVuelo or not clase then
+	if not editando or enVuelo or not clase then
 		return false
 	end
 	enVuelo = true
@@ -2215,7 +2269,7 @@ end
 -- No reemplaza una tarjeta ocupada ni concede permisos de combate.
 abrirCatalogoParaCasilla = function(r: Ranura)
 	local def = claseActual()
-	if not def or def.BarrasDerivadas or r.SkillId ~= nil or r.Fila < 1 then
+	if not editando or not def or def.BarrasDerivadas or r.SkillId ~= nil or r.Fila < 1 then
 		return
 	end
 	seleccion = { Fila = r.Fila, Slot = r.Slot, SkillId = nil }
@@ -2235,7 +2289,7 @@ end
 -- Desde un +, un clic en la FILA de una habilidad la asigna al hueco
 -- seleccionado y cierra K. El servidor exige que siga estando vacío.
 elegirFilaCatalogo = function(id: string)
-	if not seleccionParaCatalogo then
+	if not editando or not seleccionParaCatalogo then
 		return
 	end
 	local destino = seleccion
@@ -2251,6 +2305,9 @@ end
 -- barras visibles (1 a 6, en orden). El servidor vuelve a buscar ese hueco
 -- al aplicar el pedido: no sobrescribe tarjetas con estado desactualizado.
 colocarDesdeHabilidades = function(id: string)
+	if not editando then
+		return
+	end
 	local fila, slot = BarrasVisuales.PrimerHueco(claseIdActual(), disposicionActual(), barrasActuales())
 	if not fila or not slot then
 		Avisos.Mostrar("No hay casillas vacías disponibles en las barras visibles.", "Error")
@@ -2281,6 +2338,8 @@ local function cerrarEditor()
 	limpiarArrastre()
 	editando = false
 	seleccion = nil
+	seleccionParaCatalogo = false
+	ventanaHab.Visible = false
 	ContextActionService:UnbindAction(ACCION_B_EDITOR)
 	armarBarra()
 end
@@ -2303,18 +2362,21 @@ local function abrirEditor()
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB, Enum.KeyCode.Escape)
 	armarBarra()
+	if ventanaHab.Visible then
+		dibujarHabilidades()
+	end
 end
 
 botonEditar.Activated:Connect(function()
 	if editando then cerrarEditor() else abrirEditor() end
 end)
 botonMas.Activated:Connect(function()
-	if visiblesActuales < BarrasVisuales.MaxFilas then
+	if editando and visiblesActuales < BarrasVisuales.MaxFilas then
 		pedir("Agregar", visiblesActuales)
 	end
 end)
 botonMenos.Activated:Connect(function()
-	if visiblesActuales > 1 then
+	if editando and visiblesActuales > 1 then
 		-- Oculta la última fila; sus tarjetas quedan guardadas.
 		local sel = seleccion
 		if sel and sel.Fila == visiblesActuales then
