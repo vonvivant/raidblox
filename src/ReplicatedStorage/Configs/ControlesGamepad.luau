@@ -32,10 +32,10 @@ ControlesGamepad.AccionesClase = {
 		[1] = { Interfaz = "Selector", Nombre = "Selector de invocaciones" },
 		[2] = { Interfaz = "Ordenes", Nombre = "Órdenes" },
 	},
-	-- Bardo y Bufón (hito H): R1 + ↓ abre el selector de postura (confirmar
-	-- con A, nunca cambia solo); R1 + → corta la Danza de la Muerte.
+	-- Bardo y Bufón: R1 + → corta la Danza de la Muerte. R1 + ↓ quedó SIN
+	-- acción desde el hito L (ya no hay posturas que elegir); no asignarle
+	-- nada sin autorización del dueño.
 	BardoBufon = {
-		[1] = { Interfaz = "Postura", Nombre = "Postura Canto / Baile" },
 		[2] = { Accion = "CancelarCanal", Nombre = "Cancelar Danza" },
 	},
 } :: { [string]: { [number]: AccionGamepad } }

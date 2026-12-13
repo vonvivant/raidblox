@@ -306,11 +306,15 @@ prueba("bardo: talentos sobre habilidades propias y ninguno de recarga en Cat II
 	end
 end)
 
-prueba("bardo: mando R1+↓ abre el selector de postura y R1+→ corta la Danza", function()
+prueba("bardo: mando sin selector de postura; R1+→ corta la Danza (hito L)", function()
 	local G = cargar("ReplicatedStorage/Configs/ControlesGamepad")
 	local m = G.AccionesClase.BardoBufon
-	exigir(m and m[1].Interfaz == "Postura" and m[1].Accion == nil, "↓: abrir, no cambiar")
-	exigir(m[2].Accion == "CancelarCanal", "→: cancelar canal")
+	exigir(m ~= nil, "el Bardo sigue con acciones de mando")
+	exigir(m[1] == nil, "R1+↓ sin acción asignada (no hay posturas)")
+	exigir(m[2] and m[2].Accion == "CancelarCanal", "R1+→: cancelar canal")
+	for _, a in m do
+		exigir(a.Interfaz ~= "Postura" and a.Accion ~= "CambiarPostura", "nada de posturas")
+	end
 	exigir(G.AccionesClase.Summoner[1].Interfaz == "Selector", "no pisa al Summoner")
 	exigir(G.AccionesClase.Asesino[1].Accion == "Sigilo", "no pisa al Asesino")
 end)

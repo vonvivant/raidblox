@@ -3,10 +3,11 @@
 -- (docs/bardo-bufon.md §4.1). No duplica las barras: las 4 × 4 siguen en
 -- CombatClient y su editor en BarrasManager.
 --
---   · Panel del Bardo (solo su clase): postura Canto / Baile (la pide por
---     `AccionClase` "CambiarPostura"; el servidor valida y publica el atributo
---     `PosturaBardo`), la escuela de su arma según el SERVIDOR (`EscuelaBardo`)
---     y la Danza de la Muerte en curso con su botón de cancelar.
+--   · Panel del Bardo (solo su clase): qué hacen los Cantos (♪ defensa) y los
+--     Bailes (✦ ataque), solo informativo: desde el hito L no hay posturas y
+--     ambos se usan directo desde sus ranuras. Además, la escuela de su arma
+--     según el SERVIDOR (`EscuelaBardo`) y la Danza de la Muerte en curso con
+--     su botón de cancelar.
 --   · Buffs del Bardo en la Party (para TODAS las clases): para uno mismo y
 --     los de su grupo (atributo `GrupoId`), cada buff con nombre, quién lo dio
 --     y lo que le queda (120 → 0), escudos por escuela con su reserva. Lo lee
@@ -20,19 +21,16 @@
 --     pociones ni la navegación de interfaces. Al vencer, morir o cambiar de
 --     personaje se restaura en el mismo cuadro. Las penalizaciones de combate
 --     siguen siendo del servidor.
---   · Mando: R1 + ↓ abre el selector de postura (CombatClient lo manda por
---     EventosCliente.AlternarInterfazClase "Postura"); ✚ ← → elige, A
---     confirma, B cierra. Abrir no cambia nada. Este script no enlaza R1.
+--   · Mando: R1 + → corta la Danza de la Muerte (acción de clase que manda
+--     CombatClient). R1 + ↓ del Bardo no tiene acción asignada. Este script no
+--     enlaza ningún botón del mando.
 --
 -- Nada de esto decide combate: es lectura de atributos del servidor y pedidos.
 -- Estado: Implementado sin verificar en Studio.
 
-local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local BardoBufonConfig = require(ReplicatedStorage.Configs.BardoBufonConfig)
@@ -40,15 +38,12 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local ControlCaos = require(ReplicatedStorage.Modules.ControlCaos)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local Hud = require(ReplicatedStorage.Modules.Hud)
-local EventosCliente = require(ReplicatedStorage.Modules.EventosCliente)
-local InterfazModal = require(ReplicatedStorage.Modules.InterfazModal)
 
 local jugador = Players.LocalPlayer
 
 local gui = UIKit.Gui("BardoBufonUI", 41)
 Hud.Registrar(gui)
 
-local MODAL = "BardoPostura"
 local ANCHO = 260
 
 local NOMBRES: { [string]: string } = {}
@@ -78,42 +73,40 @@ local function marco(nombre: string, alto: number, pos: UDim2): Frame
 end
 
 ------------------------------------------------------------------------
--- Panel del Bardo: postura, arma y canal
+-- Panel del Bardo: pilares (informativo), arma y canal
 ------------------------------------------------------------------------
 
-local panel = marco("PanelBardo", 132, UDim2.new(1, -12, 0.30, 0))
+local panel = marco("PanelBardo", 128, UDim2.new(1, -12, 0.30, 0))
 UIKit.Texto(panel, "Bardo y Bufón", UDim2.fromOffset(ANCHO - 12, 20), UDim2.fromOffset(6, 4))
-
-local COLOR_SONG = Color3.fromRGB(70, 110, 200)
-local COLOR_DANCE = Color3.fromRGB(200, 90, 60)
--- Botones grandes (44 px): cómodos al tacto.
-local botonCanto = UIKit.Boton(panel, "Canto (defensa)", UDim2.fromOffset(120, 44), UDim2.fromOffset(6, 28), COLOR_SONG)
-local botonBaile =
-	UIKit.Boton(panel, "Baile (ataque)", UDim2.fromOffset(120, 44), UDim2.fromOffset(134, 28), COLOR_DANCE)
-local textoArma = UIKit.Texto(panel, "", UDim2.fromOffset(ANCHO - 12, 18), UDim2.fromOffset(6, 76))
+-- Solo texto: no son botones ni cambian nada del personaje.
+local cantos =
+	UIKit.Texto(panel, "♪ Cantos: defensa y protección", UDim2.fromOffset(ANCHO - 12, 16), UDim2.fromOffset(6, 26))
+cantos.TextColor3 = Color3.fromRGB(150, 185, 255)
+local bailes =
+	UIKit.Texto(panel, "✦ Bailes: ataque y potenciación", UDim2.fromOffset(ANCHO - 12, 16), UDim2.fromOffset(6, 43))
+bailes.TextColor3 = Color3.fromRGB(255, 170, 130)
+local nota = UIKit.Texto(
+	panel,
+	"Cantos y Bailes disponibles sin cambiar de postura.",
+	UDim2.fromOffset(ANCHO - 12, 14),
+	UDim2.fromOffset(6, 60)
+)
+nota.TextScaled = true
+for _, x in { cantos, bailes, nota } do
+	x.TextXAlignment = Enum.TextXAlignment.Left
+end
+local textoArma = UIKit.Texto(panel, "", UDim2.fromOffset(ANCHO - 12, 18), UDim2.fromOffset(6, 78))
 local textoCanal = UIKit.Texto(panel, "", UDim2.fromOffset(160, 24), UDim2.fromOffset(6, 100))
+-- Grande para el tacto; es lo único accionable del panel.
 local botonCancelar =
 	UIKit.Boton(panel, "Cancelar", UDim2.fromOffset(84, 26), UDim2.fromOffset(170, 99), Color3.fromRGB(110, 40, 40))
 botonCancelar.Visible = false
 
-local function pedirPostura(postura: string)
-	NetworkBridge.Client.Fire("AccionClase", "CambiarPostura", postura)
-end
-
-botonCanto.Activated:Connect(function()
-	pedirPostura("SONG")
-end)
-botonBaile.Activated:Connect(function()
-	pedirPostura("DANCE")
-end)
 botonCancelar.Activated:Connect(function()
 	NetworkBridge.Client.Fire("AccionClase", "CancelarCanal")
 end)
 
-local function dibujarPostura()
-	local p = jugador:GetAttribute("PosturaBardo") or BardoBufonConfig.PosturaInicial
-	botonCanto.BackgroundTransparency = if p == "SONG" then 0 else 0.55
-	botonBaile.BackgroundTransparency = if p == "DANCE" then 0 else 0.55
+local function dibujarArma()
 	local escuela = jugador:GetAttribute("EscuelaBardo")
 	textoArma.Text = if escuela == "Fisico"
 		then "Arma: daño FÍSICO (escala con Ataque)"
@@ -346,119 +339,13 @@ RunService.Heartbeat:Connect(function()
 end)
 
 ------------------------------------------------------------------------
--- Mando: selector de postura (R1 + ↓)
-------------------------------------------------------------------------
-
-local ACCION_MANDO = "BardoPosturaMando"
-local abierto = false
-local foco = 1 -- 1 = Canto, 2 = Baile
-local ayuda = UIKit.Texto(panel, "", UDim2.fromOffset(ANCHO - 12, 16), UDim2.fromOffset(6, 116))
-ayuda.TextScaled = true
-
-local function pintarFoco()
-	for i, b in { botonCanto, botonBaile } do
-		local trazo = b:FindFirstChild("FocoMando")
-		if trazo then
-			trazo:Destroy()
-		end
-		if abierto and i == foco then
-			local s = Instance.new("UIStroke")
-			s.Name = "FocoMando"
-			s.Thickness = 3
-			s.Color = Color3.fromRGB(255, 215, 90)
-			s.Parent = b
-		end
-	end
-	ayuda.Text = if abierto then "✚ elegir · A confirmar · B cerrar" else ""
-end
-
-local cerrar: () -> ()
-
-local function alMando(_: string, estado: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
-	if estado ~= Enum.UserInputState.Begin then
-		return Enum.ContextActionResult.Sink
-	end
-	local k = input.KeyCode
-	if k == Enum.KeyCode.DPadLeft then
-		foco = 1
-	elseif k == Enum.KeyCode.DPadRight then
-		foco = 2
-	elseif k == Enum.KeyCode.ButtonA then
-		pedirPostura(if foco == 1 then "SONG" else "DANCE")
-		cerrar()
-		return Enum.ContextActionResult.Sink
-	elseif k == Enum.KeyCode.ButtonB then
-		cerrar()
-		return Enum.ContextActionResult.Sink
-	end
-	pintarFoco()
-	return Enum.ContextActionResult.Sink
-end
-
-local function abrir()
-	if abierto or not esBardo() then
-		return
-	end
-	-- Otra interfaz con el mando (chat, menú, selección nativa): no se abre.
-	if UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen or GuiService.SelectedObject then
-		return
-	end
-	abierto = true
-	foco = if jugador:GetAttribute("PosturaBardo") == "DANCE" then 2 else 1
-	InterfazModal.Abrir(MODAL)
-	-- Alta prioridad: los botones van al selector y no a las habilidades. R1
-	-- no se enlaza (es de CombatClient).
-	ContextActionService:BindActionAtPriority(
-		ACCION_MANDO,
-		alMando,
-		false,
-		Enum.ContextActionPriority.High.Value + 10,
-		Enum.KeyCode.DPadLeft,
-		Enum.KeyCode.DPadRight,
-		Enum.KeyCode.DPadUp,
-		Enum.KeyCode.DPadDown,
-		Enum.KeyCode.ButtonA,
-		Enum.KeyCode.ButtonB,
-		Enum.KeyCode.ButtonX,
-		Enum.KeyCode.ButtonY
-	)
-	pintarFoco()
-end
-
-cerrar = function()
-	if not abierto then
-		return
-	end
-	abierto = false
-	InterfazModal.Cerrar(MODAL)
-	ContextActionService:UnbindAction(ACCION_MANDO)
-	pintarFoco()
-end
-
-EventosCliente.AlternarInterfazClase:Connect(function(nombre: string)
-	if nombre == "Postura" then
-		if abierto then
-			cerrar()
-		else
-			abrir()
-		end
-	end
-end)
-UserInputService.GamepadDisconnected:Connect(cerrar)
-UserInputService.WindowFocusReleased:Connect(cerrar)
-GuiService.MenuOpened:Connect(cerrar)
-
-------------------------------------------------------------------------
 -- Refresco
 ------------------------------------------------------------------------
 
 local function refrescar()
 	local bardo = esBardo()
 	panel.Visible = bardo
-	if not bardo then
-		cerrar()
-	end
-	dibujarPostura()
+	dibujarArma()
 end
 
 local acumulado = 0
@@ -482,6 +369,5 @@ RunService.Heartbeat:Connect(function(dt: number)
 end)
 
 jugador:GetAttributeChangedSignal("Clase"):Connect(refrescar)
-jugador:GetAttributeChangedSignal("PosturaBardo"):Connect(dibujarPostura)
-jugador:GetAttributeChangedSignal("EscuelaBardo"):Connect(dibujarPostura)
+jugador:GetAttributeChangedSignal("EscuelaBardo"):Connect(dibujarArma)
 refrescar()

@@ -104,7 +104,10 @@ prueba("regresión K: Asesino y Summoner conservan sus acciones de mando; el Bar
 		G.AccionesClase.Summoner[1].Interfaz == "Selector" and G.AccionesClase.Summoner[2].Interfaz == "Ordenes",
 		"Summoner"
 	)
-	exigir(G.AccionesClase.BardoBufon[1].Interfaz == "Postura", "Bardo")
+	exigir(
+		G.AccionesClase.BardoBufon[1] == nil and G.AccionesClase.BardoBufon[2].Accion == "CancelarCanal",
+		"Bardo (hito L)"
+	)
 end)
 
 prueba("regresión K: Bardo — 7/7/8/8, afinidades aprobadas y 14 buffs de 120 s", function()
