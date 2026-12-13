@@ -1015,7 +1015,7 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      ["BarraAlternar", "BarrasManager.Alternar"],
      "sin endpoint de equipar o desequipar habilidades"),
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "dibujarHabilidades",
-     ["colocarDesdeHabilidades(id)", "fila, \"Colocar\""],
+     ["fila, \"Colocar\"", "colocarDesdeHabilidades(id)"],
      ["BarraAlternar", "✔ Quitar", "Equipar", "puestas/4"],
      "el panel K solo posiciona tarjetas y no ofrece equipamiento manual"),
     # Dos formas de colocar: + abre K y tocar una fila coloca ahí;
