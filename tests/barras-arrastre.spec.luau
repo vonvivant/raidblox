@@ -112,7 +112,8 @@ prueba("arrastre 6-7: del catálogo a una casilla, reemplazando y repitiendo", f
 	exigir(r == "Nada", "repetir en el mismo lugar pidió algo")
 	-- El equipamiento no cambió.
 	exigir(#ClassConfig.BarrasPorDefecto(CLASE) == #EQ, "el arrastre tocó lo equipado")
-	-- No equipada: se puede poner, se ve, no se ejecuta.
+	-- Fuera del antiguo loadout inicial: también es ejecutable porque
+	-- todas las habilidades propias están disponibles automáticamente.
 	local noEq = nil
 	for _, id in C[1] do
 		if not table.find(EQ, id) then
