@@ -4,8 +4,12 @@ Clase jugable de 30 habilidades: *Juglar del Caos / Maestro de las Artes
 Escénicas*. Canta para proteger a su Party, baila para potenciarla, debilita
 al enemigo como Bufón y pega con daño físico o mágico según el arma.
 
-**BARDO Y BUFÓN — HITO L COMPLETADO FUNCIONALMENTE (13/12).** Posturas
-SONG/DANCE: **eliminadas**; los 14 buffs de Party siguen durando 120 s.
+**BARDO Y BUFÓN — REGLA DEFINITIVA DE RECEPTORES (13/12).** Los 14
+Cantos/Bailes se pueden ejecutar SOLO o en cualquier composición de Party.
+Siempre benefician al propio Bardo y a todos los compañeros válidos cercanos,
+sin filtro por raza, clase, arma, profesión ni afinidad. El tipo de estadística
+(física/mágica) determina el efecto, nunca los destinatarios. Los 14 buffs
+siguen durando exactamente 120 s; las posturas SONG/DANCE están eliminadas.
 30/30 habilidades: IMPLEMENTADO SIN VERIFICAR · Roblox Studio: PENDIENTE ·
 Multijugador: PENDIENTE · Producción: NO-GO. Nada de esto se probó en Roblox
 Studio ni con dos clientes. Ver §6 (estado por habilidad), §7 (límites que
@@ -25,13 +29,15 @@ original; las otras 16 habilidades conservan los del original.
 - **Sin posturas (hito L).** Todos los Cantos y Bailes se usan directo desde
   sus ranuras, sin cambiar de modo: un Canto e inmediatamente un Baile (con
   el GCD de siempre), sin bloqueo entre pilares ni recarga artificial. El
-  pilar (Canto/Baile) no es una postura: decide efectos, afinidad, iconos y
+  pilar (Canto/Baile) no es una postura: decide efectos, iconos y
   qué bloquea el silencio selectivo.
 - **La duración no es la recarga.** Cat I 2–3 s; Cat II 120 s; Cat III
   600 s; Cat IV 1200 s, exactas (`RecargaExacta`: ni talentos ni prisa).
-- Cantos = defensa (4 mágicos + 3 físicos). Bailes = ataque (3 mágicos + 4
-  físicos). La afinidad del buff la decide la tabla, no el nombre de la clase
-  del receptor.
+- Cantos = defensa (4 orientados a estadísticas mágicas + 3 físicas);
+  Bailes = ataque (3 mágicos + 4 físicos). La orientación del buff describe
+  QUÉ estadística mejora, **no a quién se le permite recibirlo**. Por ejemplo,
+  una Party solo de Magos puede recibir un Canto/Baile físico y una Party
+  solo de Guerreros puede recibir los mágicos. Ninguna habilidad exige Party.
 - El cliente no elige receptores, porcentajes, duración, escuela del arma,
   daño ni crítico. Pide habilidad y objetivo; el servidor decide.
 
@@ -86,13 +92,19 @@ en `tests/bardo-estados.spec.luau`) y lo administra `BardoBufonManager`.
 
 ### 3.1 Snapshot de receptores
 
-Cada lanzamiento exitoso toma en el servidor, en ese instante, a los
-receptores: el Bardo y los de su grupo (`GrupoManager`), vivos, aliados (sin
-rivales ni la regla del Violeta: `CombatManager.AliadosEnRadio`), en la misma
-instancia, a `RadioBuffParty` del Bardo, sin pasar de piso
-(`AlturaBuffParty`) y con la afinidad del buff. Nadie fuera de la Party. El
-Bardo recibe solo si él mismo cumple la afinidad por su arma real. Si nadie
-cumple, la habilidad se rechaza **antes de cobrar**.
+Cada lanzamiento exitoso incluye **siempre al propio Bardo vivo una sola vez**,
+aunque no tenga Party ni arma equipada. Los demás destinatarios son todos los
+jugadores válidos de su grupo (`GrupoManager`), vivos y aliados, en la misma
+instancia, a `RadioBuffParty` del Bardo y a la altura `AlturaBuffParty`,
+sin paredes entre ellos. Se rechazan enemigos, terceros fuera de la Party,
+integrantes muertos o fuera de rango, pero **nunca por afinidad física o
+mágica, raza, clase, arma o composición del grupo**. El grupo puede estar
+formado enteramente por Magos, Guerreros o Bardos: todos reciben el mismo
+buff (mismo SkillId, duración y magnitud, sujetos a topes de estadísticas).
+Nadie necesita manejar el tipo de ataque potenciado para conservar el efecto.
+No existe error de «Nadie de tu Party cerca tiene afinidad». La
+ejecución sigue respetando requisitos normales de maná, recarga, estados,
+silencio y GCD del servidor.
 
 ### 3.2 Duración, refresco y acumulación
 
@@ -309,10 +321,11 @@ I.3A, los costos de maná, los daños y las estadísticas de la clase son
 
 - `Balance.RadioBuffParty` = 35 studs: el maestro no da radio; no es un
   valor original.
-- Afinidad de cada clase para recibir buffs: `BardoBufonConfig.AfinidadClase`.
-  Los híbridos (Druida, el propio Bardo) usan el arma principal validada
-  (`AfinidadArma`); sin arma o con el arma rota no reciben (regla
-  conservadora: nunca reciben las dos afinidades).
+- **Sin afinidades de recepción:** fueron retiradas `AfinidadClase`,
+  `AfinidadArma` y `AfinidadDe` de la configuración y del servidor.
+  La propiedad `Orientacion` (física/mágica) es informativa; no interviene
+  en la selección de jugadores. Se mantiene `EscuelaArma` exclusivamente
+  para los ataques adaptativos de daño, que son una mecánica distinta.
 
 ## 6. Estado por habilidad
 
@@ -369,8 +382,8 @@ recarga (`Deshabilitada`). Una prueba estática compara esta tabla con
   garantizada sigue siendo la del servidor.
 - **Instrumentos y arte:** no hay ítems de laúd ni de tambor (sin precio ni
   modelo aprobados), ni animaciones de canto o baile, ni sonidos: el visual
-  es el impacto genérico. Cuando existan, `EscuelaArma` y `AfinidadArma`
-  los reciben sin tocar la lógica.
+  es el impacto genérico. Cuando existan, `EscuelaArma` podrá usarse
+  exclusivamente para determinar la escuela de los ataques adaptativos.
 - **Resistencia al empuje (010), auditada en el hito K.4.** Se consulta en
   un solo lugar, `CombatManager.FactorEmpuje` (−20 %, nunca inmunidad):
 
@@ -385,8 +398,9 @@ recarga (`Deshabilitada`). Una prueba estática compara esta tabla con
   los desplazamientos forzados del Arquero y del Summoner exige cambiar su
   distancia y revalidar el lugar de llegada en clases congeladas: queda como
   capacidad preparada, a decidir por el dueño. No se agregó knockback nuevo.
-- **Afinidad híbrida:** el Druida y el Bardo dependen del arma principal;
-  sin arma o con el arma rota no reciben Cantos ni Bailes (conservador).
+- **Recepción universal:** ni el Druida ni el Bardo ni ninguna otra
+  profesión necesitan afinidad ni arma para recibir buffs. Esto no habilita
+  armas rotas para habilidades de ataque que sí las requieran.
 - **Fast Switch:** no existe en el repo. Cambiar de barra o de arma no toca
   recargas (motor) ni buffs (§3.3).
 - Resueltos en el hito K: el costo con descuento (K.1, ahora se valida con
@@ -437,7 +451,7 @@ archivo que no existe (antes lo salteaba en silencio).
 | --- | --- |
 | L.1 Servidor | `puedeBuff` sin postura; fuera el estado y las funciones de postura y su reinicio al reaparecer. `CambiarPostura` es una acción obsoleta que no hace nada (con su propio reloj, para no gastar el turno compartido de `AccionClase`); `CancelarCanal` tiene el suyo. Fuera el atributo de postura. Cambiar de clase sigue cortando la Danza. |
 | L.2 Config | Fuera el tipo de postura, sus funciones y exportaciones y la espera de postura. Los pilares siguen. |
-| L.3 Buffs | Sin cambios: 120 s, fuente, refresco, mayor por SkillId, suma entre distintos, topes, afinidades, escudos, regeneración y modificadores. |
+| L.3 Buffs | Histórico del hito L: se conservaron las afinidades de recepción. **Superado el 13/12:** eliminadas por decisión posterior; se conservan 120 s, fuente, refresco, mayor por SkillId, suma, topes, escudos, regeneración y modificadores. |
 | L.4–L.5 Interfaz y mando | Panel informativo; fuera el selector modal y sus enlaces. El Bardo pierde R1 + ↓. |
 | L.6 Silencio | Sin cambios: los Cantos son verbales (los bloquea la Imitación); los Bailes no. |
 | L.7 Pruebas | `tests/bardo-sin-posturas.spec.luau` (11), prueba de catálogo sin posturas, regla estática 18 «sin posturas del Bardo» y dos contratos. |
@@ -560,9 +574,9 @@ Uso directo (hito L)
 6. Mando: R1 + ↓ no hace nada (ni abre el mapa ni lanza otra habilidad); R1 + → corta la Danza de la Muerte en curso.
 
 Cantos, uno por habilidad
-7. 001 Balada: M recibe +20 % de defensa mágica 120 s; F y X no. Un golpe mágico a M hace menos daño; uno físico, el mismo.
-8. 002 Himno: F recibe +20 % de defensa física; B (con espada) también; M no.
-9. 009 Aria: con la Balada activa, M tiene +50 % mágica.
+7. 001 Balada: **B, M y F** reciben +20 % defensa mágica 120 s; X no por no ser parte del grupo. Un golpe mágico a M hace menos daño; uno físico, el mismo.
+8. 002 Himno: **B, M y F** reciben +20 % de defensa física, aunque B esté sin arma y M sea Mago.
+9. 009 Aria: con la Balada activa, B, M y F tienen +50 % defensa mágica (dentro del tope).
 10. 010 Sinfonía del Guardián: F +35 % física (empuje: sin efecto observable hoy).
 11. 017 Archimago: M regenera el doble de maná y recibe −15 % de daño mágico; su crítico no cambia.
 12. 023 Oda: F recibe un escudo físico del 25 %; un hechizo NO lo gasta; un golpe sí. +1 % de vida cada 5 s (24 ticks).
@@ -630,7 +644,7 @@ Hito K (agregados el 13/12, sin ejecutar)
 62. K.4: un Guerrero con la Sinfonía del Guardián recibe el Retroceso de un Arquero: se mueve igual (no integrado, documentado). El `Empujar` del motor solo mueve NPC, que nunca reciben buffs del Bardo: sin efecto observable.
 63. K.6: `DiagnosticoBardo` encendido con 5 en Party y el Caos: anotar las cifras; apagado, ninguna línea.
 
-Hito L (agregados el 13/12, sin ejecutar; dos clientes como mínimo: B Bardo y M Mago, más F Guerrero para los buffs físicos)
+Hito L (agregados el 13/12, sin ejecutar; B Bardo y M Mago bastan también para probar efectos físicos, F Guerrero es opcional)
 64. B lanza la Balada del Bastión Arcano (Canto defensivo, mágico) a la Party.
 65. Sin cambiar de modo, ni bien su GCD lo permite, lanza el Zapateo de Chispas (Baile ofensivo, mágico).
 66. M recibe ambos: +20 % de defensa mágica y +15 % de poder a la vez.
@@ -641,6 +655,16 @@ Hito L (agregados el 13/12, sin ejecutar; dos clientes como mínimo: B Bardo y M
 71. Imitación Burlesca sobre B (PvP): no puede cantar (verbal) ni usar ataques con báculo; sí puede bailar y pegar con espada.
 72. B aturdido: no puede lanzar ni Cantos ni Bailes; muerto, sus buffs ya aplicados en M siguen; reaparecido, usa los dos pilares sin elegir nada.
 73. B cambia de clase y vuelve a Bardo: sus barras y las recargas largas (120/600/1200 s) siguen; ninguna postura aparece.
+
+Recepción universal (revisión 13/12, sin ejecutar en Studio):
+79. B sin Party, sin arma: cantar 001 (Balada) y bailar 003 (Danza del Filo); ambos se ejecutan, cobran los recursos normales y aplican buffs a B (120 s) sin mensaje de afinidad ni rechazo por Party.
+80. B en Party solo con Mago(s): aplicar 002 Himno de defensa física y 003 Danza del Filo (ataque físico). B y todos los Magos válidos reciben ambos buffs sin diferencia de magnitud ni duración, aunque usen magia.
+81. B en Party solo con Guerreros: aplicar 001 Balada mágica y 004 Zapateo mágico; todos reciben ambos buffs, incluido B.
+82. Party mixta de Bardo, Druida sin arma, Mago, Guerrero, Healer y Summoner: lanzar los 14 Cantos/Bailes respetando cooldowns. Todos los miembros vivos y en radio reciben cada buff sin filtro de clase, raza ni tipo de arma.
+83. Dos Bardos: cada Bardo recibe su propio buff una vez; el buff idéntico de dos fuentes conserva la política de acumulación existente.
+84. X ajeno a Party, jugador enemigo, fuera de alcance, en otra instancia o detrás de pared: no recibe el buff. No cambiar ni el radio ni la altura.
+85. Buff físico/mágico contra receptores con arma rota o sin arma: reciben el efecto si son miembros elegibles, pero los ataques que exijan arma conservan sus restricciones.
+86. Verificar con 100–200 ms de latencia, dos clientes y reingresos de Party: no duplicar el buff ni filtrar por clase. La salida/reentrada no elimina retroactivamente un buff ya aplicado.
 
 Hito L.11 (agregados el 13/12, sin ejecutar; B Bardo probador con el cambio de clase de Studio, M Mago en Party)
 74. B lanza la Danza de la Muerte y la cancela antes del primer pulso: vuelve el maná exacto (anotarlo antes y después) y la recarga queda libre.
