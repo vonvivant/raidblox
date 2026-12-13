@@ -1068,34 +1068,6 @@ local function ranuraTarjeta(
 	return r
 end
 
--- Casilla vacía de una fila extra fuera del editor: se ve (fondo oscuro,
--- borde tenue) pero es un Frame inactivo: no toma clics ni tapa el mundo.
-local function casillaVacia(padre: Instance, orden: number, numeroFila: number?)
-	local casilla = Instance.new("Frame")
-	casilla.Name = "Vacia"
-	casilla.Size = UDim2.fromOffset(TAM_EXTRA, TAM_EXTRA)
-	casilla.BackgroundColor3 = Color3.fromRGB(18, 18, 28)
-	casilla.BackgroundTransparency = 0.45
-	casilla.Active = false
-	casilla.Selectable = false
-	casilla.LayoutOrder = orden
-	local esquinas = Instance.new("UICorner")
-	esquinas.CornerRadius = UDim.new(0, 10)
-	esquinas.Parent = casilla
-	local borde = Instance.new("UIStroke")
-	borde.Color = COLOR_VACIA
-	borde.Transparency = 0.5
-	borde.Thickness = 1
-	borde.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	borde.Parent = casilla
-	if numeroFila then
-		local numero = etiqueta(casilla, UDim2.fromScale(0.45, 0.26), UDim2.fromScale(0.05, 0.02), tostring(numeroFila))
-		numero.TextXAlignment = Enum.TextXAlignment.Left
-		numero.TextColor3 = Color3.fromRGB(150, 150, 170)
-	end
-	casilla.Parent = padre
-end
-
 -- Contenedor de las filas 2..6: crece hacia arriba desde la barra principal,
 -- con alto máximo y desplazamiento si no entra.
 local barrasExtra = Instance.new("ScrollingFrame")
@@ -1254,8 +1226,8 @@ local function ubicarExtras(tactil: boolean, zurdo: boolean): number
 	barrasExtra.Size = UDim2.fromOffset(anchoFila + (if alto > visible then 8 else 0), visible)
 	barrasExtra.CanvasSize = UDim2.fromOffset(0, alto)
 	barrasExtra.CanvasPosition = Vector2.new(0, math.max(0, alto - visible)) -- la fila 2 a la vista
-	-- Solo toma la entrada si hace falta desplazar: así los huecos no tapan
-	-- los clics al mundo (elegir objetivo detrás de las barras).
+	-- El contenedor desplaza solo cuando hace falta. Cada + es un
+	-- TextButton interactivo incluso sin ✎ y abre Habilidades (K).
 	barrasExtra.Active = alto > visible
 	local anchoBarra = barraAccion.Size.X.Offset * esc
 	local altoBarra = barraAccion.Size.Y.Offset * esc
