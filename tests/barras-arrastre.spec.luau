@@ -78,26 +78,24 @@ prueba("arrastre 3: de la barra 2 a la barra 6", function()
 	exigir(r == "Invalido" and motivo == "OCULTA", "soltó en una barra oculta")
 end)
 
-prueba("arrastre 4: en la barra principal no se cruza de bloque de categoría", function()
+prueba("arrastre 4: la barra principal permite cruzar categorías visuales", function()
 	local base = BV.Vista(CLASE, nil, EQ).Filas[1]
-	local _, r, motivo = soltar(nil, tarjeta(1, 1), 1, 13)
-	exigir(r == "Invalido" and motivo == "CATEGORIA", "cruzó del bloque I al IV")
-	local nueva, r2 = soltar(nil, tarjeta(1, 1), 1, 3)
-	exigir(r2 == "Pedir", "no deja reordenar dentro del bloque")
+	local nueva, r = soltar(nil, tarjeta(1, 1), 1, 13)
+	exigir(r == "Pedir", "no cruzó categorías visuales")
 	local f1 = BV.Vista(CLASE, nueva, EQ).Filas[1]
-	exigir(f1[1] == base[3] and f1[3] == base[1], "el reordenamiento no quedó")
+	exigir(f1[1] == base[13] and f1[13] == base[1], "no intercambió bloques")
 end)
 
-prueba("arrastre 5: entre la barra 1 y las adicionales no", function()
+prueba("arrastre 5: barra 1 y barras extra son intercambiables", function()
 	local d = conFilas(2)
-	d = soltar(d, catalogo(C[1][1]), 2, 1)
-	for _, caso in { { tarjeta(1, 1), 2, 3 }, { tarjeta(2, 1), 1, 2 } } do
-		local _, r, motivo = soltar(d, caso[1], caso[2], caso[3])
-		exigir(r == "Invalido" and motivo == "PRINCIPAL", "cruzó entre la barra 1 y una adicional")
-	end
-	-- Del catálogo a la barra 1 tampoco (lo equipado se elige en ⚙).
-	local _, r, motivo = soltar(d, catalogo(C[4][1]), 1, 1)
-	exigir(r == "Invalido" and motivo == "PRINCIPAL", "asignó desde el catálogo en la barra 1")
+	local base = BV.Vista(CLASE, d, EQ).Filas[1]
+	d = soltar(d, tarjeta(1, 4), 2, 4)
+	local v = BV.Vista(CLASE, d, EQ)
+	exigir(v.Filas[1][4] == nil and v.Filas[2][4] == base[4], "no movió 1.4 a 2.4")
+	d = soltar(d, tarjeta(2, 4), 1, 4)
+	exigir(BV.Vista(CLASE, d, EQ).Filas[1][4] == base[4], "no devolvió 2.4 a 1.4")
+	d = soltar(d, catalogo(C[4][1]), 1, 1)
+	exigir(BV.Vista(CLASE, d, EQ).Filas[1][1] == C[4][1], "no asignó del catálogo a barra 1")
 end)
 
 prueba("arrastre 6-7: del catálogo a una casilla, reemplazando y repitiendo", function()
