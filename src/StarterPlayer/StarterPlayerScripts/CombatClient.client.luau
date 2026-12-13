@@ -13,7 +13,7 @@
 -- El cliente solo pide; el servidor valida rango, maná, cooldown y estado.
 -- HUD (Fase 7): marco del jugador (retrato, nivel, vida, maná, XP), marco del
 -- objetivo (vida y buffs/debuffs con cuenta regresiva), barra de casteo y
--- barra de habilidades centrada (4 o 16 tarjetas en la fila principal),
+-- barra centrada de skills y pociones personalizadas (4 o 16 casillas),
 -- con recarga circular. Parry, pociones y montura NO ocupan casillas del HUD;
 -- sus controles independientes de teclado/mando permanecen disponibles.
 
@@ -1467,7 +1467,8 @@ local function armarBarra()
 			table.insert(ranuras, r)
 		end
 	end
-	-- El HUD solo contiene habilidades de la clase. Parry, pociones y
+	-- El HUD no contiene utilidades fijas; las pociones sí se pueden colocar
+-- individualmente en casillas por Drag & Drop desde el inventario. Parry y
 	-- montura siguen siendo acciones independientes fuera de esta barra.
 	armarExtras(vista, equipadas)
 	refrescarRanuras()
