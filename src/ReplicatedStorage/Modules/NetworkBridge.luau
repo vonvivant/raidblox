@@ -83,7 +83,6 @@ local DEFINICIONES: { [string]: Definicion } = {
 	EquiparTransmog = { Tipo = "Function", Critico = false }, -- (slot, apariencia|"")
 	EquiparMascota = { Tipo = "Function", Critico = false }, -- (mascota|"")
 	-- Chatarrero
-	BarraAlternar = { Tipo = "Function", Critico = false }, -- (idHabilidad): equipa o quita de su barra
 	-- Barras expandibles: solo presentación (qué tarjeta va en qué fila/botón).
 	BarraVisualEditar = { Tipo = "Function", Critico = false }, -- (claseEsperada, accion, a, b, c, d, e, f)
 	ChatarreroDesmantelar = { Tipo = "Function", Critico = false }, -- (ranura), cerca de tu Yunque Portátil
