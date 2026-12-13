@@ -11,6 +11,15 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Barra de habilidades centrada sin tarjetas de utilidades
+
+- Eliminado del armado de `CombatClient` el bloque de cuatro tarjetas F Parry, 5 Poción de vida, 6 Poción de maná y G Montura. Solo quedan las tarjetas de habilidades de la clase (16 en clases con categorías; 4 en las básicas).
+- La barra se centra en PC y ahora también en táctil; la cuadrícula táctil conserva 4 columnas. Se elimina el separador sobrante al final de la categoría IV para mantener centrado exacto. Barras extra y candado siguen anclados a la barra principal.
+- Los controles funcionales de parry, pociones y montura no se eliminan: permanecen mediante atajos independientes y, en el caso de montura, el botón del menú lateral.
+- Actualizados guion de Studio, documentación y contratos estáticos. **Pruebas en Roblox Studio pendientes: NO-GO.**
+
+
+
 ### 2026-12-13 · Bardo: Cantos y Bailes universales (sin afinidad de receptores)
 
 - Eliminado el rechazo «Nadie de tu Party cerca tiene afinidad mágica/física»: `puedeBuff` no consulta la Party, y el propio Bardo vivo siempre recibe sus buffs (también estando solo).
