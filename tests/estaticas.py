@@ -1084,7 +1084,7 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      ["Enum.UserInputType.MouseButton1", "Enum.UserInputType.Touch", "arrastre ="],
      ["NetworkBridge.Client.Invoke"],
      "la mochila permite arrastrar con mouse o pantalla tactil"),
-    ("../../StarterPlayer/StarterPlayerScripts/InventarioUI.client.luau", "InputEnded",
+    ("../../StarterPlayer/StarterPlayerScripts/InventarioUI.client.luau", "terminarArrastre",
      ['BarrasVisuales.ReferenciaPocion(item.ItemId)',
       'EventosCliente.SoltarPocionEnBarra:Fire(referencia, pos)'],
      ['NetworkBridge.Client.Fire("UsarItem"'],
