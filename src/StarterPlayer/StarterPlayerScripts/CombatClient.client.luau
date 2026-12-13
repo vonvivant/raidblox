@@ -36,6 +36,7 @@ local Hud = require(ReplicatedStorage.Modules.Hud)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local HabilidadTipos = require(ReplicatedStorage.Configs.HabilidadTipos)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
+local ConsumiblesConfig = require(ReplicatedStorage.Configs.ConsumiblesConfig)
 local ControlesGamepad = require(ReplicatedStorage.Configs.ControlesGamepad)
 local ModificadorGamepad = require(ReplicatedStorage.Modules.ModificadorGamepad)
 local AccionesClaseCliente = require(ReplicatedStorage.Modules.AccionesClaseCliente)
@@ -762,6 +763,14 @@ local function crearRanura(
 	return r
 end
 
+local function pocionConRecarga(itemId: string): boolean
+	-- Mismo criterio que InventarioManager: recuperación directa o
+	-- consumible Instantaneo comparte cooldown, una poción temporal no.
+	local def = ItemCatalog[itemId]
+	local efecto = ConsumiblesConfig.Definiciones[itemId]
+	return (def ~= nil and def.Consumo ~= nil) or (efecto ~= nil and efecto.Instantaneo == true)
+end
+
 local function usarPocion(itemId: string)
 	local inv = EstadoCliente.Get("Inventario")
 	if typeof(inv) ~= "table" then
@@ -778,11 +787,13 @@ local function usarPocion(itemId: string)
 		Avisos.Mostrar("No tenés esa poción.", "Error")
 		return
 	end
-	if ahora() < pocionLista then
+	if pocionConRecarga(itemId) and ahora() < pocionLista then
 		return
 	end
 	NetworkBridge.Client.Fire("UsarItem", mejor)
-	pocionLista = ahora() + GameConfig.Consumibles.CooldownPociones
+	if pocionConRecarga(itemId) then
+		pocionLista = ahora() + GameConfig.Consumibles.CooldownPociones
+	end
 end
 
 usarRanura = function(r: Ranura)
@@ -2623,7 +2634,7 @@ local function listoEn(r: Ranura): number
 	elseif r.Tipo == "Parry" then
 		return cooldowns[0] or 0
 	elseif r.Tipo == "Pocion" then
-		return pocionLista
+		return if r.ItemId and pocionConRecarga(r.ItemId) then pocionLista else 0
 	end
 	return 0
 end
