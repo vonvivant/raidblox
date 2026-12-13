@@ -32,6 +32,12 @@ ControlesGamepad.AccionesClase = {
 		[1] = { Interfaz = "Selector", Nombre = "Selector de invocaciones" },
 		[2] = { Interfaz = "Ordenes", Nombre = "Órdenes" },
 	},
+	-- Bardo y Bufón (hito H): R1 + ↓ abre el selector de postura (confirmar
+	-- con A, nunca cambia solo); R1 + → corta la Danza de la Muerte.
+	BardoBufon = {
+		[1] = { Interfaz = "Postura", Nombre = "Postura Canto / Baile" },
+		[2] = { Accion = "CancelarCanal", Nombre = "Cancelar Danza" },
+	},
 } :: { [string]: { [number]: AccionGamepad } }
 
 -- Lo que se muestra en el HUD para cada posición de la barra activa.

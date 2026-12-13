@@ -899,6 +899,16 @@ local function tick(dt: number)
 	end
 	acumulado = 0
 	local t = ahora()
+	-- La escuela del arma del Bardo, para su panel (la decide el servidor).
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Clase") == CLASE then
+			local c = CombatManager.DeJugador(player)
+			local escuela = if c then escuelaDe(c) else nil
+			if player:GetAttribute("EscuelaBardo") ~= escuela then
+				player:SetAttribute("EscuelaBardo", escuela)
+			end
+		end
+	end
 	for c, e in estados do
 		if not CombatManager.EstaVivo(c) then
 			continue
@@ -957,8 +967,8 @@ function BardoBufonManager.Init()
 		return 1, false
 	end)
 
-	AccionesClase.Registrar(CLASE, "CambiarPostura", cambiarPostura, B.EsperaPostura)
-	AccionesClase.Registrar(CLASE, "CancelarCanal", function(player: Player, _dato: unknown)
+	AccionesClase.Registrar("BardoBufon", "CambiarPostura", cambiarPostura, B.EsperaPostura)
+	AccionesClase.Registrar("BardoBufon", "CancelarCanal", function(player: Player, _dato: unknown)
 		local c = CombatManager.DeJugador(player)
 		if c then
 			cancelarCanal(c, "Cancelaste la Danza.")

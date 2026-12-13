@@ -230,6 +230,29 @@ de antes. Lo que cambió del motor:
 Contratos estáticos (`tests/estaticas.py`, regla 12) atan el orden de estas
 garantías.
 
+### 4.1 Interfaz
+
+`BardoBufonUI.client.luau` es complementaria: las 4 barras × 4 ranuras y el
+editor de carga son los de siempre (`CombatClient`, `BarrasManager`), con
+recarga por SkillId.
+
+- **Panel del Bardo** (solo su clase): botones grandes Canto / Baile
+  (acción `CambiarPostura`; el servidor valida clase, vida, control y espera
+  de 0,5 s, y publica `PosturaBardo`); escuela del arma que decide el
+  servidor (`EscuelaBardo`); la Danza de la Muerte en curso con «Cancelar».
+- **Cantos y Bailes en la Party** (todas las clases): uno mismo y los del
+  grupo (`GrupoId`), cada buff con nombre, quién lo dio y 120 → 0 s
+  contados con el reloj del servidor; escudos con su reserva. Sale del
+  atributo `BardoEfectos` que escribe el servidor solo cuando cambia.
+- Los debuffs del Bufón y los buffs del Bardo también aparecen en el marco
+  de objetivo de siempre (modificador `Efectos`).
+- **Mando:** R1 + ↓ abre el selector de postura (✚ ← → elige, A confirma, B
+  cierra; abrir no cambia nada) y R1 + → corta la Danza de la Muerte. No
+  enlaza R1 (regla 14) y no pisa las ranuras del Asesino ni del Summoner.
+  Sin radial en L3.
+- Arte: sin animaciones ni instrumentos finales; los efectos usan el visual
+  genérico de impacto. Ningún AssetId inventado.
+
 ## 5. Balance provisional
 
 Fijo por el maestro: 120 s de buff, recargas 2–3/120/600/1200, 25 % de vida
