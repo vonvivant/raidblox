@@ -12,10 +12,8 @@
 --     botón se ve cada tarjeta. Es solo personalización del HUD: una tarjeta
 --     no da permiso para nada.
 --
--- Fila 1 = la barra de siempre (teclas 1-4, Z-V, 7-0, Y-J): en clases con
--- barras, 16 posiciones en 4 bloques de 4 y cada bloque solo admite su
--- categoría; en las clases de 4 habilidades, sus 4 de siempre. Lo equipado
--- siempre aparece en la fila 1 (se completa solo, en el orden del catálogo);
+-- Fila 1 mantiene sus teclas y empieza con lo equipado en perfiles antiguos;
+-- desde Version 2 todas las casillas se pueden reorganizar libremente.
 -- el jugador solo puede reordenar dentro de un bloque o quitar una tarjeta
 -- que ya no está equipada. Filas 2 a 6: 16 posiciones libres, sin teclas;
 -- pueden repetir tarjetas (comparten la recarga, que es por SkillId).
@@ -57,7 +55,7 @@ export type Pedido = {
 
 local BarrasVisuales = {}
 
-BarrasVisuales.Version = 1
+BarrasVisuales.Version = 2
 BarrasVisuales.MaxFilas = 6
 BarrasVisuales.SlotsPorFila = 16
 BarrasVisuales.LargoMaxId = 40
@@ -274,11 +272,11 @@ function BarrasVisuales.Sanear(claseId: string?, crudo: unknown): (Disposicion?,
 		return nil, nil
 	end
 	local t = crudo :: { [any]: any }
-	if t.Version ~= BarrasVisuales.Version then
+	if t.Version ~= 1 and t.Version ~= BarrasVisuales.Version then
 		return nil, "VERSION"
 	end
 	local d: Disposicion = {
-		Version = BarrasVisuales.Version,
+		Version = t.Version,
 		Visibles = entero(t.Visibles, 1, BarrasVisuales.MaxFilas) or 1,
 		Barras = {},
 	}
@@ -304,7 +302,7 @@ function BarrasVisuales.Sanear(claseId: string?, crudo: unknown): (Disposicion?,
 				continue
 			end
 			local ok = if f == 1
-				then vaEnFila1(i, s, id) and not vistos[id]
+				then BarrasVisuales.Tarjeta(claseId, id) ~= nil and (t.Version == 2 or (vaEnFila1(i, s, id) and not vistos[id]))
 				else BarrasVisuales.Tarjeta(claseId, id) ~= nil
 			if ok then
 				salida[CLAVES[s]] = id
@@ -369,6 +367,9 @@ function BarrasVisuales.Vista(claseId: string?, d: Disposicion?, equipadas: { st
 				end
 			end
 		end
+	end
+	if d and d.Version >= 2 then
+		return v -- huecos explícitos, sin autocompletar al mover
 	end
 	local eq = conjunto(equipadas)
 	local fila1 = filas[1]
@@ -547,9 +548,6 @@ function BarrasVisuales.Aplicar(
 	end
 
 	if p.Accion == "Asignar" then
-		if p.Fila == 1 then
-			return nil, "PRINCIPAL"
-		end
 		if not BarrasVisuales.Tarjeta(claseId, p.SkillId) then
 			return nil, "HABILIDAD"
 		end
@@ -557,9 +555,6 @@ function BarrasVisuales.Aplicar(
 		return aDisposicion(i, v), nil
 	elseif p.Accion == "Quitar" then
 		local id = v.Filas[p.Fila][p.Slot]
-		if p.Fila == 1 and id and eq[id] then
-			return nil, "EQUIPADA"
-		end
 		v.Filas[p.Fila][p.Slot] = nil
 		return aDisposicion(i, v), nil
 	elseif p.Accion == "Mover" then
@@ -574,12 +569,6 @@ function BarrasVisuales.Aplicar(
 		local a, b = v.Filas[p.Fila][p.Slot], v.Filas[f2][s2]
 		if (a or "") ~= p.Esperado or (b or "") ~= p.Esperado2 then
 			return nil, "DESACTUALIZADO"
-		end
-		if (p.Fila == 1) ~= (f2 == 1) then
-			return nil, "PRINCIPAL" -- la fila 1 solo se reordena por dentro
-		end
-		if p.Fila == 1 and BarrasVisuales.BloqueFila1(claseId, p.Slot) ~= BarrasVisuales.BloqueFila1(claseId, s2) then
-			return nil, "CATEGORIA"
 		end
 		v.Filas[p.Fila][p.Slot], v.Filas[f2][s2] = b, a
 		return aDisposicion(i, v), nil
