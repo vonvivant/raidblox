@@ -11,8 +11,8 @@
 --   Bailes (7)  OFENSIVOS:  003 004 011 012 018 024 026
 -- El pilar NO es una postura: desde el hito L no hay posturas y Cantos y
 -- Bailes se usan directo desde sus ranuras. El pilar sigue sirviendo para
--- los efectos, la afinidad, los iconos, las descripciones y el silencio
--- selectivo (un Canto es verbal).
+-- los efectos, el tipo de estadística beneficiada, los iconos, las
+-- descripciones y el silencio selectivo (un Canto es verbal).
 --   Bufón (8)   debuffs: 005 006 013 014 019 020 027 028 (028 es AoE)
 --   Daño (8)    adaptativo al arma: 007 008 015 016 021 022 029 030
 --
@@ -38,9 +38,10 @@ local HabilidadTipos = require(script.Parent.HabilidadTipos)
 type Habilidad = HabilidadTipos.Habilidad
 
 export type Pilar = "Canto" | "Baile" | "Bufon" | "Danio"
--- Afinidad del receptor de un buff (no el nombre de su clase).
-export type Afinidad = "MAGICAL" | "PHYSICAL"
-export type AfinidadClase = "MAGICAL" | "PHYSICAL" | "HYBRID"
+-- Orientación de la estadística potenciada, NUNCA filtro de destinatarios.
+-- Todo Canto/Baile beneficia a cualquier integrante válido de la Party y
+-- al propio Bardo, aunque su clase/arma sea del otro tipo.
+export type Orientacion = "MAGICAL" | "PHYSICAL"
 export type Escuela = "Fisico" | "Magico"
 
 -- Ejes que mueve un buff. Unidades:
@@ -73,7 +74,7 @@ export type Eje =
 -- Ficha de una habilidad del Bardo (lo que el motor genérico no sabe).
 export type Ficha = {
 	Pilar: Pilar,
-	Afinidad: Afinidad?, -- solo Cantos/Bailes
+	Orientacion: Orientacion?, -- solo describe si potencia stats físicos o mágicos
 	Ejes: { [string]: number }?, -- solo Cantos/Bailes (valores de la I.3A)
 	-- Daño adaptativo: base y factor por golpe; la escala sale del arma.
 	Danio: { Base: number, Factor: number, Golpes: number?, Intervalo: number? }?,
@@ -189,7 +190,7 @@ local Habilidades: { Habilidad } = {
 		"Balada del Bastión Arcano",
 		1,
 		"Comun",
-		"Canto mágico: +20 % de defensa mágica 120 s a la Party de afinidad mágica.",
+		"Canto mágico: +20 % de defensa mágica durante 120 s para el Bardo y toda su Party.",
 		10
 	),
 	buff(
@@ -198,7 +199,7 @@ local Habilidades: { Habilidad } = {
 		"Himno del Muro de Bronce",
 		1,
 		"Inusual",
-		"Canto físico: +20 % de defensa física 120 s a la Party de afinidad física.",
+		"Canto físico: +20 % de defensa física durante 120 s para el Bardo y toda su Party.",
 		10
 	),
 	buff(
@@ -207,7 +208,7 @@ local Habilidades: { Habilidad } = {
 		"Danza del Filo",
 		1,
 		"Comun",
-		"Baile físico: +15 % de ataque físico 120 s a la Party de afinidad física.",
+		"Baile físico: +15 % de ataque físico durante 120 s para el Bardo y toda su Party.",
 		10
 	),
 	buff(
@@ -216,7 +217,7 @@ local Habilidades: { Habilidad } = {
 		"Zapateo de Chispas",
 		1,
 		"Inusual",
-		"Baile mágico: +15 % de ataque mágico 120 s a la Party de afinidad mágica.",
+		"Baile mágico: +15 % de ataque mágico durante 120 s para el Bardo y toda su Party.",
 		10
 	),
 	debuff(
@@ -515,49 +516,49 @@ local Habilidades: { Habilidad } = {
 -- Lo que el motor genérico no sabe de cada una.
 local Fichas: { [string]: Ficha } = {
 	-- Cantos (DEFENSIVOS)
-	BaladaBastionArcano = { Pilar = "Canto", Afinidad = "MAGICAL", Ejes = { DefensaMagica = 20 }, Verbal = true },
-	HimnoMuroBronce = { Pilar = "Canto", Afinidad = "PHYSICAL", Ejes = { DefensaFisica = 20 }, Verbal = true },
-	AriaRefugioAstral = { Pilar = "Canto", Afinidad = "MAGICAL", Ejes = { DefensaMagica = 30 }, Verbal = true },
+	BaladaBastionArcano = { Pilar = "Canto", Orientacion = "MAGICAL", Ejes = { DefensaMagica = 20 }, Verbal = true },
+	HimnoMuroBronce = { Pilar = "Canto", Orientacion = "PHYSICAL", Ejes = { DefensaFisica = 20 }, Verbal = true },
+	AriaRefugioAstral = { Pilar = "Canto", Orientacion = "MAGICAL", Ejes = { DefensaMagica = 30 }, Verbal = true },
 	SinfoniaGuardianHierro = {
 		Pilar = "Canto",
-		Afinidad = "PHYSICAL",
+		Orientacion = "PHYSICAL",
 		Ejes = { DefensaFisica = 35, ResistenciaEmpuje = 20 },
 		Verbal = true,
 	},
 	CantoArchimagoProtector = {
 		Pilar = "Canto",
-		Afinidad = "MAGICAL",
+		Orientacion = "MAGICAL",
 		Ejes = { RegenMana = 100, MitigacionMagica = 15 },
 		Verbal = true,
 	},
 	OdaCorazonMontana = {
 		Pilar = "Canto",
-		Afinidad = "PHYSICAL",
+		Orientacion = "PHYSICAL",
 		Ejes = { EscudoFisico = 25, RegenVida = 1 },
 		Verbal = true,
 	},
 	SinfoniaCelestialGranJuglar = {
 		Pilar = "Canto",
-		Afinidad = "MAGICAL",
+		Orientacion = "MAGICAL",
 		Ejes = { VidaMaxima = 20, EscudoMagico = 25 },
 		Verbal = true,
 	},
 	-- Bailes (OFENSIVOS)
-	DanzaFilo = { Pilar = "Baile", Afinidad = "PHYSICAL", Ejes = { AtaqueFisico = 15 } },
-	ZapateoChispas = { Pilar = "Baile", Afinidad = "MAGICAL", Ejes = { AtaqueMagico = 15 } },
-	DanzaBerserker = { Pilar = "Baile", Afinidad = "PHYSICAL", Ejes = { AtaqueFisico = 30, VelocidadAtaque = 20 } },
+	DanzaFilo = { Pilar = "Baile", Orientacion = "PHYSICAL", Ejes = { AtaqueFisico = 15 } },
+	ZapateoChispas = { Pilar = "Baile", Orientacion = "MAGICAL", Ejes = { AtaqueMagico = 15 } },
+	DanzaBerserker = { Pilar = "Baile", Orientacion = "PHYSICAL", Ejes = { AtaqueFisico = 30, VelocidadAtaque = 20 } },
 	BalletConjuroAcelerado = {
 		Pilar = "Baile",
-		Afinidad = "MAGICAL",
+		Orientacion = "MAGICAL",
 		Ejes = { AtaqueMagico = 30, VelocidadCasteo = 20 },
 	},
-	DanzaDiosGuerra = { Pilar = "Baile", Afinidad = "PHYSICAL", Ejes = { VelocidadAtaque = 100, CriticoFisico = 15 } },
+	DanzaDiosGuerra = { Pilar = "Baile", Orientacion = "PHYSICAL", Ejes = { VelocidadAtaque = 100, CriticoFisico = 15 } },
 	ZapateoArcanista = {
 		Pilar = "Baile",
-		Afinidad = "MAGICAL",
+		Orientacion = "MAGICAL",
 		Ejes = { CriticoMagico = 15, CostoMagico = 20, RecargaMagica = 10 },
 	},
-	BalletEpicoHorda = { Pilar = "Baile", Afinidad = "PHYSICAL", Ejes = { DanioFisico = 50 } },
+	BalletEpicoHorda = { Pilar = "Baile", Orientacion = "PHYSICAL", Ejes = { DanioFisico = 50 } },
 	-- Bufón (debuffs). Magnitud: % o lo que diga docs/bardo-bufon.md §3.
 	BurlaDesconcertante = { Pilar = "Bufon", Debuff = { Duracion = 6, Magnitud = 15 }, Verbal = true },
 	ZancadillaGrotesca = { Pilar = "Bufon", Debuff = { Duracion = 4, Magnitud = 30 } },
@@ -650,32 +651,8 @@ local Balance = {
 	VulnerabilidadFinal = { Porcentaje = 15, Duracion = 8 },
 }
 
--- Afinidad de cada clase para recibir buffs. HYBRID: decide el arma
--- validada en el servidor (AfinidadArma). La fuente de verdad de qué clases
--- existen es ClassConfig.Clases: una prueba exige una entrada por clase.
-local AfinidadClase: { [string]: AfinidadClase } = {
-	Tanque = "PHYSICAL",
-	Guerrero = "PHYSICAL",
-	Mago = "MAGICAL",
-	Arquero = "PHYSICAL",
-	Asesino = "PHYSICAL",
-	Healer = "MAGICAL",
-	Druida = "HYBRID",
-	Buffer = "MAGICAL",
-	Chatarrero = "PHYSICAL",
-	Summoner = "MAGICAL",
-	BardoBufon = "HYBRID",
-}
-
--- Híbridos: afinidad según el tipo de arma principal (ItemCatalog.TipoArma).
-local AfinidadArma: { [string]: Afinidad } = {
-	Espada = "PHYSICAL",
-	Daga = "PHYSICAL",
-	DagaDoble = "PHYSICAL",
-	Arco = "PHYSICAL",
-	Ballesta = "PHYSICAL",
-	Baculo = "MAGICAL",
-}
+-- La antigua tabla AfinidadClase/AfinidadArma se eliminó: ninguna clase,
+-- profesión, raza o arma condiciona quién recibe un Canto o Baile.
 
 -- Escuela del daño adaptativo del Bardo según su arma. Arco y Ballesta no
 -- son instrumentos: no sirven. Los instrumentos propios (laúd, tambor) no
@@ -696,19 +673,6 @@ for _, h in Habilidades do
 	end
 end
 
--- Afinidad de un receptor: la de su clase o, si es híbrida, la de su arma
--- (un arma rota o sin tipo no da afinidad: regla conservadora). Puro.
-local function afinidadDe(clase: string?, tipoArma: string?, armaRota: boolean?): Afinidad?
-	local a = if clase then AfinidadClase[clase] else nil
-	if a == "MAGICAL" or a == "PHYSICAL" then
-		return a
-	end
-	if a == "HYBRID" and tipoArma and not armaRota then
-		return AfinidadArma[tipoArma]
-	end
-	return nil
-end
-
 -- Escuela del daño adaptativo: la del arma; sin arma, puños (físico); un arma
 -- que no es instrumento ni de filo (arco) o rota → nil (no se puede usar).
 local function escuelaDe(tipoArma: string?, armaRota: boolean?): Escuela?
@@ -725,11 +689,8 @@ return {
 	Habilidades = Habilidades,
 	Fichas = Fichas,
 	Balance = Balance,
-	AfinidadClase = AfinidadClase,
-	AfinidadArma = AfinidadArma,
 	EscuelaArma = EscuelaArma,
 	Pendientes = PENDIENTES,
-	AfinidadDe = afinidadDe,
 	EscuelaDe = escuelaDe,
 	Categorias = {
 		{ Nombre = "I · Cantos, bailes, burlas y golpes", Recarga = "2-3 s" },
