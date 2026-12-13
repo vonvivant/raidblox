@@ -44,6 +44,26 @@ function BarrasManager.EditarVisual(player: Player, claseEsperada: string, pedid
 		avisar(player, "Cambiaste de clase: ese cambio de barras se descartó.")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
+	-- Asignar una poción crea un acceso rápido, NO añade objetos al
+	-- inventario. El servidor exige que el jugador tenga al menos una al
+	-- momento de crear el acceso; después puede permanecer con cantidad 0.
+	-- Mover/quitar una tarjeta existente no exige todavía tener unidades.
+	if pedido.Accion == "Asignar" or pedido.Accion == "AsignarVacia" or pedido.Accion == "ColocarPrimera" then
+		local itemId = BarrasVisuales.PocionDeTarjeta(pedido.SkillId)
+		if itemId then
+			local existe = false
+			for _, item in datos.Inventario.Slots do
+				if item.ItemId == itemId and item.Cantidad > 0 then
+					existe = true
+					break
+				end
+			end
+			if not existe then
+				avisar(player, (BarrasVisuales.Motivos :: { [string]: string }).POCION)
+				return NetworkBridge.Fail("NOT_ALLOWED")
+			end
+		end
+	end
 	local mapa = datos.BarrasVisualesPorClase
 	local crudo = if typeof(mapa) == "table" then (mapa :: any)[clase] else nil
 	local nueva, motivo = BarrasVisuales.Aplicar(clase, crudo, DataManager.Barras(datos), pedido)
