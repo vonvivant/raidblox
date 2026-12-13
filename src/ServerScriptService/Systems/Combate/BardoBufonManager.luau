@@ -659,12 +659,8 @@ local function danioAdaptativo(c: Combatiente, hab: Habilidad, o: Combatiente?)
 	local origen = c.Raiz.Position
 	if id == "OndasChoqueSonicas" then
 		local frente = c.Raiz.CFrame.LookVector
-		local plano = Vector3.new(frente.X, 0, frente.Z)
-		local coseno = math.cos(math.rad(B.Ondas.MedioAngulo))
 		local function enCono(x: Combatiente): boolean
-			local v = x.Raiz.Position - origen
-			local vp = Vector3.new(v.X, 0, v.Z)
-			return vp.Magnitude < 2.5 or (plano.Magnitude > 0.01 and vp.Unit:Dot(plano.Unit) >= coseno)
+			return ReglasBardo.EnCono(origen, frente, B.Ondas.MedioAngulo, B.Ondas.Alcance, 8, x.Raiz.Position)
 		end
 		for _, x in enemigosVisibles(c, origen, B.Ondas.Alcance, 8, B.Ondas.MaxObjetivos, enCono) do
 			golpear(c, x, hab, escuela, dan.Base, dan.Factor)
@@ -720,22 +716,27 @@ function BardoBufonManager.Finale(c: Combatiente, hab: Habilidad)
 		if not escuela then
 			return
 		end
-		local golpeados = 0
+		-- En el pasillo, con línea de visión desde el Bardo, los más cercanos
+		-- primero y como mucho MaxObjetivos.
+		local dentro: { { O: Combatiente, A: number } } = {}
 		for _, o in CombatManager.EnemigosEnRadio(c, origen + dir * (largo / 2), largo / 2 + B.Finale.Ancho) do
-			local v = o.Raiz.Position - origen
-			local a = v:Dot(dir)
-			local lateral = (v - dir * a).Magnitude
+			local a = ReglasBardo.EnPasillo(origen, dir, largo, B.Finale.Ancho, 8, o.Raiz.Position)
 			if
-				a >= 0
-				and a <= largo
-				and lateral <= B.Finale.Ancho
-				and math.abs(v.Y) <= 8
-				and golpeados < B.Finale.MaxObjetivos
+				a
 				and CombatManager.PuedeImpactar(c, o)
+				and not pared(origen, o.Raiz.Position, { c.Modelo, o.Modelo })
 			then
-				golpeados += 1
-				golpear(c, o, hab, escuela, dan.Base, dan.Factor)
+				table.insert(dentro, { O = o, A = a })
 			end
+		end
+		table.sort(dentro, function(x, y): boolean
+			return x.A < y.A
+		end)
+		for n, x in dentro do
+			if n > B.Finale.MaxObjetivos then
+				break
+			end
+			golpear(c, x.O, hab, escuela, dan.Base, dan.Factor)
 		end
 		CombatManager.EmitirVisual(origen + dir * largo, "Impacto", c.Modelo, hab.Id)
 		if i < (dan.Golpes or 4) then

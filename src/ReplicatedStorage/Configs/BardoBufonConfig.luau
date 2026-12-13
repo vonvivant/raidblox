@@ -683,16 +683,7 @@ local EscuelaArma: { [string]: Escuela } = {
 	Baculo = "Magico",
 }
 
-local PENDIENTES: { [string]: string } = {
-	AcordeAsalto = "hito G",
-	MalabarismoOfensivo = "hito G",
-	OndasChoqueSonicas = "hito G",
-	CorteArmonico = "hito G",
-	ConciertoRuina = "hito G",
-	DanzaCuchillosAcordes = "hito G",
-	GranFinale = "hito G",
-	DanzaMuerteAcordes = "hito G",
-}
+local PENDIENTES: { [string]: string } = {}
 
 for _, h in Habilidades do
 	local hito = PENDIENTES[h.Id]

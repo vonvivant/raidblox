@@ -177,6 +177,34 @@ penalización de PvP es la que decide el servidor (lentitud, defensa, daño)
 y el atributo `CaosBardoHasta` solo enciende un aviso visual de mareo en el
 cliente afectado. Omitir el aviso no evita ninguna penalización.
 
+### 3.9 Daño adaptativo al arma
+
+La escuela sale del perfil del servidor en cada golpe: el arma principal de
+`Equipamiento` y su `TipoArma` en `ItemCatalog` (nunca una Tool ni un
+atributo). Espada, daga y dagas dobles → físico (escala con Ataque); báculo
+→ mágico (con Poder); sin arma → físico (puños). Arco, ballesta, un ítem que
+no es arma o un arma rota → la habilidad se rechaza antes de cobrar. Los
+instrumentos propios (laúd, tambor) no existen como ítems: §7.
+
+- Series (008 ×3, 022 ×5) y la Danza de la Muerte revalidan en **cada**
+  golpe: vivo y sin control, desarme, arma (si cambió, la siguiente usa la
+  escuela nueva; si ya no sirve, la serie corta), objetivo atacable, alcance
+  y pared. Lo ya pegado queda.
+- 015: cono de 30° a cada lado, 20 studs, línea de visión, 8 objetivos.
+  021: 12 studs alrededor del Bardo. 029: cuatro descargas en línea recta
+  hacia donde mira al lanzar, cortada por la primera pared, con línea de
+  visión desde el Bardo.
+- 030: canal de 6 s con un pulso por segundo en 10 studs. Se corta si el
+  Bardo se mueve más de 3 studs, queda controlado, se desarma, su arma deja
+  de servir, lo silencian con arma mágica, lo imitan, recibe el Banquete,
+  muere, cambia de clase o lo cancela (acción `CancelarCanal`). Mientras
+  canaliza no puede lanzar otra habilidad. Cancelado antes del primer
+  pulso, devuelve maná y recarga; después, no devuelve nada. Completo, marca
+  a los golpeados vivos con +15 % de daño recibido 8 s (provisional).
+- 016: ver §3.6. Todo pasa por la tubería del motor: esquiva, fallo,
+  crítico, defensa por escuela, escudos, invulnerabilidad, amenaza, PvP y
+  regla del Violeta.
+
 ## 4. Integración con el motor
 
 `CombatManager.RegistrarModificadores` (genérico: el motor no sabe de qué
@@ -228,30 +256,30 @@ I.3A, los costos de maná, los daños y las estadísticas de la clase son
 | 4 | `ZapateoChispas` | Implementado sin verificar | BARDO_004, hito D |
 | 5 | `BurlaDesconcertante` | Implementado sin verificar | BARDO_005, hito E |
 | 6 | `ZancadillaGrotesca` | Implementado sin verificar | BARDO_006, hito E |
-| 7 | `AcordeAsalto` | Pendiente | BARDO_007, hito G |
-| 8 | `MalabarismoOfensivo` | Pendiente | BARDO_008, hito G |
+| 7 | `AcordeAsalto` | Implementado sin verificar | BARDO_007, hito G |
+| 8 | `MalabarismoOfensivo` | Implementado sin verificar | BARDO_008, hito G |
 | 9 | `AriaRefugioAstral` | Implementado sin verificar | BARDO_009, hito C |
 | 10 | `SinfoniaGuardianHierro` | Implementado sin verificar | BARDO_010, hito C |
 | 11 | `DanzaBerserker` | Implementado sin verificar | BARDO_011, hito D |
 | 12 | `BalletConjuroAcelerado` | Implementado sin verificar | BARDO_012, hito D |
 | 13 | `RisaSardonica` | Implementado sin verificar | BARDO_013, hito E |
 | 14 | `ImitacionBurlesca` | Implementado sin verificar | BARDO_014, hito E |
-| 15 | `OndasChoqueSonicas` | Pendiente | BARDO_015, hito G |
-| 16 | `CorteArmonico` | Pendiente | BARDO_016, hito G |
+| 15 | `OndasChoqueSonicas` | Implementado sin verificar | BARDO_015, hito G |
+| 16 | `CorteArmonico` | Implementado sin verificar | BARDO_016, hito G |
 | 17 | `CantoArchimagoProtector` | Implementado sin verificar | BARDO_017, hito C |
 | 18 | `DanzaDiosGuerra` | Implementado sin verificar | BARDO_018, hito D |
 | 19 | `BromaMacabra` | Implementado sin verificar | BARDO_019, hito E |
 | 20 | `FintaHumillante` | Implementado sin verificar | BARDO_020, hito E |
-| 21 | `ConciertoRuina` | Pendiente | BARDO_021, hito G |
-| 22 | `DanzaCuchillosAcordes` | Pendiente | BARDO_022, hito G |
+| 21 | `ConciertoRuina` | Implementado sin verificar | BARDO_021, hito G |
+| 22 | `DanzaCuchillosAcordes` | Implementado sin verificar | BARDO_022, hito G |
 | 23 | `OdaCorazonMontana` | Implementado sin verificar | BARDO_023, hito C |
 | 24 | `ZapateoArcanista` | Implementado sin verificar | BARDO_024, hito D |
 | 25 | `SinfoniaCelestialGranJuglar` | Implementado sin verificar | BARDO_025, hito C |
 | 26 | `BalletEpicoHorda` | Implementado sin verificar | BARDO_026, hito D |
 | 27 | `BanqueteBufon` | Implementado sin verificar | BARDO_027, hito F |
 | 28 | `CaosAbsolutoJuglar` | Implementado sin verificar | BARDO_028, hito F |
-| 29 | `GranFinale` | Pendiente | BARDO_029, hito G |
-| 30 | `DanzaMuerteAcordes` | Pendiente | BARDO_030, hito G |
+| 29 | `GranFinale` | Implementado sin verificar | BARDO_029, hito G |
+| 30 | `DanzaMuerteAcordes` | Implementado sin verificar | BARDO_030, hito G |
 <!-- estado-bardo:fin -->
 
 «Pendiente» = el servidor la rechaza con su motivo antes de cobrar maná o

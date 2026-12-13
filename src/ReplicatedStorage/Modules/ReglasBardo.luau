@@ -212,6 +212,63 @@ function ReglasBardo.Escudos(id: string, vidaMaximaActual: number, vidaMaximaBas
 	return fisico, magico
 end
 
+------------------------------------------------------------------------
+-- Geometría del daño adaptativo (plano XZ + diferencia de altura)
+------------------------------------------------------------------------
+
+-- ¿`pos` está en el cono hacia `frente` (medio ángulo en grados) a no más de
+-- `alcance` y sin pasar `altura` de desnivel? Muy cerca (2,5) siempre entra.
+function ReglasBardo.EnCono(
+	origen: Vector3,
+	frente: Vector3,
+	medioAngulo: number,
+	alcance: number,
+	altura: number,
+	pos: Vector3
+): boolean
+	local v = pos - origen
+	if math.abs(v.Y) > altura then
+		return false
+	end
+	local vp = Vector3.new(v.X, 0, v.Z)
+	if vp.Magnitude > alcance then
+		return false
+	end
+	if vp.Magnitude < 2.5 then
+		return true
+	end
+	local fp = Vector3.new(frente.X, 0, frente.Z)
+	if fp.Magnitude < 0.01 then
+		return false
+	end
+	return vp.Unit:Dot(fp.Unit) >= math.cos(math.rad(medioAngulo))
+end
+
+-- Distancia a lo largo de un pasillo recto (o nil si `pos` no está adentro).
+-- `dir` es unitario y horizontal; `largo` ya viene cortado por la pared.
+function ReglasBardo.EnPasillo(
+	origen: Vector3,
+	dir: Vector3,
+	largo: number,
+	ancho: number,
+	altura: number,
+	pos: Vector3
+): number?
+	local v = pos - origen
+	if math.abs(v.Y) > altura then
+		return nil
+	end
+	local plano = Vector3.new(v.X, 0, v.Z)
+	local a = plano:Dot(dir)
+	if a < 0 or a > largo then
+		return nil
+	end
+	if (plano - dir * a).Magnitude > ancho then
+		return nil
+	end
+	return a
+end
+
 -- Vida nueva al cambiar la vida máxima: conserva el porcentaje, nunca mata
 -- (piso 1) ni pasa de la máxima. Es la regla de CombatManager.RecalcularJugador.
 function ReglasBardo.VidaConservada(vida: number, maxAntes: number, maxDespues: number): number

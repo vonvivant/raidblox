@@ -277,3 +277,40 @@ prueba("bardo reglas: canal en curso bloquea lo demás, no a sí mismo", functio
 		"no a sí misma"
 	)
 end)
+
+-- ── Geometría del daño adaptativo ─────────────────────────────────────
+
+prueba("bardo reglas: 015 cono de 30° y 20 studs, sin otro piso", function()
+	local o, f = Vector3.new(0, 0, 0), Vector3.new(0, 0, -1)
+	exigir(R.EnCono(o, f, 30, 20, 8, Vector3.new(0, 0, -15)), "adelante")
+	exigir(R.EnCono(o, f, 30, 20, 8, Vector3.new(5, 0, -15)), "dentro del ángulo")
+	exigir(not R.EnCono(o, f, 30, 20, 8, Vector3.new(15, 0, -5)), "fuera del ángulo")
+	exigir(not R.EnCono(o, f, 30, 20, 8, Vector3.new(0, 0, 15)), "atrás")
+	exigir(not R.EnCono(o, f, 30, 20, 8, Vector3.new(0, 0, -25)), "lejos")
+	exigir(not R.EnCono(o, f, 30, 20, 8, Vector3.new(0, 12, -10)), "otro piso")
+	exigir(R.EnCono(o, f, 30, 20, 8, Vector3.new(1, 0, 1)), "pegado entra")
+end)
+
+prueba("bardo reglas: 029 pasillo recto acotado por la pared", function()
+	local o, d = Vector3.new(0, 0, 0), Vector3.new(1, 0, 0)
+	exigir(R.EnPasillo(o, d, 30, 4, 8, Vector3.new(10, 0, 2)) == 10, "a 10 en el pasillo")
+	exigir(R.EnPasillo(o, d, 30, 4, 8, Vector3.new(10, 0, 5)) == nil, "fuera del ancho")
+	exigir(R.EnPasillo(o, d, 12, 4, 8, Vector3.new(20, 0, 0)) == nil, "detrás de la pared (largo cortado)")
+	exigir(R.EnPasillo(o, d, 30, 4, 8, Vector3.new(-3, 0, 0)) == nil, "atrás")
+	exigir(R.EnPasillo(o, d, 30, 4, 8, Vector3.new(10, 9, 0)) == nil, "otro piso")
+end)
+
+prueba("bardo reglas: daño adaptativo: escala y canal", function()
+	local D = B.Fichas
+	exigir(D.GranFinale.Danio.Golpes == 4 and D.DanzaMuerteAcordes.Danio.Golpes == 6, "x4 y 6 pulsos")
+	exigir(
+		D.DanzaMuerteAcordes.Danio.Golpes * D.DanzaMuerteAcordes.Danio.Intervalo == B.Balance.Canal.Duracion,
+		"6 × 1 s = 6 s"
+	)
+	exigir(D.DanzaCuchillosAcordes.Danio.Golpes == 5 and D.MalabarismoOfensivo.Danio.Golpes == 3, "series")
+	for id, f in D do
+		if f.Pilar == "Danio" then
+			exigir(f.Danio.Base > 0 and f.Danio.Factor > 0 and f.Danio.Factor < 3, `{id}: daño acotado`)
+		end
+	end
+end)

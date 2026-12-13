@@ -953,6 +953,10 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "el Banquete usa la matriz por rango (jefes sin desarme y con curas) y cuenta como agresión PvP"),
     ("Combate/BardoBufonManager.luau", "BardoBufonManager.Caos", ["enemigosVisibles(", "continue", "golpear(c, o", "CombatManager.EsJefe(o)", "K.DefensaJefe"], ["ControlesInvertidos"],
      "el Caos respeta fases protegidas y defensas mínimas de jefes, y no finge una inversión de controles"),
+    ("Combate/BardoBufonManager.luau", "cancelarCanal", ["canales[c] = nil", "canal.Pulsos == 0", "CombatManager.Reembolsar"], [],
+     "el canal se cancela una vez y solo devuelve el costo si no llegó a pegar"),
+    ("Combate/BardoBufonManager.luau", "serie", ["CombatManager.PuedeActuar(c)", "escuelaDe(c)", "CombatManager.PuedeImpactar(c, o)", "pared("], [],
+     "cada golpe de una serie revalida control, arma, objetivo y pared"),
     # Revisión independiente (hito J).
     ("Combate/CombatManager.luau", "marcarCombate", ["c.EsInvocacion and duenio", "duenio.UltimoCombate = t"], [],
      "la pelea de la invocación pone en combate al dueño"),
