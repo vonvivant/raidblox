@@ -512,7 +512,6 @@ function BarrasVisuales.Aplicar(
 	end
 	local v = BarrasVisuales.Vista(claseId, d, equipadas)
 	local MAXF, MAXS = BarrasVisuales.MaxFilas, BarrasVisuales.SlotsPorFila
-	local eq = conjunto(equipadas)
 
 	if p.Accion == "Agregar" or p.Accion == "Ocultar" then
 		if p.Visibles ~= v.Visibles then
