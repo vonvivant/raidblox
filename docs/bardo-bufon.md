@@ -4,7 +4,8 @@ Clase jugable de 30 habilidades: *Juglar del Caos / Maestro de las Artes
 Escénicas*. Canta para proteger a su Party, baila para potenciarla, debilita
 al enemigo como Bufón y pega con daño físico o mágico según el arma.
 
-**BARDO Y BUFÓN — DESARROLLO FUNCIONAL CONSOLIDADO (hito K, 13/12).**
+**BARDO Y BUFÓN — HITO L COMPLETADO FUNCIONALMENTE (13/12).** Posturas
+SONG/DANCE: **eliminadas**; los 14 buffs de Party siguen durando 120 s.
 30/30 habilidades: IMPLEMENTADO SIN VERIFICAR · Roblox Studio: PENDIENTE ·
 Multijugador: PENDIENTE · Producción: NO-GO. Nada de esto se probó en Roblox
 Studio ni con dos clientes. Ver §6 (estado por habilidad), §7 (límites que
@@ -19,14 +20,20 @@ original; las otras 16 habilidades conservan los del original.
 
 - **Los 14 Cantos y Bailes son buffs de Party de exactamente 120 s**
   (`BardoBufonConfig.Balance.DuracionBuff`). No son auras permanentes ni se
-  renuevan por estar cerca, por cambiar de postura, de barra o de arma.
+  renuevan por estar cerca, por alternar Cantos y Bailes, por cambiar de
+  barra o de arma.
+- **Sin posturas (hito L).** Todos los Cantos y Bailes se usan directo desde
+  sus ranuras, sin cambiar de modo: un Canto e inmediatamente un Baile (con
+  el GCD de siempre), sin bloqueo entre pilares ni recarga artificial. El
+  pilar (Canto/Baile) no es una postura: decide efectos, afinidad, iconos y
+  qué bloquea el silencio selectivo.
 - **La duración no es la recarga.** Cat I 2–3 s; Cat II 120 s; Cat III
   600 s; Cat IV 1200 s, exactas (`RecargaExacta`: ni talentos ni prisa).
 - Cantos = defensa (4 mágicos + 3 físicos). Bailes = ataque (3 mágicos + 4
   físicos). La afinidad del buff la decide la tabla, no el nombre de la clase
   del receptor.
 - El cliente no elige receptores, porcentajes, duración, escuela del arma,
-  daño ni crítico. Pide habilidad, objetivo y postura; el servidor decide.
+  daño ni crítico. Pide habilidad y objetivo; el servidor decide.
 
 ## 2. Catálogo
 
@@ -114,7 +121,7 @@ cumple, la habilidad se rechaza **antes de cobrar**.
 | El receptor muere | Se pierden todos (como las auras del motor). |
 | El receptor se desconecta o reaparece | Se pierden (estado de sesión). |
 | El Bardo muere, se va o cambia de clase | Los ya aplicados siguen hasta sus 120 s. |
-| Cambio de postura, de barra o de arma | Nada: siguen hasta sus 120 s. |
+| Lanzar un Baile con un Canto activo (o al revés), cambiar de barra o de arma | Nada: siguen hasta sus 120 s y conviven. |
 | El receptor sale de la Party | Siguen hasta sus 120 s (ya los recibió). |
 | Purificación | Quita los debuffs del Bufón, nunca los buffs. |
 
@@ -266,20 +273,27 @@ garantías.
 editor de carga son los de siempre (`CombatClient`, `BarrasManager`), con
 recarga por SkillId.
 
-- **Panel del Bardo** (solo su clase): botones grandes Canto / Baile
-  (acción `CambiarPostura`; el servidor valida clase, vida, control y espera
-  de 0,5 s, y publica `PosturaBardo`); escuela del arma que decide el
-  servidor (`EscuelaBardo`); la Danza de la Muerte en curso con «Cancelar».
+- **Panel del Bardo** (solo su clase), informativo desde el hito L: «♪
+  Cantos: defensa y protección», «✦ Bailes: ataque y potenciación» y
+  «Cantos y Bailes disponibles sin cambiar de postura.» No son botones ni
+  cambian nada. Además, la escuela del arma que decide el servidor
+  (`EscuelaBardo`) y la Danza de la Muerte en curso con «Cancelar» (lo único
+  accionable).
 - **Cantos y Bailes en la Party** (todas las clases): uno mismo y los del
   grupo (`GrupoId`), cada buff con nombre, quién lo dio y 120 → 0 s
   contados con el reloj del servidor; escudos con su reserva. Sale del
   atributo `BardoEfectos` que escribe el servidor solo cuando cambia.
 - Los debuffs del Bufón y los buffs del Bardo también aparecen en el marco
   de objetivo de siempre (modificador `Efectos`).
-- **Mando:** R1 + ↓ abre el selector de postura (✚ ← → elige, A confirma, B
-  cierra; abrir no cambia nada) y R1 + → corta la Danza de la Muerte. No
-  enlaza R1 (regla 14) y no pisa las ranuras del Asesino ni del Summoner.
-  Sin radial en L3.
+- **Mando:** R1 + → corta la Danza de la Muerte. R1 + ↓ del Bardo **no tiene
+  acción** desde el hito L (no hay posturas; no asignarle nada sin
+  autorización): no lanza otra habilidad y, como cualquier combinación
+  con R1, no abre el mapa. El script no enlaza botones del mando y no pisa
+  las ranuras del Asesino ni del Summoner. Sin radial en L3.
+- **Cliente modificado:** `AccionClase("CambiarPostura", …)` llega a una
+  acción obsoleta que no hace nada (sin estado, buffs, recursos ni
+  habilidades), con su propio reloj. El atributo de postura ya no existe (era
+  de sesión, no se guardaba en el perfil). Sin remotes nuevos.
 - Arte: sin animaciones ni instrumentos finales; los efectos usan el visual
   genérico de impacto. Ningún AssetId inventado.
 
@@ -416,6 +430,17 @@ aceptable hoy y se medirá en Studio.
 También: la regla de contratos ahora falla si un contrato apunta a un
 archivo que no existe (antes lo salteaba en silencio).
 
+### 7.4 Hito L: sin posturas (13/12)
+
+| Punto | Qué cambió |
+| --- | --- |
+| L.1 Servidor | `puedeBuff` sin postura; fuera el estado y las funciones de postura y su reinicio al reaparecer. `CambiarPostura` es una acción obsoleta que no hace nada (con su propio reloj, para no gastar el turno compartido de `AccionClase`); `CancelarCanal` tiene el suyo. Fuera el atributo de postura. Cambiar de clase sigue cortando la Danza. |
+| L.2 Config | Fuera el tipo de postura, sus funciones y exportaciones y la espera de postura. Los pilares siguen. |
+| L.3 Buffs | Sin cambios: 120 s, fuente, refresco, mayor por SkillId, suma entre distintos, topes, afinidades, escudos, regeneración y modificadores. |
+| L.4–L.5 Interfaz y mando | Panel informativo; fuera el selector modal y sus enlaces. El Bardo pierde R1 + ↓. |
+| L.6 Silencio | Sin cambios: los Cantos son verbales (los bloquea la Imitación); los Bailes no. |
+| L.7 Pruebas | `tests/bardo-sin-posturas.spec.luau` (11), prueba de catálogo sin posturas, regla estática 18 «sin posturas del Bardo» y dos contratos. |
+
 ### 7.3 Revisión de seguridad independiente del hito K (solo lectura)
 
 Sin críticos ni altos. Lo que encontró y qué se hizo:
@@ -447,14 +472,14 @@ true)` solo en Studio si hace falta NPCs de prueba.
 Preparación
 1. B elige Bardo y Bufón; las barras traen 4 por categoría.
 2. B, M y F forman grupo; X queda afuera. B con espada.
-3. Verificar `PosturaBardo` = SONG al aparecer.
+3. Al aparecer, B no tiene atributo de postura y su panel muestra los textos informativos, sin botones de postura.
 
-Posturas
-4. Con SONG, lanzar un Baile: se rechaza **sin cobrar** («Necesitás la postura Baile»).
-5. Cambiar a DANCE con el botón; luego con el mando (R1+↓, ←/→, A). Abrir el selector y cerrarlo con B no cambia nada.
-6. Spamear el cambio: el servidor ignora los pedidos a menos de 0,5 s.
+Uso directo (hito L)
+4. B lanza la Balada (Canto) e, ni bien termina el GCD, la Danza del Filo (Baile), sin tocar nada más: las dos salen, cada una cobra su maná y arranca su propia recarga.
+5. B lanza un Baile y enseguida un Canto: igual. Alternar diez veces seguidas: nunca un rechazo por modo; solo GCD y recargas.
+6. Mando: R1 + ↓ no hace nada (ni abre el mapa ni lanza otra habilidad); R1 + → corta la Danza de la Muerte en curso.
 
-Cantos (SONG), uno por habilidad
+Cantos, uno por habilidad
 7. 001 Balada: M recibe +20 % de defensa mágica 120 s; F y X no. Un golpe mágico a M hace menos daño; uno físico, el mismo.
 8. 002 Himno: F recibe +20 % de defensa física; B (con espada) también; M no.
 9. 009 Aria: con la Balada activa, M tiene +50 % mágica.
@@ -463,7 +488,7 @@ Cantos (SONG), uno por habilidad
 12. 023 Oda: F recibe un escudo físico del 25 %; un hechizo NO lo gasta; un golpe sí. +1 % de vida cada 5 s (24 ticks).
 13. 025 Sinfonía Celestial: M sube 20 % de vida máxima conservando el porcentaje; escudo mágico del 25 % de la vida original. A los 120 s la vida máxima vuelve sin matar.
 
-Bailes (DANCE), uno por habilidad
+Bailes, uno por habilidad
 14. 003 Danza del Filo: F +15 % de ataque.
 15. 004 Zapateo de Chispas: M +15 % de poder.
 16. 011 Berserker: F +30 % ataque; sus ataques Cat I físicos recargan ×1,2 más rápido.
@@ -476,7 +501,7 @@ Reglas de 120 s
 21. Cronometrar uno: 120 s exactos en el marco de Party, que cuenta 120 → 0 también para M y F.
 22. Relanzar el mismo buff a los 60 s: vuelve a 120, no se duplica.
 23. Dos Bardos (B y B2) con la misma habilidad: cuenta una vez; al vencer la de B sigue la de B2.
-24. Cambiar de postura, de barra y de arma con buffs activos: siguen hasta 120 s.
+24. Alternar Cantos y Bailes, cambiar de barra y de arma con buffs activos: siguen hasta 120 s.
 25. M muere: pierde sus buffs del Bardo. B muere: los de M siguen.
 26. Salir y volver al grupo con buffs activos: siguen; relanzar no los duplica.
 27. Recarga ≠ duración: la 025 dura 120 s pero no se puede relanzar hasta 1200 s, aun reconectando o cambiando de clase.
@@ -502,7 +527,7 @@ Daño adaptativo, uno por habilidad
 43. 030 Danza de la Muerte: 6 pulsos; moverse 3 studs la corta; cancelarla antes del primer pulso devuelve maná y recarga; completa marca +15 % de daño recibido 8 s.
 
 Seguridad y cierre
-44. Remotes falsificados: `AccionClase` con postura inválida, números, NaN o spam: ignorados.
+44. Remotes falsificados: `AccionClase("CambiarPostura", "SONG")`, `("CambiarPostura", "DANCE")`, números, NaN o spam: sin efecto (ni estado, ni buffs, ni maná, ni habilidades) y «Cancelar Danza» sigue respondiendo.
 45. X intenta recibir un buff estando cerca: nunca.
 46. Otra instancia (mazmorra) a menos de 35 studs: no recibe.
 47. Regresión: una ronda corta con Asesino, Arquero, Summoner (dos Summoners con Pulso: siguen +15 %), Chatarrero, Buffer y Druida.
@@ -524,4 +549,16 @@ Hito K (agregados el 13/12, sin ejecutar)
 61. K.3: con clic para moverse activado, el Caos no invierte (limitación declarada) y la lentitud sí está.
 62. K.4: un Guerrero con la Sinfonía del Guardián recibe el Retroceso de un Arquero: se mueve igual (no integrado, documentado). El `Empujar` del motor solo mueve NPC, que nunca reciben buffs del Bardo: sin efecto observable.
 63. K.6: `DiagnosticoBardo` encendido con 5 en Party y el Caos: anotar las cifras; apagado, ninguna línea.
+
+Hito L (agregados el 13/12, sin ejecutar; dos clientes como mínimo: B Bardo y M Mago, más F Guerrero para los buffs físicos)
+64. B lanza la Balada del Bastión Arcano (Canto defensivo, mágico) a la Party.
+65. Sin cambiar de modo, ni bien su GCD lo permite, lanza el Zapateo de Chispas (Baile ofensivo, mágico).
+66. M recibe ambos: +20 % de defensa mágica y +15 % de poder a la vez.
+67. El marco de Party de M muestra los dos buffs con su tiempo restante, cada uno desde su propio lanzamiento.
+68. Cada uno vence exactamente 120 s después de su aplicación individual (el segundo, un GCD más tarde que el primero).
+69. Las recargas son independientes: relanzar la Balada a los 3 s no toca la recarga del Zapateo, y viceversa.
+70. Repetir con F (Himno del Muro de Bronce + Danza del Filo): mismos resultados con los buffs físicos.
+71. Imitación Burlesca sobre B (PvP): no puede cantar (verbal) ni usar ataques con báculo; sí puede bailar y pegar con espada.
+72. B aturdido: no puede lanzar ni Cantos ni Bailes; muerto, sus buffs ya aplicados en M siguen; reaparecido, usa los dos pilares sin elegir nada.
+73. B cambia de clase y vuelve a Bardo: sus barras y las recargas largas (120/600/1200 s) siguen; ninguna postura aparece.
 

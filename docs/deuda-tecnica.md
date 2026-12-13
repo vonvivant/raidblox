@@ -140,6 +140,15 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
   `Empujar` (NPC). Los desplazamientos forzados que sí mueven jugadores son
   del Arquero y del Summoner (congelados) y no la consultan: sin efecto
   observable hoy, a decidir por el dueño.
+- **Hito L (13/12):** posturas SONG/DANCE eliminadas. `CambiarPostura`
+  queda registrada como acción obsoleta que no hace nada (solo la mandaría
+  un cliente modificado: los scripts del cliente vienen del servidor), con su
+  propio reloj para no gastar el turno compartido. R1 + ↓ del Bardo quedó
+  libre, sin asignar.
+- **Previo al hito L (visto en la revisión L.9, sin tocar):** si se cambia de
+  clase antes del primer pulso de la Danza de la Muerte, el reembolso de
+  `cancelarCanal` podría ir al recurso de la nueva clase. A revisar en
+  `CombatManager.Reembolsar` (no lo causó este hito).
 - **Resuelto en el hito K:** costo efectivo de maná en la validación previa
   (afecta a todas las clases con descuentos de talento: ahora pueden lanzar
   con el maná justo del costo rebajado) y debuffs resistidos que habilitaban

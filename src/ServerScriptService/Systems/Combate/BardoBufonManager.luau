@@ -1138,17 +1138,8 @@ function BardoBufonManager.Init()
 		end
 	end)
 
-	-- Atributo de las sesiones con posturas (hasta el hito K): se borra al
-	-- entrar o reaparecer y no se vuelve a crear.
-	local function limpiarPosturaVieja(player: Player)
-		if player:GetAttribute("PosturaBardo") ~= nil then
-			player:SetAttribute("PosturaBardo", nil)
-		end
-	end
-	CombatManager.JugadorListo:Connect(limpiarPosturaVieja)
 	-- Cambiar de clase corta la Danza de la Muerte en curso (eso se conserva).
 	local function vigilarClase(player: Player)
-		limpiarPosturaVieja(player)
 		player:GetAttributeChangedSignal("Clase"):Connect(function()
 			local c = CombatManager.DeJugador(player)
 			if c and canales[c] then

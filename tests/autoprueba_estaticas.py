@@ -337,6 +337,8 @@ if not e.revisar_sin_posturas({"src/UI.client.luau": 'Fire("AccionClase", "Cambi
     fallas.append("sin posturas: CambiarPostura fuera del manager tendría que fallar")
 if e.revisar_sin_posturas({"src/Combate/BardoBufonManager.luau": 'Registrar("BardoBufon", "CambiarPostura", f)'}):
     fallas.append("sin posturas: el descarte en el manager está permitido")
+if not e.revisar_sin_posturas({"src/Combate/BardoBufonManager.luau": 'p:SetAttribute("PosturaBardo", "SONG")'}):
+    fallas.append("sin posturas: el atributo PosturaBardo no vuelve, ni en el manager")
 
 # ---------------------------------- regla 12: contratos
 CONTRATOS_PRUEBA = [

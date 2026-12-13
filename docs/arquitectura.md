@@ -148,7 +148,7 @@ src/
 │       │   ├── ArqueroManager.luau    Arma, munición, tensión y las especiales del Arquero
 │       │   ├── SummonerManager.luau   Invocación, IA, navegación, órdenes, panel, skins y personales del Summoner
 │       │   ├── SummonerHabilidades.luau Mecánicas propias de las habilidades de las entidades
-│       │   ├── BardoBufonManager.luau Posturas, Party, buffs, debuffs, daño adaptativo, canal y Caos del Bardo
+│       │   ├── BardoBufonManager.luau Party, buffs, debuffs, daño adaptativo, canal y Caos del Bardo (sin posturas)
 │       │   ├── ProyectilesManager.luau Proyectiles simulados en el servidor (gravedad, guiado, penetración)
 │       │   ├── Desplazamiento.luau    Destino seguro y movimiento por tipo (voltereta, retroceso, gancho)
 │       │   ├── AccionesClase.luau     Acciones de clase fuera de las barras (sigilo, desarmar)

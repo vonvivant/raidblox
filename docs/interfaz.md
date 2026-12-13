@@ -96,7 +96,7 @@ siendo la montura.
 | Botón | Sin R1 | Con R1 apretado |
 | --- | --- | --- |
 | X · Y · B · ↑ | posiciones 1–4 de la **barra activa** | elegir la barra **I · II · III · IV** |
-| ↓ | mochila | acción de clase 1 (Asesino: Sigilo · Summoner: abre/cierra el selector · Bardo: abre el selector de postura) |
+| ↓ | mochila | acción de clase 1 (Asesino: Sigilo · Summoner: abre/cierra el selector · Bardo: nada desde el hito L) |
 | → | poción de maná | acción de clase 2 (Asesino: desarmar trampa/UNTRAP, solo con una detectada · Summoner: abre/cierra las órdenes · Bardo: corta la Danza de la Muerte) |
 | ← | poción de vida | nada (tampoco toma la poción) |
 | R1 solo | — | **mapa**, al **soltar**, y solo si no se usó ninguna combinación |
@@ -132,7 +132,8 @@ siendo la montura.
 
 ## Bardo y Bufón (`BardoBufonUI`, hito H)
 
-Panel del Bardo (postura Canto/Baile, escuela del arma según el servidor,
+Panel del Bardo (informativo: Cantos = defensa, Bailes = ataque, ambos sin
+cambiar de postura desde el hito L; escuela del arma según el servidor,
 Danza de la Muerte en curso) y marco «Cantos y Bailes en la Party» visible
 para todas las clases, con 120 → 0 s. Dentro del Caos Absoluto (hito K.3) se
 invierte el movimiento (teclado, stick del mando, joystick táctil) envolviendo

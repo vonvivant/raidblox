@@ -820,11 +820,11 @@ def regla_estado_bardo() -> list[str]:
 
 
 # Regla 18 (hito L): sin posturas del Bardo. Ningún archivo de src usa
-# SONG/DANCE ni la API de posturas (fuera de comentarios); el atributo viejo
-# y la acción obsoleta solo pueden aparecer en BardoBufonManager (que borra el
-# atributo y descarta la acción).
-POSTURA_PROHIBIDA = re.compile(r"\b(SONG|DANCE|PosturaDe|PosturaInicial|EsperaPostura|BardoPostura)\b")
-POSTURA_SOLO_MANAGER = re.compile(r"\b(PosturaBardo|CambiarPostura)\b")
+# SONG/DANCE, la API de posturas ni el atributo PosturaBardo (fuera de
+# comentarios); la acción obsoleta solo puede aparecer en BardoBufonManager,
+# que la descarta sin efectos.
+POSTURA_PROHIBIDA = re.compile(r"\b(SONG|DANCE|PosturaDe|PosturaInicial|EsperaPostura|BardoPostura|PosturaBardo)\b")
+POSTURA_SOLO_MANAGER = re.compile(r"\b(CambiarPostura)\b")
 
 
 def revisar_sin_posturas(archivos: dict[str, str]) -> list[str]:

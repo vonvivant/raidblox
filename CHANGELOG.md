@@ -11,6 +11,18 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Bardo y Bufón, hito L: sin posturas
+
+- **Cantos y Bailes se usan directo** desde sus ranuras: sin SONG/DANCE, sin
+  bloqueo entre pilares ni recarga artificial al alternar. Validación de
+  siempre (barra, maná efectivo, recarga, GCD, casteo, silencio, controles)
+  y receptores elegibles. Los 14 buffs siguen durando 120 s y conviven.
+- Fuera el estado, la config, el panel de selección y el selector del mando
+  (R1 + ↓ del Bardo queda sin acción). `CambiarPostura` de clientes viejos se
+  descarta sin efectos; el atributo de postura ya no existe.
+- Pruebas nuevas, regla estática 18 «sin posturas del Bardo» y guion de
+  Studio ampliado a 73 pasos. **Sin verificar en Studio; NO-GO.**
+
 ### 2026-12-13 · Bardo y Bufón, hito K: correcciones y cierre funcional
 
 - **Costo efectivo de maná (motor, todas las clases):** la validación previa

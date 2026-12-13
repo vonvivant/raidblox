@@ -199,6 +199,11 @@ entraría («Invalido», «Fase», «Inmune», «Aplicable»), y `Silenciar` dev
 si entró. `CombatManager.FactorEmpuje` es la única consulta de resistencia al
 empuje (la usa `Empujar`).
 
+**Hito L del Bardo (13/12):** sin posturas. Los Cantos y Bailes pasan por la
+misma validación que cualquier habilidad (barra, maná efectivo, recarga, GCD,
+casteo, silencio, controles) más los receptores elegibles; no hay modo previo
+ni bloqueo entre pilares.
+
 Los números exactos (costos, cooldowns, rangos, fórmulas) están en `ClassConfig.luau` (el Asesino, en `AsesinoConfig.luau`; el
 Chatarrero, en `ChatarreroConfig.luau`). Las cuatro habilidades viejas del Asesino (Puñalada, Hoja Envenenada, Sombras, Ejecución)
 ya no existen: sus talentos se reapuntaron sin perder progreso ([asesino.md](asesino.md#4-los-nueve-talentos-reapuntados)).
