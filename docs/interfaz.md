@@ -31,131 +31,34 @@ flowchart TB
 - **Escala:** todo el HUD está diseñado en píxeles para 1280×720 y lleva un
   `UIScale` = tamaño de pantalla × ajuste del jugador.
 
-## Barras expandibles (13/12, `CombatClient`, `Modules/BarrasVisuales.luau`)
+## Barras expandibles — edición directa (13/12, revisión v2)
 
-La barra de siempre no cambia: 16 habilidades en cuatro bloques (teclas `1 2
-3 4`, `Z X C V`, `7 8 9 0`, `Y U H J`) o 4 en las clases básicas, y al final
-parry, pociones y montura. Al costado izquierdo (al derecho con «Zurdo»)
-hay una columna chica:
+**Regla vigente:** las tarjetas de habilidades se pueden mover entre cualquier casilla válida de las barras visibles (1 a 6); mover no equipa ni desequipa. La barra principal conserva las teclas de cada posición y no autocompleta espacios que el jugador vacía voluntariamente. Un movimiento a una casilla ocupada intercambia las tarjetas. En clases con barra 1 derivada (Summoner), esa barra sigue controlada por la invocación.
 
-| Control | Qué hace |
-| --- | --- |
-| **+** | Muestra una barra más encima (hasta 6 en total, contando la de siempre). |
-| **−** | Oculta la última barra extra **sin borrar sus tarjetas**: con + vuelve igual. |
-| **n/6** | Cuántas barras se ven. |
-| **✎** | Abre el editor de tarjetas (solo aspecto). |
+- **✎** activa o desactiva la edición directamente en el HUD, **sin ventana «Barras: dónde va cada tarjeta»** ni catálogo duplicado.
+- **Arrastrar y soltar:** cualquier tarjeta ocupada → casilla vacía mueve; ocupada → ocupada intercambia, incluso entre la barra 1 y las barras 2–6 y entre categorías. Soltar fuera cancela.
+- **Dos clics:** tocar una tarjeta ocupada y después un hueco la mueve. También se puede elegir primero el hueco (+) y después la tarjeta de origen. Dos ocupadas intercambian.
+- **Desde Habilidades (K):** elegir un hueco con + mientras ✎ está activo, abrir K y usar **Colocar** en la habilidad elegida. Esto añade o reemplaza la tarjeta en ese hueco; el botón independiente **Equipar/Quitar** sigue administrando el permiso real de combate.
+- Los huecos vacíos son visibles; fuera de ✎, los huecos de las barras extra no capturan clics al mundo. En ✎ muestran +.
+- **Persistencia:** disposiciones v2 representan explícitamente los huecos de barra 1. Datos anteriores v1 se leen con la disposición antigua y se migran a v2 al editar; nuevas habilidades equipadas se colocan manualmente desde K cuando existe una disposición explícita.
+- Las tarjetas no equipadas se pueden acomodar, pero no ejecutar. Los remotes de combate continúan validados por el servidor, con maná y cooldown compartidos por SkillId.
+- Todas las modificaciones requieren confirmación de `BarraVisualEditar`; no hay guardado optimista local.
+- **Pendiente en Roblox Studio:** verificar mouse, táctil, mando, escalas, inset del cursor, persistencia, cambios de clase y no duplicación de conexiones. **NO-GO**.
 
-- **Filas 2 a 6:** 16 tarjetas cada una, en el orden que quieras y de
-  cualquier categoría; una habilidad se puede repetir. No tienen teclas: se
-  usan con clic o toque. Cada tarjeta lanza la habilidad por la vía de
-  siempre (`UsarHabilidad`); la recarga es de la habilidad, así que una
-  tarjeta repetida muestra el mismo contador y nunca cobra dos veces.
-- **Equipar ≠ acomodar.** ⚙ Habilidades (K) sigue siendo lo que **equipa**
-  (lo que el servidor deja lanzar). El editor ✎ solo decide **dónde se ve**
-  cada tarjeta. Una tarjeta de algo no equipado se ve apagada y dice «No
-  equipada»: no se pide al servidor y, si se pidiera, se rechaza. Al volver
-  a equiparla, vuelve a funcionar en el mismo lugar.
-- **La fila 1** también recuerda posiciones: se puede **reordenar dentro de
-  cada bloque** (un bloque solo admite su categoría) y quitar una tarjeta que
-  ya no esté equipada. Lo equipado siempre aparece en su bloque: lo nuevo
-  ocupa el primer lugar libre (o el de una tarjeta no equipada).
-- **Editor ✎:** tocar una tarjeta la elige; tocar otra las intercambia; con
-  una tarjeta de una fila extra elegida, tocar una habilidad de la lista la
-  pone ahí, o «Vaciar». La lista (siempre visible en el editor) muestra cada
-  habilidad de la clase con su estado: equipada / no equipada, categoría y
-  recarga. Editando, tocar o arrastrar una tarjeta **nunca** la lanza.
-- **Casillas:** las 16 de cada barra desplegada se ven siempre (fondo oscuro
-  semitransparente, borde gris tenue, esquinas redondeadas). Fuera del
-  editor, las vacías no toman clics (se puede elegir objetivo detrás);
-  editando muestran un «+».
-- **Arrastrar y soltar (editor ✎):**
+### Guion actualizado de regresión (sin ejecutar en Studio)
 
-  | Arrastre | Resultado |
-  | --- | --- |
-  | Tarjeta → casilla vacía | La mueve. |
-  | Tarjeta → casilla ocupada | Las intercambia. |
-  | Tarjeta → la misma casilla | Nada. |
-  | Barra 1 → barra 1, mismo bloque | Reordena (sin cambiar lo equipado). |
-  | Barra 1 → otro bloque, o barra 1 ↔ barras 2–6 | No permitido (rojo, aviso). |
-  | Barras 2–6 entre sí | Libre, cualquier categoría. |
-  | Lista → casilla de las barras 2–6 | La pone (reemplaza lo que había; se puede repetir). |
-  | Lista → barra 1 | No permitido: lo equipado se elige en ⚙. |
-  | Soltar fuera de toda casilla | Se cancela. |
+1. Mover barra 1 casilla 4 a barra 2 casilla 4 vacía. Verificar hueco persistente en barra 1.
+2. Devolver la tarjeta de barra 2 a barra 1; verificar su tecla.
+3. Intercambiar tarjetas de diferentes categorías y entre barra 1 y barra 6.
+4. Elegir hueco (+) y después tarjeta ocupada; repetir en orden inverso.
+5. Elegir hueco (+), abrir K y pulsar Colocar; comprobar que NO cambió el estado de equipada.
+6. Comprobar que el modal «Barras: dónde va cada tarjeta» no existe.
+7. Confirmar que no hay ejecución de skills ni gastos de maná en edición.
+8. Salir, reconectar y cambiar de clase; comprobar posiciones exactas.
+9. Probar Summoner (barra derivada), Bardo/Bufón, Arquero, Asesino y una clase básica.
+10. Repetir 50 arrastres, 20 activaciones del editor, escalas diferentes y dos clientes sin filtración de DataSync.
 
-  Mientras se arrastra: una tarjeta flotante con el nombre y el color de la
-  rareza sigue al cursor o al dedo; la casilla de origen queda marcada en
-  amarillo; los destinos válidos se iluminan en verde y la casilla de abajo
-  se pone verde (válida) o roja (no permitida). Hace falta moverse 8 píxeles
-  para que un clic sea arrastre. Al acercarse al borde del contenedor de las
-  barras, se desplaza solo. Lo cancelan: cerrar el editor, cambiar de clase,
-  morir, perder el foco de la ventana, un toque interrumpido o que lleguen
-  barras nuevas del servidor. La validez es la misma regla que aplica el
-  servidor (`BarrasVisuales.Arrastre` usa `Aplicar`); soltar pide por
-  `BarraVisualEditar` y la tarjeta cambia de lugar cuando llega lo guardado.
-  Si el servidor lo rechaza, todo queda como estaba. Las tarjetas no
-  equipadas se pueden acomodar pero siguen sin poder usarse.
-- **Summoner:** su fila 1 la arma la entidad invocada (no se edita). En las
-  filas extra no entran las invocaciones (van por su selector), y las
-  tarjetas de un arquetipo que no está invocado se ven apagadas.
-- **Guardado:** cada cambio lo valida y guarda el servidor en tu perfil, por
-  clase (`BarraVisualEditar`; ver [red-y-seguridad](red-y-seguridad.md)).
-  Cambiar de clase conserva el diseño de cada una. La pantalla cambia
-  cuando llega lo guardado, sin adelantarse.
-- **Ubicación:** las filas extra crecen hacia arriba, alineadas con el
-  bloque de habilidades (no con las utilidades); el botón ⚙, el aviso del
-  mando y la barra de casteo suben con ellas. Si no entran (pantalla chica,
-  escala grande), el contenedor tiene alto máximo y se desplaza. En táctil
-  van como una grilla de 4 columnas encima del bloque de botones, con el
-  mismo tope y desplazamiento.
-- **Mando:** no hay teclas nuevas ni se pisan R1, L3, las barras I–IV, el
-  mapa, el sigilo, las acciones del Summoner o del Bardo, el parry, las
-  pociones ni el chat. Con el editor abierto, el foco va por
-  `GuiService.SelectedObject`, A elige y B suelta la selección o cierra.
-  No hay arrastre con mando (no hay cursor): A en una tarjeta y A en otra
-  las intercambia; A en una casilla de las barras 2–6 y A en la lista la pone.
-- **Sin animación** al desplegar (era opcional; queda anotado).
-
-### Guion de Studio de las barras expandibles (pendiente: nada de esto se ejecutó)
-
-Preparar: dos cuentas de prueba (A con Chatarrero o Asesino, B con una clase
-básica), Studio a 1280×720 y otra prueba en ultrawide.
-
-1. A nuevo (perfil sin el campo): la barra de siempre, idéntica a antes (16 tarjetas, teclas, recargas circulares, costos, rarezas y las 4 utilidades); «1/6»; sin «−».
-2. Pulsar + cinco veces: aparecen las filas 2..6 hacia arriba, «6/6»; el sexto + no hace nada (y si se forzara, el servidor responde «Ya tenés las 6 barras»).
-3. La barra 1 no se movió; el botón ⚙ Habilidades (K), el aviso del mando y la barra de casteo quedaron encima de las filas, sin taparse.
-4. ✎: los huecos de las filas extra se ven grises con «+». Poner en la fila 2 tres habilidades distintas y una repetida dos veces.
-5. Usar la repetida desde la fila 1: las tres tarjetas muestran el mismo contador; usarla desde la fila 2 en recarga: el servidor la rechaza y no cobra.
-6. Intercambiar dos tarjetas de la fila 2 con la fila 4; mover una a un hueco; vaciar una: las demás no cambian.
-7. Fila 1: intercambiar dos del bloque I (las teclas 1 y 2 ahora lanzan lo intercambiado); intentar llevar una del bloque IV al I: se rechaza con aviso.
-8. − de 6 a 1: no se borra nada; + hasta 6: cada tarjeta vuelve a su botón exacto.
-9. Salir y volver a entrar: mismo número de barras y cada tarjeta en su botón.
-10. ⚙ Habilidades: desequipar una que está en la fila 1 y en la fila 3: queda en su lugar, apagada, «No equipada»; clic: aviso y ningún pedido de combate. Re-equiparla: vuelve a funcionar en el mismo lugar.
-11. Cambiar de clase (Studio) a la de B y volver: cada clase conserva su diseño; un pedido en vuelo durante el cambio se descarta con aviso.
-12. Summoner: invocar una entidad, poner sus habilidades en la fila 2, invocar otra: las de la primera se ven apagadas; las invocaciones no aparecen para poner en tarjetas.
-13. Mando: con el editor cerrado, X Y B ↑, R1 + X/Y/B/↑, R1 + ↓/→, R1 solo (mapa), L1, L3, R3 y la cruceta funcionan como antes. Con el editor abierto: foco con la cruceta, A elige, B suelta/cierra; nada se lanza.
-14. Táctil (emulador): las filas extra como grilla de 4 columnas con desplazamiento; + y − al costado; se puede contraer.
-15. «Zurdo» y escala 0,85 / 1,3: los controles cambian de lado sin tapar la montura; las filas respetan el alto máximo y se desplazan.
-16. 6 filas y 96 tarjetas: abrir y cerrar el editor 20 veces y cambiar de clase 10 veces; en la consola del desarrollador, la memoria de la interfaz no crece y no hay errores; ningún DataSync por frame (solo al confirmar un cambio).
-17. Dos clientes: A edita sus barras; B no recibe ningún DataSync de A.
-18. Regresión: Bardo (Cantos y Bailes desde las filas 1 y 2), Arquero (tensión del arco desde una tarjeta extra: tensa y suelta), Asesino (sigilo B y N), Chatarrero, Buffer, Druida y una clase básica.
-
-Casillas visibles y arrastrar y soltar (agregados el 13/12, sin ejecutar)
-
-19. Con 3 barras y el editor cerrado: las 16 casillas de cada fila se ven (vacías en gris oscuro); clic sobre una vacía con un enemigo detrás lo selecciona (no se come el clic).
-20. Mouse, editor abierto: arrastrar una tarjeta de la barra 2 a una vacía: aparece la tarjeta flotante con nombre y borde de rareza, el origen en amarillo, los destinos en verde; al soltar, la tarjeta aparece en el nuevo lugar al llegar lo guardado.
-21. Arrastrar sobre una ocupada: se intercambian. Soltar en la misma casilla: nada. Un clic corto (menos de 8 px) elige, no arrastra.
-22. Barra 2 → barra 6 (con 6 barras): funciona; con la 6 oculta no aparece como destino.
-23. Barra 1: arrastrar dentro del bloque I reordena (las teclas 1–4 lanzan lo nuevo); hacia el bloque IV o hacia una barra extra: rojo y aviso, nada cambia.
-24. Desde la lista: arrastrar una habilidad a una casilla de la barra 3 (la pone), a una ocupada (la reemplaza) y a otras dos casillas (se repite); a la barra 1: rojo y aviso. Las copias muestran la misma recarga al usarla.
-25. Una tarjeta no equipada se arrastra y se acomoda, pero sigue apagada y no se lanza.
-26. Soltar fuera de las barras: se cancela sin pedido. Durante un arrastre: cerrar con ✎ o la X, cambiar de clase, morir y Alt+Tab cancelan; no queda ninguna tarjeta flotante ni velo verde/rojo.
-27. Con el servidor rechazando (p. ej. otra ventana cambió las barras): aviso «Tus barras cambiaron» y todo queda como estaba.
-28. Táctil (emulador o tablet): arrastrar con el dedo; la cámara no gira; con 6 barras y escala grande, acercarse al borde del contenedor lo desplaza; levantar el dedo fuera cancela.
-29. Mando: con el editor abierto, A en una tarjeta y A en otra intercambia; A en una casilla de la barra 2 y A en la lista la pone. Ningún botón de combate cambió.
-30. Editar (tocar, arrastrar, soltar) nunca lanza una habilidad ni gasta maná.
-31. Salir y volver a entrar: cada tarjeta en su casilla.
-32. Fugas: 50 arrastres seguidos y abrir/cerrar el editor 20 veces; en la consola, `ArrastreTarjetasUI` sin hijos al terminar y la memoria de la interfaz estable.
-33. Comprobar que la casilla resaltada coincide con la que está bajo el cursor en PC, con la barra superior de Roblox visible (desfase del inset).
+**Histórico:** los pasos de la guía original de 33 pruebas (anteriores a la revisión v2) describían restricciones de categoría y la antigua ventana. Se reemplazan por este guion y no deben usarse como criterios actuales.
 
 ## Ajustes de interfaz (panel Personaje)
 
