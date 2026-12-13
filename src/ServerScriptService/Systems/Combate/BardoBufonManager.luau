@@ -409,6 +409,10 @@ local MODIFICADORES: CombatManager.Modificadores = {
 		end
 		local n = EstadosBardo.QuitarDebuffs(e)
 		if n > 0 then
+			-- El Caos es un debuff del Bufón: purificarlo restaura los controles.
+			if c.Modelo:GetAttribute("CaosBardoHasta") ~= nil then
+				c.Modelo:SetAttribute("CaosBardoHasta", nil)
+			end
 			publicar(c)
 		end
 		return n
@@ -911,11 +915,14 @@ function BardoBufonManager.Caos(c: Combatiente, hab: Habilidad)
 	local fuente = fuenteDe(c)
 	-- La escuela del daño de la zona: la del arma al lanzar (snapshot).
 	local escuela: Escuela = escuelaDe(c) or "Magico"
+	local duracion = (FICHAS[hab.Id].Debuff :: any).Duracion
+	-- Ningún estado del Caos pasa del final de la zona más una persistencia.
+	local finEstados = ahora() + duracion + K.Persistencia
 	ZonasCombate.Crear({
 		Duenio = c,
 		Centro = centro,
 		Radio = hab.Radio or 25,
-		Duracion = (FICHAS[hab.Id].Debuff :: any).Duracion,
+		Duracion = duracion,
 		Intervalo = K.Intervalo,
 		Nombre = hab.Id,
 		Color = Color3.fromRGB(200, 80, 220),
@@ -939,20 +946,28 @@ function BardoBufonManager.Caos(c: Combatiente, hab: Habilidad)
 					K.Persistencia,
 					-(if jefe then K.DefensaJefe else K.Defensa)
 				)
-				CombatManager.AplicarEfecto(
-					c,
-					o,
-					{ Tipo = "Ralentizar", Porcentaje = K.Lentitud, Duracion = K.Persistencia },
-					hab.Id
-				)
-				-- PvP: NO hay inversión de controles autoritativa (el movimiento
-				-- lo simula el cliente y no se puede garantizar sin reemplazar el
-				-- locomotion). La penalización real es la de arriba, decidida acá:
-				-- lentitud, defensa al suelo y daño. El atributo solo enciende un
-				-- aviso visual en el cliente del afectado; omitirlo no evita nada.
-				-- docs/bardo-bufon.md §3.8.
-				if o.Player then
-					o.Modelo:SetAttribute("CaosBardoHasta", t + K.Persistencia)
+				-- Lo que es CONTROL (lentitud e inversión) respeta la inmunidad a
+				-- control; el daño y la defensa, no (hito K.2/K.3).
+				if CombatManager.ResultadoControl(o, "Ralentizar") == "Aplicable" then
+					CombatManager.AplicarEfecto(
+						c,
+						o,
+						{ Tipo = "Ralentizar", Porcentaje = K.Lentitud, Duracion = K.Persistencia },
+						hab.Id
+					)
+					-- PvP (hito K.3): el SERVIDOR decide quién queda con los controles
+					-- invertidos y hasta cuándo (`CaosBardoHasta`, hora del servidor,
+					-- nunca más allá del fin de la zona). El cliente legítimo invierte
+					-- su vector de movimiento mientras siga vigente (BardoBufonUI +
+					-- ControlCaos). El servidor no puede ver qué tecla se apretó: un
+					-- cliente modificado podría no invertir, por eso la lentitud, la
+					-- defensa y el daño de arriba siguen siendo la penalización
+					-- autoritativa. docs/bardo-bufon.md §3.8.
+					if o.Player then
+						o.Modelo:SetAttribute("CaosBardoHasta", math.min(t + K.Persistencia, finEstados))
+					end
+				else
+					CombatManager.Anunciar(o, "Resistido")
 				end
 				publicar(o)
 			end
@@ -989,6 +1004,9 @@ local function tick(dt: number)
 		-- Fase protegida de un encuentro: los debuffs del Bufón no la cruzan.
 		if c.Modelo:GetAttribute("Invulnerable") == true and next(e.Debuffs) then
 			EstadosBardo.QuitarDebuffs(e)
+			if c.Modelo:GetAttribute("CaosBardoHasta") ~= nil then
+				c.Modelo:SetAttribute("CaosBardoHasta", nil)
+			end
 		end
 		local vencidos = EstadosBardo.Purgar(e, t)
 		local recalcular = false
@@ -1073,6 +1091,10 @@ function BardoBufonManager.Init()
 		if canales[c] then
 			canales[c] = nil
 			c.Modelo:SetAttribute("CanalBardo", nil)
+		end
+		-- Muerto: nada del Caos sigue (el personaje nuevo nace sin atributo).
+		if c.Modelo:GetAttribute("CaosBardoHasta") ~= nil then
+			c.Modelo:SetAttribute("CaosBardoHasta", nil)
 		end
 	end)
 

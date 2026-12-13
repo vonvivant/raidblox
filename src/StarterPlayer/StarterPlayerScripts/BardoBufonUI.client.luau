@@ -12,8 +12,14 @@
 --     y lo que le queda (120 → 0), escudos por escuela con su reserva. Lo lee
 --     del atributo `BardoEfectos` de cada personaje, que escribe el servidor;
 --     el tiempo se cuenta con el reloj del servidor (GetServerTimeNow).
---   · Caos Absoluto: si el personaje propio tiene `CaosBardoHasta`, un aviso de
---     mareo. Es solo visual: la penalización la aplica el servidor.
+--   · Caos Absoluto (hito K.3): mientras el personaje propio tenga
+--     `CaosBardoHasta` vigente (lo decide el servidor), los controles de
+--     movimiento se INVIERTEN de verdad: se envuelve la `moveFunction` del
+--     ControlModule de Roblox, por donde pasan teclado, stick del mando y
+--     joystick táctil. No se tocan la cámara, el salto, las habilidades, las
+--     pociones ni la navegación de interfaces. Al vencer, morir o cambiar de
+--     personaje se restaura en el mismo cuadro. Las penalizaciones de combate
+--     siguen siendo del servidor.
 --   · Mando: R1 + ↓ abre el selector de postura (CombatClient lo manda por
 --     EventosCliente.AlternarInterfazClase "Postura"); ✚ ← → elige, A
 --     confirma, B cierra. Abrir no cambia nada. Este script no enlaza R1.
@@ -31,6 +37,7 @@ local Workspace = game:GetService("Workspace")
 
 local BardoBufonConfig = require(ReplicatedStorage.Configs.BardoBufonConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
+local ControlCaos = require(ReplicatedStorage.Modules.ControlCaos)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local Hud = require(ReplicatedStorage.Modules.Hud)
 local EventosCliente = require(ReplicatedStorage.Modules.EventosCliente)
@@ -194,7 +201,7 @@ local function dibujarParty(t: number)
 end
 
 ------------------------------------------------------------------------
--- Caos Absoluto: aviso de mareo (solo visual)
+-- Caos Absoluto: inversión real del movimiento (hito K.3) y aviso
 ------------------------------------------------------------------------
 
 local mareo = Instance.new("Frame")
@@ -204,7 +211,123 @@ mareo.BackgroundColor3 = Color3.fromRGB(150, 40, 180)
 mareo.BackgroundTransparency = 0.85
 mareo.Visible = false
 mareo.Parent = gui
-UIKit.Texto(mareo, "¡Caos! Lento y sin defensa", UDim2.fromOffset(320, 30), UDim2.new(0.5, -160, 0.2, 0))
+mareo.Active = false -- no captura toques ni clics: la interfaz sigue usable
+local textoMareo =
+	UIKit.Texto(mareo, "¡Caos! Controles invertidos", UDim2.fromOffset(320, 30), UDim2.new(0.5, -160, 0.2, 0))
+
+-- El ControlModule del PlayerModule estándar. Si el juego no lo tuviera (o
+-- lo reemplazara por uno sin `moveFunction`), no hay inversión: queda el aviso
+-- y las penalizaciones del servidor (limitación declarada en la doc).
+local controles: any = nil
+local function obtenerControles(): any
+	if controles then
+		return controles
+	end
+	local ok, resultado = pcall(function(): any
+		local scripts = jugador:FindFirstChild("PlayerScripts")
+		local modulo = scripts and scripts:FindFirstChild("PlayerModule")
+		if modulo and modulo:IsA("ModuleScript") then
+			return (require :: any)(modulo):GetControls()
+		end
+		return nil
+	end)
+	controles = if ok then resultado else nil
+	return controles
+end
+
+local moveOriginal: any = nil
+local moveInvertido: any = nil
+local invertido = false
+
+local function activarInversion(): boolean
+	if moveOriginal then
+		return true
+	end
+	local cm = obtenerControles()
+	local original = cm and cm.moveFunction
+	if typeof(original) ~= "function" then
+		return false
+	end
+	moveOriginal = original
+	moveInvertido = function(p: Player, v: Vector3, relativo: boolean)
+		original(p, ControlCaos.InvertirVector(v), relativo)
+	end
+	cm.moveFunction = moveInvertido
+	return true
+end
+
+local function restaurarInversion()
+	-- Solo se restaura si la función puesta sigue siendo la nuestra: no se pisa
+	-- lo que otro sistema haya cambiado entre medio.
+	if moveOriginal and controles and controles.moveFunction == moveInvertido then
+		controles.moveFunction = moveOriginal
+	end
+	moveOriginal = nil
+	moveInvertido = nil
+end
+
+-- Hasta cuándo dura (cacheado: el atributo del servidor en el personaje).
+local caosHasta: unknown = nil
+local conexionesCaos: { RBXScriptConnection } = {}
+
+local function actualizarCaos(t: number)
+	local activo = ControlCaos.Activo(caosHasta, t)
+	local accion = ControlCaos.Transicion(invertido, activo)
+	if accion == "Activar" then
+		local ok = activarInversion()
+		textoMareo.Text = if ok then "¡Caos! Controles invertidos" else "¡Caos! Lento y sin defensa"
+		invertido = true
+	elseif accion == "Restaurar" then
+		restaurarInversion()
+		invertido = false
+	end
+	mareo.Visible = activo
+end
+
+local function seguirPersonaje(personaje: Model?)
+	for _, c in conexionesCaos do
+		c:Disconnect()
+	end
+	table.clear(conexionesCaos)
+	-- Personaje nuevo (o ninguno): nada del anterior sigue.
+	caosHasta = nil
+	actualizarCaos(Workspace:GetServerTimeNow())
+	if not personaje then
+		return
+	end
+	caosHasta = personaje:GetAttribute("CaosBardoHasta")
+	table.insert(
+		conexionesCaos,
+		personaje:GetAttributeChangedSignal("CaosBardoHasta"):Connect(function()
+			caosHasta = personaje:GetAttribute("CaosBardoHasta")
+			actualizarCaos(Workspace:GetServerTimeNow())
+		end)
+	)
+	local humanoid = personaje:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		table.insert(
+			conexionesCaos,
+			humanoid.Died:Connect(function()
+				caosHasta = nil
+				actualizarCaos(Workspace:GetServerTimeNow())
+			end)
+		)
+	end
+end
+
+jugador.CharacterAdded:Connect(seguirPersonaje)
+jugador.CharacterRemoving:Connect(function()
+	seguirPersonaje(nil)
+end)
+seguirPersonaje(jugador.Character)
+
+-- Cada cuadro (comparar dos números): al vencer, el movimiento vuelve en el
+-- mismo cuadro, sin esperar al refresco de 0,25 s de los paneles.
+RunService.Heartbeat:Connect(function()
+	if invertido or caosHasta ~= nil then
+		actualizarCaos(Workspace:GetServerTimeNow())
+	end
+end)
 
 ------------------------------------------------------------------------
 -- Mando: selector de postura (R1 + ↓)
@@ -340,8 +463,6 @@ RunService.Heartbeat:Connect(function(dt: number)
 		textoCanal.Text = ""
 		botonCancelar.Visible = false
 	end
-	local caos = personaje and personaje:GetAttribute("CaosBardoHasta")
-	mareo.Visible = typeof(caos) == "number" and caos > t
 end)
 
 jugador:GetAttributeChangedSignal("Clase"):Connect(refrescar)

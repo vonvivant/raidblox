@@ -953,8 +953,12 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "la escuela del daño sale del perfil del servidor, nunca de una Tool ni de un atributo"),
     ("Combate/BardoBufonManager.luau", "aplicarDebuff", ["CombatManager.PuedeImpactar(c, o)", "CombatManager.AgresionPvP(c, o)", "B.Banquete[rangoDe(o)]", "fila.Desarme", "nuevo.Extra = fila.CuraRecibida"], [],
      "el Banquete usa la matriz por rango (jefes sin desarme y con curas) y cuenta como agresión PvP"),
-    ("Combate/BardoBufonManager.luau", "BardoBufonManager.Caos", ["enemigosVisibles(", "continue", "golpear(c, o", "CombatManager.EsJefe(o)", "K.DefensaJefe"], ["ControlesInvertidos"],
-     "el Caos respeta fases protegidas y defensas mínimas de jefes, y no finge una inversión de controles"),
+    ("Combate/BardoBufonManager.luau", "BardoBufonManager.Caos", ["finEstados", "enemigosVisibles(", "continue", "golpear(c, o", "CombatManager.EsJefe(o)", "K.DefensaJefe", "CombatManager.ResultadoControl(o", "o.Modelo:SetAttribute", "math.min(t + K.Persistencia, finEstados)"], ["ControlesInvertidos"],
+     "el Caos respeta fases y jefes; la inversión solo si el control entra y nunca más allá de la zona"),
+    ("../../StarterPlayer/StarterPlayerScripts/BardoBufonUI.client.luau", "activarInversion", ["cm.moveFunction", "ControlCaos.InvertirVector", "cm.moveFunction = moveInvertido"], ["CurrentCamera", "NetworkBridge", "UserInputService"],
+     "la inversión envuelve la moveFunction del ControlModule: sin cámara, sin remotes, sin tocar otras entradas"),
+    ("../../StarterPlayer/StarterPlayerScripts/BardoBufonUI.client.luau", "restaurarInversion", ["controles.moveFunction == moveInvertido", "controles.moveFunction = moveOriginal"], [],
+     "al restaurar no se pisa lo que otro sistema haya cambiado"),
     ("Combate/BardoBufonManager.luau", "cancelarCanal", ["canales[c] = nil", "canal.Pulsos == 0", "CombatManager.Reembolsar"], [],
      "el canal se cancela una vez y solo devuelve el costo si no llegó a pegar"),
     ("Combate/BardoBufonManager.luau", "serie", ["CombatManager.PuedeActuar(c)", "escuelaDe(c)", "CombatManager.PuedeImpactar(c, o)", "pared("], [],
@@ -1242,12 +1246,17 @@ def revisar_contratos(archivos: dict[str, str], contratos=CONTRATOS) -> list[str
 
 
 def regla_contratos() -> list[str]:
+    # Un contrato sobre un archivo que no existe es una falla, no un salto
+    # silencioso (antes se ignoraba: un contrato mal escrito no protegía nada).
     archivos = {}
-    for archivo in {c[0] for c in CONTRATOS}:
+    faltan: list[str] = []
+    for archivo in sorted({c[0] for c in CONTRATOS}):
         ruta = SISTEMAS / archivo
         if ruta.exists():
             archivos[archivo] = ruta.read_text(encoding="utf-8")
-    return revisar_contratos(archivos)
+        else:
+            faltan.append(f"{archivo}: el contrato apunta a un archivo que no existe")
+    return faltan + revisar_contratos(archivos)
 
 
 def regla_acciones_gamepad() -> list[str]:

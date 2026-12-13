@@ -170,12 +170,40 @@ el centro y sin pasar de piso. A cada uno: daño leve de la escuela del arma
 al lanzar, defensa al suelo (−80 %, el tope global; los jefes −30 %) y
 lentitud del 35 %, renovados en cada pulso por 1,5 s.
 
-**Limitación declarada:** no hay inversión de controles autoritativa. En
-Roblox el movimiento lo simula el cliente: invertir la lectura de los
-controles sería cosmético y un cliente modificado lo ignoraría. Por eso la
-penalización de PvP es la que decide el servidor (lentitud, defensa, daño)
-y el atributo `CaosBardoHasta` solo enciende un aviso visual de mareo en el
-cliente afectado. Omitir el aviso no evita ninguna penalización.
+**Inversión de controles (hito K.3).** Reparto de responsabilidades:
+
+- **Servidor (autoritativo):** decide a quién afecta (solo si el control
+  entra: `CombatManager.ResultadoControl` respeta la inmunidad a control y las
+  fases protegidas), y hasta cuándo, con el atributo `CaosBardoHasta` del
+  personaje en hora del servidor. Cada pulso lo renueva 1,5 s y nunca pasa
+  del final de la zona más 1,5 s. Lo borra al morir, al purificar y al
+  entrar en fase `Invulnerable`; un personaje nuevo nace sin él. Ningún
+  remote nuevo: el cliente no puede pedir, prolongar ni quitar el estado.
+- **Cliente (el del afectado):** mientras la marca esté vigente
+  (`ControlCaos.Activo`, con tope de 10 s contra marcas corruptas) envuelve
+  la `moveFunction` del `ControlModule` estándar de Roblox e invierte el
+  vector de movimiento (adelante ↔ atrás, izquierda ↔ derecha). Lo revisa
+  cada cuadro: al vencer, morir o cambiar de personaje restaura en el mismo
+  cuadro, y solo si la función puesta sigue siendo la suya.
+- **No se invierten:** la cámara, el salto, las habilidades, las pociones,
+  el chat ni la navegación de interfaces (solo cambia el vector de
+  movimiento; quieto sigue quieto). El aviso de pantalla no captura toques.
+
+Plataformas:
+
+| Entrada | Estado |
+| --- | --- |
+| Teclado (WASD y flechas) | Invertida por `moveFunction`. Sin verificar en Studio. |
+| Mando (stick izquierdo) | Invertida por `moveFunction`. Sin verificar con un mando real. |
+| Táctil (joystick virtual y dinámico) | Invertida por `moveFunction`. Sin verificar en un dispositivo. |
+| Clic para moverse (`ClickToMove`) | **No invertida:** mueve con `MoveTo`, fuera del vector. Queda la penalización del servidor. |
+| `PlayerModule` reemplazado o sin `moveFunction` | **No invertida:** el cliente lo detecta y muestra «Lento y sin defensa». |
+
+**Límite de seguridad, dicho tal cual:** el servidor de Roblox no ve qué
+tecla apretó el jugador ni puede comprobar que el cliente invierta. Un
+cliente modificado puede ignorar la inversión. Por eso la penalización de
+combate que sí se garantiza sigue siendo la del servidor (lentitud del 35 %,
+defensa al suelo y daño), y el anticheat de movimiento no cambió.
 
 ### 3.9 Daño adaptativo al arma
 
