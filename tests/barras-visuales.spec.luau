@@ -309,6 +309,70 @@ prueba("barras visuales: catalogo propio siempre ejecutable sin equipamiento", f
 		"una lista de equipamiento vacía desactivó la habilidad")
 end)
 
+prueba("colocar: K elige primera vacia visible y no reemplaza tarjetas", function()
+	local clase = CON_BARRAS
+	local eq = ClassConfig.HabilidadesDisponibles(clase)
+	local base = BV.Vista(clase, nil, eq)
+	for slot = 1, 16 do
+		exigir(base.Filas[1][slot] ~= nil, "la barra inicial no esta completa")
+	end
+	local f0, s0 = BV.PrimerHueco(clase, nil, eq)
+	exigir(f0 == nil and s0 == nil, "en una unica barra llena no hay huecos")
+	local nada, motivo = aplicar(clase, nil, eq, "ColocarPrimera", eq[1])
+	exigir(nada == nil and motivo == "SIN_ESPACIO", "Colocar sobrescribio barra llena")
+	-- La primera casilla vacia es la primera de barra 1, aunque existan
+	-- espacios libres en barras extra.
+	local d = aplicar(clase, nil, eq, "Agregar", 1)
+	d = aplicar(clase, d, eq, "Quitar", 1, 4)
+	local f, slot = BV.PrimerHueco(clase, d, eq)
+	exigir(f == 1 and slot == 4, "la prioridad de huecos es 1.4")
+	local anterior = BV.Vista(clase, d, eq).Filas[1][5]
+	d = aplicar(clase, d, eq, "ColocarPrimera", eq[2])
+	local v = BV.Vista(clase, d, eq)
+	exigir(v.Filas[1][4] == eq[2] and v.Filas[1][5] == anterior, "Colocar reemplazo otra habilidad")
+	local f2, s2 = BV.PrimerHueco(clase, d, eq)
+	exigir(f2 == 2 and s2 == 1, "el siguiente hueco deberia ser 2.1")
+	d = aplicar(clase, d, eq, "ColocarPrimera", eq[3])
+	exigir(BV.Vista(clase, d, eq).Filas[2][1] == eq[3], "Colocar no avanzo a barra 2")
+end)
+
+prueba("colocar: + asigna solo si el destino sigue vacio", function()
+	local clase = CON_BARRAS
+	local eq = ClassConfig.HabilidadesDisponibles(clase)
+	local d = aplicar(clase, nil, eq, "Agregar", 1)
+	local id = eq[#eq]
+	local p = BV.LeerPedido("AsignarVacia", 2, 4, id)
+	exigir(p ~= nil and p.Accion == "AsignarVacia", "pedido de + invalido")
+	local nuevo, motivo = BV.Aplicar(clase, d, eq, p)
+	exigir(nuevo ~= nil and motivo == nil, "no coloco en +")
+	exigir(BV.Vista(clase, nuevo, eq).Filas[2][4] == id, "no coloco en el destino elegido")
+	local rechazado, ocupado = BV.Aplicar(clase, nuevo, eq, p)
+	exigir(rechazado == nil and ocupado == "OCUPADA", "reemplazo una casilla ocupada con un click obsoleto")
+	local errado = BV.LeerPedido("AsignarVacia", 2, 5, {})
+	exigir(errado == nil, "acepto skillId malformado")
+	local ajena, motivoAjena = aplicar(clase, nuevo, eq, "AsignarVacia", 2, 5, "NoExiste")
+	exigir(ajena == nil and motivoAjena == "HABILIDAD", "permitio skill de otra clase")
+end)
+
+prueba("colocar: elige un hueco solo en barras visibles", function()
+	local clase = CON_BARRAS
+	local eq = ClassConfig.HabilidadesDisponibles(clase)
+	local d = aplicar(clase, nil, eq, "Agregar", 1)
+	d = aplicar(clase, d, eq, "AsignarVacia", 2, 1, eq[1])
+	local f, slot = BV.PrimerHueco(clase, d, eq)
+	exigir(f == 2 and slot == 2, "no salteo el primer hueco ocupado")
+	d = aplicar(clase, d, eq, "Ocultar", 2)
+	local f2, s2 = BV.PrimerHueco(clase, d, eq)
+	exigir(f2 == nil and s2 == nil, "ofrecio un hueco de una barra oculta")
+	local nada, motivo = aplicar(clase, d, eq, "ColocarPrimera", eq[3])
+	exigir(nada == nil and motivo == "SIN_ESPACIO", "modifico una barra oculta")
+	-- El Summoner conserva su fila derivada, que no puede usarse como hueco.
+	local summoner = "Summoner"
+	local ds = aplicar(summoner, nil, {}, "Agregar", 1)
+	local fs, ss = BV.PrimerHueco(summoner, ds, {})
+	exigir(fs == 2 and ss == 1, "ofrecio la fila derivada del Summoner")
+end)
+
 prueba("barras visuales: pedidos malformados, repetidos y guardados corruptos", function()
 	local malos = {
 		{ "Borrar", 1 },
