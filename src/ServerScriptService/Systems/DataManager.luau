@@ -245,10 +245,10 @@ function DataManager.ElegirSkinSummoner(player: Player, arquetipo: unknown, skin
 end
 
 function DataManager.Barras(datos: DatosJugador): { string }
-	-- Por clase: ver ClassConfig.BarrasDe. `CombatManager` no deja lanzar una
-	-- habilidad que no esté en esta lista, así que esto decide qué puede usar
-	-- un jugador.
-	return ClassConfig.BarrasDe(datos.Clase, datos.BarrasPorClase, datos.Barras)
+	-- Catálogo completo de habilidades válidas de la clase. Las listas
+	-- antiguas del perfil ya no pueden limitar el acceso a una habilidad.
+	-- El Summoner conserva sus barras derivadas mediante su propio gancho.
+	return ClassConfig.HabilidadesDisponibles(datos.Clase)
 end
 
 -- Guarda las barras de una clase sin tocar las de las demás.
