@@ -46,8 +46,8 @@ export type DefinicionClase = {
 	UmbralEspalda: number?, -- qué tan detrás hay que estar (ver Geometria.EsEspalda)
 	Recurso: string?, -- nombre del recurso que gastan las habilidades (por defecto "Maná")
 	ColorRecurso: Color3?,
-	-- Clases con más de 4 habilidades: cantidad de barras de 4 botones. El
-	-- jugador equipa 4 habilidades de cada categoría (Habilidad.Categoria).
+	-- Clases con más de 4 habilidades: cuatro posiciones visuales por
+	-- categoría. No existe límite de habilidades disponibles/equipadas.
 	Barras: number?,
 	-- Nombre y recarga típica de cada barra, para la interfaz. Una clase con
 	-- `Barras` las define; sin esto la interfaz numera las barras y nada más.
@@ -679,37 +679,31 @@ local function sanear(claseId: string, lista: { string }): { string }
 	return salida
 end
 
--- Las barras de un jugador, a partir de lo que guarda su perfil.
---
--- Se guardan **por clase** (`porClase[clase]`). Antes había una sola lista para
--- todas las clases (`legado`), y un jugador que había acomodado sus barras de
--- Chatarrero y se cambiaba a otra clase con barras conservaba esa lista: como
--- el servidor no deja lanzar lo que no está en las barras, no podía lanzar
--- nada. La lista vieja todavía se lee, pero **solo si todas sus habilidades son
--- de la clase actual**: así un perfil que ya existía conserva su loadout de
--- Chatarrero y no contamina el de ninguna otra clase.
-function ClassConfig.BarrasDe(claseId: string?, porClase: { [string]: { string } }?, legado: { string }?): { string }
-	if not claseId or not Clases[claseId] or Clases[claseId].BarrasDerivadas then
-		return {} -- barras derivadas: nada guardado cuenta (docs/summoner.md H10)
+-- Todas las habilidades personales del catálogo válido de la clase están
+-- disponibles sin equipamiento manual. El selector del Summoner y las
+-- habilidades de su entidad invocada siguen autorizándose por el estado de
+-- esa invocación, no por este catálogo personal. No se lee el loadout antiguo
+-- (Barras/BarrasPorClase); permanece en el perfil solo por compatibilidad.
+function ClassConfig.HabilidadesDisponibles(claseId: string?): { string }
+	local def = if claseId then Clases[claseId] else nil
+	if not def or def.BarrasDerivadas then
+		return {}
 	end
-	local guardadas = if porClase then porClase[claseId] else nil
-	if typeof(guardadas) == "table" then
-		return sanear(claseId, guardadas)
-	end
-	if typeof(legado) == "table" and #legado > 0 then
-		local ids = idsDeClase(claseId)
-		local todas = true
-		for _, id in legado do
-			if typeof(id) ~= "string" or not ids[id] then
-				todas = false
-				break
-			end
-		end
-		if todas then
-			return sanear(claseId, legado)
+	local salida: { string } = {}
+	for _, h in def.Habilidades do
+		if not h.Selector then
+			table.insert(salida, h.Id)
 		end
 	end
-	return ClassConfig.BarrasPorDefecto(claseId)
+	return salida
+end
+
+-- API de compatibilidad: los llamadores históricos siguen usando BarrasDe,
+-- pero ya no hay selección ni un máximo de cuatro habilidades por categoría.
+-- Los argumentos antiguos se ignoran expresamente y no conceden habilidades
+-- de otras clases ni restringen habilidades del catálogo actual.
+function ClassConfig.BarrasDe(claseId: string?, _porClase: { [string]: { string } }?, _legado: { string }?): { string }
+	return ClassConfig.HabilidadesDisponibles(claseId)
 end
 
 -- Las barras de la clase, o una lista vacía si no usa barras.
