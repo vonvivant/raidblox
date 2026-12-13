@@ -50,6 +50,30 @@ local function catalogo(id)
 	return { Tipo = "Catalogo", SkillId = id }
 end
 
+prueba("arrastre de poción: inventario -> barra -> otra casilla -> fuera", function()
+	local vida = BV.ReferenciaPocion("PocionVida")
+	local mana = BV.ReferenciaPocion("PocionMana")
+	local d = conFilas(2)
+	local nueva, tipo = soltar(d, catalogo(vida), 2, 4)
+	exigir(tipo == "Pedir" and BV.Vista(CLASE, nueva, EQ).Filas[2][4] == vida,
+		"no aceptó poción desde el inventario")
+	d = nueva
+	d, tipo = soltar(d, catalogo(mana), 1, 5)
+	exigir(tipo == "Pedir" and BV.Vista(CLASE, d, EQ).Filas[1][5] == mana,
+		"no aceptó poción en la barra principal")
+	local vista = BV.Vista(CLASE, d, EQ)
+	local anterior = vista.Filas[1][6]
+	d, tipo = soltar(d, tarjeta(2, 4), 1, 6)
+	local v = BV.Vista(CLASE, d, EQ)
+	exigir(tipo == "Pedir" and v.Filas[1][6] == vida and v.Filas[2][4] == anterior,
+		"no intercambió poción y habilidad")
+	local rQ, argsQ = BV.VaciarTarjeta(CLASE, d, EQ, 1, 6, vida)
+	exigir(rQ == "Pedir" and argsQ[1] == "Quitar",
+		"clic derecho o soltar fuera no retiran una poción visual")
+	local limpia = BV.Aplicar(CLASE, d, EQ, BV.LeerPedido(table.unpack(argsQ)))
+	exigir(BV.Vista(CLASE, limpia, EQ).Filas[1][6] == nil, "no vació la casilla")
+end)
+
 prueba("arrastre 1: una tarjeta a una casilla vacía", function()
 	local d = conFilas(2)
 	d = soltar(d, catalogo(C[2][1]), 2, 1)
