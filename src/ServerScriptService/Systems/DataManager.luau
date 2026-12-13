@@ -329,6 +329,7 @@ local function valorSeccion(datos: DatosJugador, seccion: SeccionDatos): any
 			Barras = DataManager.Barras(datos),
 			-- Solo la de la clase actual, saneada (false = sin guardar).
 			BarrasVisuales = BarrasVisuales.ParaCliente(datos.Clase, datos.BarrasVisualesPorClase),
+			BarrasVisualesClase = datos.Clase, -- el cliente la ignora si su clase ya es otra
 			Apariencia = datos.Apariencia or {},
 			MonturasCompradas = datos.MonturasCompradas or {},
 			MonturaAlquiler = datos.MonturaAlquiler or false,
@@ -526,6 +527,7 @@ local function snapshotCliente(d: DatosJugador): { [string]: any }
 		Transmog = d.Transmog or {},
 		Barras = DataManager.Barras(d),
 		BarrasVisuales = BarrasVisuales.ParaCliente(d.Clase, d.BarrasVisualesPorClase),
+		BarrasVisualesClase = d.Clase,
 		Profesiones = d.Profesiones,
 		Ajustes = d.Ajustes,
 		Vault = d.Vault or false,

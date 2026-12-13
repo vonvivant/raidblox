@@ -22,6 +22,7 @@ flowchart TB
   (5), poción de maná (6) y montura (G). Cada una con su tecla, el costo de
   maná o la cantidad de pociones y un **barrido circular** de recarga (dos
   mitades con UIGradient, sin imágenes). En mando: ver «Mando (gamepad)».
+- **Barras expandibles (hasta 6):** ver la sección propia, más abajo.
 - **Asesino (`AsesinoUI`, provisional):** cinco marcas de combo, estado del
   sigilo con su cuenta regresiva (B; mando R1 + ↓), marcas locales de las
   trampas detectadas (N para desarmar; mando R1 + →). **Minijuego de cerraduras y trampas (`GanzuaUI`):** barra
@@ -29,6 +30,83 @@ flowchart TB
   resultado lo decide el servidor. Ver [asesino.md](asesino.md).
 - **Escala:** todo el HUD está diseñado en píxeles para 1280×720 y lleva un
   `UIScale` = tamaño de pantalla × ajuste del jugador.
+
+## Barras expandibles (13/12, `CombatClient`, `Modules/BarrasVisuales.luau`)
+
+La barra de siempre no cambia: 16 habilidades en cuatro bloques (teclas `1 2
+3 4`, `Z X C V`, `7 8 9 0`, `Y U H J`) o 4 en las clases básicas, y al final
+parry, pociones y montura. Al costado izquierdo (al derecho con «Zurdo»)
+hay una columna chica:
+
+| Control | Qué hace |
+| --- | --- |
+| **+** | Muestra una barra más encima (hasta 6 en total, contando la de siempre). |
+| **−** | Oculta la última barra extra **sin borrar sus tarjetas**: con + vuelve igual. |
+| **n/6** | Cuántas barras se ven. |
+| **✎** | Abre el editor de tarjetas (solo aspecto). |
+
+- **Filas 2 a 6:** 16 tarjetas cada una, en el orden que quieras y de
+  cualquier categoría; una habilidad se puede repetir. No tienen teclas: se
+  usan con clic o toque. Cada tarjeta lanza la habilidad por la vía de
+  siempre (`UsarHabilidad`); la recarga es de la habilidad, así que una
+  tarjeta repetida muestra el mismo contador y nunca cobra dos veces.
+- **Equipar ≠ acomodar.** ⚙ Habilidades (K) sigue siendo lo que **equipa**
+  (lo que el servidor deja lanzar). El editor ✎ solo decide **dónde se ve**
+  cada tarjeta. Una tarjeta de algo no equipado se ve apagada y dice «No
+  equipada»: no se pide al servidor y, si se pidiera, se rechaza. Al volver
+  a equiparla, vuelve a funcionar en el mismo lugar.
+- **La fila 1** también recuerda posiciones: se puede **reordenar dentro de
+  cada bloque** (un bloque solo admite su categoría) y quitar una tarjeta que
+  ya no esté equipada. Lo equipado siempre aparece en su bloque: lo nuevo
+  ocupa el primer lugar libre (o el de una tarjeta no equipada).
+- **Editor ✎:** tocar una tarjeta la elige; tocar otra las intercambia; con
+  una tarjeta de una fila extra elegida, la lista muestra las habilidades de
+  la clase con su estado (equipada / no equipada, categoría y recarga) para
+  ponerla, o «Vaciar». Editando, tocar una tarjeta **nunca** la lanza. Los
+  lugares vacíos de las filas extra solo se ven editando (gris con «+»);
+  fuera del editor son huecos que no toman clics.
+- **Summoner:** su fila 1 la arma la entidad invocada (no se edita). En las
+  filas extra no entran las invocaciones (van por su selector), y las
+  tarjetas de un arquetipo que no está invocado se ven apagadas.
+- **Guardado:** cada cambio lo valida y guarda el servidor en tu perfil, por
+  clase (`BarraVisualEditar`; ver [red-y-seguridad](red-y-seguridad.md)).
+  Cambiar de clase conserva el diseño de cada una. La pantalla cambia
+  cuando llega lo guardado, sin adelantarse.
+- **Ubicación:** las filas extra crecen hacia arriba, alineadas con el
+  bloque de habilidades (no con las utilidades); el botón ⚙, el aviso del
+  mando y la barra de casteo suben con ellas. Si no entran (pantalla chica,
+  escala grande), el contenedor tiene alto máximo y se desplaza. En táctil
+  van como una grilla de 4 columnas encima del bloque de botones, con el
+  mismo tope y desplazamiento.
+- **Mando:** no hay teclas nuevas ni se pisan R1, L3, las barras I–IV, el
+  mapa, el sigilo, las acciones del Summoner o del Bardo, el parry, las
+  pociones ni el chat. Con el editor abierto, el foco va por
+  `GuiService.SelectedObject`, A elige y B suelta la selección o cierra.
+- **Sin animación** al desplegar (era opcional; queda anotado).
+
+### Guion de Studio de las barras expandibles (pendiente: nada de esto se ejecutó)
+
+Preparar: dos cuentas de prueba (A con Chatarrero o Asesino, B con una clase
+básica), Studio a 1280×720 y otra prueba en ultrawide.
+
+1. A nuevo (perfil sin el campo): la barra de siempre, idéntica a antes (16 tarjetas, teclas, recargas circulares, costos, rarezas y las 4 utilidades); «1/6»; sin «−».
+2. Pulsar + cinco veces: aparecen las filas 2..6 hacia arriba, «6/6»; el sexto + no hace nada (y si se forzara, el servidor responde «Ya tenés las 6 barras»).
+3. La barra 1 no se movió; el botón ⚙ Habilidades (K), el aviso del mando y la barra de casteo quedaron encima de las filas, sin taparse.
+4. ✎: los huecos de las filas extra se ven grises con «+». Poner en la fila 2 tres habilidades distintas y una repetida dos veces.
+5. Usar la repetida desde la fila 1: las tres tarjetas muestran el mismo contador; usarla desde la fila 2 en recarga: el servidor la rechaza y no cobra.
+6. Intercambiar dos tarjetas de la fila 2 con la fila 4; mover una a un hueco; vaciar una: las demás no cambian.
+7. Fila 1: intercambiar dos del bloque I (las teclas 1 y 2 ahora lanzan lo intercambiado); intentar llevar una del bloque IV al I: se rechaza con aviso.
+8. − de 6 a 1: no se borra nada; + hasta 6: cada tarjeta vuelve a su botón exacto.
+9. Salir y volver a entrar: mismo número de barras y cada tarjeta en su botón.
+10. ⚙ Habilidades: desequipar una que está en la fila 1 y en la fila 3: queda en su lugar, apagada, «No equipada»; clic: aviso y ningún pedido de combate. Re-equiparla: vuelve a funcionar en el mismo lugar.
+11. Cambiar de clase (Studio) a la de B y volver: cada clase conserva su diseño; un pedido en vuelo durante el cambio se descarta con aviso.
+12. Summoner: invocar una entidad, poner sus habilidades en la fila 2, invocar otra: las de la primera se ven apagadas; las invocaciones no aparecen para poner en tarjetas.
+13. Mando: con el editor cerrado, X Y B ↑, R1 + X/Y/B/↑, R1 + ↓/→, R1 solo (mapa), L1, L3, R3 y la cruceta funcionan como antes. Con el editor abierto: foco con la cruceta, A elige, B suelta/cierra; nada se lanza.
+14. Táctil (emulador): las filas extra como grilla de 4 columnas con desplazamiento; + y − al costado; se puede contraer.
+15. «Zurdo» y escala 0,85 / 1,3: los controles cambian de lado sin tapar la montura; las filas respetan el alto máximo y se desplazan.
+16. 6 filas y 96 tarjetas: abrir y cerrar el editor 20 veces y cambiar de clase 10 veces; en la consola del desarrollador, la memoria de la interfaz no crece y no hay errores; ningún DataSync por frame (solo al confirmar un cambio).
+17. Dos clientes: A edita sus barras; B no recibe ningún DataSync de A.
+18. Regresión: Bardo (Cantos y Bailes desde las filas 1 y 2), Arquero (tensión del arco desde una tarjeta extra: tensa y suelta), Asesino (sigilo B y N), Chatarrero, Buffer, Druida y una clase básica.
 
 ## Ajustes de interfaz (panel Personaje)
 

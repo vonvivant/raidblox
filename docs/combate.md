@@ -222,10 +222,19 @@ ya no existen: sus talentos se reapuntaron sin perder progreso ([asesino.md](ase
 | Habilidades 1–4 | 1 2 3 4 | X Y B ↑ | Botones de la barra |
 | Barras II a IV (Asesino y Chatarrero) | Z X C V · 7 8 9 0 · Y U H J | en pantalla | Botones de la barra |
 | Elegir habilidades de cada barra (Asesino y Chatarrero) | K | — | Botón |
+| Barras extra (2 a 6) | Clic en la tarjeta · + / − / ✎ al costado | Foco de interfaz y A | Tocar la tarjeta |
 | Sigilo básico (Asesino) | B | — (sin botón libre) | Botón en pantalla |
 | Desarmar trampa detectada (Asesino) | N | — | Botón en pantalla |
 | Minijuego de cerradura o trampa | Espacio o clic en la barra | A | Tocar la barra |
 | Parry | F | L1 | Botón Parry |
+
+**Barras expandibles (13/12):** hasta 5 filas de tarjetas encima de la barra
+(ver [interfaz](interfaz.md#barras-expandibles-1312-combatclient-modulesbarrasvisualesluau)).
+Son solo presentación: no cambian cuántas habilidades se equipan (4 por
+categoría, 16 en total) ni qué deja lanzar el servidor. Una tarjeta pide
+`UsarHabilidad` como cualquier botón y `CombatManager` sigue rechazando lo no
+equipado, en recarga, sin maná o no autorizado; la recarga es por SkillId,
+así que repetir una tarjeta no da usos de más.
 
 Si una habilidad de aliado se lanza sin aliado seleccionado, se lanza sobre uno mismo. Para que Tab funcione como
 tecla de objetivo, la lista de jugadores de Roblox (que también usa Tab) se oculta. Moverse más de 2.5 studs durante un

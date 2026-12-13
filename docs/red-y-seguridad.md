@@ -207,5 +207,7 @@ flowchart TD
 | Ver el estado de la invocación de otro | `EstadoInvocacion` va solo al dueño; el cliente descarta paquetes de otra entidad o de una generación vieja |
 | Forzar una skin bloqueada o de otro arquetipo | `ElegirSkin` valida clase, cercanía al NPC-040, arquetipo y skin habilitada (`SummonerConfig.ResolverEleccion`); el perfil manda solo las skins efectivas |
 | Hacer que la entidad atraviese una pared o aparezca del otro lado | Camino directo con rayos que respetan la colisión, rutas de `PathfindingService` y aparición con línea libre desde el dueño (hitos K.1 y K.5) |
+| Usar una tarjeta de las barras extra para lanzar algo no equipado | Una tarjeta no es un permiso: pide `UsarHabilidad` y `CombatManager` rechaza lo no equipado, en recarga o sin maná; la recarga es por SkillId |
+| Guardar barras en otra clase, otro jugador o con datos basura | `BarraVisualEditar` toma jugador y clase de la sesión (rechaza si la clase cambió con el pedido en vuelo); `BarrasVisuales.LeerPedido` y `Aplicar` validan filas 1–6, botones 1–16, SkillId de la clase y fuera del selector, bloque de categoría en la fila 1 y Visibles 1–6; pedidos repetidos no suman dos veces; frecuencia limitada; se guarda en el perfil (ProfileStore) y se replica solo al dueño |
 | Farmear materiales con muñecos de práctica | El Spoil no funciona en muñecos |
 | Leer el webhook o la lista de admins | Viven en `ConfigServidor` (ServerScriptService): no se replican |

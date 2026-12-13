@@ -57,6 +57,13 @@ lo otro: lo que ya existe y tiene filo.
   con un id fijo por umbral.
 - **`Meta.Pers` va por la versión 3** y las tres versiones se siguen leyendo. Cada campo nuevo suma una rama;
   cuando haya arte definitiva conviene una migración que reescriba todo a la última y borre las ramas viejas.
+- **Barras expandibles (13/12), sin probar en Studio.** Sin animación al
+  desplegar (era opcional). La disposición viaja en la sección `Cosmeticos`,
+  que llega seguido (cada XP del pase): el cliente compara una firma y solo
+  rearma si cambió, pero el saneo se hace en cada sincronización. Rearmar
+  destruye y crea las tarjetas visibles (hasta 96): no es por frame, pero si
+  algún día molesta, se puede rearmar solo la fila tocada. En móvil, 5 filas
+  extra son una grilla larga con desplazamiento.
 - **Webhook de Discord**: necesita un proxy y la URL en `ConfigServidor.WebhookAdmin` (ver [interfaz](interfaz.md)).
 - **PlaceId de prueba** en `ZoneConfig`: hay que poner los reales cuando existan los places.
 

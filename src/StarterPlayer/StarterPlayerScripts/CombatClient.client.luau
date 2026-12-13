@@ -38,6 +38,7 @@ local ControlesGamepad = require(ReplicatedStorage.Configs.ControlesGamepad)
 local ModificadorGamepad = require(ReplicatedStorage.Modules.ModificadorGamepad)
 local AccionesClaseCliente = require(ReplicatedStorage.Modules.AccionesClaseCliente)
 local InterfazModal = require(ReplicatedStorage.Modules.InterfazModal)
+local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 
@@ -597,8 +598,15 @@ type TipoRanura = "Habilidad" | "Parry" | "Pocion" | "Montura"
 type Ranura = {
 	Tipo: TipoRanura,
 	Indice: number, -- índice en las habilidades de la clase
-	Barra: number, -- 1..4 (habilidades)
+	Barra: number, -- 1..4 (habilidades de la fila 1, con tecla); 0 = sin tecla
 	Pos: number, -- 1..4 dentro de la barra
+	-- Barras expandibles: fila (1 = la de siempre, 2..6 = extra; 0 =
+	-- utilidades), botón dentro de la fila y la tarjeta que muestra.
+	Fila: number,
+	Slot: number,
+	SkillId: string?,
+	Ejecutable: boolean, -- comodidad del cliente: el servidor valida igual
+	UltimoTexto: string, -- último texto de recarga dibujado (no se reescribe por frame)
 	ItemId: string?,
 	Boton: TextButton,
 	Nombre: TextLabel,
@@ -610,6 +618,9 @@ type Ranura = {
 	Velo: Frame,
 }
 local ranuras: { Ranura } = {}
+-- Tarjetas de las filas 2..6 (barras expandibles). Aparte de `ranuras`:
+-- no tienen tecla ni entran en el ancho de la barra principal.
+local tarjetasExtra: { Ranura } = {}
 local ranuraMontura: Ranura? = nil
 local tamRanura = 58
 local conBarras = false
@@ -668,6 +679,11 @@ local function fijarRecarga(r: Ranura, p: number)
 end
 
 local usarRanura: (Ranura) -> ()
+-- Barras expandibles: modo edición (solo aspecto) y elegir una tarjeta en él
+-- (definidos en la sección «Barras expandibles»).
+local editando = false
+local elegirTarjeta: (Ranura) -> ()
+local marcarSeleccion: () -> ()
 -- Pinta la barra activa del mando (definida en la sección «Mando»).
 local actualizarMando: () -> ()
 
@@ -677,7 +693,8 @@ local function crearRanura(
 	indice: number,
 	tecla: string,
 	colorBorde: Color3,
-	itemId: string?
+	itemId: string?,
+	padre: Instance?
 ): Ranura
 	local boton = Instance.new("TextButton")
 	boton.Name = `Ranura{orden}`
@@ -709,12 +726,17 @@ local function crearRanura(
 	local cuenta = etiqueta(boton, UDim2.fromScale(0.7, 0.5), UDim2.fromScale(0.15, 0.25))
 	cuenta.ZIndex = 6
 	cuenta.TextColor3 = Color3.fromRGB(255, 255, 255)
-	boton.Parent = barraAccion
+	boton.Parent = padre or barraAccion
 	local r: Ranura = {
 		Tipo = tipo,
 		Indice = indice,
 		Barra = 0,
 		Pos = 0,
+		Fila = 0,
+		Slot = 0,
+		SkillId = nil,
+		Ejecutable = true,
+		UltimoTexto = "",
 		ItemId = itemId,
 		Boton = boton,
 		Nombre = nombre,
@@ -756,7 +778,23 @@ local function usarPocion(itemId: string)
 end
 
 usarRanura = function(r: Ranura)
+	-- Editando, tocar una tarjeta la elige: nunca ejecuta nada.
+	if editando then
+		if r.Tipo == "Habilidad" and r.Fila >= 1 then
+			elegirTarjeta(r)
+		end
+		return
+	end
 	if r.Tipo == "Habilidad" then
+		if r.Indice <= 0 then
+			return
+		end
+		-- Tarjeta de algo no equipado (o de otro arquetipo del Summoner): se ve
+		-- pero no se pide. Aunque se pidiera, el servidor la rechaza.
+		if not r.Ejecutable then
+			Avisos.Mostrar(`{r.Nombre.Text}: no equipada. Equipala en ⚙ Habilidades (K).`, "Error")
+			return
+		end
 		usarHabilidad(r.Indice)
 	elseif r.Tipo == "Parry" then
 		parry()
@@ -775,6 +813,10 @@ end
 local function empezarPosicion(b: number, p: number): (boolean, number?)
 	for _, r in ranuras do
 		if r.Tipo == "Habilidad" and r.Barra == b and r.Pos == p then
+			if editando or not r.Ejecutable then
+				usarRanura(r) -- elige (editando) o avisa «no equipada»; no tensa
+				return true, nil
+			end
 			if r.Indice > 0 and tensionDe(r.Indice) then
 				tensar(r.Indice)
 				return true, r.Indice
@@ -861,19 +903,41 @@ local function cantidadItem(itemId: string): number
 	return total
 end
 
+local COLOR_COSTO = Color3.fromRGB(120, 170, 255)
+local COLOR_NO_EQUIPADA = Color3.fromRGB(230, 110, 100)
+
+local function refrescarRanura(r: Ranura, def: ClassConfig.DefinicionClase?)
+	if r.Tipo == "Habilidad" then
+		local hab = def and def.Habilidades[r.Indice]
+		if r.Fila >= 2 and not hab then
+			-- Lugar vacío de una fila extra: solo se ve editando.
+			r.Nombre.Text = if editando then "+" else ""
+			r.Costo.Text = ""
+			return
+		end
+		r.Nombre.Text = if hab then hab.Nombre else "-"
+		if hab and not r.Ejecutable then
+			r.Costo.Text = "No equipada"
+			r.Costo.TextColor3 = COLOR_NO_EQUIPADA
+		else
+			r.Costo.Text = if hab and hab.CostoMana > 0 then tostring(hab.CostoMana) else ""
+			r.Costo.TextColor3 = COLOR_COSTO
+		end
+	elseif r.Tipo == "Pocion" and r.ItemId then
+		local n = cantidadItem(r.ItemId)
+		r.Costo.Text = `x{n}`
+		r.Costo.TextColor3 = Color3.fromRGB(220, 220, 220)
+		r.Boton.BackgroundTransparency = if n > 0 then 0 else 0.5
+	end
+end
+
 local function refrescarRanuras()
 	local def = claseActual()
 	for _, r in ranuras do
-		if r.Tipo == "Habilidad" then
-			local hab = def and def.Habilidades[r.Indice]
-			r.Nombre.Text = if hab then hab.Nombre else "-"
-			r.Costo.Text = if hab and hab.CostoMana > 0 then tostring(hab.CostoMana) else ""
-		elseif r.Tipo == "Pocion" and r.ItemId then
-			local n = cantidadItem(r.ItemId)
-			r.Costo.Text = `x{n}`
-			r.Costo.TextColor3 = Color3.fromRGB(220, 220, 220)
-			r.Boton.BackgroundTransparency = if n > 0 then 0 else 0.5
-		end
+		refrescarRanura(r, def)
+	end
+	for _, r in tarjetasExtra do
+		refrescarRanura(r, def)
 	end
 end
 EstadoCliente.Cambio:Connect(function(campo: string)
@@ -899,6 +963,281 @@ botonBarras.Parent = gui
 Hud.Registrar(botonBarras)
 
 local ESPACIO = 5
+-- armarBarra, para rearmar desde ubicarHud sin recursión (se define abajo).
+local armarBarraDiferida: () -> ()
+
+------------------------------------------------------------------------
+-- Barras expandibles (13/12): hasta 6 filas de tarjetas
+--
+-- La fila 1 es la barra de siempre (con sus teclas); las filas 2..6 se
+-- despliegan hacia arriba con «+» y se pliegan con «−» sin borrar nada. Qué
+-- tarjeta va en cada botón lo guarda el servidor por clase
+-- (BarraVisualEditar → perfil); acá solo se dibuja lo confirmado, sin
+-- optimismo local. Una tarjeta no es un permiso: usarla es `UsarHabilidad`,
+-- y el servidor rechaza lo no equipado, en recarga o sin maná. La recarga es
+-- por habilidad (cooldowns[indice]): la misma tarjeta repetida muestra el
+-- mismo contador. Las reglas puras están en BarrasVisuales.
+------------------------------------------------------------------------
+
+local TAM_EXTRA = 46 -- tamaño de las tarjetas de las filas 2..6
+local ANCHO_FILA_PC = 16 * TAM_EXTRA + 18 * ESPACIO + 3 * 6 -- 16 tarjetas y 3 separadores
+local ANCHO_FILA_TACTIL = 4 * TAM_EXTRA + 3 * ESPACIO -- grilla de 4 columnas
+local COLOR_VACIA = Color3.fromRGB(90, 90, 110)
+
+-- La disposición guardada de la clase actual (nil = nunca la tocó). Se
+-- vuelve a sanear acá: el cliente tampoco confía en lo que llega.
+local function disposicionActual(): BarrasVisuales.Disposicion?
+	local clase = claseIdActual()
+	local d = EstadoCliente.Get("BarrasVisuales")
+	if not clase or typeof(d) ~= "table" or EstadoCliente.Get("BarrasVisualesClase") ~= clase then
+		return nil
+	end
+	local saneada = BarrasVisuales.Sanear(clase, d)
+	return saneada
+end
+
+local function vistaActual(): BarrasVisuales.Vista
+	return BarrasVisuales.Vista(claseIdActual(), disposicionActual(), barrasActuales())
+end
+
+-- Una tarjeta de habilidad (fila 1 o extra) para un SkillId (nil = vacía).
+local function ranuraTarjeta(
+	orden: number,
+	fila: number,
+	slot: number,
+	id: string?,
+	tecla: string,
+	colorBase: Color3,
+	padre: Instance,
+	equipadas: { string }
+): Ranura
+	local clase = claseIdActual()
+	local def = claseActual()
+	local indice = BarrasVisuales.Indice(clase, id)
+	local hab = if def and indice > 0 then def.Habilidades[indice] else nil
+	local calidad = if hab and hab.Calidad then HabilidadTipos.Calidades[hab.Calidad] else nil
+	local color = if calidad
+		then calidad.Color
+		elseif hab and fila >= 2 then COLORES_BARRA[hab.Categoria or 1] or colorBase
+		elseif hab then colorBase
+		else COLOR_VACIA
+	local r = crearRanura(orden, "Habilidad", if hab then indice else 0, tecla, color, nil, padre)
+	r.Fila, r.Slot, r.SkillId = fila, slot, if hab then id else nil
+	r.Ejecutable = hab ~= nil and BarrasVisuales.Ejecutable(clase, id, fila, equipadas)
+	if fila >= 2 then
+		r.Boton.Size = UDim2.fromOffset(TAM_EXTRA, TAM_EXTRA)
+	end
+	if not hab then
+		-- Vacía: en la fila 1 como siempre; en las extra, invisible salvo editando.
+		r.Boton.BackgroundTransparency = if fila == 1 or editando then 0.6 else 1
+		r.Boton.AutoButtonColor = editando
+		local borde = r.Boton:FindFirstChildOfClass("UIStroke")
+		if borde and fila >= 2 and not editando then
+			borde.Transparency = 1
+		end
+		r.Boton.Active = fila == 1 or editando
+		r.Boton.Selectable = fila == 1 or editando
+	elseif not r.Ejecutable then
+		r.Boton.BackgroundTransparency = 0.45
+		r.Nombre.TextTransparency = 0.35
+	end
+	return r
+end
+
+-- Contenedor de las filas 2..6: crece hacia arriba desde la barra principal,
+-- con alto máximo y desplazamiento si no entra.
+local barrasExtra = Instance.new("ScrollingFrame")
+barrasExtra.Name = "BarrasExtra"
+barrasExtra.BackgroundTransparency = 1
+barrasExtra.BorderSizePixel = 0
+barrasExtra.ScrollBarThickness = 4
+barrasExtra.ScrollingDirection = Enum.ScrollingDirection.Y
+barrasExtra.Visible = false
+barrasExtra.Parent = gui
+Hud.Registrar(barrasExtra)
+local modoExtra: boolean? = nil -- con qué modo (táctil o no) se armaron las filas
+local filasExtra = 0 -- filas extra dibujadas
+local visiblesActuales = 1 -- lo que confirmó el servidor (1..6)
+local desplazamientoExtra = 0 -- cuánto se suben, en píxeles, lo que va encima de la barra
+
+-- Controles «+» / «−» / n/6 / ✎, al costado de la barra principal.
+local controlBarras = Instance.new("Frame")
+controlBarras.Name = "ControlBarras"
+controlBarras.BackgroundTransparency = 1
+controlBarras.Size = UDim2.fromOffset(44, 118)
+controlBarras.Visible = false
+controlBarras.Parent = gui
+Hud.Registrar(controlBarras)
+do
+	local lista = Instance.new("UIListLayout")
+	lista.FillDirection = Enum.FillDirection.Vertical
+	lista.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	lista.Padding = UDim.new(0, 4)
+	lista.SortOrder = Enum.SortOrder.LayoutOrder
+	lista.Parent = controlBarras
+end
+local function botonControl(texto: string, orden: number, alto: number, titulo: string): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = titulo
+	b.LayoutOrder = orden
+	b.Size = UDim2.fromOffset(44, alto)
+	b.BackgroundColor3 = Color3.fromRGB(28, 28, 40)
+	b.BackgroundTransparency = 0.1
+	b.TextColor3 = Color3.fromRGB(235, 235, 245)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 20
+	b.Text = texto
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 8)
+	c.Parent = b
+	local borde = Instance.new("UIStroke")
+	borde.Color = Color3.fromRGB(70, 70, 95)
+	borde.Thickness = 1
+	borde.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	borde.Parent = b
+	b.Parent = controlBarras
+	return b
+end
+local botonEditar = botonControl("✎", 1, 28, "EditarBarras")
+local botonMenos = botonControl("−", 2, 28, "OcultarBarra")
+local botonMas = botonControl("+", 3, 28, "AgregarBarra")
+local cuentaBarras = Instance.new("TextLabel")
+cuentaBarras.Name = "CuentaBarras"
+cuentaBarras.LayoutOrder = 4
+cuentaBarras.Size = UDim2.fromOffset(44, 16)
+cuentaBarras.BackgroundTransparency = 1
+cuentaBarras.TextColor3 = Color3.fromRGB(200, 200, 215)
+cuentaBarras.Font = Enum.Font.GothamMedium
+cuentaBarras.TextSize = 12
+cuentaBarras.Text = "1/6"
+cuentaBarras.Parent = controlBarras
+
+local function dibujarControles()
+	local hay = claseActual() ~= nil
+	controlBarras.Visible = hay
+	cuentaBarras.Text = `{visiblesActuales}/{BarrasVisuales.MaxFilas}`
+	botonMenos.Visible = visiblesActuales > 1
+	local lleno = visiblesActuales >= BarrasVisuales.MaxFilas
+	botonMas.BackgroundTransparency = if lleno then 0.6 else 0.1
+	botonMas.TextTransparency = if lleno then 0.5 else 0
+	botonEditar.BackgroundColor3 = if editando then Color3.fromRGB(150, 120, 40) else Color3.fromRGB(28, 28, 40)
+end
+
+-- Arma las filas 2..vista.Visibles. Las ocultas no se dibujan (sus tarjetas
+-- siguen guardadas en el servidor). Solo se llama al cambiar la clase, lo
+-- equipado, la disposición o el modo de edición: nunca por frame.
+local function armarExtras(vista: BarrasVisuales.Vista, equipadas: { string })
+	for _, hijo in barrasExtra:GetChildren() do
+		if hijo:IsA("GuiObject") or hijo:IsA("UIListLayout") then
+			hijo:Destroy() -- con sus botones se van sus conexiones
+		end
+	end
+	table.clear(tarjetasExtra)
+	local tactil = Hud.EsTactil()
+	modoExtra = tactil
+	visiblesActuales = vista.Visibles
+	filasExtra = if claseActual() then math.max(0, vista.Visibles - 1) else 0
+	local columna = Instance.new("UIListLayout")
+	columna.FillDirection = Enum.FillDirection.Vertical
+	columna.Padding = UDim.new(0, ESPACIO)
+	columna.SortOrder = Enum.SortOrder.LayoutOrder
+	columna.Parent = barrasExtra
+	for f = 2, filasExtra + 1 do
+		local fila = Instance.new("Frame")
+		fila.Name = `Barra{f}`
+		fila.BackgroundTransparency = 1
+		fila.LayoutOrder = -f -- la 6 arriba, la 2 pegada a la barra principal
+		if tactil then
+			local grilla = Instance.new("UIGridLayout")
+			grilla.CellSize = UDim2.fromOffset(TAM_EXTRA, TAM_EXTRA)
+			grilla.CellPadding = UDim2.fromOffset(ESPACIO, ESPACIO)
+			grilla.SortOrder = Enum.SortOrder.LayoutOrder
+			grilla.FillDirectionMaxCells = 4
+			grilla.Parent = fila
+			fila.Size = UDim2.fromOffset(ANCHO_FILA_TACTIL, ANCHO_FILA_TACTIL)
+		else
+			local linea = Instance.new("UIListLayout")
+			linea.FillDirection = Enum.FillDirection.Horizontal
+			linea.Padding = UDim.new(0, ESPACIO)
+			linea.SortOrder = Enum.SortOrder.LayoutOrder
+			linea.Parent = fila
+			fila.Size = UDim2.fromOffset(ANCHO_FILA_PC, TAM_EXTRA)
+		end
+		fila.Parent = barrasExtra
+		local orden = 0
+		for s = 1, BarrasVisuales.SlotsPorFila do
+			if not tactil and s > 1 and (s - 1) % 4 == 0 then
+				orden += 1
+				local sep = Instance.new("Frame")
+				sep.Name = "Separador"
+				sep.Size = UDim2.fromOffset(6, TAM_EXTRA)
+				sep.BackgroundTransparency = 1
+				sep.LayoutOrder = orden
+				sep.Parent = fila
+			end
+			orden += 1
+			local id = vista.Filas[f][s]
+			if not id and not editando and s > 1 then
+				-- Lugar vacío fuera de la edición: un hueco que no toma clics
+				-- (así se puede seguir eligiendo objetivo detrás) y mantiene la
+				-- alineación. El primero queda para mostrar el número de fila.
+				local hueco = Instance.new("Frame")
+				hueco.Name = "Vacio"
+				hueco.Size = UDim2.fromOffset(TAM_EXTRA, TAM_EXTRA)
+				hueco.BackgroundTransparency = 1
+				hueco.LayoutOrder = orden
+				hueco.Parent = fila
+				continue
+			end
+			local r =
+				ranuraTarjeta(orden, f, s, id, if s == 1 then tostring(f) else "", COLORES_BARRA[1], fila, equipadas)
+			r.Tecla.TextColor3 = Color3.fromRGB(150, 150, 170) -- número de fila, discreto
+			table.insert(tarjetasExtra, r)
+		end
+	end
+	barrasExtra.Visible = filasExtra > 0
+end
+
+-- Ubica las filas extra y los controles; devuelve cuánto hay que subir lo que
+-- va encima de la barra principal (en píxeles de pantalla).
+local function ubicarExtras(tactil: boolean, zurdo: boolean): number
+	local esc = Hud.Escala()
+	local anchoFila = if tactil then ANCHO_FILA_TACTIL else ANCHO_FILA_PC
+	local altoFila = if tactil then ANCHO_FILA_TACTIL else TAM_EXTRA
+	local alto = if filasExtra > 0 then filasExtra * altoFila + (filasExtra - 1) * ESPACIO else 0
+	local camara = Workspace.CurrentCamera
+	local pantalla = if camara then camara.ViewportSize else Vector2.new(1280, 720)
+	-- Tope de alto: que seis barras no tapen el centro de la pantalla.
+	local maximo = math.max(altoFila, math.floor(pantalla.Y * (if tactil then 0.4 else 0.42) / esc))
+	local visible = math.min(alto, maximo)
+	barrasExtra.Size = UDim2.fromOffset(anchoFila + (if alto > visible then 8 else 0), visible)
+	barrasExtra.CanvasSize = UDim2.fromOffset(0, alto)
+	barrasExtra.CanvasPosition = Vector2.new(0, math.max(0, alto - visible)) -- la fila 2 a la vista
+	-- Solo toma la entrada si hace falta desplazar: así los huecos no tapan
+	-- los clics al mundo (elegir objetivo detrás de las barras).
+	barrasExtra.Active = alto > visible
+	local anchoBarra = barraAccion.Size.X.Offset * esc
+	local altoBarra = barraAccion.Size.Y.Offset * esc
+	if tactil then
+		barrasExtra.AnchorPoint = barraAccion.AnchorPoint
+		barrasExtra.Position = barraAccion.Position - UDim2.fromOffset(0, altoBarra + 6 * esc)
+		controlBarras.AnchorPoint = barraAccion.AnchorPoint
+		controlBarras.Position = barraAccion.Position
+			+ UDim2.fromOffset(if zurdo then anchoBarra + 8 * esc else -(anchoBarra + 8 * esc), 0)
+	else
+		-- Alineadas con el bloque de habilidades de la barra principal (no con
+		-- las utilidades); en las clases de 4 habilidades, centradas.
+		barrasExtra.AnchorPoint = Vector2.new(0, 1)
+		local izquierda = if conBarras then -anchoBarra / 2 else -anchoFila * esc / 2
+		barrasExtra.Position = UDim2.new(0.5, izquierda, 1, -12 - altoBarra - 6 * esc)
+		-- «+» del lado izquierdo de la barra; con zurdo, del derecho (sin tapar la montura).
+		controlBarras.AnchorPoint = Vector2.new(if zurdo then 0 else 1, 1)
+		controlBarras.Position =
+			UDim2.new(0.5, if zurdo then anchoBarra / 2 + 8 * esc else -anchoBarra / 2 - 8 * esc, 1, -12)
+	end
+	dibujarControles()
+	return if filasExtra > 0 then (visible + 6) * esc else 0
+end
 
 -- Ubicación según dispositivo y mano.
 local function ubicarHud()
@@ -948,11 +1287,19 @@ local function ubicarHud()
 	for _, r in ranuras do
 		r.Tecla.Visible = not tactil
 	end
+	-- Filas extra: si cambió el modo (táctil o no), se rearman fuera de acá.
+	if modoExtra ~= nil and modoExtra ~= tactil then
+		task.defer(armarBarraDiferida)
+	end
+	desplazamientoExtra = ubicarExtras(tactil, zurdo)
 	-- Barras derivadas (Summoner): no hay nada que elegir.
 	local defBarras = claseActual()
 	botonBarras.Visible = conBarras and not (defBarras and defBarras.BarrasDerivadas)
 	botonBarras.AnchorPoint = barraAccion.AnchorPoint
-	botonBarras.Position = barraAccion.Position - UDim2.fromOffset(0, barraAccion.Size.Y.Offset + 8)
+	botonBarras.Position = barraAccion.Position
+		- UDim2.fromOffset(0, barraAccion.Size.Y.Offset + 8 + desplazamientoExtra)
+	-- La barra de casteo queda encima de las filas extra (en táctil van al costado).
+	marcoCasteo.Position = UDim2.new(0.5, 0, 1, -100 - (if tactil then 0 else desplazamientoExtra))
 end
 
 -- Arma las ranuras según la clase y las habilidades equipadas.
@@ -976,46 +1323,49 @@ local function armarBarra()
 		s.LayoutOrder = orden
 		s.Parent = barraAccion
 	end
+	-- Fila 1: la barra de siempre. Cada botón muestra la tarjeta guardada en
+	-- esa posición (BarrasVisuales.Vista): sin nada guardado, lo equipado en
+	-- el orden del catálogo, como antes del hito de barras expandibles.
+	local equipadas = barrasActuales()
+	local vista = vistaActual()
 	if def and conBarras then
-		local lista: { string } = barrasActuales()
 		for b = 1, def.Barras or 4 do
-			local pos = 0
-			-- En el orden del catálogo de la clase.
-			for indice, hab in def.Habilidades do
-				if hab.Categoria == b and table.find(lista, hab.Id) and pos < 4 then
-					pos += 1
-					orden += 1
-					local calidad = if hab.Calidad then HabilidadTipos.Calidades[hab.Calidad] else nil
-					local r = crearRanura(
-						orden,
-						"Habilidad",
-						indice,
-						NOMBRES_TECLAS[b][pos],
-						if calidad then calidad.Color else COLORES_BARRA[b]
-					)
-					r.Barra, r.Pos = b, pos
-					table.insert(ranuras, r)
-				end
-			end
-			-- Lugares vacíos, para que cada barra siempre tenga sus 4 botones.
-			while pos < 4 do
-				pos += 1
+			for pos = 1, 4 do
+				local slot = (b - 1) * 4 + pos
 				orden += 1
-				local r = crearRanura(orden, "Habilidad", 0, NOMBRES_TECLAS[b][pos], COLORES_BARRA[b])
+				local r = ranuraTarjeta(
+					orden,
+					1,
+					slot,
+					vista.Filas[1][slot],
+					NOMBRES_TECLAS[b][pos],
+					COLORES_BARRA[b],
+					barraAccion,
+					equipadas
+				)
 				r.Barra, r.Pos = b, pos
-				r.Boton.BackgroundTransparency = 0.6
 				table.insert(ranuras, r)
 			end
 			separador()
+		end
+	elseif def then
+		for i = 1, BarrasVisuales.SlotsFila1(claseIdActual()) do
+			orden += 1
+			local r =
+				ranuraTarjeta(orden, 1, i, vista.Filas[1][i], tostring(i), COLORES_BARRA[1], barraAccion, equipadas)
+			r.Barra, r.Pos = 1, i
+			table.insert(ranuras, r)
 		end
 	else
 		for i = 1, 4 do
 			orden += 1
 			local r = crearRanura(orden, "Habilidad", i, tostring(i), COLORES_BARRA[1])
 			r.Barra, r.Pos = 1, i
+			r.Fila, r.Slot = 1, i
 			table.insert(ranuras, r)
 		end
 	end
+	armarExtras(vista, equipadas)
 	local utilidad = Color3.fromRGB(150, 130, 80)
 	local verde = Color3.fromRGB(80, 140, 90)
 	local function extra(tipo: TipoRanura, tecla: string, nombre: string, color: Color3, itemId: string?): Ranura
@@ -1032,7 +1382,9 @@ local function armarBarra()
 	refrescarRanuras()
 	ubicarHud()
 	actualizarMando()
+	marcarSeleccion()
 end
+armarBarraDiferida = armarBarra
 Hud.Cambio:Connect(ubicarHud)
 
 ------------------------------------------------------------------------
@@ -1126,7 +1478,8 @@ actualizarMando = function()
 	indicadorMando.Text = if barrasDeClase() > 1
 		then `Mando · barra {nombre} · X Y B ↑ usan · R1 + X/Y/B/↑ cambia de barra · R1: mapa`
 		else "Mando · X Y B ↑ usan · R1: mapa"
-	indicadorMando.Position = barraAccion.Position - UDim2.fromOffset(0, barraAccion.Size.Y.Offset + 36)
+	indicadorMando.Position = barraAccion.Position
+		- UDim2.fromOffset(0, barraAccion.Size.Y.Offset + 36 + desplazamientoExtra)
 end
 
 local function accionClaseMando(ranura: number)
@@ -1357,12 +1710,36 @@ jugador:GetAttributeChangedSignal("InvocacionArquetipo"):Connect(function()
 	end
 end)
 
+-- Firma de la disposición visual: para rearmar solo si cambió algo.
+local function firmaVisual(): string
+	local d = disposicionActual()
+	if not d then
+		return ""
+	end
+	local partes = { tostring(d.Visibles) }
+	for f = 1, BarrasVisuales.MaxFilas do
+		local fila = d.Barras[tostring(f)]
+		if fila then
+			for s = 1, BarrasVisuales.SlotsPorFila do
+				local id = fila[tostring(s)]
+				if id then
+					table.insert(partes, `{f}.{s}={id}`)
+				end
+			end
+		end
+	end
+	return table.concat(partes, ",")
+end
+
 EstadoCliente.Cambio:Connect(function(campo: string)
 	-- "Cosmeticos" llega seguido (cada XP del pase de batalla): las barras solo
-	-- se rehacen si de verdad cambió qué habilidades están equipadas.
-	if (campo == "Cosmeticos" or campo == "*") and conBarras then
+	-- se rehacen si de verdad cambió qué habilidades están equipadas o dónde
+	-- se ve cada tarjeta (barras expandibles).
+	if campo == "Cosmeticos" or campo == "*" then
 		local equipadas = EstadoCliente.Get("Barras")
-		local firma = if typeof(equipadas) == "table" then table.concat(equipadas, ",") else ""
+		local firma = (if typeof(equipadas) == "table" and conBarras then table.concat(equipadas, ",") else "")
+			.. "|"
+			.. firmaVisual()
 		if firma ~= firmaBarras then
 			firmaBarras = firma
 			armarBarra()
@@ -1370,6 +1747,260 @@ EstadoCliente.Cambio:Connect(function(campo: string)
 				dibujarHabilidades()
 			end
 		end
+	end
+end)
+
+------------------------------------------------------------------------
+-- Barras expandibles: «+», «−» y el editor de tarjetas (solo aspecto)
+--
+-- ✎ abre el editor: tocar una tarjeta la elige; tocar otra las intercambia
+-- (en la fila 1, solo dentro del mismo bloque); con una tarjeta de una fila
+-- extra elegida, la lista pone otra habilidad o la vacía. Equipar sigue
+-- siendo de ⚙ Habilidades (K). Con el mando: el foco va por
+-- GuiService.SelectedObject, A elige y B suelta la selección o cierra; no
+-- hay teclas nuevas para las filas extra.
+------------------------------------------------------------------------
+
+local guiEditor = UIKit.Gui("BarrasEditorUI", 63)
+local ventanaEditor, contenidoEditor =
+	UIKit.Ventana(guiEditor, "Barras: dónde va cada tarjeta", UDim2.fromScale(0.3, 0.56))
+ventanaEditor.AnchorPoint = Vector2.new(1, 0)
+ventanaEditor.Position = UDim2.new(1, -16, 0, 70)
+local textoEditor = UIKit.Texto(contenidoEditor, "", UDim2.new(1, 0, 0, 58))
+textoEditor.TextWrapped = true
+textoEditor.TextXAlignment = Enum.TextXAlignment.Left
+textoEditor.TextYAlignment = Enum.TextYAlignment.Top
+textoEditor.Font = Enum.Font.GothamMedium
+local botonVaciar = UIKit.Boton(
+	contenidoEditor,
+	"Vaciar",
+	UDim2.new(0.48, 0, 0, 30),
+	UDim2.fromOffset(0, 62),
+	UIKit.Colores.BotonPeligro
+)
+local botonSoltar =
+	UIKit.Boton(contenidoEditor, "Soltar selección", UDim2.new(0.48, 0, 0, 30), UDim2.new(0.52, 0, 0, 62))
+local listaEditor = UIKit.Lista(contenidoEditor, UDim2.new(1, 0, 1, -100), UDim2.fromOffset(0, 100))
+
+type Seleccion = { Fila: number, Slot: number, SkillId: string? }
+local seleccion: Seleccion? = nil
+local enVuelo = false
+
+-- Pide un cambio al servidor. No se cambia nada en pantalla hasta que llegue
+-- lo guardado (DataSync); si falla, el servidor ya avisó el motivo.
+local function pedir(accion: string, ...: any)
+	local clase = claseIdActual()
+	if enVuelo or not clase then
+		return
+	end
+	enVuelo = true
+	local args = table.pack(...)
+	task.spawn(function()
+		NetworkBridge.Client.Invoke("BarraVisualEditar", clase, accion, table.unpack(args, 1, args.n))
+		enVuelo = false
+	end)
+end
+
+local NUMEROS = { "I", "II", "III", "IV" }
+
+local function dibujarEditor()
+	UIKit.Limpiar(listaEditor)
+	local def = claseActual()
+	local clase = claseIdActual()
+	local sel = seleccion
+	botonSoltar.Visible = sel ~= nil
+	botonVaciar.Visible = false
+	if not def or not clase then
+		textoEditor.Text = "Elegí una clase primero."
+		return
+	end
+	local base = "Solo cambia dónde se ve cada tarjeta. Lo que podés usar se equipa en ⚙ Habilidades (K)."
+	if not sel then
+		textoEditor.Text = `{base}\nTocá una tarjeta para elegirla; tocá otra para intercambiarlas.`
+		return
+	end
+	local hab = if sel.SkillId then BarrasVisuales.Tarjeta(clase, sel.SkillId) else nil
+	local nombre = if hab then hab.Nombre else "vacía"
+	if sel.Fila == 1 then
+		local equipada = sel.SkillId ~= nil and table.find(barrasActuales(), sel.SkillId) ~= nil
+		textoEditor.Text =
+			`Barra principal, botón {sel.Slot}: {nombre}.\nTocá otra del mismo bloque para intercambiarlas.`
+		botonVaciar.Text = "Quitar (no equipada)"
+		botonVaciar.Visible = sel.SkillId ~= nil and not equipada and not def.BarrasDerivadas
+		return
+	end
+	textoEditor.Text =
+		`Barra {sel.Fila}, botón {sel.Slot}: {nombre}.\nElegí qué poner o tocá otra tarjeta para intercambiar.`
+	botonVaciar.Text = "Vaciar"
+	botonVaciar.Visible = sel.SkillId ~= nil
+	local equipadas = barrasActuales()
+	local categorias = ClassConfig.Categorias(clase)
+	local t = ahora()
+	local orden = 0
+	for indice, h in def.Habilidades do
+		if not BarrasVisuales.Tarjeta(clase, h.Id) then
+			continue -- las del selector del Summoner no van en tarjetas
+		end
+		orden += 1
+		local usable = BarrasVisuales.Ejecutable(clase, h.Id, sel.Fila, equipadas)
+		local resta = (cooldowns[indice] or 0) - t
+		local cat = h.Categoria or 1
+		local nombreCat = if categorias[cat] then NUMEROS[cat] or tostring(cat) else ""
+		local estado = if usable then "Equipada" else "No equipada"
+		local recarga = if resta > 0 then ` · en recarga {math.ceil(resta)} s` else ""
+		local fila = UIKit.Boton(
+			listaEditor,
+			`{h.Nombre}{if nombreCat ~= "" then ` · Cat {nombreCat}` else ""} · {estado}{recarga}`,
+			UDim2.new(1, -4, 0, 30),
+			nil,
+			if usable then UIKit.Colores.Boton else UIKit.Colores.Panel
+		)
+		fila.LayoutOrder = orden
+		fila.TextXAlignment = Enum.TextXAlignment.Left
+		fila.TextSize = 13
+		local id = h.Id
+		local destino = sel
+		fila.Activated:Connect(function()
+			pedir("Asignar", destino.Fila, destino.Slot, id)
+		end)
+	end
+end
+
+local SELECCION = "SeleccionTarjeta"
+
+-- Marca la tarjeta elegida y, tras un rearmado (lo guardado llegó), toma lo
+-- que hay ahora en esa posición; si la fila se ocultó, suelta la selección.
+marcarSeleccion = function()
+	local encontrada = false
+	for _, lista in { ranuras, tarjetasExtra } do
+		for _, r in lista do
+			local marca = r.Boton:FindFirstChild(SELECCION)
+			local sel = seleccion
+			local elegida = editando and sel ~= nil and r.Fila == sel.Fila and r.Slot == sel.Slot
+			if elegida and sel then
+				encontrada = true
+				sel.SkillId = r.SkillId
+			end
+			if elegida and not marca then
+				local trazo = Instance.new("UIStroke")
+				trazo.Name = SELECCION
+				trazo.Thickness = 3
+				trazo.Color = Color3.fromRGB(120, 220, 255)
+				trazo.Parent = r.Boton
+			elseif not elegida and marca then
+				marca:Destroy()
+			end
+		end
+	end
+	if seleccion and not encontrada then
+		seleccion = nil
+	end
+	if editando then
+		dibujarEditor()
+	end
+end
+
+elegirTarjeta = function(r: Ranura)
+	local def = claseActual()
+	if r.Fila == 1 and def and def.BarrasDerivadas then
+		Avisos.Mostrar("La barra principal del Summoner la arma la entidad invocada.", "Error")
+		return
+	end
+	local sel = seleccion
+	if not sel then
+		seleccion = { Fila = r.Fila, Slot = r.Slot, SkillId = r.SkillId }
+	elseif sel.Fila == r.Fila and sel.Slot == r.Slot then
+		seleccion = nil
+	else
+		if (sel.Fila == 1) ~= (r.Fila == 1) then
+			Avisos.Mostrar("La barra principal solo se reordena por dentro.", "Error")
+			return
+		end
+		pedir("Mover", sel.Fila, sel.Slot, sel.SkillId or "", r.Fila, r.Slot, r.SkillId or "")
+		seleccion = nil
+	end
+	marcarSeleccion()
+end
+
+local ACCION_B_EDITOR = "EditorBarrasB"
+
+local function cerrarEditor()
+	if not editando then
+		return
+	end
+	editando = false
+	seleccion = nil
+	ventanaEditor.Visible = false
+	InterfazModal.Cerrar("EditorBarras")
+	ContextActionService:UnbindAction(ACCION_B_EDITOR)
+	armarBarra() -- vuelven a ocultarse los lugares vacíos
+end
+
+local function abrirEditor()
+	if editando or not claseActual() then
+		return
+	end
+	editando = true
+	seleccion = nil
+	ventanaEditor.Visible = true
+	-- Con el editor abierto, los botones del mando son de la interfaz.
+	InterfazModal.Abrir("EditorBarras")
+	ContextActionService:BindActionAtPriority(ACCION_B_EDITOR, function(_, estado: Enum.UserInputState)
+		if estado == Enum.UserInputState.Begin then
+			if seleccion then
+				seleccion = nil
+				marcarSeleccion()
+				dibujarEditor()
+			else
+				cerrarEditor()
+			end
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
+	armarBarra() -- muestra los lugares vacíos con «+»
+	dibujarEditor()
+	UIKit.EnfocarPrimero(ventanaEditor)
+end
+
+ventanaEditor:GetPropertyChangedSignal("Visible"):Connect(function()
+	if not ventanaEditor.Visible then
+		cerrarEditor() -- la X de la ventana
+	end
+end)
+botonEditar.Activated:Connect(function()
+	if editando then
+		cerrarEditor()
+	else
+		abrirEditor()
+	end
+end)
+botonSoltar.Activated:Connect(function()
+	seleccion = nil
+	marcarSeleccion()
+	dibujarEditor()
+end)
+botonVaciar.Activated:Connect(function()
+	local sel = seleccion
+	if sel then
+		pedir("Quitar", sel.Fila, sel.Slot)
+		seleccion = nil
+		marcarSeleccion()
+		dibujarEditor()
+	end
+end)
+botonMas.Activated:Connect(function()
+	if visiblesActuales < BarrasVisuales.MaxFilas then
+		pedir("Agregar", visiblesActuales)
+	end
+end)
+botonMenos.Activated:Connect(function()
+	if visiblesActuales > 1 then
+		-- Oculta la última fila; sus tarjetas quedan guardadas.
+		local sel = seleccion
+		if sel and sel.Fila == visiblesActuales then
+			seleccion = nil
+		end
+		pedir("Ocultar", visiblesActuales)
 	end
 end)
 
@@ -1507,6 +2138,9 @@ local function revisarClase()
 		claseMostrada = clase
 		table.clear(cooldowns)
 		ventanaHab.Visible = false
+		if editando then
+			cerrarEditor() -- otra clase, otras barras: lo elegido ya no vale
+		end
 		armarBarra()
 	end
 	refrescarRanuras()
@@ -1575,6 +2209,22 @@ end
 
 local function formatoSegundos(s: number): string
 	return if s >= 60 then `{math.ceil(s / 60)}m` elseif s >= 1 then tostring(math.ceil(s)) else ""
+end
+
+local function dibujarRecarga(r: Ranura, t: number)
+	local restante = listoEn(r) - t
+	local texto = ""
+	if restante > 0 then
+		local total = math.max(duracionCooldown(r), restante)
+		fijarRecarga(r, restante / total)
+		texto = formatoSegundos(restante)
+	elseif r.Velo.Visible then
+		fijarRecarga(r, 0)
+	end
+	if texto ~= r.UltimoTexto then
+		r.UltimoTexto = texto
+		r.Cuenta.Text = texto
+	end
 end
 
 -- Últimos valores dibujados en el marco del jugador.
@@ -1675,16 +2325,18 @@ RunService.RenderStepped:Connect(function()
 		marcoCasteo.Visible = false
 	end
 
-	-- Recargas (barrido circular + segundos).
+	-- Recargas (barrido circular + segundos). El texto solo se reescribe
+	-- cuando cambia lo que se muestra; las filas extra ocultas no existen y
+	-- las vacías no se miran. La recarga es por habilidad (cooldowns[indice]):
+	-- una tarjeta repetida muestra el mismo contador.
 	for _, r in ranuras do
-		local restante = listoEn(r) - t
-		if restante > 0 then
-			local total = math.max(duracionCooldown(r), restante)
-			fijarRecarga(r, restante / total)
-			r.Cuenta.Text = formatoSegundos(restante)
-		else
-			fijarRecarga(r, 0)
-			r.Cuenta.Text = ""
+		dibujarRecarga(r, t)
+	end
+	if barrasExtra.Visible then
+		for _, r in tarjetasExtra do
+			if r.Indice > 0 then
+				dibujarRecarga(r, t)
+			end
 		end
 	end
 	-- La montura se marca mientras estás montado.

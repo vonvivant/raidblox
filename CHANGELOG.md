@@ -11,6 +11,25 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Barras de habilidades expandibles (hasta 6)
+
+- **+ / − / ✎** al costado de la barra: hasta 5 filas de 16 tarjetas encima
+  de la de siempre, que no cambia. − oculta sin borrar; + devuelve cada
+  tarjeta a su botón. Filas extra sin teclas, de cualquier categoría, con
+  tarjetas repetibles (misma recarga por SkillId).
+- **Presentación separada del equipamiento:** nuevo campo opcional del
+  perfil `BarrasVisualesPorClase` (por clase, SkillIds con claves string,
+  ProfileStore vía `DataManager.Mutar`). ⚙ Habilidades sigue equipando; lo no
+  equipado se ve apagado («No equipada»). La fila 1 recuerda posiciones y se
+  reordena dentro de cada bloque.
+- **Remote `BarraVisualEditar`** (registro central): clase de la sesión,
+  validación pura en `BarrasVisuales`, pedidos repetidos seguros, frecuencia
+  limitada, réplica solo al dueño. `CombatManager` no cambió: sigue
+  rechazando lo no equipado.
+- Pruebas puras (`barras-visuales.spec.luau`), contratos estáticos y guion
+  de Studio de 18 pasos en `docs/interfaz.md`. **Sin verificar en Studio ni
+  con varios jugadores; NO-GO.**
+
 ### 2026-12-13 · Bardo y Bufón, hito L: sin posturas
 
 - **Cantos y Bailes se usan directo** desde sus ranuras: sin SONG/DANCE, sin

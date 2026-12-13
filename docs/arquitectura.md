@@ -73,6 +73,7 @@ src/
 │       ├── Pruebas.luau              ¿Hay que crear el contenido de prueba?
 │       ├── AspectoPiedra.luau        Material y color de la piedra del castillo
 │       ├── EstadoCliente.luau        Espejo local de los datos (cliente)
+│       ├── BarrasVisuales.luau       Barras expandibles: tarjetas por fila y botón (puro)
 │       ├── EventosCliente.luau       Señales entre scripts del cliente
 │       ├── Hud.luau                  Escala del HUD y ajustes de interfaz (cliente)
 │       ├── UIKit.luau                Piezas de interfaz compartidas (cliente)
@@ -152,7 +153,7 @@ src/
 │       │   ├── ProyectilesManager.luau Proyectiles simulados en el servidor (gravedad, guiado, penetración)
 │       │   ├── Desplazamiento.luau    Destino seguro y movimiento por tipo (voltereta, retroceso, gancho)
 │       │   ├── AccionesClase.luau     Acciones de clase fuera de las barras (sigilo, desarmar)
-│       │   ├── BarrasManager.luau     Barras por clase (Asesino y Chatarrero)
+│       │   ├── BarrasManager.luau     Barras por clase (equipar) y barras visuales (dónde se ve cada tarjeta)
 │       │   ├── ZonasCombate.luau      Áreas que pulsan (Pozo de Ácido, Campo de Ejecución)
 │       │   └── BuffManager.luau       Elixires, tónicos, infusiones y mejoras temporales de NPC
 │       ├── Economia/
@@ -366,6 +367,7 @@ devuelven siempre `{ Success, ErrorCode, Data }`.
 | Fase 6: tienda, pases y monturas | `TiendaInfo`, `TiendaComprarPase`, `TiendaGuardarTitulo`, `MonturaAlternar`, `TiendaProductos`, `TiendaComprarProducto`, `TiendaUsarReroll`, `TiendaUsarBando`, `PaseInfo`, `PaseReclamar`, `CanjearCodigo`, `EquiparSkinCastillo`, `EquiparTransmog`, `EquiparMascota` | Function | C → S |
 | Fase 6: tienda, pases y monturas | `TiendaCajaAbierta` | Event | S → C |
 | Chatarrero | `BarraAlternar`, `ChatarreroDesmantelar` | Function | C → S |
+| Barras expandibles | `BarraVisualEditar` | Function | C → S |
 | Chatarrero | `ChatarreroOlfato` | Event | S → C |
 | Fase 7.4: panel de administración (el servidor valida que seas admin) | `AdminAccion`, `AdminInfo` | Function | C → S |
 | Fase 5: mazmorras | `MazmorraEstado` | Event | S → C |
