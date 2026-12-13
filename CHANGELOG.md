@@ -11,6 +11,16 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Click en + y colocación automática desde Habilidades (K)
+
+- Cada hueco `+` visible es interactivo incluso sin modo ✎; al pulsarlo abre automáticamente K con ese destino seleccionado. Clic en cualquier fila/nombre de habilidad la coloca en la casilla y cierra K.
+- Cuando K se abre normalmente, «Colocar» inserta la tarjeta en el primer hueco de barras visibles (barra 1 primero y luego 2–6), o muestra aviso claro si no quedan huecos. No expande filas ocultas ni reemplaza habilidades existentes.
+- Dos acciones de servidor nuevas y validadas: `AsignarVacia` para un + concreto (rechaza OCUPADA) y `ColocarPrimera` para buscar el hueco libre autoritativamente (rechaza SIN_ESPACIO). `BarraVisualEditar` conserva identificación de clase y rate limiting.
+- Catálogo K disponible también para clases básicas con cuatro habilidades. El Summoner conserva su barra derivada.
+- Pruebas puras y contratos estáticos ampliados; queda pendiente ejecutar test runner Luau y Roblox Studio. **NO-GO**.
+
+
+
 ### 2026-12-13 · Habilidades de clase disponibles automáticamente — sin límite 4/4
 
 - Eliminados los botones **Equipar/Quitar** y el contador 4/4 del catálogo Habilidades (K); «Colocar» únicamente posiciona tarjetas en el HUD.
