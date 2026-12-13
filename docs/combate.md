@@ -238,7 +238,7 @@ ya no existen: sus talentos se reapuntaron sin perder progreso ([asesino.md](ase
 | Parry | F | L1 | Botón Parry |
 
 **Barras expandibles (13/12):** hasta 5 filas de tarjetas encima de la barra
-(ver [interfaz](interfaz.md#barras-expandibles-1312-combatclient-modulesbarrasvisualesluau)).
+(ver [interfaz](interfaz.md)).
 Las barras son solo presentación: **no existe equipamiento manual ni límite de
 4 habilidades por categoría**. Todas las habilidades de la clase están
 accesibles, aunque no estén colocadas en una tarjeta. La primera fila conserva
