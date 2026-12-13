@@ -656,16 +656,6 @@ Hito L (agregados el 13/12, sin ejecutar; B Bardo y M Mago bastan también para 
 72. B aturdido: no puede lanzar ni Cantos ni Bailes; muerto, sus buffs ya aplicados en M siguen; reaparecido, usa los dos pilares sin elegir nada.
 73. B cambia de clase y vuelve a Bardo: sus barras y las recargas largas (120/600/1200 s) siguen; ninguna postura aparece.
 
-Recepción universal (revisión 13/12, sin ejecutar en Studio):
-79. B sin Party, sin arma: cantar 001 (Balada) y bailar 003 (Danza del Filo); ambos se ejecutan, cobran los recursos normales y aplican buffs a B (120 s) sin mensaje de afinidad ni rechazo por Party.
-80. B en Party solo con Mago(s): aplicar 002 Himno de defensa física y 003 Danza del Filo (ataque físico). B y todos los Magos válidos reciben ambos buffs sin diferencia de magnitud ni duración, aunque usen magia.
-81. B en Party solo con Guerreros: aplicar 001 Balada mágica y 004 Zapateo mágico; todos reciben ambos buffs, incluido B.
-82. Party mixta de Bardo, Druida sin arma, Mago, Guerrero, Healer y Summoner: lanzar los 14 Cantos/Bailes respetando cooldowns. Todos los miembros vivos y en radio reciben cada buff sin filtro de clase, raza ni tipo de arma.
-83. Dos Bardos: cada Bardo recibe su propio buff una vez; el buff idéntico de dos fuentes conserva la política de acumulación existente.
-84. X ajeno a Party, jugador enemigo, fuera de alcance, en otra instancia o detrás de pared: no recibe el buff. No cambiar ni el radio ni la altura.
-85. Buff físico/mágico contra receptores con arma rota o sin arma: reciben el efecto si son miembros elegibles, pero los ataques que exijan arma conservan sus restricciones.
-86. Verificar con 100–200 ms de latencia, dos clientes y reingresos de Party: no duplicar el buff ni filtrar por clase. La salida/reentrada no elimina retroactivamente un buff ya aplicado.
-
 Hito L.11 (agregados el 13/12, sin ejecutar; B Bardo probador con el cambio de clase de Studio, M Mago en Party)
 74. B lanza la Danza de la Muerte y la cancela antes del primer pulso: vuelve el maná exacto (anotarlo antes y después) y la recarga queda libre.
 75. Con el Zapateo del Arcanista activo (descuento), B lanza la Danza, espera que el Zapateo venza y cancela antes del primer pulso: vuelve lo descontado, no el costo lleno.
@@ -679,3 +669,12 @@ Hito L.11 (agregados el 13/12, sin ejecutar; B Bardo probador con el cambio de c
 83. Un Mago con un casteo largo cambia a Guerrero a mitad: el casteo se corta (desaparece la barra), no se cobra nada y no sale el hechizo.
 84. Regresión de reembolsos: un Arquero con un disparo que no puede salir recupera maná y munición una vez; un Summoner cuya invocación no aparece recupera el costo; con la consola, ningún reembolso duplicado.
 
+Recepción universal (revisión 13/12, sin ejecutar en Studio):
+85. B sin Party, sin arma: cantar 001 (Balada) y bailar 003 (Danza del Filo); ambos se ejecutan, cobran los recursos normales y aplican buffs a B (120 s) sin mensaje de afinidad ni rechazo por Party.
+86. B en Party solo con Mago(s): aplicar 002 Himno de defensa física y 003 Danza del Filo (ataque físico). B y todos los Magos válidos reciben ambos buffs sin diferencia de magnitud ni duración, aunque usen magia.
+87. B en Party solo con Guerreros: aplicar 001 Balada mágica y 004 Zapateo mágico; todos reciben ambos buffs, incluido B.
+88. Party mixta de Bardo, Druida sin arma, Mago, Guerrero, Healer y Summoner: lanzar los 14 Cantos/Bailes respetando cooldowns. Todos los miembros vivos y en radio reciben cada buff sin filtro de clase, raza ni tipo de arma.
+89. Dos Bardos: cada Bardo recibe su propio buff una vez; el buff idéntico de dos fuentes conserva la política de acumulación existente.
+90. X ajeno a Party, jugador enemigo, fuera de alcance, en otra instancia o detrás de pared: no recibe el buff. No cambiar ni el radio ni la altura.
+91. Buff físico/mágico contra receptores con arma rota o sin arma: reciben el efecto si son miembros elegibles, pero los ataques que exijan arma conservan sus restricciones.
+92. Verificar con 100–200 ms de latencia, dos clientes y reingresos de Party: no duplicar el buff ni filtrar por clase. La salida/reentrada no elimina retroactivamente un buff ya aplicado.
