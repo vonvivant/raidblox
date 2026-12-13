@@ -1,5 +1,5 @@
 --!strict
--- BarrasVisuales: hasta seis barras de tarjetas de habilidades por clase
+-- BarrasVisuales: hasta seis barras de tarjetas de skills y pociones por clase
 -- (hito de barras expandibles, 13/12). Puro: sin servicios ni Instances; lo
 -- usan el servidor (BarrasManager, DataManager) y el cliente (CombatClient),
 -- y lo prueban tests/barras-visuales.spec.luau.
@@ -19,7 +19,8 @@
 -- Summoner: su fila 1 la arma la invocación (no se guarda ni se edita).
 --
 -- Se guarda con claves string ("1".."6", "1".."16") para que un hueco no
--- corte un arreglo al serializar, y solo SkillIds estables.
+-- corte un arreglo al serializar. Las tarjetas son SkillIds estables o
+-- referencias `item:<ItemId>` (nunca UIDs de inventario ni cantidades).
 
 local ClassConfig = require(script.Parent.Parent.Configs.ClassConfig)
 local ItemCatalog = require(script.Parent.Parent.Configs.ItemCatalog)
@@ -29,12 +30,12 @@ type Habilidad = ClassConfig.Habilidad
 export type Disposicion = {
 	Version: number,
 	Visibles: number, -- 1..6
-	Barras: { [string]: { [string]: string } }, -- fila -> slot -> SkillId
+	Barras: { [string]: { [string]: string } }, -- fila -> slot -> ID de tarjeta
 }
 
 -- Lo que se dibuja: en perfiles nuevos/legados, primeras tarjetas del catálogo;
 -- con disposición v2 se respetan los huecos de barra 1 sin rellenarlos.
--- Filas[f][s] = SkillId (nil = vacío).
+-- Filas[f][s] = SkillId o referencia a poción (nil = vacío).
 export type Vista = {
 	Visibles: number,
 	Filas: { { [number]: string } },
@@ -46,7 +47,7 @@ export type Pedido = {
 	Accion: Accion,
 	Fila: number,
 	Slot: number,
-	SkillId: string?, -- Asignar
+	SkillId: string?, -- Nombre legado del campo: SkillId o item:<ItemId>
 	Esperado: string?, -- Mover: lo que el cliente ve en (Fila, Slot); "" = vacío
 	Fila2: number?,
 	Slot2: number?,
