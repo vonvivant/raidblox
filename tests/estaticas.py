@@ -978,6 +978,13 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "un debuff se clasifica (resistido/bloqueado) ANTES de anotarlo: lo resistido no deja marca"),
     ("Combate/CombatManager.luau", "CombatManager.ResultadoControl", ["vivo(c)", "c.Modelo:GetAttribute", "inmuneControl(c)", "EfectosCombate.InmunePorRango"], [],
      "el resultado de un control usa las mismas condiciones que el motor"),
+    # Bardo, hito K.4: el empuje resistible solo donde hay empuje.
+    ("Combate/CombatManager.luau", "aplicarEfecto", ["efecto.Fuerza * CombatManager.FactorEmpuje(objetivo)"], [],
+     "el empuje del motor consulta la resistencia al empuje"),
+    ("Combate/Desplazamiento.luau", "Desplazamiento.Mover", ["AntiCheat.MoverAnclado"], ["FactorEmpuje", "Empuje"],
+     "un desplazamiento validado (propio, teletransporte, retroceso de otra clase) no pasa por la resistencia al empuje"),
+    ("AntiCheat.luau", "AntiCheat.MoverAnclado", ["AntiCheat.Mover(player, destino, segundos)"], ["FactorEmpuje"],
+     "los movimientos administrativos y de anticheat no se resisten"),
     # Revisión independiente (hito J).
     ("Combate/CombatManager.luau", "marcarCombate", ["c.EsInvocacion and duenio", "duenio.UltimoCombate = t"], [],
      "la pelea de la invocación pone en combate al dueño"),

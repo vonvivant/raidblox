@@ -1389,13 +1389,7 @@ local function aplicarEfecto(
 		then
 			local d = objetivo.Raiz.Position - fuente.Raiz.Position
 			local plano = Vector3.new(d.X, 0, d.Z)
-			local fuerza = efecto.Fuerza
-			for _, m in modificadores do
-				local fn = m.Empuje
-				if fn then
-					fuerza *= numeroMod(fn, 1, 0, 1, objetivo)
-				end
-			end
+			local fuerza = efecto.Fuerza * CombatManager.FactorEmpuje(objetivo)
 			if plano.Magnitude > 0.1 and fuerza > 0 then
 				objetivo.Raiz.AssemblyLinearVelocity = plano.Unit * fuerza + Vector3.new(0, fuerza * 0.35, 0)
 			end
@@ -2866,6 +2860,23 @@ function CombatManager.ResultadoControl(c: Combatiente, tipo: string): string
 		return "Inmune"
 	end
 	return "Aplicable"
+end
+
+-- Factor del empuje que recibe (0..1): la resistencia al empuje de los
+-- modificadores (Sinfonía del Guardián de Hierro, −20 %). Lo consulta el único
+-- empuje del motor (`Empujar`, hoy solo a NPC). Los desplazamientos forzados
+-- del Arquero y del Summoner (retroceso, Dominio, Singularidad) NO lo usan:
+-- son de clases congeladas (docs/bardo-bufon.md §7). Nunca para teletransportes,
+-- monturas, portales, desplazamientos propios ni movimientos administrativos.
+function CombatManager.FactorEmpuje(c: Combatiente): number
+	local f = 1
+	for _, m in modificadores do
+		local fn = m.Empuje
+		if fn then
+			f *= numeroMod(fn, 1, 0, 1, c)
+		end
+	end
+	return f
 end
 
 -- ¿Se puede mover a este combatiente con un desplazamiento forzado

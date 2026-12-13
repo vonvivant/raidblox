@@ -349,9 +349,20 @@ recarga (`Deshabilitada`). Una prueba estática compara esta tabla con
   modelo aprobados), ni animaciones de canto o baile, ni sonidos: el visual
   es el impacto genérico. Cuando existan, `EscuelaArma` y `AfinidadArma`
   los reciben sin tocar la lógica.
-- **Resistencia al empuje (010):** el motor hoy no empuja jugadores (el
-  `Empujar` es solo para NPC); el factor está cableado donde se empuja y no
-  tiene efecto observable hasta que exista un empuje a jugadores.
+- **Resistencia al empuje (010), auditada en el hito K.4.** Se consulta en
+  un solo lugar, `CombatManager.FactorEmpuje` (−20 %, nunca inmunidad):
+
+  | Mecanismo | ¿Mueve jugadores? | ¿Consulta la resistencia? |
+  | --- | --- | --- |
+  | Efecto `Empujar` del motor (Chatarrero, Summoner) | No: solo NPC no jefes | Sí |
+  | Retroceso 006 y Dominio de la Distancia (Arquero) | Sí, en PvP | **No**: clase congelada |
+  | Singularidad (Summoner, atrae) | Sí, en PvP | **No**: clase congelada |
+  | Desplazamientos propios (tajo, gancho, legado), teletransportes, portales, monturas, revivir, anticheat y admin | — | No, a propósito (contratos estáticos lo prohíben) |
+
+  Resultado: **sin efecto observable hoy sobre jugadores.** Integrarla en
+  los desplazamientos forzados del Arquero y del Summoner exige cambiar su
+  distancia y revalidar el lugar de llegada en clases congeladas: queda como
+  capacidad preparada, a decidir por el dueño. No se agregó knockback nuevo.
 - **Afinidad híbrida:** el Druida y el Bardo dependen del arma principal;
   sin arma o con el arma rota no reciben Cantos ni Bailes (conservador).
 - **Zancadilla contra inmunes:** si el objetivo es inmune al control, la
