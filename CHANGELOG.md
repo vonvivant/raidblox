@@ -11,6 +11,14 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Edición directa de barras v2 (sin ejecutar en Studio)
+
+- Eliminado el modal duplicado «Barras: dónde va cada tarjeta»; ✎ habilita edición sobre las casillas, incluidos movimientos mediante dos clics (hueco primero o tarjeta primero).
+- Arrastre e intercambio universal entre barras 1–6 y categorías, sin alterar el equipamiento. Habilidades (K) incluye acción «Colocar» para la casilla seleccionada.
+- Persistencia visual versión 2 con huecos explícitos en barra 1; lectura compatible de versión 1. Barra derivada del Summoner conservada.
+- Pruebas puras ajustadas a las nuevas reglas; el entorno de esta edición no permite ejecutar Roblox Studio ni el runner local. **NO-GO**.
+
+
 ### 2026-12-13 · Barras expandibles: casillas visibles y arrastrar y soltar
 
 - Las 16 casillas de cada barra desplegada se ven siempre; fuera del editor
