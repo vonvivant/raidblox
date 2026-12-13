@@ -7,7 +7,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
-local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local DataManager = require(script.Parent.Parent.DataManager)
