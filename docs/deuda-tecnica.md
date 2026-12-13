@@ -1,5 +1,8 @@
 # Deuda técnica
 
+> **RAIDBLOX — 13/12/2026, pociones en barras como tarjetas (NO-GO):** integración InventarioUI → EventosCliente → CombatClient → BarrasVisuales → BarrasManager. Las referencias `item:<ItemId>` son estables y solo se crean para pociones existentes en el perfil; no persisten posiciones de pila ni consumen al arrastrar. Al usarlas se busca inventario actual y se pide `UsarItem`. Pendiente probar en Studio: mouse/táctil e inset, interacción entre ventanas y barra, candado cerrado, barra 1–6 con scroll, gamepad, cambios de clase, stack split/merge, poción agotada, visibilidad de cooldown, persistencia y validación con dos clientes. Los tests nuevos aún no fueron ejecutados aquí.
+
+
 > **RAIDBLOX — 13/12/2026, barra de habilidades centrada sin utilidades (NO-GO):** retiradas del HUD las cuatro tarjetas F/5/6/G (Parry, pociones, montura), manteniendo sus atajos independientes. Barra principal centrada en PC/táctil; separador final retirado y barras extra alineadas. Pendiente validar en Roblox Studio resoluciones estrechas, UIScale, zurdo/derecho, controles del candado, 16/4 habilidades, 6 barras, atajos F/5/6/G y gamepad. Conserva algunas ramas históricas de renderizado de tipos de ranura de utilidad sin instanciarlas, a limpiar solo tras validar compatibilidad.
 
 
