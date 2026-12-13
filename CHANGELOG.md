@@ -11,6 +11,12 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Quitar tarjetas de las barras con clic derecho o arrastre exterior
+
+- Clic derecho sobre una tarjeta ocupada vacía solo su casilla visual, incluso fuera del modo ✎. Arrastrarla fuera de todas las barras con ✎ activo hace lo mismo; gestos cancelados y catálogo externo no borran nada.
+- `BarrasVisuales.VaciarTarjeta` usa `Quitar` con SkillId esperado; el servidor rechaza pedidos obsoletos, validando la clase y sin cambiar qué habilidades están equipadas.
+- Pruebas puras y guion Studio ampliados. Roblox Studio y el runner Luau todavía no ejecutados; **NO-GO**.
+
 ### 2026-12-13 · Edición directa de barras v2 (sin ejecutar en Studio)
 
 - Eliminado el modal duplicado «Barras: dónde va cada tarjeta»; ✎ habilita edición sobre las casillas, incluidos movimientos mediante dos clics (hueco primero o tarjeta primero).
