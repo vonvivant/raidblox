@@ -1,5 +1,8 @@
 # Deuda técnica
 
+> **RAIDBLOX — 13/12/2026, catálogo siempre disponible (NO-GO):** ya no hay equipamiento manual de habilidades ni límite 4/4. `ClassConfig.HabilidadesDisponibles` ignora `Barras`/`BarrasPorClase` del perfil, cuyos campos históricos permanecen para compatibilidad de lectura; evaluar migración de datos/versionado con backups antes de eliminarlos del esquema. Revisar las dependencias de documentación y validar en Roblox Studio todas las habilidades de las clases, incluida la entidad activa del Summoner. Tests Luau y Studio pendientes de ejecución.
+
+
 Lo que está a medias, lo que anda pero conviene cambiar, y lo que falta de afuera. No hay `TODO` sueltos en el
 código a propósito: lo que queda pendiente se anota acá, donde se puede leer completo y con el motivo.
 
