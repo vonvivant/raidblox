@@ -4,8 +4,10 @@
 --
 -- Abrir/cerrar: tecla I, cruceta abajo del gamepad (B cierra) o el botón "Mochila".
 -- PC:      arrastrar y soltar entre ranuras (mover, combinar o intercambiar) y
---          hacia los slots de equipo; clic abre el menú de acciones.
--- Móvil:   tocar una ranura abre el menú contextual (Usar, Equipar, Dividir,
+--          hacia los slots de equipo o una poción a las barras de skills;
+--          clic abre el menú de acciones.
+-- Móvil:   mantener y arrastrar una poción a las barras o tocar una ranura
+--          para abrir el menú contextual (Usar, Equipar, Dividir,
 --          Mover, Destruir). "Mover" espera el toque en la ranura destino.
 -- Consola: navegar con el stick/cruceta (selección de Roblox) y A abre el menú.
 --
