@@ -235,6 +235,63 @@ Config.Arbol = {
 		},
 		{ Id = "NexoEconomico", Nombre = "Nexo económico", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
 	} :: { Talento },
+	-- Bardo y Bufón (12/12, hito A): solo Categoría I y potencia/alcance/costo.
+	-- Ninguno de recarga toca Cat II–IV (recarga exacta) ni la duración de
+	-- los buffs (120 s, regla fija). Ninguno sube los porcentajes de los
+	-- Cantos/Bailes: los topes del agregado no dependen de talentos.
+	BardoBufon = {
+		{
+			Id = "AfinacionFina",
+			Nombre = "Afinación fina",
+			Habilidad = "AcordeAsalto",
+			Nivel = 1,
+			Por = { Danio = 0.03 },
+		},
+		{
+			Id = "ManosAgiles",
+			Nombre = "Manos ágiles",
+			Habilidad = "MalabarismoOfensivo",
+			Nivel = 1,
+			Por = { Danio = 0.03 },
+		},
+		{
+			Id = "VozQueLlega",
+			Nombre = "Voz que llega",
+			Habilidad = "BurlaDesconcertante",
+			Nivel = 1,
+			Por = { Rango = 0.05 },
+		},
+		{
+			Id = "PieLigero",
+			Nombre = "Pie ligero",
+			Habilidad = "ZancadillaGrotesca",
+			Nivel = 1,
+			Por = { Rango = 0.05 },
+		},
+		{
+			Id = "EstrofaBarata",
+			Nombre = "Estrofa barata",
+			Habilidad = "BaladaBastionArcano",
+			Nivel = 2,
+			Por = { Costo = -0.05 },
+		},
+		{ Id = "PasoBarato", Nombre = "Paso barato", Habilidad = "DanzaFilo", Nivel = 2, Por = { Costo = -0.05 } },
+		{
+			Id = "OndaAmplia",
+			Nombre = "Onda amplia",
+			Habilidad = "OndasChoqueSonicas",
+			Nivel = 2,
+			Por = { Danio = 0.04 },
+		},
+		{
+			Id = "EstocadaFina",
+			Nombre = "Estocada fina",
+			Habilidad = "CorteArmonico",
+			Nivel = 3,
+			Por = { Danio = 0.04 },
+		},
+		{ Id = "RepertorioAmplio", Nombre = "Repertorio amplio", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
+	} :: { Talento },
 	-- Reapuntados el 08/12 (Arquero, hito B): las 30 del documento maestro
 	-- reemplazaron a las cuatro de antes (docs/arquero.md, sección 4). Mismos
 	-- ids, así nadie pierde puntos. Ningún talento de recarga toca Cat II–IV

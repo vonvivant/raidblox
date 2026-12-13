@@ -306,6 +306,28 @@ if not any("Dos" in x for x in q):
 if e.pendientes_de(CFG_ARQ) != {"Dos"}:
     fallas.append(f"arquero: pendientes_de no lee 'hito C': {e.pendientes_de(CFG_ARQ)}")
 
+# Bardo: catálogo armado con funciones (`buff(1, "Id", …)`), 30 exactas.
+CFG_BARDO = "\n".join(
+    f'\tbuff({i}, "H{i}", "Nombre", 1, "Comun", "Desc", 10),' for i in range(1, 31)
+) + '\nlocal PENDIENTES: { [string]: string } = {\n\tH2 = "hito C",\n}\n'
+
+
+def doc_bardo(estado2: str) -> str:
+    filas = "\n".join(
+        f"| {i} | `H{i}` | {estado2 if i == 2 else 'Implementado sin verificar'} | x |" for i in range(1, 31)
+    )
+    return f"<!-- estado-bardo:inicio -->\n{filas}\n<!-- estado-bardo:fin -->"
+
+
+if e.revisar_estado_bardo(CFG_BARDO, doc_bardo("Pendiente")):
+    fallas.append("bardo: un estado coherente no tendría que quejarse")
+q = e.revisar_estado_bardo(CFG_BARDO, doc_bardo("Probado"))
+if not any("H2" in x and "todavía la rechaza" in x for x in q):
+    fallas.append(f"bardo: H2 pendiente documentada como Probado tendría que fallar: {q}")
+q = e.revisar_estado_bardo(CFG_BARDO.replace('buff(30, "H30"', "-- quitada"), doc_bardo("Pendiente"))
+if not any("30 habilidades" in x for x in q):
+    fallas.append(f"bardo: un catálogo de 29 tendría que fallar: {q}")
+
 # ---------------------------------- regla 12: contratos
 CONTRATOS_PRUEBA = [
     ("A.luau", "M.Abrir", ["Cobrar", "Confirmar"], ["Instance.new"], "orden"),

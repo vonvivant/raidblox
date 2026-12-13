@@ -722,13 +722,17 @@ FILA_ESTADO = re.compile(r"^\|\s*\d+\s*\|\s*`(\w+)`\s*\|\s*([^|]+?)\s*\|")
 ID_CATALOGO = re.compile(r'Numero = \d+,\s*(?:Ref = "\w+",\s*)?Id = "(\w+)"')
 
 
-def revisar_estado_clase(config: str, doc: str, clase: str, marca: str, archivo: str) -> list[str]:
+def revisar_estado_clase(
+    config: str, doc: str, clase: str, marca: str, archivo: str, ids: list[str] | None = None
+) -> list[str]:
     """La tabla de estado de docs/<clase>.md contra los `PENDIENTES` del config.
 
     Sirve para todas las clases de 30 habilidades (Asesino, Arquero): cada
-    una tiene su doc, su marca y su config.
+    una tiene su doc, su marca y su config. `ids`: para un config que arma su
+    catálogo con funciones (el Bardo) y no con `Numero = …, Id = …`.
     """
-    ids = ID_CATALOGO.findall(config)
+    if ids is None:
+        ids = ID_CATALOGO.findall(config)
     pendientes = pendientes_de(config)
     inicio, fin = f"<!-- {marca}:inicio -->", f"<!-- {marca}:fin -->"
     if inicio not in doc:
@@ -796,6 +800,23 @@ def regla_estado_summoner() -> list[str]:
     return revisar_estado_summoner(
         SUMMONER.read_text(encoding="utf-8"), DOC_SUMMONER.read_text(encoding="utf-8")
     )
+
+
+DOC_BARDO = RAIZ / "docs" / "bardo-bufon.md"
+BARDO = CONFIGS / "BardoBufonConfig.luau"
+# El catálogo del Bardo se arma con `buff(1, "Id", …)`, `debuff(…)` y `danio(…)`.
+ID_CATALOGO_BARDO = re.compile(r'\b(?:buff|debuff|danio)\(\s*\d+,\s*"(\w+)"')
+
+
+def revisar_estado_bardo(config: str, doc: str) -> list[str]:
+    ids = ID_CATALOGO_BARDO.findall(config)
+    if len(ids) != 30:
+        return [f"BardoBufonConfig: se esperaban 30 habilidades en el catálogo y se leyeron {len(ids)}"]
+    return revisar_estado_clase(config, doc, "BardoBufon", "estado-bardo", "docs/bardo-bufon.md", ids)
+
+
+def regla_estado_bardo() -> list[str]:
+    return revisar_estado_bardo(BARDO.read_text(encoding="utf-8"), DOC_BARDO.read_text(encoding="utf-8"))
 
 
 # ----------------------------------------------------------------------
@@ -1280,6 +1301,7 @@ def main() -> int:
         ("estado del Asesino coherente", regla_estado_asesino),
         ("estado del Arquero coherente", regla_estado_arquero),
         ("estado del Summoner coherente", regla_estado_summoner),
+        ("estado del Bardo y Bufón coherente", regla_estado_bardo),
         ("contratos de mecanismos y supremas", regla_contratos),
         ("acciones de clase del mando registradas", regla_acciones_gamepad),
         ("fuente de las auras del Summoner coherente", regla_fuente_auras_summoner),

@@ -1,8 +1,8 @@
 --!strict
 -- ClassConfig: las clases jugables, sus estadísticas por nivel y sus habilidades
--- (7 clases con 4 habilidades; el Chatarrero, el Asesino, el Arquero y el
--- Summoner con 30, ver ChatarreroConfig, AsesinoConfig, ArqueroConfig y
--- SummonerConfig).
+-- (7 clases con 4 habilidades; el Chatarrero, el Asesino, el Arquero, el
+-- Summoner y el Bardo y Bufón con 30, ver ChatarreroConfig, AsesinoConfig,
+-- ArqueroConfig, SummonerConfig y BardoBufonConfig).
 -- El servidor calcula todo a partir de esta tabla; el cliente la lee solo para
 -- mostrar nombres, costos y tiempos de recarga.
 --
@@ -18,6 +18,7 @@ local ChatarreroConfig = require(script.Parent.ChatarreroConfig)
 local AsesinoConfig = require(script.Parent.AsesinoConfig)
 local ArqueroConfig = require(script.Parent.ArqueroConfig)
 local SummonerConfig = require(script.Parent.SummonerConfig)
+local BardoBufonConfig = require(script.Parent.BardoBufonConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -295,6 +296,20 @@ local Clases: { [string]: DefinicionClase } = {
 		Habilidades = SummonerConfig.Habilidades,
 	},
 
+	BardoBufon = {
+		Nombre = "Bardo y Bufón",
+		Rol = "Juglar del Caos / Apoyo de Party",
+		Descripcion = "Canta para proteger y baila para potenciar a su Party (buffs de 2 min), debilita al enemigo como Bufón y pega con daño físico o mágico según el arma. 30 habilidades.",
+		-- (P) Estadísticas provisionales de un híbrido de apoyo (docs/bardo-bufon.md §5).
+		Base = stats(105, 120, 5, 9, 9, 8, 0.06),
+		PorNivel = stats(11, 9, 0.3, 1.3, 1.3, 1.0, 0),
+		MultiplicadorAmenaza = 0.9,
+		Barras = 4,
+		-- Sus 30 habilidades viven en BardoBufonConfig (docs/bardo-bufon.md).
+		Categorias = BardoBufonConfig.Categorias,
+		Habilidades = BardoBufonConfig.Habilidades,
+	},
+
 	Asesino = {
 		Nombre = "Asesino",
 		Rol = "Daño de sigilo y utilidad de mazmorra",
@@ -524,6 +539,7 @@ local ClassConfig = {
 		"Buffer",
 		"Chatarrero",
 		"Summoner",
+		"BardoBufon",
 	},
 	-- Cooldowns desde este valor (segundos) sobreviven a morir y a desconectarse.
 	CooldownLargo = 60,
