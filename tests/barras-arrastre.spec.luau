@@ -186,14 +186,46 @@ prueba("arrastre: lo que el cliente ve válido es exactamente lo que acepta el s
 	exigir(n > 0, "no hubo ningún destino válido")
 end)
 
-prueba("arrastre 9-11: soltar afuera, cerrar el editor o cambiar de clase no pide nada", function()
+prueba("vaciar: clic derecho y soltar fuera comparten pedido seguro de quitar", function()
+	local d = conFilas(2)
+	local id = BV.Vista(CLASE, d, EQ).Filas[1][4]
+	exigir(id ~= nil, "falta habilidad inicial")
+	local resultado, args, motivo = BV.VaciarTarjeta(CLASE, d, EQ, 1, 4, id)
+	exigir(resultado == "Pedir" and args[1] == "Quitar" and args[4] == id and motivo == nil,
+		"vaciar no construyó el pedido con identidad esperada")
+	local pedido = BV.LeerPedido(table.unpack(args, 1, 4))
+	local nueva, rechazo = BV.Aplicar(CLASE, d, EQ, pedido)
+	exigir(nueva ~= nil and rechazo == nil, "servidor rechazó quitar visualmente")
+	exigir(BV.Vista(CLASE, nueva, EQ).Filas[1][4] == nil, "la casilla volvió a rellenarse")
+	exigir(BV.Ejecutable(CLASE, id, 2, EQ), "quitar visualmente cambió el equipamiento")
+
+	-- Duplicado y condición de carrera: una eliminación vieja no quita otra tarjeta.
+	local _, obsoleto = BV.Aplicar(CLASE, nueva, EQ, pedido)
+	exigir(obsoleto == "DESACTUALIZADO", "aceptó un vaciado repetido contra otra versión")
+	local mal, _, motivoMal = BV.VaciarTarjeta(CLASE, d, EQ, 1, 4, C[3][1])
+	exigir(mal == "Invalido" and motivoMal == "DESACTUALIZADO", "no rechazó origen desactualizado")
+
+	-- Las barras adicionales también pueden vaciarse por ambos gestos.
+	local poner = BV.LeerPedido("Asignar", 2, 7, C[2][1])
+	local conTarjeta = BV.Aplicar(CLASE, nueva, EQ, poner)
+	local rExtra, argsExtra = BV.VaciarTarjeta(CLASE, conTarjeta, EQ, 2, 7, C[2][1])
+	exigir(rExtra == "Pedir", "no dejó vaciar la barra adicional")
+	local vaciada = BV.Aplicar(CLASE, conTarjeta, EQ, BV.LeerPedido(table.unpack(argsExtra)))
+	exigir(BV.Vista(CLASE, vaciada, EQ).Filas[2][7] == nil, "no quitó la tarjeta adicional")
+	local vacia, _, porque = BV.VaciarTarjeta(CLASE, vaciada, EQ, 2, 7, C[2][1])
+	exigir(vacia == "Invalido" and porque == "VACIA", "quitó una casilla vacía")
+	local invalido = BV.LeerPedido("Quitar", 2, 7, {})
+	exigir(invalido == nil, "aceptó identidad esperada malformada")
+end)
+
+prueba("arrastre 9-11: soltar cancelado o perder foco no quita tarjetas", function()
 	local e = A.Nuevo()
 	exigir(A.Presionar(e, tarjeta(2, 1), 100, 100, "mouse"), "no empezó")
 	exigir(A.Mover(e, 103, 102) == nil, "un temblor es un arrastre")
 	exigir(A.Mover(e, 130, 100) == "Empezo" and A.Activo(e), "no pasó a arrastre")
 	exigir(A.Mover(e, 140, 100) == "Sigue", "no sigue")
-	-- Soltar afuera: el cliente no encuentra destino y no pide nada; el
-	-- estado vuelve a Libre.
+	-- Soltar afuera: la máquina solo devuelve el origen y vuelve a Libre.
+	-- El cliente genera Quitar si fue un arrastre válido (no cancelado).
 	local era, origen = A.Soltar(e)
 	exigir(era and origen.Fila == 2 and e.Fase == "Libre", "soltar no cerró el arrastre")
 	-- Cerrar el editor / cambiar de clase / morir / perder el foco = Cancelar.
