@@ -439,7 +439,7 @@ end
 -- Arma un pedido con los argumentos del remote; nil si algo no es válido.
 --   Agregar / Ocultar: (accion, visiblesQueVeElCliente)
 --   Asignar:           (accion, fila, slot, skillId)
---   Quitar:            (accion, fila, slot)
+--   Quitar:            (accion, fila, slot, skillIdEsperado?)
 --   Mover:             (accion, fila, slot, esperado, fila2, slot2, esperado2)
 function BarrasVisuales.LeerPedido(
 	accion: unknown,
@@ -467,7 +467,13 @@ function BarrasVisuales.LeerPedido(
 		local id = texto(c, false)
 		return if id then { Accion = nombre, Fila = fila, Slot = slot, SkillId = id } else nil
 	elseif nombre == "Quitar" then
-		return { Accion = nombre, Fila = fila, Slot = slot }
+		-- Compatibilidad con pedidos antiguos sin esperado; los nuevos
+		-- incluyen SkillId para no quitar otra tarjeta por una carrera.
+		local esperado = if c == nil then nil else texto(c, false)
+		if c ~= nil and not esperado then
+			return nil
+		end
+		return { Accion = nombre, Fila = fila, Slot = slot, Esperado = esperado }
 	end
 	local esperado, fila2, slot2, esperado2 = texto(c, true), entero(d, 1, MAXF), entero(e, 1, MAXS), texto(f, true)
 	if esperado == nil or not fila2 or not slot2 or esperado2 == nil then
@@ -555,6 +561,12 @@ function BarrasVisuales.Aplicar(
 		return aDisposicion(i, v), nil
 	elseif p.Accion == "Quitar" then
 		local id = v.Filas[p.Fila][p.Slot]
+		if p.Esperado ~= nil and id ~= p.Esperado then
+			return nil, "DESACTUALIZADO"
+		end
+		if not id then
+			return nil, "VACIA"
+		end
 		v.Filas[p.Fila][p.Slot] = nil
 		return aDisposicion(i, v), nil
 	elseif p.Accion == "Mover" then
@@ -642,6 +654,39 @@ function BarrasVisuales.Arrastre(
 		return "Invalido", nil, motivo
 	end
 	return "Pedir", args, nil
+end
+
+-- Quitar una tarjeta del HUD. Este pedido no desequipa la habilidad real.
+-- Usado por clic derecho y por soltar una tarjeta fuera de las barras.
+-- La identidad esperada impide borrar una distinta tras un DataSync tardío.
+function BarrasVisuales.VaciarTarjeta(
+	claseId: string?,
+	d: Disposicion?,
+	equipadas: { string },
+	fila: number,
+	slot: number,
+	esperado: string
+): (ResultadoArrastre, { any }?, string?)
+	if not info(claseId) then
+		return "Invalido", nil, "CLASE"
+	end
+	local pedido = BarrasVisuales.LeerPedido("Quitar", fila, slot, esperado)
+	if not pedido then
+		return "Invalido", nil, "ACCION"
+	end
+	local vista = BarrasVisuales.Vista(claseId, d, equipadas)
+	local actual = if vista.Filas[fila] then vista.Filas[fila][slot] else nil
+	if not actual then
+		return "Invalido", nil, "VACIA"
+	end
+	if actual ~= esperado then
+		return "Invalido", nil, "DESACTUALIZADO"
+	end
+	local _, motivo = BarrasVisuales.Aplicar(claseId, d, equipadas, pedido)
+	if motivo then
+		return "Invalido", nil, motivo
+	end
+	return "Pedir", { "Quitar", fila, slot, esperado }, nil
 end
 
 return BarrasVisuales
