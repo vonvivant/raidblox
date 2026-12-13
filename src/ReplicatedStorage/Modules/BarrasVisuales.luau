@@ -39,7 +39,7 @@ export type Vista = {
 	Filas: { { [number]: string } },
 }
 
-export type Accion = "Agregar" | "Ocultar" | "Asignar" | "Quitar" | "Mover"
+export type Accion = "Agregar" | "Ocultar" | "Asignar" | "AsignarVacia" | "ColocarPrimera" | "Quitar" | "Mover"
 
 export type Pedido = {
 	Accion: Accion,
@@ -74,6 +74,8 @@ BarrasVisuales.Motivos = {
 	DERIVADA = "La barra principal del Summoner la arma la entidad invocada.",
 	DESACTUALIZADO = "Tus barras cambiaron: probá de nuevo.",
 	VACIA = "Esa casilla está vacía: no hay nada que mover.",
+	OCUPADA = "Esa casilla dejó de estar vacía: elegí otra.",
+	SIN_ESPACIO = "No hay casillas vacías disponibles en las barras visibles.",
 }
 
 local CLAVES: { string } = {}
@@ -85,6 +87,8 @@ local ACCIONES: { [string]: Accion } = {
 	Agregar = "Agregar",
 	Ocultar = "Ocultar",
 	Asignar = "Asignar",
+	AsignarVacia = "AsignarVacia",
+	ColocarPrimera = "ColocarPrimera",
 	Quitar = "Quitar",
 	Mover = "Mover",
 }
@@ -410,6 +414,33 @@ function BarrasVisuales.Vista(claseId: string?, d: Disposicion?, equipadas: { st
 	return v
 end
 
+-- Primera casilla disponible, de la barra principal hacia las adicionales,
+-- solo entre las barras visibles y sin tocar la barra derivada del Summoner.
+-- Única regla compartida por el cliente y la asignación autoritativa.
+function BarrasVisuales.PrimerHueco(
+	claseId: string?,
+	d: Disposicion?,
+	disponibles: { string }
+): (number?, number?)
+	local i = info(claseId)
+	if not i then
+		return nil, nil
+	end
+	local v = BarrasVisuales.Vista(claseId, d, disponibles)
+	for fila = 1, v.Visibles do
+		if fila == 1 and i.Derivada then
+			continue
+		end
+		local ultimo = if fila == 1 then i.Slots1 else BarrasVisuales.SlotsPorFila
+		for slot = 1, ultimo do
+			if v.Filas[fila][slot] == nil then
+				return fila, slot
+			end
+		end
+	end
+	return nil, nil
+end
+
 local function aDisposicion(i: InfoClase, v: Vista): Disposicion
 	local d: Disposicion = { Version = BarrasVisuales.Version, Visibles = v.Visibles, Barras = {} }
 	for f = 1, BarrasVisuales.MaxFilas do
@@ -438,7 +469,9 @@ end
 
 -- Arma un pedido con los argumentos del remote; nil si algo no es válido.
 --   Agregar / Ocultar: (accion, visiblesQueVeElCliente)
---   Asignar:           (accion, fila, slot, skillId)
+--   Asignar:           (accion, fila, slot, skillId) (reemplazo explícito)
+--   AsignarVacia:      (accion, fila, slot, skillId) (nunca reemplaza)
+--   ColocarPrimera:    (accion, skillId) (primer hueco visible autoritativo)
 --   Quitar:            (accion, fila, slot, skillIdEsperado?)
 --   Mover:             (accion, fila, slot, esperado, fila2, slot2, esperado2)
 function BarrasVisuales.LeerPedido(
@@ -459,11 +492,15 @@ function BarrasVisuales.LeerPedido(
 		local vis = entero(a, 1, MAXF)
 		return if vis then { Accion = nombre, Fila = 1, Slot = 1, Visibles = vis } else nil
 	end
+	if nombre == "ColocarPrimera" then
+		local id = texto(a, false)
+		return if id then { Accion = nombre, Fila = 1, Slot = 1, SkillId = id } else nil
+	end
 	local fila, slot = entero(a, 1, MAXF), entero(b, 1, MAXS)
 	if not fila or not slot then
 		return nil
 	end
-	if nombre == "Asignar" then
+	if nombre == "Asignar" or nombre == "AsignarVacia" then
 		local id = texto(c, false)
 		return if id then { Accion = nombre, Fila = fila, Slot = slot, SkillId = id } else nil
 	elseif nombre == "Quitar" then
@@ -547,12 +584,27 @@ function BarrasVisuales.Aplicar(
 		return nil
 	end
 
+	if p.Accion == "ColocarPrimera" then
+		if not BarrasVisuales.Tarjeta(claseId, p.SkillId) then
+			return nil, "HABILIDAD"
+		end
+		local fila, slot = BarrasVisuales.PrimerHueco(claseId, d, equipadas)
+		if not fila or not slot then
+			return nil, "SIN_ESPACIO"
+		end
+		v.Filas[fila][slot] = p.SkillId :: string
+		return aDisposicion(i, v), nil
+	end
+
 	local error1 = posicionValida(p.Fila, p.Slot)
 	if error1 then
 		return nil, error1
 	end
 
-	if p.Accion == "Asignar" then
+	if p.Accion == "Asignar" or p.Accion == "AsignarVacia" then
+		if p.Accion == "AsignarVacia" and v.Filas[p.Fila][p.Slot] ~= nil then
+			return nil, "OCUPADA"
+		end
 		if not BarrasVisuales.Tarjeta(claseId, p.SkillId) then
 			return nil, "HABILIDAD"
 		end
