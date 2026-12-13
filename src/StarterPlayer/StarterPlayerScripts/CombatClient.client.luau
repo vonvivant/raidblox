@@ -689,6 +689,8 @@ local cancelarArrastre: () -> () = function() end
 local ultimoSoltado = 0
 -- Pinta la barra activa del mando (definida en la sección «Mando»).
 local colocarDesdeHabilidades: (string) -> () = function() end
+local elegirFilaCatalogo: (string) -> () = function() end
+local abrirCatalogoParaCasilla: (Ranura) -> () = function() end
 local actualizarMando: () -> ()
 
 local function crearRanura(
@@ -782,6 +784,12 @@ local function usarPocion(itemId: string)
 end
 
 usarRanura = function(r: Ranura)
+	-- El + de una casilla vacía abre K directamente, sin requerir ✎.
+	-- Una ranura vacía no puede lanzar ninguna habilidad.
+	if r.Tipo == "Habilidad" and r.Fila >= 1 and not r.SkillId then
+		abrirCatalogoParaCasilla(r)
+		return
+	end
 	-- Editando, tocar una tarjeta la elige: nunca ejecuta nada. El clic que
 	-- cierra un arrastre tampoco elige.
 	if editando then
@@ -818,6 +826,11 @@ end
 local function empezarPosicion(b: number, p: number): (boolean, number?)
 	for _, r in ranuras do
 		if r.Tipo == "Habilidad" and r.Barra == b and r.Pos == p then
+			-- El atajo de una casilla vacía NO debe abrir el catálogo.
+			-- K solo se abre al pulsar el + de la interfaz.
+			if r.Indice <= 0 then
+				return true, nil
+			end
 			if editando or not r.Ejecutable then
 				usarRanura(r) -- elige (editando) o avisa si falta invocación; no tensa
 				return true, nil
@@ -1033,10 +1046,10 @@ local function ranuraTarjeta(
 		r.Boton.Size = UDim2.fromOffset(TAM_EXTRA, TAM_EXTRA)
 	end
 	if not hab then
-		-- Vacía: en la fila 1 como siempre; en las extra solo existe como
-		-- tarjeta editando (fuera del editor es una casilla que no toma clics).
+		-- Un hueco en cualquier barra es un + interactivo, incluso sin ✎:
+		-- abre el catálogo y permite elegir una habilidad de inmediato.
 		r.Boton.BackgroundTransparency = 0.6
-		r.Boton.AutoButtonColor = editando
+		r.Boton.AutoButtonColor = true
 	elseif not r.Ejecutable then
 		r.Boton.BackgroundTransparency = 0.45
 		r.Nombre.TextTransparency = 0.35
@@ -1216,12 +1229,7 @@ local function armarExtras(vista: BarrasVisuales.Vista, equipadas: { string })
 			end
 			orden += 1
 			local id = vista.Filas[f][s]
-			if not id and not editando then
-				-- Las 16 casillas siempre se ven; las vacías, fuera del editor,
-				-- no toman clics (se puede elegir objetivo detrás).
-				casillaVacia(fila, orden, if s == 1 then f else nil)
-				continue
-			end
+			-- Los huecos también son TextButtons fuera de ✎: el + abre K.
 			local r =
 				ranuraTarjeta(orden, f, s, id, if s == 1 then tostring(f) else "", COLORES_BARRA[1], fila, equipadas)
 			r.Tecla.TextColor3 = Color3.fromRGB(150, 150, 170) -- número de fila, discreto
@@ -1327,7 +1335,7 @@ local function ubicarHud()
 	desplazamientoExtra = ubicarExtras(tactil, zurdo)
 	-- Barras derivadas (Summoner): no hay nada que elegir.
 	local defBarras = claseActual()
-	botonBarras.Visible = conBarras and not (defBarras and defBarras.BarrasDerivadas)
+	botonBarras.Visible = defBarras ~= nil and not defBarras.BarrasDerivadas
 	botonBarras.AnchorPoint = barraAccion.AnchorPoint
 	botonBarras.Position = barraAccion.Position
 		- UDim2.fromOffset(0, barraAccion.Size.Y.Offset + 8 + desplazamientoExtra)
@@ -1640,12 +1648,12 @@ end
 local function dibujarHabilidades()
 	UIKit.Limpiar(listaHab)
 	local def = claseActual()
-	if not def or not def.Barras then
+	if not def or def.BarrasDerivadas then
 		return
 	end
 	local recurso = def.Recurso or "Maná"
 	local orden = 0
-	for b = 1, def.Barras do
+	for b = 1, def.Barras or 1 do
 		orden += 1
 		local cat = ClassConfig.Categorias(claseIdActual())[b]
 		local titulo = UIKit.Texto(
@@ -1660,11 +1668,14 @@ local function dibujarHabilidades()
 		titulo.TextColor3 = COLORES_BARRA[b]
 		titulo.LayoutOrder = orden
 		for _, hab in def.Habilidades do
-			if hab.Categoria ~= b then
+			if (hab.Categoria or 1) ~= b then
 				continue
 			end
 			orden += 1
-			local fila = Instance.new("Frame")
+			local fila = Instance.new("TextButton")
+			fila.Name = "HabilidadCatalogo"
+			fila.Text = ""
+			fila.AutoButtonColor = false
 			fila.Size = UDim2.new(1, 0, 0, 58)
 			fila.BackgroundColor3 = UIKit.Colores.Fondo
 			fila.BackgroundTransparency = 0
@@ -1698,6 +1709,11 @@ local function dibujarHabilidades()
 			-- Todas las habilidades de esta clase están disponibles automáticamente;
 			-- K solo coloca tarjetas visuales en una casilla seleccionada.
 			local id = hab.Id
+			-- Si se abrió K desde un +, tocar cualquier parte de la fila
+			-- coloca la habilidad en ese hueco y cierra el catálogo.
+			fila.Activated:Connect(function()
+				elegirFilaCatalogo(id)
+			end)
 			local colocar = UIKit.Boton(
 				fila, "Colocar", UDim2.new(0.2, -10, 0, 34),
 				UDim2.new(0.8, 0, 0, 12), UIKit.Colores.BotonPrimario
@@ -1711,7 +1727,7 @@ end
 
 local function alternarVentanaHabilidades()
 	local defVentana = claseActual()
-	if not conBarras or (defVentana and defVentana.BarrasDerivadas) then
+	if not defVentana or defVentana.BarrasDerivadas then
 		return
 	end
 	ventanaHab.Visible = not ventanaHab.Visible
@@ -1721,7 +1737,7 @@ local function alternarVentanaHabilidades()
 end
 botonBarras.Activated:Connect(alternarVentanaHabilidades)
 ContextActionService:BindAction("HabilidadesRaidBlox", function(_, estado: Enum.UserInputState)
-	if estado == Enum.UserInputState.Begin and UserInputService:GetFocusedTextBox() == nil and conBarras then
+	if estado == Enum.UserInputState.Begin and UserInputService:GetFocusedTextBox() == nil and claseActual() ~= nil then
 		alternarVentanaHabilidades()
 		return Enum.ContextActionResult.Sink
 	end
@@ -1778,25 +1794,24 @@ end)
 ------------------------------------------------------------------------
 -- Barras expandibles: «+», «−» y el editor de tarjetas (solo aspecto)
 --
--- ✎ abre el editor: tocar una tarjeta la elige; tocar otra las intercambia
--- (en la fila 1, solo dentro del mismo bloque); con una tarjeta de una fila
--- extra elegida, la lista pone otra habilidad o la vacía. Equipar sigue
--- siendo de ⚙ Habilidades (K). Con el mando: el foco va por
--- GuiService.SelectedObject, A elige y B suelta la selección o cierra; no
--- hay teclas nuevas para las filas extra.
+-- ✎ permite arrastrar y mover tarjetas con dos clics. Los + vacíos abren
+-- Habilidades (K) sin ✎, y Colocar desde K utiliza el primer hueco visible.
+-- La barra es solo presentación; las habilidades están siempre disponibles.
+-- Mando: foco con GuiService.SelectedObject; A elige y B cancela.
 ------------------------------------------------------------------------
 
 -- Editor sobre el HUD, sin modal ni lista duplicada.
 type Seleccion = { Fila: number, Slot: number, SkillId: string? }
 local seleccion: Seleccion? = nil
+local seleccionParaCatalogo = false
 local enVuelo = false
 
 -- Pide un cambio al servidor. No se cambia nada en pantalla hasta que llegue
 -- lo guardado (DataSync); si falla, el servidor ya avisó el motivo.
-local function pedir(accion: string, ...: any)
+local function pedir(accion: string, ...: any): boolean
 	local clase = claseIdActual()
 	if enVuelo or not clase then
-		return
+		return false
 	end
 	enVuelo = true
 	local args = table.pack(...)
@@ -1804,6 +1819,7 @@ local function pedir(accion: string, ...: any)
 		NetworkBridge.Client.Invoke("BarraVisualEditar", clase, accion, table.unpack(args, 1, args.n))
 		enVuelo = false
 	end)
+	return true
 end
 
 
@@ -2159,7 +2175,7 @@ marcarSeleccion = function()
 		for _, r in lista do
 			local marca = r.Boton:FindFirstChild(SELECCION)
 			local sel = seleccion
-			local elegida = editando and sel ~= nil and r.Fila == sel.Fila and r.Slot == sel.Slot
+			local elegida = (editando or seleccionParaCatalogo) and sel ~= nil and r.Fila == sel.Fila and r.Slot == sel.Slot
 			if elegida and sel then
 				encontrada = true
 				sel.SkillId = r.SkillId
@@ -2206,17 +2222,65 @@ elegirTarjeta = function(r: Ranura)
 	marcarSeleccion()
 end
 
-colocarDesdeHabilidades = function(id: string)
-	if not editando or not seleccion then
-		Avisos.Mostrar("Activá ✎ y seleccioná primero una casilla con +.")
+-- Click en +: abre K con un destino concreto aunque ✎ esté desactivado.
+-- No reemplaza una tarjeta ocupada ni concede permisos de combate.
+abrirCatalogoParaCasilla = function(r: Ranura)
+	local def = claseActual()
+	if not def or def.BarrasDerivadas or r.SkillId ~= nil or r.Fila < 1 then
 		return
 	end
-	local sel = seleccion
-	pedir("Asignar", sel.Fila, sel.Slot, id)
+	seleccion = { Fila = r.Fila, Slot = r.Slot, SkillId = nil }
+	seleccionParaCatalogo = true
+	marcarSeleccion()
+	ventanaHab.Visible = true
+	dibujarHabilidades()
+end
+
+local function cerrarCatalogoDespuesDeColocar()
+	seleccionParaCatalogo = false
 	seleccion = nil
 	ventanaHab.Visible = false
 	marcarSeleccion()
 end
+
+-- Desde un +, un clic en la FILA de una habilidad la asigna al hueco
+-- seleccionado y cierra K. El servidor exige que siga estando vacío.
+elegirFilaCatalogo = function(id: string)
+	if not seleccionParaCatalogo then
+		return
+	end
+	local destino = seleccion
+	if not destino or destino.SkillId ~= nil then
+		return
+	end
+	if pedir("AsignarVacia", destino.Fila, destino.Slot, id) then
+		cerrarCatalogoDespuesDeColocar()
+	end
+end
+
+-- K abierto directamente: Colocar usa la primera casilla vacía entre las
+-- barras visibles (1 a 6, en orden). El servidor vuelve a buscar ese hueco
+-- al aplicar el pedido: no sobrescribe tarjetas con estado desactualizado.
+colocarDesdeHabilidades = function(id: string)
+	local fila, slot = BarrasVisuales.PrimerHueco(claseIdActual(), disposicionActual(), barrasActuales())
+	if not fila or not slot then
+		Avisos.Mostrar("No hay casillas vacías disponibles en las barras visibles.", "Error")
+		return
+	end
+	if pedir("ColocarPrimera", id) then
+		cerrarCatalogoDespuesDeColocar()
+	end
+end
+
+-- La X o la tecla K descartan una selección iniciada desde + sin tocar
+-- la disposición guardada. La selección del editor ✎ sigue siendo propia.
+ventanaHab:GetPropertyChangedSignal("Visible"):Connect(function()
+	if not ventanaHab.Visible and seleccionParaCatalogo then
+		seleccionParaCatalogo = false
+		seleccion = nil
+		marcarSeleccion()
+	end
+end)
 
 local ACCION_B_EDITOR = "EditorBarrasB"
 local function cerrarEditor()
