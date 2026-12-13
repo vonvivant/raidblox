@@ -368,7 +368,7 @@ function BarrasVisuales.Vista(claseId: string?, d: Disposicion?, equipadas: { st
 			end
 		end
 	end
-	if d and d.Version >= 2 then
+	if d and d.Version >= 2 and not i.Derivada then
 		return v -- huecos explícitos, sin autocompletar al mover
 	end
 	local eq = conjunto(equipadas)
