@@ -1,9 +1,9 @@
 --!nocheck
 -- Barras expandibles (13/12): hasta seis barras de tarjetas por clase.
 -- Pruebas puras de BarrasVisuales: perfil viejo, +/−, guardado y reingreso,
--- clases separadas, asignar/quitar/mover, fila 1 por bloque, ids malos,
--- selector del Summoner, cooldown compartido, equipar/desequipar, pedidos
--- malformados y repetidos. La UI y Studio no se prueban acá (ver el guion).
+-- clases separadas, asignar/quitar/mover, catálogo siempre disponible,
+-- selector del Summoner, cooldown compartido, pedidos malformados y repetidos.
+-- La UI y Studio no se prueban acá (ver el guion).
 
 local ClassConfig = cargar("ReplicatedStorage/Configs/ClassConfig")
 local BV = cargar("ReplicatedStorage/Modules/BarrasVisuales")
