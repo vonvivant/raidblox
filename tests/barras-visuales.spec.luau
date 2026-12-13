@@ -75,6 +75,61 @@ prueba("barras visuales: perfil viejo sin campo = la barra de siempre, una sola 
 	end
 end)
 
+prueba("pociones: solo consumibles de la familia Pocion pueden ser tarjetas", function()
+	local vida = BV.ReferenciaPocion("PocionVida")
+	local mana = BV.ReferenciaPocion("PocionMana")
+	exigir(vida == "item:PocionVida" and mana == "item:PocionMana", "referencias de pociones inestables")
+	exigir(BV.PocionDeTarjeta(vida) == "PocionVida", "no decodificó una poción válida")
+	exigir(BV.TarjetaValida(CON_BARRAS, vida) and BV.TarjetaValida(BASICA, mana),
+		"las pociones deben poder ir en todas las clases")
+	for _, id in { "Madera", "Hierro", "NoExiste", "PocionFalsa", "Daga", "PocionVida:trampa" } do
+		exigir(BV.ReferenciaPocion(id) == nil, `aceptó un item prohibido: {id}`)
+	end
+	for _, referencia in { "item:Madera", "item:NoExiste", "item:PocionFalsa", "item:", "item:item:PocionVida" } do
+		exigir(not BV.TarjetaValida(CON_BARRAS, referencia), `aceptó referencia falsa: {referencia}`)
+	end
+	exigir(BV.ReferenciaPocion({}) == nil and BV.PocionDeTarjeta({}) == nil,
+		"aceptó referencias malformadas")
+end)
+
+prueba("pociones: colocar, intercambiar, guardar y reingresar sin perder el tipo", function()
+	local eq = equipadas(CON_BARRAS)
+	local vida, mana = BV.ReferenciaPocion("PocionVida"), BV.ReferenciaPocion("PocionMana")
+	local d = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
+	local inicial = BV.Vista(CON_BARRAS, d, eq).Filas[1][1]
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 2, 5, vida)
+	d = aplicar(CON_BARRAS, d, eq, "Asignar", 1, 2, mana)
+	exigir(d ~= nil, "no colocó pociones como skills")
+	local d2 = aplicar(CON_BARRAS, d, eq, "Mover", 2, 5, vida, 1, 1, inicial)
+	local vista = BV.Vista(CON_BARRAS, d2, eq)
+	exigir(vista.Filas[1][1] == vida and vista.Filas[2][5] == inicial,
+		"no intercambió la poción y la skill")
+	local guardado = BV.Sanear(CON_BARRAS, copia(d2))
+	local regreso = BV.Vista(CON_BARRAS, guardado, eq)
+	exigir(regreso.Filas[1][1] == vida and regreso.Filas[1][2] == mana,
+		"desaparecieron las pociones al volver a entrar")
+	d2 = aplicar(CON_BARRAS, guardado, eq, "Quitar", 1, 1, vida)
+	exigir(BV.Vista(CON_BARRAS, d2, eq).Filas[1][1] == nil,
+		"no permitió vaciar la casilla de poción con click derecho")
+	-- La ranura del inventario no se guarda; solo el tipo de item.
+	exigir(not string.find(vida, "Uid", 1, true) and not string.find(vida, "slot", 1, true),
+		"referencia de poción acoplada al inventario")
+end)
+
+prueba("pociones: primera casilla vacía y reglas de clase no se alteran", function()
+	local vida = BV.ReferenciaPocion("PocionVida")
+	local mana = BV.ReferenciaPocion("PocionMana")
+	local eq = equipadas(BASICA)
+	local d = aplicar(BASICA, nil, eq, "Quitar", 1, 2)
+	d = aplicar(BASICA, d, eq, "ColocarPrimera", vida)
+	exigir(BV.Vista(BASICA, d, eq).Filas[1][2] == vida,
+		"la clase básica no puede colocar una poción")
+	local no, ocupada = aplicar(BASICA, d, eq, "AsignarVacia", 1, 2, mana)
+	exigir(no == nil and ocupada == "OCUPADA", "un + obsoleto reemplazó una poción")
+	local malo, motivo = aplicar(BASICA, d, eq, "Asignar", 1, 3, "item:Madera")
+	exigir(malo == nil and motivo == "HABILIDAD", "se coló un objeto no consumible")
+end)
+
 prueba("barras visuales: + de 1 a 6; el séptimo no crea fila", function()
 	local eq = equipadas(CON_BARRAS)
 	local d = nil
