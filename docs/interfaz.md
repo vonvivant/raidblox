@@ -96,8 +96,8 @@ siendo la montura.
 | Botón | Sin R1 | Con R1 apretado |
 | --- | --- | --- |
 | X · Y · B · ↑ | posiciones 1–4 de la **barra activa** | elegir la barra **I · II · III · IV** |
-| ↓ | mochila | acción de clase 1 (Asesino: Sigilo · Summoner: abre/cierra el selector) |
-| → | poción de maná | acción de clase 2 (Asesino: desarmar trampa/UNTRAP, solo con una detectada · Summoner: abre/cierra las órdenes) |
+| ↓ | mochila | acción de clase 1 (Asesino: Sigilo · Summoner: abre/cierra el selector · Bardo: abre el selector de postura) |
+| → | poción de maná | acción de clase 2 (Asesino: desarmar trampa/UNTRAP, solo con una detectada · Summoner: abre/cierra las órdenes · Bardo: corta la Danza de la Muerte) |
 | ← | poción de vida | nada (tampoco toma la poción) |
 | R1 solo | — | **mapa**, al **soltar**, y solo si no se usó ninguna combinación |
 | L1 · L2/R2 · L3 · R3 | parry · objetivo · montura · mira (sin cambios) | sin cambios |
@@ -129,6 +129,13 @@ siendo la montura.
   marca la interfaz de la clase) y la sección «Mando» de `CombatClient`.
 - **Sin probar en un mando real**: pasos 56 a 66 de
   [arquero.md](arquero.md) §8.
+
+## Bardo y Bufón (`BardoBufonUI`, hito H)
+
+Panel del Bardo (postura Canto/Baile, escuela del arma según el servidor,
+Danza de la Muerte en curso) y marco «Cantos y Bailes en la Party» visible
+para todas las clases, con 120 → 0 s. Detalle en
+[bardo-bufon.md](bardo-bufon.md) §4.1. **Sin verificar en Studio.**
 
 ## Summoner (`SummonerUI`, hitos H y K)
 

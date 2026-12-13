@@ -308,3 +308,103 @@ I.3A, los costos de maná, los daños y las estadísticas de la clase son
 «Pendiente» = el servidor la rechaza con su motivo antes de cobrar maná o
 recarga (`Deshabilitada`). Una prueba estática compara esta tabla con
 `PENDIENTES` del config.
+
+
+## 7. Deuda y límites declarados
+
+- **Studio y multijugador: no ejecutados.** Todo es «Implementado sin
+  verificar»; la clase es NO-GO para producción hasta el guion de §8.
+- **Inversión de controles del Caos (028):** no existe de forma autoritativa
+  (§3.8). Si el dueño la quiere, hace falta reemplazar el movimiento del
+  cliente por uno validado por el servidor: fuera de alcance.
+- **Instrumentos y arte:** no hay ítems de laúd ni de tambor (sin precio ni
+  modelo aprobados), ni animaciones de canto o baile, ni sonidos: el visual
+  es el impacto genérico. Cuando existan, `EscuelaArma` y `AfinidadArma`
+  los reciben sin tocar la lógica.
+- **Resistencia al empuje (010):** el motor hoy no empuja jugadores (el
+  `Empujar` es solo para NPC); el factor está cableado donde se empuja y no
+  tiene efecto observable hasta que exista un empuje a jugadores.
+- **Afinidad híbrida:** el Druida y el Bardo dependen del arma principal;
+  sin arma o con el arma rota no reciben Cantos ni Bailes (conservador).
+- **Zancadilla contra inmunes:** si el objetivo es inmune al control, la
+  lentitud no entra pero el debuff queda anotado unos segundos (cuenta para
+  el Corte Armónico). Menor; a revisar en balance.
+- **Costo con descuento:** el primer control de maná del motor compara con
+  el costo de la ficha; con el −20 % del Zapateo, alguien con maná entre el
+  costo rebajado y el completo no puede lanzar (el cobro sí es el rebajado).
+  Es el comportamiento previo del motor con los talentos de costo.
+- **Balance:** todo lo marcado (P) en `BardoBufonConfig.Balance`, los
+  porcentajes iniciales de la I.3A, costos, daños y estadísticas de la clase
+  son provisionales.
+
+## 8. Guion de Studio (sin ejecutar)
+
+Preparado, **no ejecutado**. Dos clientes con latencia simulada (100–200 ms),
+un Bardo (B), un aliado mágico (M, Mago), un aliado físico (F, Guerrero) y
+un tercero fuera del grupo (X). Activar `workspace:SetAttribute("Pruebas",
+true)` solo en Studio si hace falta NPCs de prueba.
+
+Preparación
+1. B elige Bardo y Bufón; las barras traen 4 por categoría.
+2. B, M y F forman grupo; X queda afuera. B con espada.
+3. Verificar `PosturaBardo` = SONG al aparecer.
+
+Posturas
+4. Con SONG, lanzar un Baile: se rechaza **sin cobrar** («Necesitás la postura Baile»).
+5. Cambiar a DANCE con el botón; luego con el mando (R1+↓, ←/→, A). Abrir el selector y cerrarlo con B no cambia nada.
+6. Spamear el cambio: el servidor ignora los pedidos a menos de 0,5 s.
+
+Cantos (SONG), uno por habilidad
+7. 001 Balada: M recibe +20 % de defensa mágica 120 s; F y X no. Un golpe mágico a M hace menos daño; uno físico, el mismo.
+8. 002 Himno: F recibe +20 % de defensa física; B (con espada) también; M no.
+9. 009 Aria: con la Balada activa, M tiene +50 % mágica.
+10. 010 Sinfonía del Guardián: F +35 % física (empuje: sin efecto observable hoy).
+11. 017 Archimago: M regenera el doble de maná y recibe −15 % de daño mágico; su crítico no cambia.
+12. 023 Oda: F recibe un escudo físico del 25 %; un hechizo NO lo gasta; un golpe sí. +1 % de vida cada 5 s (24 ticks).
+13. 025 Sinfonía Celestial: M sube 20 % de vida máxima conservando el porcentaje; escudo mágico del 25 % de la vida original. A los 120 s la vida máxima vuelve sin matar.
+
+Bailes (DANCE), uno por habilidad
+14. 003 Danza del Filo: F +15 % de ataque.
+15. 004 Zapateo de Chispas: M +15 % de poder.
+16. 011 Berserker: F +30 % ataque; sus ataques Cat I físicos recargan ×1,2 más rápido.
+17. 012 Ballet del Conjuro: M castea 20 % más rápido.
+18. 018 Dios de la Guerra: F ataca al doble de cadencia (nunca bajo 0,4 s) y +15 pp de crítico físico.
+19. 024 Zapateo del Arcanista: M paga −20 % de maná en hechizos y recarga −10 % los no exactos; un hechizo Cat II–IV de otra clase mantiene su recarga exacta.
+20. 026 Ballet Épico: F inflige +50 % de daño físico; su daño mágico no cambia.
+
+Reglas de 120 s
+21. Cronometrar uno: 120 s exactos en el marco de Party, que cuenta 120 → 0 también para M y F.
+22. Relanzar el mismo buff a los 60 s: vuelve a 120, no se duplica.
+23. Dos Bardos (B y B2) con la misma habilidad: cuenta una vez; al vencer la de B sigue la de B2.
+24. Cambiar de postura, de barra y de arma con buffs activos: siguen hasta 120 s.
+25. M muere: pierde sus buffs del Bardo. B muere: los de M siguen.
+26. Salir y volver al grupo con buffs activos: siguen; relanzar no los duplica.
+27. Recarga ≠ duración: la 025 dura 120 s pero no se puede relanzar hasta 1200 s, aun reconectando o cambiando de clase.
+
+Bufón, uno por habilidad
+28. 005 Burla a un NPC: falla notablemente más sus golpes 6 s.
+29. 006 Zancadilla: −30 % de movimiento 4 s.
+30. 013 Risa contra un común: se rechaza sin cobrar; contra un élite: +20 % de daño recibido 8 s.
+31. 014 Imitación a un jugador (PvP habilitado): no puede castear hechizos ni curas; sí golpes físicos. Si estaba casteando magia, se interrumpe. Repetirla: la segunda dura menos (rendimientos).
+32. 019 Broma: el objetivo recibe más daño 10 s; con el Caos encima, la defensa no baja de −80 %.
+33. 020 Finta a un Asesino: su próximo crítico por la espalda no es crítico; el siguiente sí.
+34. 027 Banquete a un común (silencio, desarme, sin curas), a un jefe (3 s, curas a la mitad) y a un jefe en fase `Invulnerable` (rechazado sin cobrar).
+35. 028 Caos: enemigos en 25 studs reciben daño leve, lentitud y defensa baja 8 s; un jefe conserva defensa; uno detrás de una pared, nada. En PvP, aviso de mareo en el afectado.
+
+Daño adaptativo, uno por habilidad
+36. 007 Acorde con espada (físico) y con báculo (mágico): cambian el número y el tipo.
+37. 008 Malabarismo: tres golpes; con arco equipado se rechaza sin cobrar.
+38. 015 Ondas: solo los del cono de adelante; nadie detrás de una pared.
+39. 016 Corte: crítico seguro solo si el objetivo tiene un debuff del Bufón.
+40. 021 Concierto: 12 studs alrededor, máximo 8.
+41. 022 Cuchillos: cinco golpes; cambiar de arma a mitad: los restantes usan la escuela nueva; equipar un arco: se corta.
+42. 029 Finale: cuatro descargas en línea; una pared corta la línea.
+43. 030 Danza de la Muerte: 6 pulsos; moverse 3 studs la corta; cancelarla antes del primer pulso devuelve maná y recarga; completa marca +15 % de daño recibido 8 s.
+
+Seguridad y cierre
+44. Remotes falsificados: `AccionClase` con postura inválida, números, NaN o spam: ignorados.
+45. X intenta recibir un buff estando cerca: nunca.
+46. Otra instancia (mazmorra) a menos de 35 studs: no recibe.
+47. Regresión: una ronda corta con Asesino, Arquero, Summoner (dos Summoners con Pulso: siguen +15 %), Chatarrero, Buffer y Druida.
+48. Métricas opcionales: `MedidorRendimiento` con 5 en Party y el Caos activo.
+

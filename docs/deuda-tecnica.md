@@ -126,6 +126,21 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
 - Paso Sombra mide el espacio libre con una caja de 2 × 4,5 × 2; si los
   personajes definitivos son más grandes hay que ajustarla.
 
+### Bardo y Bufón, hitos A a J (12/12)
+
+- **Sin Studio ni multijugador.** 30 habilidades «Implementado sin
+  verificar», NO-GO. Guion de 48 pasos en [bardo-bufon.md](bardo-bufon.md) §8.
+- **Caos (028):** sin inversión de controles autoritativa (no se puede sin
+  reemplazar el movimiento del cliente); la penalización real es la del
+  servidor. Limitación declarada.
+- **Arte e ítems:** sin instrumentos (laúd, tambor), animaciones ni sonidos.
+- **Empuje a jugadores:** el motor no lo tiene; la resistencia del 010 no se
+  observa hasta que exista.
+- **Motor compartido:** `RegistrarModificadores` toca el camino de cada golpe
+  de todas las clases. Sin modificadores es neutro (contratos y pruebas),
+  pero la regresión real de las demás clases necesita Studio.
+- Balance provisional: ver [bardo-bufon.md](bardo-bufon.md) §5 y §7.
+
 ### Summoner, hitos A a K (12/12)
 
 Todo «Implementado sin verificar»; la clase es **NO-GO** hasta el guion de

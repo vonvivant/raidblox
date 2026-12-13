@@ -11,6 +11,25 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-12 · Bardo y Bufón: clase de 30 habilidades (hitos A–J)
+
+- **Clase nueva** `BardoBufon` (Juglar del Caos): 7 Cantos defensivos, 7
+  Bailes ofensivos (tabla I.3A: 4M+3F y 3M+4F), 8 debuffs del Bufón y 8
+  ataques que cambian de escuela según el arma. Recargas 2–3/120/600/1200
+  (exactas en Cat II–IV).
+- **14 buffs de Party de exactamente 120 s**, con snapshot de receptores en
+  el servidor (grupo, aliados, instancia, radio, piso, afinidad por clase o
+  arma). Misma habilidad de varios Bardos: cuenta la mayor; distintas se
+  suman, con topes. Escudos solo físicos (023) y solo mágicos (025).
+- **Motor:** `CombatManager.RegistrarModificadores` (defensa, crítico, daño
+  y escudos por escuela; cadencia, casteo, costo, recarga no exacta, maná,
+  vida máxima, curas, empuje, restricciones). Neutro sin modificadores;
+  `AcumulacionAuras` y la política del Summoner no cambiaron.
+- **Interfaz:** `BardoBufonUI` (postura, arma, canal, buffs de la Party con
+  120 → 0) y mando R1+↓ / R1+→.
+- Pruebas puras nuevas, regla estática del estado del Bardo y contratos.
+  **Sin verificar en Studio; NO-GO.**
+
 ### 2026-12-12 · Summoner: decisiones de cierre del hito K
 
 - **Auras (aprobado):** entre el Pulso de Vigor o el Aura de Égida de varios

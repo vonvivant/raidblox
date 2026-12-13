@@ -177,6 +177,18 @@ estira la cadencia de los NPC); la suma de auras pasa por
 todas las clases se suman como siempre** (delimitación explícita en
 `SummonerConfig.AurasNoAcumulables`).
 
+El **Bardo y Bufón** ([bardo-bufon.md](bardo-bufon.md)) agregó al motor un
+punto de enganche genérico, `CombatManager.RegistrarModificadores`: defensa y
+crítico **por escuela** del golpe (física/mágica), daño infligido y recibido
+por escuela, escudos que solo absorben su escuela (antes del escudo común),
+fallo extra, anulación de críticos forzados, cadencia (vale la más rápida
+entre la Danza y el Bardo, piso `GCDMinimo`), casteo, costo, recarga **nunca**
+en `RecargaExacta`, regeneración de maná, vida máxima, curas recibidas,
+empuje y restricciones antes de cobrar. Todo acotado por `numeroMod`; sin
+modificadores registrados el motor es el de antes. Sus 14 buffs de Party
+(120 s) viven en su propio estado (`EstadosBardo`) y no pasan por
+`AcumulacionAuras`: la política de las auras del Summoner no cambió.
+
 Los números exactos (costos, cooldowns, rangos, fórmulas) están en `ClassConfig.luau` (el Asesino, en `AsesinoConfig.luau`; el
 Chatarrero, en `ChatarreroConfig.luau`). Las cuatro habilidades viejas del Asesino (Puñalada, Hoja Envenenada, Sombras, Ejecución)
 ya no existen: sus talentos se reapuntaron sin perder progreso ([asesino.md](asesino.md#4-los-nueve-talentos-reapuntados)).
