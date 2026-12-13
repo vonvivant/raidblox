@@ -28,6 +28,7 @@ local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ForjaConfig = require(ReplicatedStorage.Configs.ForjaConfig)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local EstadosBardo = require(ReplicatedStorage.Modules.EstadosBardo)
+local ReglasBardo = require(ReplicatedStorage.Modules.ReglasBardo)
 local EfectosCombate = require(ReplicatedStorage.Modules.EfectosCombate)
 local CombatManager = require(script.Parent.CombatManager)
 local AccionesClase = require(script.Parent.AccionesClase)
@@ -51,24 +52,10 @@ local CLASE = "BardoBufon"
 
 local BardoBufonManager = {}
 
--- Ejes de cada buff, para EstadosBardo.Eje.
-local EJES: EstadosBardo.Ejes = {}
--- Debuffs del Bufón (Corte Armónico pide «algún debuff real del Bufón»).
-local BUFON: { [string]: boolean } = {}
--- Vulnerabilidades que se suman (Risa Sardónica + marca de la Danza de la Muerte).
-local VULNERABILIDADES: { [string]: boolean } = { RisaSardonica = true, DanzaMuerteAcordes = true }
--- Reducciones de defensa del Bufón (Broma, Banquete, Caos): se suman con tope.
-local DEFENSAS: { [string]: boolean } = { BromaMacabra = true, BanqueteBufon = true, CaosAbsolutoJuglar = true }
+local EJES = ReglasBardo.Ejes
 local NOMBRES: { [string]: string } = {}
 for _, h in BardoBufonConfig.Habilidades do
-	local f = FICHAS[h.Id]
 	NOMBRES[h.Id] = h.Nombre
-	if f.Ejes then
-		EJES[h.Id] = f.Ejes
-	end
-	if f.Pilar == "Bufon" then
-		BUFON[h.Id] = true
-	end
 end
 
 local estados: { [Combatiente]: Estado } = setmetatable({}, { __mode = "k" }) :: any
@@ -118,14 +105,6 @@ end
 local function fuenteDe(c: Combatiente): string
 	local p = CombatManager.JugadorDe(c)
 	return if p then tostring(p.UserId) else "0"
-end
-
-local function eje(c: Combatiente, nombre: string): number
-	local e = estados[c]
-	if not e then
-		return 0
-	end
-	return EstadosBardo.Eje(e, ahora(), nombre, EJES, B.Topes)
 end
 
 -- ¿Hay una pared entre dos puntos? (los modelos de `excluir` no cuentan)
@@ -290,76 +269,18 @@ local function receptores(c: Combatiente, afinidad: string): { Combatiente }
 end
 
 ------------------------------------------------------------------------
--- Clasificación de habilidades ajenas (costo, recarga, cadencia, silencio)
+-- Modificadores que consulta el motor (la lógica pura está en ReglasBardo)
 ------------------------------------------------------------------------
-
-local function tieneEscuela(hab: Habilidad, escuela: string): boolean
-	for _, e in hab.Efectos do
-		local tipo: string = e.Tipo
-		if (tipo == "Danio" or tipo == "DanioTiempo") and (e :: any).Escuela == escuela then
-			return true
-		end
-	end
-	return false
-end
-
--- Hechizo: daña con magia o cura. Lo usan el costo y la recarga del Zapateo.
-local function esHechizo(hab: Habilidad): boolean
-	if tieneEscuela(hab, "Magico") then
-		return true
-	end
-	for _, e in hab.Efectos do
-		local tipo: string = e.Tipo
-		if tipo == "Cura" or tipo == "CuraTiempo" then
-			return true
-		end
-	end
-	return false
-end
-
--- Mágica o verbal (la bloquea la Imitación Burlesca).
-local function esMagicaOVerbal(hab: Habilidad): boolean
-	if esHechizo(hab) then
-		return true
-	end
-	local f = FICHAS[hab.Id]
-	return f ~= nil and (f.Verbal == true or f.Pilar == "Canto")
-end
-
-------------------------------------------------------------------------
--- Modificadores que consulta el motor
-------------------------------------------------------------------------
-
-local function debuffDe(c: Combatiente, id: string): EstadosBardo.Debuff?
-	local e = estados[c]
-	return if e then EstadosBardo.Debuff(e, id, ahora()) else nil
-end
-
-local function defensaBufon(c: Combatiente): number
-	local e = estados[c]
-	if not e then
-		return 0
-	end
-	return EstadosBardo.SumaDebuffs(e, ahora(), DEFENSAS, ClassConfig.ReduccionDefensaMaxima)
-end
 
 local MODIFICADORES: CombatManager.Modificadores = {
 	Stat = function(c: Combatiente, stat: HabilidadTipos.Stat): number
-		if not estados[c] then
-			return 0
-		end
-		if stat == "Ataque" then
-			return eje(c, "AtaqueFisico")
-		elseif stat == "Poder" then
-			return eje(c, "AtaqueMagico")
-		end
-		return -defensaBufon(c)
+		return ReglasBardo.Stat(estados[c], ahora(), stat)
 	end,
 	Defensa = function(c: Combatiente, escuela: string): number
-		return eje(c, if escuela == "Magico" then "DefensaMagica" else "DefensaFisica")
+		return ReglasBardo.Defensa(estados[c], ahora(), escuela)
 	end,
 	Critico = function(c: Combatiente, escuela: string): number
-		return eje(c, if escuela == "Magico" then "CriticoMagico" else "CriticoFisico") / 100
+		return ReglasBardo.Critico(estados[c], ahora(), escuela)
 	end,
 	AnularCriticoForzado = function(fuente: Combatiente, _objetivo: Combatiente): boolean
 		local e = estados[fuente]
@@ -371,26 +292,13 @@ local MODIFICADORES: CombatManager.Modificadores = {
 		return false
 	end,
 	Fallo = function(fuente: Combatiente): number
-		local d = debuffDe(fuente, "BurlaDesconcertante")
-		return if d then d.Magnitud / 100 else 0
+		return ReglasBardo.Fallo(estados[fuente], ahora())
 	end,
 	Infligido = function(fuente: Combatiente, _objetivo: Combatiente, escuela: string): number
-		if escuela ~= "Fisico" or not estados[fuente] then
-			return 1
-		end
-		return 1 + eje(fuente, "DanioFisico") / 100
+		return ReglasBardo.Infligido(estados[fuente], ahora(), escuela)
 	end,
 	Recibido = function(objetivo: Combatiente, escuela: string): number
-		local e = estados[objetivo]
-		if not e then
-			return 1
-		end
-		local t = ahora()
-		local f = 1 + EstadosBardo.SumaDebuffs(e, t, VULNERABILIDADES, B.TopeVulnerabilidad) / 100
-		if escuela == "Magico" then
-			f *= 1 - eje(objetivo, "MitigacionMagica") / 100
-		end
-		return f
+		return ReglasBardo.Recibido(estados[objetivo], ahora(), escuela)
 	end,
 	Absorber = function(objetivo: Combatiente, escuela: string, cantidad: number): number
 		local e = estados[objetivo]
@@ -404,48 +312,32 @@ local MODIFICADORES: CombatManager.Modificadores = {
 		return a
 	end,
 	Cadencia = function(c: Combatiente, hab: Habilidad): number
-		if not estados[c] or not tieneEscuela(hab, "Fisico") then
-			return 1
-		end
-		return 1 + eje(c, "VelocidadAtaque") / 100
+		return ReglasBardo.Cadencia(estados[c], ahora(), hab)
 	end,
 	Casteo = function(c: Combatiente): number
-		return 1 + eje(c, "VelocidadCasteo") / 100
+		return ReglasBardo.Casteo(estados[c], ahora())
 	end,
 	Costo = function(c: Combatiente, hab: Habilidad): number
-		if not estados[c] or not esHechizo(hab) then
-			return 1
-		end
-		return 1 - eje(c, "CostoMagico") / 100
+		return ReglasBardo.Costo(estados[c], ahora(), hab)
 	end,
 	Recarga = function(c: Combatiente, hab: Habilidad): number
-		if hab.RecargaExacta or not estados[c] or not esHechizo(hab) then
-			return 1
-		end
-		return 1 - eje(c, "RecargaMagica") / 100
+		return ReglasBardo.Recarga(estados[c], ahora(), hab)
 	end,
 	RegenMana = function(c: Combatiente): number
-		return 1 + eje(c, "RegenMana") / 100
+		return ReglasBardo.RegenMana(estados[c], ahora())
 	end,
 	VidaMaxima = function(c: Combatiente): number
-		return 1 + eje(c, "VidaMaxima") / 100
+		return ReglasBardo.VidaMaxima(estados[c], ahora())
 	end,
 	CuraRecibida = function(c: Combatiente): number
-		local d = debuffDe(c, "BanqueteBufon")
-		return if d then d.Extra else 1
+		return ReglasBardo.CuraRecibida(estados[c], ahora())
 	end,
 	Empuje = function(c: Combatiente): number
-		return 1 - eje(c, "ResistenciaEmpuje") / 100
+		return ReglasBardo.Empuje(estados[c], ahora())
 	end,
 	Restriccion = function(c: Combatiente, hab: Habilidad): string?
 		local canal = canales[c]
-		if canal and canal.Hab.Id ~= hab.Id then
-			return "Estás canalizando la Danza de la Muerte."
-		end
-		if debuffDe(c, "ImitacionBurlesca") and esMagicaOVerbal(hab) then
-			return "Te imitaron: no podés usar magia ni la voz."
-		end
-		return nil
+		return ReglasBardo.Restriccion(estados[c], ahora(), hab, if canal then canal.Hab.Id else nil)
 	end,
 	Efectos = function(c: Combatiente): { { Nombre: string, Hasta: number, Bueno: boolean } }
 		local salida: { { Nombre: string, Hasta: number, Bueno: boolean } } = {}
@@ -518,15 +410,14 @@ local function aplicarBuff(c: Combatiente, hab: Habilidad)
 		local e = estadoDe(o, true) :: Estado
 		local vidaAntes = EstadosBardo.Eje(e, t, "VidaMaxima", EJES, B.Topes)
 		EstadosBardo.AplicarBuff(e, hab.Id, fuente, t, DURACION)
-		-- Escudos: reserva del 25 % de la vida máxima al aplicar. La Sinfonía
-		-- Celestial usa la vida máxima ORIGINAL (sin su propio +20 %).
-		local escF = ejes.EscudoFisico
-		if escF then
-			EstadosBardo.DarEscudo(e, hab.Id, fuente, "Fisico", o.Humanoid.MaxHealth * escF / 100, t, DURACION)
+		-- Escudos: reserva del 25 % de la vida máxima al aplicar (la Sinfonía
+		-- Celestial, de la ORIGINAL, sin su propio +20 %). ReglasBardo.Escudos.
+		local escF, escM = ReglasBardo.Escudos(hab.Id, o.Humanoid.MaxHealth, o.Stats.VidaMax)
+		if escF > 0 then
+			EstadosBardo.DarEscudo(e, hab.Id, fuente, "Fisico", escF, t, DURACION)
 		end
-		local escM = ejes.EscudoMagico
-		if escM then
-			EstadosBardo.DarEscudo(e, hab.Id, fuente, "Magico", o.Stats.VidaMax * escM / 100, t, DURACION)
+		if escM > 0 then
+			EstadosBardo.DarEscudo(e, hab.Id, fuente, "Magico", escM, t, DURACION)
 		end
 		if ejes.RegenVida then
 			EstadosBardo.ProgramarRegen(e, hab.Id, fuente, t, DURACION, B.IntervaloRegenVida)
@@ -573,7 +464,7 @@ end
 -- Interrumpe el casteo de un hechizo o canto en curso (silencio selectivo).
 local function interrumpirMagia(c: Combatiente, o: Combatiente)
 	local casteo = o.Casteo
-	if casteo and esMagicaOVerbal(casteo.Habilidad) then
+	if casteo and ReglasBardo.EsMagicaOVerbal(casteo.Habilidad) then
 		CombatManager.AplicarEfecto(c, o, { Tipo = "Interrumpir" }, "ImitacionBurlesca")
 	end
 	local canal = canales[o]
@@ -1056,8 +947,7 @@ function BardoBufonManager.Init()
 	-- Bufón al impactar (no sube la probabilidad global ni ignora escudos).
 	CombatManager.RegistrarModificadorGolpe(function(_fuente: Combatiente, objetivo: Combatiente, hab: Habilidad?)
 		if hab and hab.Id == "CorteArmonico" then
-			local e = estados[objetivo]
-			if e and EstadosBardo.TieneAlguno(e, ahora(), BUFON) then
+			if ReglasBardo.CriticoCorte(estados[objetivo], ahora()) then
 				return 1, true
 			end
 		end

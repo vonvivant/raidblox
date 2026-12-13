@@ -1,0 +1,222 @@
+--!strict
+-- ReglasBardo: lo que cada buff y debuff del Bardo le dice al motor, en
+-- funciones PURAS (estado + reloj → factor). BardoBufonManager las usa como
+-- modificadores de CombatManager; tests/bardo-reglas.spec.luau las prueba
+-- habilidad por habilidad. Sin Roblox.
+--
+-- Unidades: los factores multiplican (1 = nada); los porcentajes se suman a
+-- las auras del motor; las probabilidades van de 0 a 1.
+
+local BardoBufonConfig = require(script.Parent.Parent.Configs.BardoBufonConfig)
+local HabilidadTipos = require(script.Parent.Parent.Configs.HabilidadTipos)
+local EstadosBardo = require(script.Parent.EstadosBardo)
+
+type Estado = EstadosBardo.Estado
+type Habilidad = HabilidadTipos.Habilidad
+
+local B = BardoBufonConfig.Balance
+local FICHAS = BardoBufonConfig.Fichas
+
+local ReglasBardo = {}
+
+local EJES: EstadosBardo.Ejes = {}
+local BUFON: { [string]: boolean } = {}
+for id, f in FICHAS do
+	if f.Ejes then
+		EJES[id] = f.Ejes
+	end
+	if f.Pilar == "Bufon" then
+		BUFON[id] = true
+	end
+end
+ReglasBardo.Ejes = EJES
+ReglasBardo.Bufon = BUFON
+-- Vulnerabilidades que se suman (Risa Sardónica + marca final de la Danza).
+ReglasBardo.Vulnerabilidades = { RisaSardonica = true, DanzaMuerteAcordes = true } :: { [string]: boolean }
+-- Reducciones de defensa del Bufón (Broma, Banquete, Caos).
+ReglasBardo.Defensas = { BromaMacabra = true, BanqueteBufon = true, CaosAbsolutoJuglar = true } :: { [string]: boolean }
+
+local function eje(e: Estado?, t: number, nombre: string): number
+	if not e then
+		return 0
+	end
+	return EstadosBardo.Eje(e, t, nombre, EJES, B.Topes)
+end
+ReglasBardo.Eje = eje
+
+------------------------------------------------------------------------
+-- Clasificación de habilidades (de cualquier clase)
+------------------------------------------------------------------------
+
+function ReglasBardo.TieneEscuela(hab: Habilidad, escuela: string): boolean
+	for _, ef in hab.Efectos do
+		local tipo: string = ef.Tipo
+		if (tipo == "Danio" or tipo == "DanioTiempo") and (ef :: any).Escuela == escuela then
+			return true
+		end
+	end
+	return false
+end
+
+-- Hechizo: daña con magia o cura. Costo y recarga del Zapateo del Arcanista.
+function ReglasBardo.EsHechizo(hab: Habilidad): boolean
+	if ReglasBardo.TieneEscuela(hab, "Magico") then
+		return true
+	end
+	for _, ef in hab.Efectos do
+		local tipo: string = ef.Tipo
+		if tipo == "Cura" or tipo == "CuraTiempo" then
+			return true
+		end
+	end
+	return false
+end
+
+-- Mágica o verbal: lo que bloquea la Imitación Burlesca. Los golpes físicos
+-- válidos (y los Bailes) siguen permitidos.
+function ReglasBardo.EsMagicaOVerbal(hab: Habilidad): boolean
+	if ReglasBardo.EsHechizo(hab) then
+		return true
+	end
+	local f = FICHAS[hab.Id]
+	return f ~= nil and (f.Verbal == true or f.Pilar == "Canto")
+end
+
+------------------------------------------------------------------------
+-- Factores para el motor
+------------------------------------------------------------------------
+
+-- % extra de Ataque / Poder / Defensa (se suma a las auras del motor).
+function ReglasBardo.Stat(e: Estado?, t: number, stat: string): number
+	if not e then
+		return 0
+	end
+	if stat == "Ataque" then
+		return eje(e, t, "AtaqueFisico")
+	elseif stat == "Poder" then
+		return eje(e, t, "AtaqueMagico")
+	elseif stat == "Defensa" then
+		return -EstadosBardo.SumaDebuffs(e, t, ReglasBardo.Defensas, 80)
+	end
+	return 0
+end
+
+function ReglasBardo.Defensa(e: Estado?, t: number, escuela: string): number
+	return eje(e, t, if escuela == "Magico" then "DefensaMagica" else "DefensaFisica")
+end
+
+function ReglasBardo.Critico(e: Estado?, t: number, escuela: string): number
+	return eje(e, t, if escuela == "Magico" then "CriticoMagico" else "CriticoFisico") / 100
+end
+
+function ReglasBardo.Fallo(e: Estado?, t: number): number
+	if not e then
+		return 0
+	end
+	local d = EstadosBardo.Debuff(e, "BurlaDesconcertante", t)
+	return if d then d.Magnitud / 100 else 0
+end
+
+function ReglasBardo.Infligido(e: Estado?, t: number, escuela: string): number
+	if escuela ~= "Fisico" then
+		return 1
+	end
+	return 1 + eje(e, t, "DanioFisico") / 100
+end
+
+function ReglasBardo.Recibido(e: Estado?, t: number, escuela: string): number
+	if not e then
+		return 1
+	end
+	local f = 1 + EstadosBardo.SumaDebuffs(e, t, ReglasBardo.Vulnerabilidades, B.TopeVulnerabilidad) / 100
+	if escuela == "Magico" then
+		f *= 1 - eje(e, t, "MitigacionMagica") / 100
+	end
+	return f
+end
+
+-- Cadencia de un ataque: solo los físicos (los que dañan con escuela física).
+function ReglasBardo.Cadencia(e: Estado?, t: number, hab: Habilidad): number
+	if not e or not ReglasBardo.TieneEscuela(hab, "Fisico") then
+		return 1
+	end
+	return 1 + eje(e, t, "VelocidadAtaque") / 100
+end
+
+function ReglasBardo.Casteo(e: Estado?, t: number): number
+	return 1 + eje(e, t, "VelocidadCasteo") / 100
+end
+
+function ReglasBardo.Costo(e: Estado?, t: number, hab: Habilidad): number
+	if not e or not ReglasBardo.EsHechizo(hab) then
+		return 1
+	end
+	return 1 - eje(e, t, "CostoMagico") / 100
+end
+
+-- Recarga: solo hechizos con recarga NO exacta; nunca 120/600/1200 exactos.
+function ReglasBardo.Recarga(e: Estado?, t: number, hab: Habilidad): number
+	if hab.RecargaExacta or not e or not ReglasBardo.EsHechizo(hab) then
+		return 1
+	end
+	return 1 - eje(e, t, "RecargaMagica") / 100
+end
+
+function ReglasBardo.RegenMana(e: Estado?, t: number): number
+	return 1 + eje(e, t, "RegenMana") / 100
+end
+
+function ReglasBardo.VidaMaxima(e: Estado?, t: number): number
+	return 1 + eje(e, t, "VidaMaxima") / 100
+end
+
+function ReglasBardo.Empuje(e: Estado?, t: number): number
+	return 1 - eje(e, t, "ResistenciaEmpuje") / 100
+end
+
+function ReglasBardo.CuraRecibida(e: Estado?, t: number): number
+	if not e then
+		return 1
+	end
+	local d = EstadosBardo.Debuff(e, "BanqueteBufon", t)
+	return if d then math.clamp(d.Extra, 0, 1) else 1
+end
+
+-- Motivo por el que `hab` no se puede lanzar (o nil). `canal`: la habilidad
+-- que está canalizando quien la quiere lanzar.
+function ReglasBardo.Restriccion(e: Estado?, t: number, hab: Habilidad, canal: string?): string?
+	if canal and canal ~= hab.Id then
+		return "Estás canalizando la Danza de la Muerte."
+	end
+	if e and EstadosBardo.Debuff(e, "ImitacionBurlesca", t) and ReglasBardo.EsMagicaOVerbal(hab) then
+		return "Te imitaron: no podés usar magia ni la voz."
+	end
+	return nil
+end
+
+-- ¿Corte Armónico fuerza el crítico contra este objetivo?
+function ReglasBardo.CriticoCorte(e: Estado?, t: number): boolean
+	return e ~= nil and EstadosBardo.TieneAlguno(e, t, BUFON)
+end
+
+-- Reservas de los escudos de un buff (en vida): la Oda usa la vida máxima
+-- actual; la Sinfonía Celestial, la ORIGINAL (sin su propio +20 %).
+function ReglasBardo.Escudos(id: string, vidaMaximaActual: number, vidaMaximaBase: number): (number, number)
+	local f = FICHAS[id]
+	local ejes = f and f.Ejes
+	if not ejes then
+		return 0, 0
+	end
+	local fisico = if ejes.EscudoFisico then vidaMaximaActual * ejes.EscudoFisico / 100 else 0
+	local magico = if ejes.EscudoMagico then vidaMaximaBase * ejes.EscudoMagico / 100 else 0
+	return fisico, magico
+end
+
+-- Vida nueva al cambiar la vida máxima: conserva el porcentaje, nunca mata
+-- (piso 1) ni pasa de la máxima. Es la regla de CombatManager.RecalcularJugador.
+function ReglasBardo.VidaConservada(vida: number, maxAntes: number, maxDespues: number): number
+	local fraccion = if maxAntes > 0 then vida / maxAntes else 1
+	return math.clamp(maxDespues * fraccion, 1, maxDespues)
+end
+
+return ReglasBardo

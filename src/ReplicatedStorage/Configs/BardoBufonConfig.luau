@@ -684,13 +684,6 @@ local EscuelaArma: { [string]: Escuela } = {
 }
 
 local PENDIENTES: { [string]: string } = {
-	BaladaBastionArcano = "hito C",
-	HimnoMuroBronce = "hito C",
-	AriaRefugioAstral = "hito C",
-	SinfoniaGuardianHierro = "hito C",
-	CantoArchimagoProtector = "hito C",
-	OdaCorazonMontana = "hito C",
-	SinfoniaCelestialGranJuglar = "hito C",
 	DanzaFilo = "hito D",
 	ZapateoChispas = "hito D",
 	DanzaBerserker = "hito D",
