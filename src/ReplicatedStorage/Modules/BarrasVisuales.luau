@@ -71,10 +71,7 @@ BarrasVisuales.Motivos = {
 	MAXIMO = "Ya tenés las 6 barras visibles.",
 	MINIMO = "La barra principal no se oculta.",
 	HABILIDAD = "Esa habilidad no es de tu clase o no va en una tarjeta.",
-	PRINCIPAL = "La barra principal muestra lo equipado: equipá en ⚙ Habilidades (K).",
 	DERIVADA = "La barra principal del Summoner la arma la entidad invocada.",
-	EQUIPADA = "Está equipada: para sacarla de la barra principal, desequipala en ⚙ Habilidades (K).",
-	CATEGORIA = "En la barra principal cada bloque solo admite su categoría.",
 	DESACTUALIZADO = "Tus barras cambiaron: probá de nuevo.",
 	VACIA = "Esa casilla está vacía: no hay nada que mover.",
 }
