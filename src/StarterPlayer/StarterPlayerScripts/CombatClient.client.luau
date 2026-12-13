@@ -2755,7 +2755,7 @@ RunService.RenderStepped:Connect(function()
 	end
 	if barrasExtra.Visible then
 		for _, r in tarjetasExtra do
-			if r.Indice > 0 then
+			if r.Indice > 0 or r.Tipo == "Pocion" then
 				dibujarRecarga(r, t)
 			end
 		end
