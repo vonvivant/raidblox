@@ -329,4 +329,46 @@ function ReglasBardo.ReembolsoCanal(pulsos: number, motivo: MotivoCorte): boolea
 	return pulsos == 0 and (motivo == "Manual" or motivo == "Interrumpido")
 end
 
+-- Quién recibe un Canto o un Baile (13/12: sin restricciones de composición).
+-- El lanzador siempre (vivo), solo o en grupo, sin necesitar a nadie más; y
+-- cada miembro de SU Party (GrupoManager) vivo, aliado, de la misma instancia,
+-- dentro del radio y la altura y con línea de visión. No mira clase, arma,
+-- raza ni rol: esos datos ni siguiera entran. Cada uno una sola vez, aunque
+-- el lanzador figure también como miembro. Puro: el servidor arma los
+-- candidatos con lo que él sabe (nada del cliente).
+export type CandidatoBuff = {
+	Clave: any, -- el combatiente (o lo que identifique al receptor)
+	EsLanzador: boolean,
+	Miembro: boolean, -- de la Party del lanzador según el servidor
+	Vivo: boolean,
+	MismaInstancia: boolean,
+	Aliado: boolean,
+	Distancia: number,
+	DeltaAltura: number,
+	Visible: boolean, -- línea de visión desde el lanzador
+}
+
+function ReglasBardo.Receptores(candidatos: { CandidatoBuff }, radio: number, altura: number): { any }
+	local salida: { any } = {}
+	local vistos: { [any]: boolean } = {}
+	for _, c in candidatos do
+		if vistos[c.Clave] or not c.Vivo then
+			continue
+		end
+		local ok = if c.EsLanzador
+			then true
+			else c.Miembro
+				and c.Aliado
+				and c.MismaInstancia
+				and c.Distancia <= radio
+				and math.abs(c.DeltaAltura) <= altura
+				and c.Visible
+		if ok then
+			vistos[c.Clave] = true
+			table.insert(salida, c.Clave)
+		end
+	end
+	return salida
+end
+
 return ReglasBardo

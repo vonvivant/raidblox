@@ -875,6 +875,38 @@ def regla_sin_posturas() -> list[str]:
     return revisar_sin_posturas(archivos)
 
 
+# Regla 19 (13/12): el Bardo canta y baila sin restricciones de composición
+# de la Party. En el código del Bardo (config, manager, reglas, UI) no puede
+# volver una afinidad por clase o arma para RECIBIR buffs, ni mirar la raza,
+# ni exigir compañeros (mensajes de «necesitás un mago», «requiere party»...).
+COMPOSICION_PROHIBIDA = re.compile(r"\b(AfinidadClase|AfinidadArma|AfinidadDe|afinidadDe|HYBRID|Raza)\b")
+MENSAJE_COMPOSICION = re.compile(
+    r"(afinidad (m[aá]gica|f[ií]sica)|necesit[aá]s un (mago|guerrero|tanque|arquero)|requiere (una )?party|integrantes suficientes|composici[oó]n del grupo)",
+    re.I,
+)
+ARCHIVOS_BARDO = ("BardoBufonConfig.luau", "BardoBufonManager.luau", "ReglasBardo.luau", "EstadosBardo.luau", "BardoBufonUI.client.luau")
+
+
+def revisar_composicion_bardo(archivos: dict[str, str]) -> list[str]:
+    fallas: list[str] = []
+    for ruta, texto in archivos.items():
+        if not ruta.endswith(ARCHIVOS_BARDO):
+            continue
+        for n, linea in enumerate(texto.splitlines(), 1):
+            codigo = linea.split("--", 1)[0]
+            m = COMPOSICION_PROHIBIDA.search(codigo) or MENSAJE_COMPOSICION.search(codigo)
+            if m:
+                fallas.append(f"{ruta}:{n}: restricción de composición de la Party ({m.group(0)}): {linea.strip()}")
+    return fallas
+
+
+def regla_composicion_bardo() -> list[str]:
+    archivos = {
+        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+    }
+    return revisar_composicion_bardo(archivos)
+
+
 # ----------------------------------------------------------------------
 # Regla 12: contratos de seguridad de mecanismos y supremas del Asesino
 # ----------------------------------------------------------------------
@@ -1000,11 +1032,11 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
     ("Combate/CombatManager.luau", "numeroMod", ["pcall(fn", "v == v", "math.clamp(v, minimo, maximo)"], [],
      "un modificador roto, NaN o infinito no cambia nada y siempre queda acotado"),
     ("Combate/BardoBufonManager.luau", "receptores",
-     ["CombatManager.EstaVivo(c)", "table.insert(lista, c)", "GrupoManager.MiembrosDe(p)",
-      "CombatManager.AliadosEnRadio", "o ~= c", "miembros[po]",
-      "CombatManager.EstaVivo(o)", "CombatManager.MismaInstancia(c, o)",
-      "B.AlturaBuffParty", "not pared("],
-     ["afinidadDe(", "f.Afinidad", "Orientacion", "MAGICAL", "PHYSICAL"],
+     ["GrupoManager.MiembrosDe(p)", "miembros[po] == true", "EsLanzador = o == c",
+      "CombatManager.EstaVivo(o)", "CombatManager.MismaInstancia(c, o)", "not pared(",
+      "sumar(c)", "CombatManager.AliadosEnRadio",
+      "ReglasBardo.Receptores(candidatos, B.RadioBuffParty, B.AlturaBuffParty)"],
+     ["afinidadDe(", "f.Afinidad", "Orientacion", "MAGICAL", "PHYSICAL", "Clase", "Raza", "TipoArma", "armaDe"],
      "un canto/baile incluye al Bardo una sola vez, con o sin Party; cada aliado válido del grupo recibe el buff sin filtrado de raza, clase, arma ni afinidad"),
     ("Combate/BardoBufonManager.luau", "aplicarBuff",
      ["local ejes = f.Ejes", "for _, o in receptores(c) do",
@@ -1690,6 +1722,7 @@ def main() -> int:
         ("estado del Summoner coherente", regla_estado_summoner),
         ("estado del Bardo y Bufón coherente", regla_estado_bardo),
         ("sin posturas del Bardo", regla_sin_posturas),
+        ("Bardo sin restricciones de composición", regla_composicion_bardo),
         ("contratos de mecanismos y supremas", regla_contratos),
         ("acciones de clase del mando registradas", regla_acciones_gamepad),
         ("fuente de las auras del Summoner coherente", regla_fuente_auras_summoner),

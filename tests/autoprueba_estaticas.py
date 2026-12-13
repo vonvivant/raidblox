@@ -329,6 +329,16 @@ if not any("30 habilidades" in x for x in q):
     fallas.append(f"bardo: un catálogo de 29 tendría que fallar: {q}")
 
 # Regla 18: sin posturas del Bardo.
+if e.revisar_composicion_bardo({"src/BardoBufonManager.luau": "-- antes había AfinidadClase\nlocal a = 1"}):
+    fallas.append("composición: un comentario no es código")
+if not e.revisar_composicion_bardo({"src/BardoBufonConfig.luau": "local AfinidadClase = {}"}):
+    fallas.append("composición: la afinidad por clase tendría que fallar")
+if not e.revisar_composicion_bardo({"src/BardoBufonManager.luau": 'return "Nadie de tu Party cerca tiene afinidad mágica."'}):
+    fallas.append("composición: el mensaje de afinidad tendría que fallar")
+if not e.revisar_composicion_bardo({"src/BardoBufonManager.luau": 'avisar(p, "Necesitás un mago en el grupo")'}):
+    fallas.append("composición: «necesitás un mago» tendría que fallar")
+if e.revisar_composicion_bardo({"src/SummonerManager.luau": "local HYBRID = 1"}):
+    fallas.append("composición: solo mira los archivos del Bardo")
 if e.revisar_sin_posturas({"src/x.luau": "-- antes había SONG y DANCE\nlocal a = 1"}):
     fallas.append("sin posturas: un comentario no tendría que fallar")
 if not e.revisar_sin_posturas({"src/x.luau": 'local p = "SONG"'}):

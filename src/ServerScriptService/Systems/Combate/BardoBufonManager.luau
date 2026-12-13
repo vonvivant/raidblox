@@ -252,34 +252,43 @@ end
 -- aliados, misma instancia, alcance, altura, visión y personajes vivos.
 -- El servidor selecciona destinatarios, nunca el cliente.
 local function receptores(c: Combatiente): { Combatiente }
-	local lista: { Combatiente } = {}
 	local p = c.Player
-	if not p or not CombatManager.EstaVivo(c) then
-		return lista
+	if not p then
+		return {}
 	end
-	-- El Bardo propio NO depende de que AliadosEnRadio lo enumere,
-	-- ni de poseer grupo, arma o afinidad. Agregarlo una sola vez.
-	table.insert(lista, c)
-	local miembros: { [Player]: boolean } = {}
+	-- Los candidatos los arma el servidor con lo que él sabe, en el mismo
+	-- instante (sin ceder el hilo); la regla es ReglasBardo.Receptores (pura y
+	-- probada): el Bardo vivo siempre, una sola vez, aunque no tenga grupo ni
+	-- AliadosEnRadio lo enumere; y los de su grupo vivos, aliados, de su
+	-- instancia, a su piso, en el radio y con línea de visión. Sin mirar raza,
+	-- clase, arma ni afinidad: esos datos ni entran.
+	local miembros: { [Player]: boolean } = { [p] = true }
 	for _, m in GrupoManager.MiembrosDe(p) do
 		miembros[m] = true
 	end
 	local origen = c.Raiz.Position
-	for _, o in CombatManager.AliadosEnRadio(c, origen, B.RadioBuffParty) do
+	local candidatos: { ReglasBardo.CandidatoBuff } = {}
+	local function sumar(o: Combatiente)
 		local po = o.Player
-		if
-			o ~= c
-			and po ~= nil
-			and miembros[po]
-			and CombatManager.EstaVivo(o)
-			and CombatManager.MismaInstancia(c, o)
-			and math.abs(o.Raiz.Position.Y - origen.Y) <= B.AlturaBuffParty
-			and not pared(origen, o.Raiz.Position, { c.Modelo, o.Modelo })
-		then
-			table.insert(lista, o)
-		end
+		local miembro = po ~= nil and miembros[po] == true
+		table.insert(candidatos, {
+			Clave = o,
+			EsLanzador = o == c,
+			Miembro = miembro,
+			Vivo = CombatManager.EstaVivo(o),
+			MismaInstancia = CombatManager.MismaInstancia(c, o),
+			Aliado = true, -- AliadosEnRadio ya sacó a los rivales
+			Distancia = (o.Raiz.Position - origen).Magnitude,
+			DeltaAltura = o.Raiz.Position.Y - origen.Y,
+			-- La pared solo se calcula para miembros (nadie más puede recibir).
+			Visible = o == c or (miembro and not pared(origen, o.Raiz.Position, { c.Modelo, o.Modelo })),
+		})
 	end
-	return lista
+	sumar(c)
+	for _, o in CombatManager.AliadosEnRadio(c, origen, B.RadioBuffParty) do
+		sumar(o)
+	end
+	return ReglasBardo.Receptores(candidatos, B.RadioBuffParty, B.AlturaBuffParty) :: { Combatiente }
 end
 
 ------------------------------------------------------------------------

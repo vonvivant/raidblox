@@ -289,7 +289,7 @@ recarga por SkillId.
 
 - **Panel del Bardo** (solo su clase), informativo desde el hito L: «♪
   Cantos: defensa y protección», «✦ Bailes: ataque y potenciación» y
-  «Cantos y Bailes disponibles sin cambiar de postura.» No son botones ni
+  «Siempre disponibles: a vos y a toda tu Party, solo o en grupo.» No son botones ni
   cambian nada. Además, la escuela del arma que decide el servidor
   (`EscuelaBardo`) y la Danza de la Muerte en curso con «Cancelar» (lo único
   accionable).

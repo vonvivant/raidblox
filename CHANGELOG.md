@@ -11,6 +11,22 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Bardo sin restricciones de composición: regla pura, pruebas y verificación
+
+- La selección de receptores de Cantos y Bailes (ya sin afinidad desde los
+  commits de vonvivant) pasa a una regla pura, `ReglasBardo.Receptores`: el
+  Bardo vivo siempre y una sola vez, aunque no tenga grupo; su Party
+  elegible (viva, aliada, misma instancia, radio, piso, línea de visión),
+  sin mirar raza, clase, arma ni afinidad. Mismo comportamiento.
+- `bardo-sin-composicion.spec.luau` (11 pruebas, los 14 Cantos y Bailes en
+  cada escenario del pedido) y regla estática 19 «Bardo sin restricciones de
+  composición» (sin afinidad por clase o arma, raza ni mensajes de
+  composición en el código del Bardo).
+- Texto del panel del Bardo: «Siempre disponibles: a vos y a toda tu Party,
+  solo o en grupo.»
+- `./tools/verificar.sh` volvió a APROBADO (estaba FALLIDO en cc03e3e):
+  formato, un tipo y contratos con cadenas, sin cambiar comportamiento.
+
 ### 2026-12-13 · Pociones del inventario a cualquier casilla del HUD
 
 - Nuevo arrastre de pociones desde InventarioUI (mouse/táctil) a las casillas de la barra principal o adicionales. Se incorpora el evento local `EventosCliente.SoltarPocionEnBarra`; no se añade ningún remoto para gestionar inventario.

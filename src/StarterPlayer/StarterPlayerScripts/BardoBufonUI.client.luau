@@ -87,7 +87,7 @@ local bailes =
 bailes.TextColor3 = Color3.fromRGB(255, 170, 130)
 local nota = UIKit.Texto(
 	panel,
-	"Cantos y Bailes disponibles sin cambiar de postura.",
+	"Siempre disponibles: a vos y a toda tu Party, solo o en grupo.",
 	UDim2.fromOffset(ANCHO - 12, 14),
 	UDim2.fromOffset(6, 60)
 )
