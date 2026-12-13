@@ -22,6 +22,7 @@
 -- corte un arreglo al serializar, y solo SkillIds estables.
 
 local ClassConfig = require(script.Parent.Parent.Configs.ClassConfig)
+local ItemCatalog = require(script.Parent.Parent.Configs.ItemCatalog)
 
 type Habilidad = ClassConfig.Habilidad
 
@@ -59,6 +60,8 @@ BarrasVisuales.Version = 2
 BarrasVisuales.MaxFilas = 6
 BarrasVisuales.SlotsPorFila = 16
 BarrasVisuales.LargoMaxId = 40
+-- Referencias estables, no UIDs ni posiciones físicas del inventario.
+local PREFIJO_POCION = "item:"
 
 -- Motivos de rechazo, con el texto que ve el jugador.
 BarrasVisuales.Motivos = {
@@ -70,7 +73,8 @@ BarrasVisuales.Motivos = {
 	OCULTA = "Esa barra está oculta: mostrala con + primero.",
 	MAXIMO = "Ya tenés las 6 barras visibles.",
 	MINIMO = "La barra principal no se oculta.",
-	HABILIDAD = "Esa habilidad no es de tu clase o no va en una tarjeta.",
+	HABILIDAD = "Esa tarjeta no corresponde a una habilidad o poción permitida.",
+	POCION = "Esa poción ya no está disponible en tu inventario.",
 	DERIVADA = "La barra principal del Summoner la arma la entidad invocada.",
 	DESACTUALIZADO = "Tus barras cambiaron: probá de nuevo.",
 	VACIA = "Esa casilla está vacía: no hay nada que mover.",
@@ -217,6 +221,38 @@ function BarrasVisuales.Tarjeta(claseId: string?, id: unknown): Habilidad?
 	return h
 end
 
+-- Referencias de acceso rápido a pociones, limitadas al catálogo real.
+-- El prefijo diferencia ítems de las skills y nunca incorpora una Uid.
+function BarrasVisuales.PocionDeTarjeta(referencia: unknown): string?
+	local id = texto(referencia, false)
+	if not id or string.sub(id, 1, #PREFIJO_POCION) ~= PREFIJO_POCION then
+		return nil
+	end
+	local itemId = string.sub(id, #PREFIJO_POCION + 1)
+	local def = ItemCatalog[itemId]
+	return if def and def.Tipo == "Consumible" and string.sub(itemId, 1, 6) == "Pocion"
+		then itemId else nil
+end
+
+function BarrasVisuales.ReferenciaPocion(itemId: unknown): string?
+	if typeof(itemId) ~= "string" then
+		return nil
+	end
+	local referencia = PREFIJO_POCION .. (itemId :: string)
+	if #referencia > BarrasVisuales.LargoMaxId then
+		return nil
+	end
+	return if BarrasVisuales.PocionDeTarjeta(referencia) then referencia else nil
+end
+
+function BarrasVisuales.TarjetaValida(claseId: string?, referencia: unknown): boolean
+	if not info(claseId) then
+		return false
+	end
+	return BarrasVisuales.Tarjeta(claseId, referencia) ~= nil
+		or BarrasVisuales.PocionDeTarjeta(referencia) ~= nil
+end
+
 -- Índice de la habilidad en la clase (lo que pide `UsarHabilidad`); 0 si no es.
 function BarrasVisuales.Indice(claseId: string?, id: string?): number
 	local i = info(claseId)
@@ -308,8 +344,8 @@ function BarrasVisuales.Sanear(claseId: string?, crudo: unknown): (Disposicion?,
 				continue
 			end
 			local ok = if f == 1
-				then BarrasVisuales.Tarjeta(claseId, id) ~= nil and (t.Version == 2 or (vaEnFila1(i, s, id) and not vistos[id]))
-				else BarrasVisuales.Tarjeta(claseId, id) ~= nil
+				then BarrasVisuales.TarjetaValida(claseId, id) and (t.Version == 2 or (vaEnFila1(i, s, id) and not vistos[id]))
+				else BarrasVisuales.TarjetaValida(claseId, id)
 			if ok then
 				salida[CLAVES[s]] = id
 				vistos[id] = true
@@ -585,7 +621,7 @@ function BarrasVisuales.Aplicar(
 	end
 
 	if p.Accion == "ColocarPrimera" then
-		if not BarrasVisuales.Tarjeta(claseId, p.SkillId) then
+		if not BarrasVisuales.TarjetaValida(claseId, p.SkillId) then
 			return nil, "HABILIDAD"
 		end
 		local fila, slot = BarrasVisuales.PrimerHueco(claseId, d, equipadas)
@@ -605,7 +641,7 @@ function BarrasVisuales.Aplicar(
 		if p.Accion == "AsignarVacia" and v.Filas[p.Fila][p.Slot] ~= nil then
 			return nil, "OCUPADA"
 		end
-		if not BarrasVisuales.Tarjeta(claseId, p.SkillId) then
+		if not BarrasVisuales.TarjetaValida(claseId, p.SkillId) then
 			return nil, "HABILIDAD"
 		end
 		v.Filas[p.Fila][p.Slot] = p.SkillId :: string
