@@ -208,6 +208,8 @@ entraría («Invalido», «Fase», «Inmune», «Aplicable»), y `Silenciar` dev
 si entró. `CombatManager.FactorEmpuje` es la única consulta de resistencia al
 empuje (la usa `Empujar`).
 
+**Regla vigente del Bardo (13/12):** los 14 Cantos/Bailes afectan al propio Bardo (incluso sin Party) y a todos los miembros elegibles del grupo, sin filtro por raza, clase, profesión, arma ni afinidad. Un buff físico beneficia a Magos y uno mágico beneficia a Guerreros. Se mantienen maná, GCD, cooldowns, silencio, alcance, instancia y estados. Ver [bardo-bufon.md](bardo-bufon.md#31-snapshot-de-receptores).
+
 **Hito L del Bardo (13/12):** sin posturas. Los Cantos y Bailes pasan por la
 misma validación que cualquier habilidad (barra, maná efectivo, recarga, GCD,
 casteo, silencio, controles) más los receptores elegibles; no hay modo previo
