@@ -1058,10 +1058,12 @@ local function ranuraTarjeta(
 	-- Editando: mantener presionado y mover arrastra la tarjeta (la conexión
 	-- se va con el botón al rearmar).
 	r.Boton.InputBegan:Connect(function(input: InputObject)
-		-- El clic derecho siempre vacía esta casilla visual, sin ejecutar
-		-- la habilidad ni cambiar su equipamiento real.
+		-- Clic derecho y arrastre modifican tarjetas: no pueden actuar si
+		-- la barra está FIJA. El + sigue abriendo K incluso bloqueada.
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
-			quitarTarjeta(r)
+			if editando then
+				quitarTarjeta(r)
+			end
 		elseif editando then
 			presionarTarjeta(r, input)
 		end
@@ -1123,7 +1125,12 @@ local function botonControl(texto: string, orden: number, alto: number, titulo: 
 	b.Parent = controlBarras
 	return b
 end
-local botonEditar = botonControl("✎", 1, 28, "EditarBarras")
+-- Los glifos de lápiz/candado no se renderizan de forma consistente con
+-- Gotham en Roblox (aparecían como un cuadrado). Texto ASCII inequívoco.
+-- FIJA = no se mueven ni quitan tarjetas; LIBRE = edición habilitada.
+local botonEditar = botonControl("FIJA", 1, 28, "EditarBarras")
+botonEditar.TextSize = 12
+botonEditar.TextColor3 = Color3.fromRGB(230, 230, 245)
 local botonMenos = botonControl("−", 2, 28, "OcultarBarra")
 local botonMas = botonControl("+", 3, 28, "AgregarBarra")
 local cuentaBarras = Instance.new("TextLabel")
@@ -1146,6 +1153,10 @@ local function dibujarControles()
 	botonMas.BackgroundTransparency = if lleno then 0.6 else 0.1
 	botonMas.TextTransparency = if lleno then 0.5 else 0
 	botonEditar.BackgroundColor3 = if editando then Color3.fromRGB(150, 120, 40) else Color3.fromRGB(28, 28, 40)
+	botonEditar.Text = if editando then "LIBRE" else "FIJA"
+	botonEditar:SetAttribute("Bloqueada", not editando)
+	-- El estado es visible sin depender del color: cuando dice FIJA el clic
+	-- habilita edición y cuando dice LIBRE vuelve a bloquearla.
 end
 
 -- Arma las filas 2..vista.Visibles. Las ocultas no se dibujan (sus tarjetas
@@ -2017,7 +2028,9 @@ end
 -- Vacía una casilla usando exactamente el mismo pedido validado en el
 -- servidor que el clic derecho. Se preserva el SkillId esperado.
 local function solicitarVaciado(fila: number, slot: number, skillId: string)
-	if enVuelo then
+	-- Comprobación también en el último paso, por si se bloqueó mientras
+	-- terminaba una entrada. Solo es un bloqueo local de la UI.
+	if not editando or enVuelo then
 		return
 	end
 	local resultado, args, motivo =
@@ -2043,7 +2056,7 @@ local function soltarArrastre(x: number, y: number, cancelado: boolean)
 		return
 	end
 	ultimoSoltado = os.clock()
-	if cancelado or not origen then
+	if cancelado or not editando or not origen then
 		return
 	end
 	if not destino then
@@ -2113,7 +2126,7 @@ presionarTarjeta = function(r: Ranura, input: InputObject)
 end
 
 quitarTarjeta = function(r: Ranura)
-	if not r.SkillId then
+	if not editando or not r.SkillId then
 		return
 	end
 	local def = claseActual()
@@ -2170,6 +2183,9 @@ marcarSeleccion = function()
 end
 
 elegirTarjeta = function(r: Ranura)
+	if not editando then
+		return
+	end
 	local def = claseActual()
 	if r.Fila == 1 and def and def.BarrasDerivadas then
 		Avisos.Mostrar("La barra principal del Summoner la arma la entidad invocada.", "Error")
@@ -2257,7 +2273,11 @@ end)
 
 local ACCION_B_EDITOR = "EditorBarrasB"
 local function cerrarEditor()
-	if not editando then return end
+	if not editando then
+		return
+	end
+	-- Bloquear cancela el drag y la selección de dos clics. Nunca deja
+	-- operaciones pendientes desde la interfaz mientras está en FIJA.
 	limpiarArrastre()
 	editando = false
 	seleccion = nil
@@ -2266,7 +2286,9 @@ local function cerrarEditor()
 end
 
 local function abrirEditor()
-	if editando or not claseActual() then return end
+	if editando or not claseActual() then
+		return
+	end
 	editando = true
 	seleccion = nil
 	ContextActionService:BindActionAtPriority(ACCION_B_EDITOR, function(_, estado: Enum.UserInputState)
