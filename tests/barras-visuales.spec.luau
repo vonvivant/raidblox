@@ -206,6 +206,10 @@ prueba("barras visuales: ubicaciones libres y persistentes en todas las filas", 
 	-- Quitar una equipada solo borra su tarjeta, nunca la desequipa.
 	local quitada = aplicar(CON_BARRAS, nil, eq, "Quitar", 1, 1)
 	exigir(BV.Vista(CON_BARRAS, quitada, eq).Filas[1][1] == nil, "no conservó el hueco")
+	-- El pedido seguro de Quitar compara la identidad visible.
+	local esperado = BV.LeerPedido("Quitar", 1, 1, base[1])
+	local _, motivoObsoleto = BV.Aplicar(CON_BARRAS, asignada, eq, esperado)
+	exigir(motivoObsoleto == "DESACTUALIZADO", "Quitar borraría una tarjeta distinta")
 	-- Un guardado manipulado con Cat IV en el bloque I no se lee.
 	local cats = porCategoria(CON_BARRAS)
 	local s = BV.Sanear(CON_BARRAS, { Version = 1, Visibles = 1, Barras = { ["1"] = { ["1"] = cats[4][1] } } })
