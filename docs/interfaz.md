@@ -36,7 +36,8 @@ flowchart TB
 **Regla vigente:** las tarjetas de habilidades se pueden mover entre cualquier casilla válida de las barras visibles (1 a 6); mover no equipa ni desequipa. La barra principal conserva las teclas de cada posición y no autocompleta espacios que el jugador vacía voluntariamente. Un movimiento a una casilla ocupada intercambia las tarjetas. En clases con barra 1 derivada (Summoner), esa barra sigue controlada por la invocación.
 
 - **✎** activa o desactiva la edición directamente en el HUD, **sin ventana «Barras: dónde va cada tarjeta»** ni catálogo duplicado.
-- **Arrastrar y soltar:** cualquier tarjeta ocupada → casilla vacía mueve; ocupada → ocupada intercambia, incluso entre la barra 1 y las barras 2–6 y entre categorías. Soltar fuera cancela.
+- **Arrastrar y soltar (✎ activo):** cualquier tarjeta ocupada → casilla vacía mueve; ocupada → ocupada intercambia, incluso entre la barra 1 y las barras 2–6 y entre categorías. **Soltar una tarjeta ocupada fuera de todas las barras vacía su casilla de origen**; si el gesto se cancela, no se borra nada.
+- **Clic derecho:** sobre una tarjeta ocupada de cualquier barra, también fuera de ✎, la quita de esa casilla. No se desequipa la habilidad ni se elimina de su catálogo.
 - **Dos clics:** tocar una tarjeta ocupada y después un hueco la mueve. También se puede elegir primero el hueco (+) y después la tarjeta de origen. Dos ocupadas intercambian.
 - **Desde Habilidades (K):** elegir un hueco con + mientras ✎ está activo, abrir K y usar **Colocar** en la habilidad elegida. Esto añade o reemplaza la tarjeta en ese hueco; el botón independiente **Equipar/Quitar** sigue administrando el permiso real de combate.
 - Los huecos vacíos son visibles; fuera de ✎, los huecos de las barras extra no capturan clics al mundo. En ✎ muestran +.
@@ -57,6 +58,10 @@ flowchart TB
 8. Salir, reconectar y cambiar de clase; comprobar posiciones exactas.
 9. Probar Summoner (barra derivada), Bardo/Bufón, Arquero, Asesino y una clase básica.
 10. Repetir 50 arrastres, 20 activaciones del editor, escalas diferentes y dos clientes sin filtración de DataSync.
+11. Clic derecho sobre una habilidad de la barra 1 y de la barra 3 (con ✎ cerrado): desaparece únicamente la tarjeta, sin gastar recursos ni perder equipamiento; el hueco persiste.
+12. Con ✎ abierto, arrastrar una tarjeta de la barra 1 fuera de todas las barras y soltar: se vacía la casilla. Repetir desde una barra extra.
+13. Soltar fuera con cancelación del toque, Alt+Tab o cierre del editor: **no** se vacía la casilla. Un clic corto y arrastrar desde una casilla vacía tampoco la vacían.
+14. Enviar un Quitar obsoleto y confirmar rechazo DESACTUALIZADO; reconectar y verificar persistencia.
 
 **Histórico:** los pasos de la guía original de 33 pruebas (anteriores a la revisión v2) describían restricciones de categoría y la antigua ventana. Se reemplazan por este guion y no deben usarse como criterios actuales.
 
