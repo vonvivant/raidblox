@@ -11,6 +11,15 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Bardo: Cantos y Bailes universales (sin afinidad de receptores)
+
+- Eliminado el rechazo «Nadie de tu Party cerca tiene afinidad mágica/física»: `puedeBuff` no consulta la Party, y el propio Bardo vivo siempre recibe sus buffs (también estando solo).
+- Los 14 Cantos/Bailes afectan a cualquier integrante elegible de la Party, sin filtros por raza, clase, arma ni afinidad. Se mantienen distancia, altura, instancia, alianzas, visión, expiración, maná y recargas.
+- Retiradas `AfinidadClase`, `AfinidadArma` y `AfinidadDe`. `Orientacion` solo expresa el atributo físico/mágico potenciado, nunca al destinatario.
+- Actualizados tooltips, tests, contratos estáticos y guion de Studio. **Sin pruebas runtime/Studio, NO-GO.**
+
+
+
 ### 2026-12-13 · Candado gráfico y bloqueo completo de barras
 
 - El botón FIJA/LIBRE se reemplazó por un candado abierto o cerrado dibujado con `Frame`, `UICorner` y `UIStroke`; sin depender de soporte de emojis en fuentes Roblox.
