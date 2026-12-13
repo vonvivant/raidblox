@@ -48,7 +48,13 @@ ReglasBardo.Eje = eje
 -- Clasificación de habilidades (de cualquier clase)
 ------------------------------------------------------------------------
 
-function ReglasBardo.TieneEscuela(hab: Habilidad, escuela: string): boolean
+-- `escuelaBardo`: la escuela del arma del Bardo ahora (la decide el servidor).
+-- Sus ataques adaptativos no tienen efectos fijos: la escuela es la del arma.
+function ReglasBardo.TieneEscuela(hab: Habilidad, escuela: string, escuelaBardo: string?): boolean
+	local f = FICHAS[hab.Id]
+	if f and f.Pilar == "Danio" then
+		return escuelaBardo == escuela
+	end
 	for _, ef in hab.Efectos do
 		local tipo: string = ef.Tipo
 		if (tipo == "Danio" or tipo == "DanioTiempo") and (ef :: any).Escuela == escuela then
@@ -59,8 +65,8 @@ function ReglasBardo.TieneEscuela(hab: Habilidad, escuela: string): boolean
 end
 
 -- Hechizo: daña con magia o cura. Costo y recarga del Zapateo del Arcanista.
-function ReglasBardo.EsHechizo(hab: Habilidad): boolean
-	if ReglasBardo.TieneEscuela(hab, "Magico") then
+function ReglasBardo.EsHechizo(hab: Habilidad, escuelaBardo: string?): boolean
+	if ReglasBardo.TieneEscuela(hab, "Magico", escuelaBardo) then
 		return true
 	end
 	for _, ef in hab.Efectos do
@@ -74,8 +80,8 @@ end
 
 -- Mágica o verbal: lo que bloquea la Imitación Burlesca. Los golpes físicos
 -- válidos (y los Bailes) siguen permitidos.
-function ReglasBardo.EsMagicaOVerbal(hab: Habilidad): boolean
-	if ReglasBardo.EsHechizo(hab) then
+function ReglasBardo.EsMagicaOVerbal(hab: Habilidad, escuelaBardo: string?): boolean
+	if ReglasBardo.EsHechizo(hab, escuelaBardo) then
 		return true
 	end
 	local f = FICHAS[hab.Id]
@@ -87,7 +93,9 @@ end
 ------------------------------------------------------------------------
 
 -- % extra de Ataque / Poder / Defensa (se suma a las auras del motor).
-function ReglasBardo.Stat(e: Estado?, t: number, stat: string): number
+-- `topeDefensa`: cuánto pueden bajar la defensa los debuffs del Bufón en ese
+-- objetivo (por rango: un Raid Boss conserva más). Sin él, el tope global.
+function ReglasBardo.Stat(e: Estado?, t: number, stat: string, topeDefensa: number?): number
 	if not e then
 		return 0
 	end
@@ -96,7 +104,7 @@ function ReglasBardo.Stat(e: Estado?, t: number, stat: string): number
 	elseif stat == "Poder" then
 		return eje(e, t, "AtaqueMagico")
 	elseif stat == "Defensa" then
-		return -EstadosBardo.SumaDebuffs(e, t, ReglasBardo.Defensas, 80)
+		return -EstadosBardo.SumaDebuffs(e, t, ReglasBardo.Defensas, topeDefensa or 80)
 	end
 	return 0
 end
@@ -136,8 +144,8 @@ function ReglasBardo.Recibido(e: Estado?, t: number, escuela: string): number
 end
 
 -- Cadencia de un ataque: solo los físicos (los que dañan con escuela física).
-function ReglasBardo.Cadencia(e: Estado?, t: number, hab: Habilidad): number
-	if not e or not ReglasBardo.TieneEscuela(hab, "Fisico") then
+function ReglasBardo.Cadencia(e: Estado?, t: number, hab: Habilidad, escuelaBardo: string?): number
+	if not e or not ReglasBardo.TieneEscuela(hab, "Fisico", escuelaBardo) then
 		return 1
 	end
 	return 1 + eje(e, t, "VelocidadAtaque") / 100
@@ -147,16 +155,16 @@ function ReglasBardo.Casteo(e: Estado?, t: number): number
 	return 1 + eje(e, t, "VelocidadCasteo") / 100
 end
 
-function ReglasBardo.Costo(e: Estado?, t: number, hab: Habilidad): number
-	if not e or not ReglasBardo.EsHechizo(hab) then
+function ReglasBardo.Costo(e: Estado?, t: number, hab: Habilidad, escuelaBardo: string?): number
+	if not e or not ReglasBardo.EsHechizo(hab, escuelaBardo) then
 		return 1
 	end
 	return 1 - eje(e, t, "CostoMagico") / 100
 end
 
 -- Recarga: solo hechizos con recarga NO exacta; nunca 120/600/1200 exactos.
-function ReglasBardo.Recarga(e: Estado?, t: number, hab: Habilidad): number
-	if hab.RecargaExacta or not e or not ReglasBardo.EsHechizo(hab) then
+function ReglasBardo.Recarga(e: Estado?, t: number, hab: Habilidad, escuelaBardo: string?): number
+	if hab.RecargaExacta or not e or not ReglasBardo.EsHechizo(hab, escuelaBardo) then
 		return 1
 	end
 	return 1 - eje(e, t, "RecargaMagica") / 100
@@ -184,11 +192,11 @@ end
 
 -- Motivo por el que `hab` no se puede lanzar (o nil). `canal`: la habilidad
 -- que está canalizando quien la quiere lanzar.
-function ReglasBardo.Restriccion(e: Estado?, t: number, hab: Habilidad, canal: string?): string?
+function ReglasBardo.Restriccion(e: Estado?, t: number, hab: Habilidad, canal: string?, escuelaBardo: string?): string?
 	if canal and canal ~= hab.Id then
 		return "Estás canalizando la Danza de la Muerte."
 	end
-	if e and EstadosBardo.Debuff(e, "ImitacionBurlesca", t) and ReglasBardo.EsMagicaOVerbal(hab) then
+	if e and EstadosBardo.Debuff(e, "ImitacionBurlesca", t) and ReglasBardo.EsMagicaOVerbal(hab, escuelaBardo) then
 		return "Te imitaron: no podés usar magia ni la voz."
 	end
 	return nil

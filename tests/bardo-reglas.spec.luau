@@ -314,3 +314,41 @@ prueba("bardo reglas: daño adaptativo: escala y canal", function()
 		end
 	end
 end)
+
+-- ── Revisión independiente del hito J ─────────────────────────────────
+
+prueba("bardo reglas (rev. J): la Imitación bloquea los ataques del Bardo con arma mágica", function()
+	local e = E.Nuevo()
+	E.AplicarDebuff(e, "ImitacionBurlesca", "1", 0, 4)
+	for _, id in
+		{ "AcordeAsalto", "OndasChoqueSonicas", "CorteArmonico", "ConciertoRuina", "GranFinale", "DanzaMuerteAcordes" }
+	do
+		local h
+		for _, x in B.Habilidades do
+			if x.Id == id then
+				h = x
+			end
+		end
+		exigir(R.Restriccion(e, 1, h, nil, "Magico") ~= nil, `{id} con báculo: bloqueada`)
+		exigir(R.Restriccion(e, 1, h, nil, "Fisico") == nil, `{id} con espada: permitida`)
+	end
+end)
+
+prueba("bardo reglas (rev. J): el Zapateo abarata los ataques MÁGICOS del propio Bardo", function()
+	local e = con("ZapateoArcanista")
+	local acorde = B.Habilidades[7]
+	exigir(cerca(R.Costo(e, 1, acorde, "Magico"), 0.8), "con báculo, −20 %")
+	exigir(R.Costo(e, 1, acorde, "Fisico") == 1, "con espada, nada")
+	exigir(R.Recarga(e, 1, acorde, "Magico") < 1, "Cat I no exacta: −10 %")
+	exigir(R.Recarga(e, 1, B.Habilidades[29], "Magico") == 1, "el Finale es exacto")
+end)
+
+prueba("bardo reglas (rev. J): los debuffs de defensa del Bufón topan por rango", function()
+	local e = E.Nuevo()
+	E.AplicarDebuff(e, "BromaMacabra", "1", 0, 10, 50)
+	E.AplicarDebuff(e, "CaosAbsolutoJuglar", "1", 0, 2, 30)
+	exigir(R.Stat(e, 1, "Defensa") == -80, "sin rango: −80")
+	exigir(R.Stat(e, 1, "Defensa", B.Balance.TopeDefensaBufon.RaidBoss) == -30, "Raid Boss: −30")
+	exigir(R.Stat(e, 1, "Defensa", B.Balance.TopeDefensaBufon.Jefe) == -40, "jefe: −40")
+	exigir(B.Balance.AlturaBuffParty <= 12, "un piso como mucho")
+end)

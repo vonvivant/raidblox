@@ -337,6 +337,28 @@ recarga (`Deshabilitada`). Una prueba estática compara esta tabla con
   porcentajes iniciales de la I.3A, costos, daños y estadísticas de la clase
   son provisionales.
 
+### 7.1 Revisión de seguridad independiente (hito J, solo lectura)
+
+Sin hallazgos críticos. Corregido:
+
+| Hallazgo | Severidad | Arreglo |
+| --- | --- | --- |
+| La línea de visión paraba en el primer personaje: un enemigo delante de una pared dejaba pegarle al de atrás (áreas, series, debuffs, Finale). | Media | `primeraPared` excluye personajes y sigue buscando; contrato estático. |
+| La Imitación no frenaba los ataques mágicos del propio Bardo (su escuela sale del arma); tampoco el Zapateo los abarataba. | Media | `ReglasBardo` recibe la escuela del arma para sus ataques adaptativos; pruebas por habilidad. |
+| Broma + Caos podían llevar a un Raid Boss al −80 % aunque la matriz del Banquete le deje −20 %. | Baja | Tope por rango (`TopeDefensaBufon`: jefe −40, Raid Boss −30). |
+| Debuffs ya aplicados cruzaban una fase `Invulnerable`. | Baja | El mantenimiento los quita al entrar en fase protegida. |
+| Series y zona seguían pegando tras cambiar de clase. | Baja | `escuelaDe` exige que el perfil siga siendo Bardo. |
+| Reembolso del canal a un jugador que se fue. | Baja | Sin reembolso si ya salió. |
+| Fichas incompletas fallarían después de cobrar. | Baja | Se validan al iniciar. |
+| Buffs al piso de arriba (20 studs) y sin línea de visión. | Baja | Altura 12 y línea de visión. |
+
+Quedan, a propósito: el reembolso del motor sin registro de cobro devuelve
+el costo de la ficha (comportamiento previo, lo usan otras clases); varios
+Bardos alternando la Imitación pueden encadenar silencios porque los
+rendimientos arrancan al terminar uno (misma regla que el silencio del
+motor); y el costo de los modificadores en cada golpe (≈10 `pcall`), que es
+aceptable hoy y se medirá en Studio.
+
 ## 8. Guion de Studio (sin ejecutar)
 
 Preparado, **no ejecutado**. Dos clientes con latencia simulada (100–200 ms),

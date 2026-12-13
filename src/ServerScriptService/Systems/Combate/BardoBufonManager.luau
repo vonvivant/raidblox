@@ -107,16 +107,29 @@ local function fuenteDe(c: Combatiente): string
 	return if p then tostring(p.UserId) else "0"
 end
 
+-- Primera pieza de mundo (no de un personaje) entre `desde` y `desde + dir`.
+-- Un personaje en el medio NO es pared, pero tampoco la tapa: se lo excluye y
+-- se sigue buscando detrás (revisión del hito J). Como mucho 8 personajes.
+local function primeraPared(desde: Vector3, dir: Vector3, excluir: { Instance }): RaycastResult?
+	local lista = table.clone(excluir)
+	for _ = 1, 8 do
+		paramsVision.FilterDescendantsInstances = lista
+		local r = Workspace:Raycast(desde, dir, paramsVision)
+		if not r then
+			return nil
+		end
+		local modelo = r.Instance:FindFirstAncestorOfClass("Model")
+		if not (modelo and modelo:FindFirstChildOfClass("Humanoid")) then
+			return r
+		end
+		table.insert(lista, modelo)
+	end
+	return nil
+end
+
 -- ¿Hay una pared entre dos puntos? (los modelos de `excluir` no cuentan)
 local function pared(desde: Vector3, hasta: Vector3, excluir: { Instance }): boolean
-	paramsVision.FilterDescendantsInstances = excluir
-	local r = Workspace:Raycast(desde, hasta - desde, paramsVision)
-	if not r then
-		return false
-	end
-	-- Una pieza de otro personaje no es pared.
-	local modelo = r.Instance:FindFirstAncestorOfClass("Model")
-	return not (modelo and modelo:FindFirstChildOfClass("Humanoid"))
+	return primeraPared(desde, hasta - desde, excluir) ~= nil
 end
 
 ------------------------------------------------------------------------
@@ -145,11 +158,13 @@ end
 -- Escuela del daño del Bardo ahora (nil = el arma no sirve).
 local function escuelaDe(c: Combatiente): Escuela?
 	local p = c.Player
+	-- Solo un Bardo: una serie o una zona que sigue después de cambiar de
+	-- clase no pega más (revisión del hito J).
 	if not p then
 		return nil
 	end
 	local datos = DataManager.GetData(p)
-	if not datos then
+	if not datos or datos.Clase ~= CLASE then
 		return nil
 	end
 	local arma = datos.Equipamiento.ArmaPrincipal
@@ -261,6 +276,7 @@ local function receptores(c: Combatiente, afinidad: string): { Combatiente }
 			and CombatManager.MismaInstancia(c, o)
 			and math.abs(o.Raiz.Position.Y - origen.Y) <= B.AlturaBuffParty
 			and afinidadDe(po) == afinidad
+			and (o == c or not pared(origen, o.Raiz.Position, { c.Modelo, o.Modelo }))
 		then
 			table.insert(lista, o)
 		end
@@ -272,9 +288,26 @@ end
 -- Modificadores que consulta el motor (la lógica pura está en ReglasBardo)
 ------------------------------------------------------------------------
 
+-- Escuela que cuenta para una habilidad del propio Bardo (la de su arma):
+-- solo se calcula para sus ataques adaptativos.
+local function escuelaPropia(c: Combatiente, hab: Habilidad): string?
+	local f = FICHAS[hab.Id]
+	if f and f.Pilar == "Danio" then
+		return escuelaDe(c)
+	end
+	return nil
+end
+
+local SIN_EFECTOS: { { Nombre: string, Hasta: number, Bueno: boolean } } = table.freeze({}) :: any
+
 local MODIFICADORES: CombatManager.Modificadores = {
 	Stat = function(c: Combatiente, stat: HabilidadTipos.Stat): number
-		return ReglasBardo.Stat(estados[c], ahora(), stat)
+		local e = estados[c]
+		if not e then
+			return 0
+		end
+		local tope = if c.Player then nil else B.TopeDefensaBufon[CombatManager.Jerarquia(c)]
+		return ReglasBardo.Stat(e, ahora(), stat, tope)
 	end,
 	Defensa = function(c: Combatiente, escuela: string): number
 		return ReglasBardo.Defensa(estados[c], ahora(), escuela)
@@ -312,16 +345,19 @@ local MODIFICADORES: CombatManager.Modificadores = {
 		return a
 	end,
 	Cadencia = function(c: Combatiente, hab: Habilidad): number
-		return ReglasBardo.Cadencia(estados[c], ahora(), hab)
+		local e = estados[c]
+		return if e then ReglasBardo.Cadencia(e, ahora(), hab, escuelaPropia(c, hab)) else 1
 	end,
 	Casteo = function(c: Combatiente): number
 		return ReglasBardo.Casteo(estados[c], ahora())
 	end,
 	Costo = function(c: Combatiente, hab: Habilidad): number
-		return ReglasBardo.Costo(estados[c], ahora(), hab)
+		local e = estados[c]
+		return if e then ReglasBardo.Costo(e, ahora(), hab, escuelaPropia(c, hab)) else 1
 	end,
 	Recarga = function(c: Combatiente, hab: Habilidad): number
-		return ReglasBardo.Recarga(estados[c], ahora(), hab)
+		local e = estados[c]
+		return if e then ReglasBardo.Recarga(e, ahora(), hab, escuelaPropia(c, hab)) else 1
 	end,
 	RegenMana = function(c: Combatiente): number
 		return ReglasBardo.RegenMana(estados[c], ahora())
@@ -337,14 +373,18 @@ local MODIFICADORES: CombatManager.Modificadores = {
 	end,
 	Restriccion = function(c: Combatiente, hab: Habilidad): string?
 		local canal = canales[c]
-		return ReglasBardo.Restriccion(estados[c], ahora(), hab, if canal then canal.Hab.Id else nil)
+		local e = estados[c]
+		if not e and not canal then
+			return nil
+		end
+		return ReglasBardo.Restriccion(e, ahora(), hab, if canal then canal.Hab.Id else nil, escuelaPropia(c, hab))
 	end,
 	Efectos = function(c: Combatiente): { { Nombre: string, Hasta: number, Bueno: boolean } }
-		local salida: { { Nombre: string, Hasta: number, Bueno: boolean } } = {}
 		local e = estados[c]
 		if not e then
-			return salida
+			return SIN_EFECTOS
 		end
+		local salida: { { Nombre: string, Hasta: number, Bueno: boolean } } = {}
 		local t = ahora()
 		for id, hasta in EstadosBardo.Activos(e, t) do
 			table.insert(salida, { Nombre = NOMBRES[id] or id, Hasta = hasta, Bueno = true })
@@ -699,14 +739,10 @@ function BardoBufonManager.Finale(c: Combatiente, hab: Habilidad)
 	end
 	dir = dir.Unit
 	local origen = c.Raiz.Position
-	paramsVision.FilterDescendantsInstances = { c.Modelo }
 	local largo = B.Finale.Largo
-	local r = Workspace:Raycast(origen, dir * largo, paramsVision)
+	local r = primeraPared(origen, dir * largo, { c.Modelo })
 	if r then
-		local modelo = r.Instance:FindFirstAncestorOfClass("Model")
-		if not (modelo and modelo:FindFirstChildOfClass("Humanoid")) then
-			largo = (r.Position - origen).Magnitude
-		end
+		largo = (r.Position - origen).Magnitude
 	end
 	local function descarga(i: number)
 		if not CombatManager.PuedeActuar(c) or CombatManager.Desarmado(c) then
@@ -758,7 +794,8 @@ cancelarCanal = function(c: Combatiente, motivo: string)
 	canales[c] = nil
 	-- Retorno definido: cancelada antes del primer pulso, se devuelve todo;
 	-- después, lo pegado queda y no se devuelve nada.
-	if canal.Pulsos == 0 then
+	local p = c.Player
+	if canal.Pulsos == 0 and (p == nil or p.Parent ~= nil) then
 		CombatManager.Reembolsar(c, canal.Hab)
 	end
 	CombatManager.Anunciar(c, motivo)
@@ -913,6 +950,10 @@ local function tick(dt: number)
 		if not CombatManager.EstaVivo(c) then
 			continue
 		end
+		-- Fase protegida de un encuentro: los debuffs del Bufón no la cruzan.
+		if c.Modelo:GetAttribute("Invulnerable") == true and next(e.Debuffs) then
+			EstadosBardo.QuitarDebuffs(e)
+		end
 		local vencidos = EstadosBardo.Purgar(e, t)
 		local recalcular = false
 		for _, b in vencidos do
@@ -950,6 +991,15 @@ function BardoBufonManager.Init()
 	assert(not iniciado, "BardoBufonManager.Init() se llamó dos veces")
 	iniciado = true
 
+	-- Fichas completas antes de registrar nada: una ficha rota fallaría dentro
+	-- de `Hacer`, después de cobrar (revisión del hito J).
+	for _, h in BardoBufonConfig.Habilidades do
+		local f = FICHAS[h.Id]
+		assert(f, `{h.Id} sin ficha`)
+		assert(f.Pilar ~= "Danio" or f.Danio ~= nil, `{h.Id} sin daño`)
+		assert(f.Pilar ~= "Bufon" or f.Debuff ~= nil, `{h.Id} sin debuff`)
+		assert((f.Pilar ~= "Canto" and f.Pilar ~= "Baile") or (f.Ejes ~= nil and f.Afinidad ~= nil), `{h.Id} sin ejes`)
+	end
 	CombatManager.RegistrarModificadores(MODIFICADORES)
 
 	CombatManager.RegistrarEspecial("BardoBuff", { Puede = puedeBuff, Hacer = aplicarBuff })

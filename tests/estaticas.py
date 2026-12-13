@@ -945,6 +945,8 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "un modificador roto, NaN o infinito no cambia nada y siempre queda acotado"),
     ("Combate/BardoBufonManager.luau", "receptores", ["GrupoManager.MiembrosDe(p)", "CombatManager.AliadosEnRadio", "miembros[po]", "CombatManager.MismaInstancia(c, o)", "B.AlturaBuffParty", "afinidadDe(po) == afinidad"], [],
      "un buff del Bardo solo llega a su Party aliada, en su instancia, a su piso y con la afinidad"),
+    ("Combate/BardoBufonManager.luau", "primeraPared", ["Workspace:Raycast", "FindFirstChildOfClass", "table.insert(lista, modelo)"], [],
+     "un personaje en el medio no tapa una pared: se lo excluye y se sigue buscando"),
     ("Combate/BardoBufonManager.luau", "aplicarBuff", ["EstadosBardo.AplicarBuff(e, hab.Id, fuente, t, DURACION)"], ["Cooldown"],
      "la duración del buff es DuracionBuff (120 s), nunca la recarga"),
     ("Combate/BardoBufonManager.luau", "escuelaDe", ["DataManager.GetData(p)", "datos.Equipamiento.ArmaPrincipal", "ItemCatalog[arma.ItemId]", "BardoBufonConfig.EscuelaDe"], ["GetAttribute", "FindFirstChildOfClass"],

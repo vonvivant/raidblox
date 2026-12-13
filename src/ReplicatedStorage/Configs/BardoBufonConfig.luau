@@ -581,8 +581,11 @@ local Balance = {
 	DuracionBuff = 120,
 	-- (P) El maestro no da radio: distancia del Bardo a la que recibe la Party.
 	RadioBuffParty = 35,
-	-- (P) Diferencia de altura máxima: no pasa a otro piso.
-	AlturaBuffParty = 20,
+	-- (P) Diferencia de altura máxima: no pasa a otro piso (además, línea de visión).
+	AlturaBuffParty = 12,
+	-- (P) Cuánto pueden bajar la defensa, sumados, los debuffs del Bufón (Broma,
+	-- Banquete, Caos) según el rango. Sin entrada: el tope global (80).
+	TopeDefensaBufon = { Jefe = 40, RaidBoss = 30 } :: { [string]: number },
 	-- (P) Topes del agregado de Bardos, por eje (anti-exploit). El de crítico
 	-- es además el tope global del motor (ClassConfig.CriticoMaximo).
 	Topes = {
