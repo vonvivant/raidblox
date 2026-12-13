@@ -11,6 +11,26 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Bardo y Bufón, hito K: correcciones y cierre funcional
+
+- **Costo efectivo de maná (motor, todas las clases):** la validación previa
+  usaba el costo de la ficha y rechazaba a quien tenía un descuento (talento
+  o Zapateo del Arcanista) y sí podía pagar. Validación, cobro, cobro
+  diferido y reembolso usan ahora el mismo costo efectivo.
+- **Debuffs resistidos:** un control resistido (inmunidad) o bloqueado (fase
+  protegida) ya no queda anotado ni habilita el crítico seguro del Corte
+  Armónico. `CombatManager.ResultadoControl`; `Silenciar` devuelve si entró.
+- **Caos Absoluto:** inversión real de los controles de movimiento en el
+  cliente (teclado, mando, táctil) sobre el `ControlModule`, con el estado
+  decidido y acotado por el servidor; sin verificar en Studio. La
+  penalización garantizada sigue siendo la del servidor.
+- **Resistencia al empuje:** `CombatManager.FactorEmpuje`, auditada; sin
+  efecto observable hoy sobre jugadores (documentado).
+- Regresiones de las 11 clases, diagnóstico `DiagnosticoBardo` (apagado),
+  revisión de seguridad independiente y guion de Studio ampliado a 63 pasos.
+- **Bardo y Bufón — desarrollo funcional consolidado.** 30/30 implementado
+  sin verificar; Studio y multijugador pendientes; **NO-GO**.
+
 ### 2026-12-12 · Bardo y Bufón: clase de 30 habilidades (hitos A–J)
 
 - **Clase nueva** `BardoBufon` (Juglar del Caos): 7 Cantos defensivos, 7

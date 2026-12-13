@@ -970,6 +970,8 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "se valida con el costo EFECTIVO y sin ceder el hilo antes de ejecutar"),
     ("Combate/CombatManager.luau", "ejecutar", ["EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab))", "cobrar(c, hab, t)"], ["hab.CostoMana", "task.wait", ":Wait("],
      "al ejecutar (fin del casteo) se revalida y se cobra el mismo costo, sin ceder el hilo"),
+    ("Combate/CombatManager.luau", "ejecutar", ["EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab))", "if c.Casteo then", "c.Casteo = nil", "emitir(c.Raiz.Position", "cobrar(c, hab, t)"], [],
+     "si al terminar un casteo ya no alcanza el maná, el casteo se cierra del todo (revisión del hito K)"),
     ("Combate/CombatManager.luau", "cobrar", ["local costo = costoDe(c, hab)", "c.Mana -= costo", "registro[hab.Id] = costo"], ["hab.CostoMana", "task.wait"],
      "se cobra exactamente el costo efectivo y se anota para el reembolso"),
     ("Combate/CombatManager.luau", "CombatManager.CobrarDiferido", ["EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab))", "cobrar(c, hab, t)"], ["hab.CostoMana"],

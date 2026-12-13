@@ -33,6 +33,7 @@ src/
 │   │   ├── AsesinoConfig.luau        Las 30 habilidades del Asesino y su balance
 │   │   ├── ArqueroConfig.luau        Las 30 habilidades del Arquero, armas, munición y presupuestos
 │   │   ├── SummonerConfig.luau       Las 30 del Summoner, arquetipos, skins, barras derivadas y balance
+│   │   ├── BardoBufonConfig.luau     Las 30 del Bardo y Bufón, fichas (tabla I.3A), afinidades y balance
 │   │   ├── ControlesGamepad.luau     Acciones de clase del mando (R1 + ↓/→) por clase
 │   │   ├── MecanismosConfig.luau     Cerraduras, cofres y trampas: minijuego, detección, fallos
 │   │   ├── NpcArquetiposConfig.luau  Los 40 arquetipos de NPC y sus facciones
@@ -89,6 +90,9 @@ src/
 │       ├── ReglasInvocacion.luau     Dónde se puede invocar y dónde aparece la entidad (puro)
 │       ├── AcumulacionAuras.luau     Suma de auras de porcentaje y su política (puro)
 │       ├── PanelGamepad.luau         Navegación con el mando de los paneles del Summoner (puro)
+│       ├── EstadosBardo.luau         Buffs de 120 s, escudos por escuela, regen y debuffs del Bardo (puro)
+│       ├── ReglasBardo.luau          Qué le dice cada buff/debuff del Bardo al motor (puro)
+│       ├── ControlCaos.luau          Decisión de la inversión de controles del Caos (puro, cliente)
 │       ├── InterfazModal.luau        Qué interfaz tiene el mando ahora (cliente)
 │       ├── ItemInfo.luau             Descripción de ítems (cliente)
 │       └── PantallaCarga.luau        Pantalla de carga temática (cliente)
@@ -144,6 +148,7 @@ src/
 │       │   ├── ArqueroManager.luau    Arma, munición, tensión y las especiales del Arquero
 │       │   ├── SummonerManager.luau   Invocación, IA, navegación, órdenes, panel, skins y personales del Summoner
 │       │   ├── SummonerHabilidades.luau Mecánicas propias de las habilidades de las entidades
+│       │   ├── BardoBufonManager.luau Posturas, Party, buffs, debuffs, daño adaptativo, canal y Caos del Bardo
 │       │   ├── ProyectilesManager.luau Proyectiles simulados en el servidor (gravedad, guiado, penetración)
 │       │   ├── Desplazamiento.luau    Destino seguro y movimiento por tipo (voltereta, retroceso, gancho)
 │       │   ├── AccionesClase.luau     Acciones de clase fuera de las barras (sigilo, desarmar)
@@ -272,6 +277,10 @@ flowchart TD
         SummonerManager --> NpcManager
         SummonerManager --> BandoManager
         SummonerHabilidades --> CombatManager
+        BardoBufonManager --> CombatManager
+        BardoBufonManager --> AccionesClase
+        BardoBufonManager --> GrupoManager
+        BardoBufonManager --> ZonasCombate
         SummonerHabilidades --> ZonasCombate
         SummonerHabilidades --> Desplazamiento
         ProyectilesManager --> CombatManager

@@ -2123,6 +2123,18 @@ local function ejecutar(
 	if not EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab)) then
 		avisar(c.Player, `No tenés {nombreRecurso(c)} suficiente.`)
 		c.Estado = "Idle"
+		-- Al final de un casteo: se cierra del todo (barra, animación de los
+		-- demás y estado del cliente), como cualquier casteo cancelado
+		-- (revisión del hito K: con un descuento que vence a mitad de casteo
+		-- quedaba a medias).
+		if c.Casteo then
+			c.Casteo = nil
+			emitir(c.Raiz.Position, "CasteoFin", c.Modelo, nil)
+			local po = c.Player
+			if po then
+				NetworkBridge.Server.FireClient("HabilidadEstado", po, { Cancelado = true })
+			end
+		end
 		return
 	end
 	-- Cobro diferido (UNLOCK): acá solo se valida el maná; maná y recarga se

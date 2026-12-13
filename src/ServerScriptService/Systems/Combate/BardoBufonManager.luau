@@ -28,6 +28,7 @@ local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ForjaConfig = require(ReplicatedStorage.Configs.ForjaConfig)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local EstadosBardo = require(ReplicatedStorage.Modules.EstadosBardo)
+local MedidorRendimiento = require(ReplicatedStorage.Modules.MedidorRendimiento)
 local ReglasBardo = require(ReplicatedStorage.Modules.ReglasBardo)
 local EfectosCombate = require(ReplicatedStorage.Modules.EfectosCombate)
 local CombatManager = require(script.Parent.CombatManager)
@@ -87,6 +88,31 @@ local function aEscuela(s: string?): Escuela?
 		return "Magico"
 	end
 	return nil
+end
+
+-- Diagnóstico opcional (hito K.6), mismo patrón que el Summoner y el Arquero.
+-- Apagado por defecto; apagado no cuenta nada (una comparación de booleano):
+--   workspace:SetAttribute("DiagnosticoBardo", true)
+-- escribe en F9 → Server una línea cada 5 s con: estados vivos, buffs y
+-- debuffs anotados, llamadas a los modificadores por golpe, resultados de
+-- debuffs (aplicado, refrescado, resistido, bloqueado), pulsos de canal y de
+-- Caos, y marcas de inversión de controles. `diag` se refresca en el tick
+-- (no se lee el atributo en cada golpe).
+local ATRIBUTO_DIAGNOSTICO = "DiagnosticoBardo"
+local medidor = MedidorRendimiento.Nuevo(5)
+local diag = false
+-- Claves fijas: sin armar strings por debuff con el diagnóstico apagado.
+local CLAVE_DEBUFF: { [string]: string } = {
+	Aplicado = "debuff_aplicado",
+	Refrescado = "debuff_refrescado",
+	Resistido = "debuff_resistido",
+	Bloqueado = "debuff_bloqueado",
+	Invalido = "debuff_invalido",
+}
+local function contar(clave: string, n: number?)
+	if diag then
+		MedidorRendimiento.Sumar(medidor, clave, n or 1)
+	end
 end
 
 local function ahora(): number
@@ -302,6 +328,7 @@ local SIN_EFECTOS: { { Nombre: string, Hasta: number, Bueno: boolean } } = table
 
 local MODIFICADORES: CombatManager.Modificadores = {
 	Stat = function(c: Combatiente, stat: HabilidadTipos.Stat): number
+		contar("modificadores")
 		local e = estados[c]
 		if not e then
 			return 0
@@ -328,12 +355,15 @@ local MODIFICADORES: CombatManager.Modificadores = {
 		return ReglasBardo.Fallo(estados[fuente], ahora())
 	end,
 	Infligido = function(fuente: Combatiente, _objetivo: Combatiente, escuela: string): number
+		contar("modificadores")
 		return ReglasBardo.Infligido(estados[fuente], ahora(), escuela)
 	end,
 	Recibido = function(objetivo: Combatiente, escuela: string): number
+		contar("modificadores")
 		return ReglasBardo.Recibido(estados[objetivo], ahora(), escuela)
 	end,
 	Absorber = function(objetivo: Combatiente, escuela: string, cantidad: number): number
+		contar("modificadores")
 		local e = estados[objetivo]
 		if not e then
 			return 0
@@ -550,6 +580,9 @@ local function aplicarDebuff(c: Combatiente, hab: Habilidad, o: Combatiente?)
 		return
 	end
 	CombatManager.AgresionPvP(c, o)
+	if resultado ~= "Aplicado" then
+		contar(CLAVE_DEBUFF[resultado] or "debuff_otro")
+	end
 	if resultado == "Resistido" then
 		-- Cuenta el intento (como cualquier control contra un inmune).
 		CombatManager.Anunciar(o, "Resistido")
@@ -622,6 +655,7 @@ local function aplicarDebuff(c: Combatiente, hab: Habilidad, o: Combatiente?)
 		refrescado = r
 	end
 	ultimoResultado[c] = if refrescado then "Refrescado" else "Aplicado"
+	contar(CLAVE_DEBUFF[ultimoResultado[c]] or "debuff_otro")
 	publicar(o)
 	CombatManager.EmitirVisual(o.Raiz.Position, "Impacto", o.Modelo, id)
 end
@@ -878,6 +912,7 @@ function BardoBufonManager.IniciarCanal(c: Combatiente, hab: Habilidad)
 			return
 		end
 		actual.Pulsos += 1
+		contar("pulsos_canal")
 		local centro = c.Raiz.Position
 		for _, o in enemigosVisibles(c, centro, hab.Radio or 10, C.AlturaMaxima, C.MaxObjetivos) do
 			actual.Golpeados[o] = true
@@ -931,6 +966,7 @@ function BardoBufonManager.Caos(c: Combatiente, hab: Habilidad)
 				return
 			end
 			local t = ahora()
+			contar("pulsos_caos")
 			for _, o in enemigosVisibles(c, centro, hab.Radio or 25, K.AlturaMaxima, K.MaxObjetivos) do
 				if o.Modelo:GetAttribute("Invulnerable") == true then
 					continue
@@ -965,6 +1001,7 @@ function BardoBufonManager.Caos(c: Combatiente, hab: Habilidad)
 					-- autoritativa. docs/bardo-bufon.md §3.8.
 					if o.Player then
 						o.Modelo:SetAttribute("CaosBardoHasta", math.min(t + K.Persistencia, finEstados))
+						contar("marcas_inversion")
 					end
 				else
 					CombatManager.Anunciar(o, "Resistido")
@@ -987,6 +1024,24 @@ local function tick(dt: number)
 	end
 	acumulado = 0
 	local t = ahora()
+	diag = Workspace:GetAttribute(ATRIBUTO_DIAGNOSTICO) == true
+	if diag then
+		local n, buffs, debuffs = 0, 0, 0
+		for _, e in estados do
+			n += 1
+			buffs += EstadosBardo.CantidadBuffs(e)
+			for _ in e.Debuffs do
+				debuffs += 1
+			end
+		end
+		MedidorRendimiento.Maximo(medidor, "estados", n)
+		MedidorRendimiento.Maximo(medidor, "buffs", buffs)
+		MedidorRendimiento.Maximo(medidor, "debuffs", debuffs)
+		local linea = MedidorRendimiento.Frame(medidor, os.clock())
+		if linea then
+			print(`[Bardo] diagnóstico: {linea}`)
+		end
+	end
 	-- La escuela del arma del Bardo, para su panel (la decide el servidor).
 	for _, player in Players:GetPlayers() do
 		if player:GetAttribute("Clase") == CLASE then
@@ -1000,6 +1055,15 @@ local function tick(dt: number)
 	for c, e in estados do
 		if not CombatManager.EstaVivo(c) then
 			continue
+		end
+		-- Caos: la marca de inversión se borra al vencer, o antes si el
+		-- afectado ganó inmunidad a control (revisión del hito K).
+		local caos = c.Modelo:GetAttribute("CaosBardoHasta")
+		if
+			typeof(caos) == "number"
+			and (caos <= t or CombatManager.ResultadoControl(c, "Ralentizar") ~= "Aplicable")
+		then
+			c.Modelo:SetAttribute("CaosBardoHasta", nil)
 		end
 		-- Fase protegida de un encuentro: los debuffs del Bufón no la cruzan.
 		if c.Modelo:GetAttribute("Invulnerable") == true and next(e.Debuffs) then

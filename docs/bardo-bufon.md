@@ -4,9 +4,11 @@ Clase jugable de 30 habilidades: *Juglar del Caos / Maestro de las Artes
 Escénicas*. Canta para proteger a su Party, baila para potenciarla, debilita
 al enemigo como Bufón y pega con daño físico o mágico según el arma.
 
-**Estado: Implementado sin verificar. NO-GO para producción.** Nada de esto
-se probó en Roblox Studio ni con dos clientes. Ver §6 (estado por habilidad)
-y §8 (guion de Studio, sin ejecutar).
+**BARDO Y BUFÓN — DESARROLLO FUNCIONAL CONSOLIDADO (hito K, 13/12).**
+30/30 habilidades: IMPLEMENTADO SIN VERIFICAR · Roblox Studio: PENDIENTE ·
+Multijugador: PENDIENTE · Producción: NO-GO. Nada de esto se probó en Roblox
+Studio ni con dos clientes. Ver §6 (estado por habilidad), §7 (límites que
+siguen) y §8 (guion de Studio, sin ejecutar).
 
 Fuente: `RAIDBLOX_BARDO_BUFON_PROMPT_MAESTRO_INTEGRADO_V2.md` (12/12). Su
 tabla I.3A (Cantos DEFENSIVOS, Bailes OFENSIVOS, mixtos físico/mágico)
@@ -342,9 +344,13 @@ recarga (`Deshabilitada`). Una prueba estática compara esta tabla con
 
 - **Studio y multijugador: no ejecutados.** Todo es «Implementado sin
   verificar»; la clase es NO-GO para producción hasta el guion de §8.
-- **Inversión de controles del Caos (028):** no existe de forma autoritativa
-  (§3.8). Si el dueño la quiere, hace falta reemplazar el movimiento del
-  cliente por uno validado por el servidor: fuera de alcance.
+- **Inversión de controles del Caos (028), hito K.3:** implementada en el
+  cliente sobre el `ControlModule` (teclado, mando y táctil), decidida y
+  acotada por el servidor (§3.8). Límites que siguen: sin verificar en
+  ninguna plataforma; no invierte con clic para moverse ni con un
+  `PlayerModule` ajeno; el servidor no puede comprobar que el cliente
+  invierta (un cliente modificado puede ignorarla), así que la penalización
+  garantizada sigue siendo la del servidor.
 - **Instrumentos y arte:** no hay ítems de laúd ni de tambor (sin precio ni
   modelo aprobados), ni animaciones de canto o baile, ni sonidos: el visual
   es el impacto genérico. Cuando existan, `EscuelaArma` y `AfinidadArma`
@@ -365,13 +371,11 @@ recarga (`Deshabilitada`). Una prueba estática compara esta tabla con
   capacidad preparada, a decidir por el dueño. No se agregó knockback nuevo.
 - **Afinidad híbrida:** el Druida y el Bardo dependen del arma principal;
   sin arma o con el arma rota no reciben Cantos ni Bailes (conservador).
-- **Zancadilla contra inmunes:** si el objetivo es inmune al control, la
-  lentitud no entra pero el debuff queda anotado unos segundos (cuenta para
-  el Corte Armónico). Menor; a revisar en balance.
-- **Costo con descuento:** el primer control de maná del motor compara con
-  el costo de la ficha; con el −20 % del Zapateo, alguien con maná entre el
-  costo rebajado y el completo no puede lanzar (el cobro sí es el rebajado).
-  Es el comportamiento previo del motor con los talentos de costo.
+- **Fast Switch:** no existe en el repo. Cambiar de barra o de arma no toca
+  recargas (motor) ni buffs (§3.3).
+- Resueltos en el hito K: el costo con descuento (K.1, ahora se valida con
+  el costo efectivo) y la Zancadilla contra inmunes (K.2, un debuff
+  resistido ya no queda anotado). Ver §7.2.
 - **Balance:** todo lo marcado (P) en `BardoBufonConfig.Balance`, los
   porcentajes iniciales de la I.3A, costos, daños y estadísticas de la clase
   son provisionales.
@@ -397,6 +401,41 @@ Bardos alternando la Imitación pueden encadenar silencios porque los
 rendimientos arrancan al terminar uno (misma regla que el silencio del
 motor); y el costo de los modificadores en cada golpe (≈10 `pcall`), que es
 aceptable hoy y se medirá en Studio.
+
+### 7.2 Hito K: correcciones (13/12)
+
+| Punto | Qué cambió | Cómo se prueba sin Studio |
+| --- | --- | --- |
+| K.1 Costo efectivo | `intentarHabilidad` comparaba con `CostoMana` de la ficha: con un descuento (talento o Zapateo) rechazaba a quien podía pagar. Ahora validación previa, validación al ejecutar, cobro diferido, cobro y reembolso usan el mismo `costoDe` → `EfectosCombate.CostoEfectivo`. Nada cede el hilo entre validar y cobrar; un casteo en curso bloquea el segundo pedido. | `tests/costo-efectivo.spec.luau` y 5 contratos. |
+| K.2 Debuffs resistidos | Antes de anotar, `CombatManager.ResultadoControl` + `ReglasBardo.ClasificarDebuff`: Aplicado, Refrescado, Resistido, Bloqueado o Inválido. Solo lo aplicado vale para el Corte Armónico. `Silenciar` devuelve si entró. | `tests/bardo-debuffs-resistidos.spec.luau` (10 casos) y 2 contratos. |
+| K.3 Caos | Inversión real en el cliente, estado decidido por el servidor (§3.8). | `tests/bardo-caos-controles.spec.luau` y 3 contratos. |
+| K.4 Empuje | `CombatManager.FactorEmpuje`, auditoría (§7). | Contratos (dónde sí y dónde no). |
+| K.5 Regresiones | Invariantes de las 11 clases con todos los buffs del Bardo activos. | `tests/bardo-regresion-k.spec.luau`. |
+| K.6 Diagnóstico | `workspace:SetAttribute("DiagnosticoBardo", true)`: una línea cada 5 s en F9 → Server (estados, buffs, debuffs, llamadas a modificadores, resultados de debuffs, pulsos, marcas de inversión). Apagado no cuenta nada. | Para Studio. |
+
+También: la regla de contratos ahora falla si un contrato apunta a un
+archivo que no existe (antes lo salteaba en silencio).
+
+### 7.3 Revisión de seguridad independiente del hito K (solo lectura)
+
+Sin críticos ni altos. Lo que encontró y qué se hizo:
+
+| Hallazgo | Severidad | Decisión |
+| --- | --- | --- |
+| Si al terminar un casteo ya no alcanzaba el maná (un descuento que vence a mitad), el casteo quedaba a medias: barra, animación de los demás y `Casteo` sin limpiar. | Media | Corregido en `ejecutar` (contrato estático). |
+| El costo efectivo redondea hacia abajo: un −6 % de talento en una habilidad de 3 de maná la deja en 2. | Media | **No cambiado, a propósito:** el motor ya redondeaba así antes del Bardo (`math.floor`); el pedido exige mantener la semántica de talentos. A decidir en balance. El descuento del Bardo tiene tope de −20 %. |
+| La marca del Caos vencida quedaba en el personaje y el cliente seguía revisando cada cuadro. | Baja | El servidor la borra al vencer; el cliente apaga el bucle al restaurar. |
+| Ganar inmunidad a control después de la marca dejaba hasta 1,5 s invertido. | Baja | El mantenimiento la borra si el control ya no entraría. |
+| Si el `ControlModule` no estaba listo, no se reintentaba; el `Humanoid` se buscaba sin esperar. | Baja | Reintento cada 1 s mientras dure; espera del `Humanoid` (5 s). |
+| El Banquete se anota aunque su silencio y su desarme fallen (habilita el Corte). | Baja | **Decisión documentada:** el Banquete no es control como un todo; su defensa y sus curas sí entran, así que cuenta como debuff vigente del Bufón. |
+| `Reembolsar` sin registro de cobro devuelve el costo de la ficha. | Baja | Sin cambio: comportamiento previo que usan otras clases; los llamadores lo usan una vez. |
+| El diagnóstico armaba un texto por debuff aun apagado. | Baja | Claves fijas. |
+
+Sin hallazgos en: validación y cobro con el mismo costo, ausencia de yields
+entre validar y cobrar, el camino de las invocaciones del Summoner,
+`ResultadoControl` contra el motor, `Silenciar` y sus llamadores, el estado
+del Caos en el servidor, el restaurar del cliente y las conexiones,
+`FactorEmpuje`, y regresiones de las otras diez clases.
 
 ## 8. Guion de Studio (sin ejecutar)
 
@@ -468,4 +507,21 @@ Seguridad y cierre
 46. Otra instancia (mazmorra) a menos de 35 studs: no recibe.
 47. Regresión: una ronda corta con Asesino, Arquero, Summoner (dos Summoners con Pulso: siguen +15 %), Chatarrero, Buffer y Druida.
 48. Métricas opcionales: `MedidorRendimiento` con 5 en Party y el Caos activo.
+
+Hito K (agregados el 13/12, sin ejecutar)
+49. K.1: M con 90 de maná y el Zapateo activo lanza un hechizo de 100: sale y cobra 80. Con 79, se rechaza sin cobrar.
+50. K.1: Zapateo que vence a mitad de un casteo de 100 con 90 de maná: al terminar se rechaza sin cobrar.
+51. K.1: spamear una habilidad desde dos ventanas (macro): un solo cobro y una sola recarga.
+52. K.1: una clase con un talento de costo (`Costo` en su árbol) lanza con el maná justo del costo rebajado (regresión de talentos).
+53. K.2: Zancadilla a un jugador con la Danza de Sombras (inmune a control): «Resistido»; un Corte Armónico inmediato NO es crítico seguro.
+54. K.2: Zancadilla a un común y Corte: crítico seguro. A un jefe en fase `Invulnerable`: «Protegido», se devuelve el costo.
+55. K.2: Imitación a un NPC inmune: no queda anotada; purificar una Zancadilla vigente: el Corte vuelve a la tirada normal.
+56. K.3 teclado: dentro del Caos, W va hacia atrás y A hacia la derecha; la cámara no se invierte; el salto, las habilidades 1–4, las pociones y el chat funcionan.
+57. K.3 mando: el stick izquierdo invertido; R1+combinaciones, la mochila y los menús, normales.
+58. K.3 táctil: joystick virtual y dinámico invertidos; los botones y paneles, normales.
+59. K.3: al salir de la zona, a los ≤ 1,5 s vuelve el movimiento normal; morir dentro: reaparece normal; purificar: vuelve al instante.
+60. K.3: un jugador inmune a control (Danza de Sombras) no queda invertido; con 200 ms de latencia la duración no se alarga.
+61. K.3: con clic para moverse activado, el Caos no invierte (limitación declarada) y la lentitud sí está.
+62. K.4: un Guerrero con la Sinfonía del Guardián recibe el Retroceso de un Arquero: se mueve igual (no integrado, documentado). El `Empujar` del motor solo mueve NPC, que nunca reciben buffs del Bardo: sin efecto observable.
+63. K.6: `DiagnosticoBardo` encendido con 5 en Party y el Caos: anotar las cifras; apagado, ninguna línea.
 

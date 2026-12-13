@@ -134,8 +134,11 @@ siendo la montura.
 
 Panel del Bardo (postura Canto/Baile, escuela del arma según el servidor,
 Danza de la Muerte en curso) y marco «Cantos y Bailes en la Party» visible
-para todas las clases, con 120 → 0 s. Detalle en
-[bardo-bufon.md](bardo-bufon.md) §4.1. **Sin verificar en Studio.**
+para todas las clases, con 120 → 0 s. Dentro del Caos Absoluto (hito K.3) se
+invierte el movimiento (teclado, stick del mando, joystick táctil) envolviendo
+la `moveFunction` del `ControlModule`; cámara, salto, habilidades, pociones,
+chat y menús no cambian; el aviso no captura toques. Detalle en
+[bardo-bufon.md](bardo-bufon.md) §4.1 y §3.8. **Sin verificar en Studio.**
 
 ## Summoner (`SummonerUI`, hitos H y K)
 

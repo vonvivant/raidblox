@@ -189,6 +189,16 @@ modificadores registrados el motor es el de antes. Sus 14 buffs de Party
 (120 s) viven en su propio estado (`EstadosBardo`) y no pasan por
 `AcumulacionAuras`: la política de las auras del Summoner no cambió.
 
+**Hito K del Bardo (13/12), cambios del motor que valen para todas las
+clases:** el maná se valida con el **costo efectivo** (`costoDe` →
+`EfectosCombate.CostoEfectivo` / `PuedePagar`) en la validación previa, al
+ejecutar (fin del casteo) y en el cobro diferido; antes la validación previa
+usaba el costo de la ficha y rechazaba a quien tenía un descuento y sí podía
+pagar. `CombatManager.ResultadoControl` dice, sin aplicar nada, si un control
+entraría («Invalido», «Fase», «Inmune», «Aplicable»), y `Silenciar` devuelve
+si entró. `CombatManager.FactorEmpuje` es la única consulta de resistencia al
+empuje (la usa `Empujar`).
+
 Los números exactos (costos, cooldowns, rangos, fórmulas) están en `ClassConfig.luau` (el Asesino, en `AsesinoConfig.luau`; el
 Chatarrero, en `ChatarreroConfig.luau`). Las cuatro habilidades viejas del Asesino (Puñalada, Hoja Envenenada, Sombras, Ejecución)
 ya no existen: sus talentos se reapuntaron sin perder progreso ([asesino.md](asesino.md#4-los-nueve-talentos-reapuntados)).

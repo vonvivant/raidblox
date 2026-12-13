@@ -270,16 +270,27 @@ end
 local caosHasta: unknown = nil
 local conexionesCaos: { RBXScriptConnection } = {}
 
+-- Si el ControlModule no estaba listo, se reintenta como mucho una vez por
+-- segundo mientras dure el Caos (revisión del hito K).
+local proximoIntento = 0
+
 local function actualizarCaos(t: number)
 	local activo = ControlCaos.Activo(caosHasta, t)
 	local accion = ControlCaos.Transicion(invertido, activo)
 	if accion == "Activar" then
+		invertido = true
 		local ok = activarInversion()
 		textoMareo.Text = if ok then "¡Caos! Controles invertidos" else "¡Caos! Lento y sin defensa"
-		invertido = true
+		proximoIntento = if ok then math.huge else os.clock() + 1
 	elseif accion == "Restaurar" then
 		restaurarInversion()
 		invertido = false
+		-- La marca ya venció: el bucle por cuadro se apaga hasta la próxima.
+		caosHasta = nil
+	elseif activo and not moveOriginal and os.clock() >= proximoIntento then
+		local ok = activarInversion()
+		textoMareo.Text = if ok then "¡Caos! Controles invertidos" else "¡Caos! Lento y sin defensa"
+		proximoIntento = if ok then math.huge else os.clock() + 1
 	end
 	mareo.Visible = activo
 end
@@ -303,16 +314,21 @@ local function seguirPersonaje(personaje: Model?)
 			actualizarCaos(Workspace:GetServerTimeNow())
 		end)
 	)
-	local humanoid = personaje:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		table.insert(
-			conexionesCaos,
-			humanoid.Died:Connect(function()
-				caosHasta = nil
-				actualizarCaos(Workspace:GetServerTimeNow())
-			end)
-		)
-	end
+	-- El Humanoid puede llegar después del personaje: se espera un poco. (Si
+	-- no llega, igual alcanza: el servidor borra la marca al morir y
+	-- CharacterRemoving la borra acá.)
+	task.spawn(function()
+		local humanoid = personaje:WaitForChild("Humanoid", 5)
+		if humanoid and humanoid:IsA("Humanoid") and jugador.Character == personaje then
+			table.insert(
+				conexionesCaos,
+				humanoid.Died:Connect(function()
+					caosHasta = nil
+					actualizarCaos(Workspace:GetServerTimeNow())
+				end)
+			)
+		end
+	end)
 end
 
 jugador.CharacterAdded:Connect(seguirPersonaje)

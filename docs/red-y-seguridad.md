@@ -200,6 +200,8 @@ flowchart TD
 | Leer dónde están las trampas ocultas | No tienen pieza en el Workspace; `TrampasDetectadas` va solo a quien las detectó y a su grupo en la misma instancia |
 | Reclamar un cofre dos veces, o el de otro grupo | Marca por jugador antes de generar el botín; solo miembros de la instancia |
 | Elegir qué trampa o cerradura forzar desde el cliente | `AccionClase` no lleva ids: el servidor elige la más cercana que corresponde |
+| Prolongar, quitarse o fingir la inversión de controles del Caos | No hay remote: el servidor escribe `CaosBardoHasta` (hora del servidor, tope al fin de la zona) y lo borra al morir, purificar o en fase protegida. Un cliente modificado puede no invertir: el servidor no ve las teclas, por eso la lentitud, la defensa y el daño siguen siendo del servidor ([bardo-bufon.md](bardo-bufon.md) §3.8) |
+| Lanzar con menos maná del necesario o pagar dos veces | Se valida y se cobra con el mismo costo efectivo, sin ceder el hilo entre los dos; un casteo en curso bloquea el segundo pedido |
 | Elegir receptores, porcentaje, duración o escuela de un buff del Bardo | `AccionClase` solo lleva la postura (`SONG`/`DANCE`, validada); receptores, afinidad, escuela del arma y 120 s los decide el servidor ([bardo-bufon.md](bardo-bufon.md)) |
 | Ordenarle a una invocación atacar algo prohibido | La orden manda un `Model`; el servidor exige que sea un combatiente registrado del Workspace, atacable (bando, PvP por el dueño, misma instancia) y a ≤ 60 studs del dueño; «Def. aliado», alguien de su grupo |
 | Ver el estado de la invocación de otro | `EstadoInvocacion` va solo al dueño; el cliente descarta paquetes de otra entidad o de una generación vieja |
