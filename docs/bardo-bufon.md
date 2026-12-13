@@ -127,6 +127,56 @@ común: no se gasta el de otra clase (Velo Protector, `DarEscudo`) mientras
 quede uno específico, ni el de la otra escuela. Uno por habilidad: otro
 Bardo lo renueva al mayor de los dos, no lo suma.
 
+### 3.5 Debuffs del Bufón
+
+Uno por SkillId en cada objetivo (`EstadosBardo.AplicarDebuff`): otro Bardo
+o el mismo lo renueva, no lo suma. La purificación los quita. Todos pasan
+por la validación del motor (objetivo atacable, alcance, PvP por bando,
+Violeta, instancia) y además por línea de visión real; una fase protegida
+(`Invulnerable`) los rechaza antes de cobrar.
+
+| Id | Efecto real en el motor |
+| --- | --- |
+| `BurlaDesconcertante` | +15 % de probabilidad de fallar cada golpe directo (físico o mágico), 6 s; se resuelve donde el motor resuelve fallo y esquiva. |
+| `ZancadillaGrotesca` | `Ralentizar` 30 % del motor, 4 s (pisos e inmunidades de siempre). |
+| `RisaSardonica` | +20 % de daño recibido 8 s; solo élites, jefes y jugadores (`RangosVulnerables`). Se suma a la marca final de la Danza de la Muerte hasta `TopeVulnerabilidad`. |
+| `ImitacionBurlesca` | Jugador: silencio **selectivo** (hechizos, curas, Cantos y lo verbal; los golpes físicos siguen), interrumpe un casteo mágico y corta el canal; rendimientos decrecientes en PvP. NPC: silencio del motor, jefes a la mitad. |
+| `BromaMacabra` | −50 % de defensa 10 s, sumado a los demás debuffs de defensa con el tope global de −80 %. |
+| `FintaHumillante` | El próximo crítico **forzado** del objetivo no es crítico. Se consume al resolver el golpe, una sola vez (dos golpes simultáneos: solo el primero). Vence a los 10 s (provisional) si no se usa. Un crítico por tirada normal no lo consume. |
+
+### 3.6 Corte Armónico (016)
+
+Crítico forzado si el objetivo conserva un debuff **del Bufón** al impactar
+(la marca final de la Danza de la Muerte no cuenta). No sube la
+probabilidad global ni ignora escudos.
+
+### 3.7 El Banquete del Bufón (027): matriz por rango (provisional)
+
+| Rango | Silencio | Desarme | Curas recibidas | Defensa |
+| --- | ---: | --- | ---: | ---: |
+| Común / Élite | 6 s | sí | ×0 | −50 % |
+| Jugador | 6 s (rendimientos en PvP) | sí | ×0 | −40 % |
+| Jefe | 3 s | no | ×0,5 | −25 % |
+| Raid Boss | 3 s | no | ×0,5 | −20 % |
+
+Nunca deja a un Raid Boss sin curas ni sin defensa, y respeta las fases
+protegidas. Los valores viven en `Balance.Banquete`.
+
+### 3.8 Caos Absoluto del Juglar (028)
+
+Zona de 25 studs centrada en el Bardo al lanzar, 8 s, pulsos de 1 s, como
+mucho 10 objetivos por pulso (los más cercanos), con línea de visión desde
+el centro y sin pasar de piso. A cada uno: daño leve de la escuela del arma
+al lanzar, defensa al suelo (−80 %, el tope global; los jefes −30 %) y
+lentitud del 35 %, renovados en cada pulso por 1,5 s.
+
+**Limitación declarada:** no hay inversión de controles autoritativa. En
+Roblox el movimiento lo simula el cliente: invertir la lectura de los
+controles sería cosmético y un cliente modificado lo ignoraría. Por eso la
+penalización de PvP es la que decide el servidor (lentitud, defensa, daño)
+y el atributo `CaosBardoHasta` solo enciende un aviso visual de mareo en el
+cliente afectado. Omitir el aviso no evita ninguna penalización.
+
 ## 4. Integración con el motor
 
 `CombatManager.RegistrarModificadores` (genérico: el motor no sabe de qué
@@ -176,22 +226,22 @@ I.3A, los costos de maná, los daños y las estadísticas de la clase son
 | 2 | `HimnoMuroBronce` | Implementado sin verificar | BARDO_002, hito C |
 | 3 | `DanzaFilo` | Implementado sin verificar | BARDO_003, hito D |
 | 4 | `ZapateoChispas` | Implementado sin verificar | BARDO_004, hito D |
-| 5 | `BurlaDesconcertante` | Pendiente | BARDO_005, hito E |
-| 6 | `ZancadillaGrotesca` | Pendiente | BARDO_006, hito E |
+| 5 | `BurlaDesconcertante` | Implementado sin verificar | BARDO_005, hito E |
+| 6 | `ZancadillaGrotesca` | Implementado sin verificar | BARDO_006, hito E |
 | 7 | `AcordeAsalto` | Pendiente | BARDO_007, hito G |
 | 8 | `MalabarismoOfensivo` | Pendiente | BARDO_008, hito G |
 | 9 | `AriaRefugioAstral` | Implementado sin verificar | BARDO_009, hito C |
 | 10 | `SinfoniaGuardianHierro` | Implementado sin verificar | BARDO_010, hito C |
 | 11 | `DanzaBerserker` | Implementado sin verificar | BARDO_011, hito D |
 | 12 | `BalletConjuroAcelerado` | Implementado sin verificar | BARDO_012, hito D |
-| 13 | `RisaSardonica` | Pendiente | BARDO_013, hito E |
-| 14 | `ImitacionBurlesca` | Pendiente | BARDO_014, hito E |
+| 13 | `RisaSardonica` | Implementado sin verificar | BARDO_013, hito E |
+| 14 | `ImitacionBurlesca` | Implementado sin verificar | BARDO_014, hito E |
 | 15 | `OndasChoqueSonicas` | Pendiente | BARDO_015, hito G |
 | 16 | `CorteArmonico` | Pendiente | BARDO_016, hito G |
 | 17 | `CantoArchimagoProtector` | Implementado sin verificar | BARDO_017, hito C |
 | 18 | `DanzaDiosGuerra` | Implementado sin verificar | BARDO_018, hito D |
-| 19 | `BromaMacabra` | Pendiente | BARDO_019, hito E |
-| 20 | `FintaHumillante` | Pendiente | BARDO_020, hito E |
+| 19 | `BromaMacabra` | Implementado sin verificar | BARDO_019, hito E |
+| 20 | `FintaHumillante` | Implementado sin verificar | BARDO_020, hito E |
 | 21 | `ConciertoRuina` | Pendiente | BARDO_021, hito G |
 | 22 | `DanzaCuchillosAcordes` | Pendiente | BARDO_022, hito G |
 | 23 | `OdaCorazonMontana` | Implementado sin verificar | BARDO_023, hito C |

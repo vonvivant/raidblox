@@ -871,12 +871,14 @@ function BardoBufonManager.Caos(c: Combatiente, hab: Habilidad)
 					{ Tipo = "Ralentizar", Porcentaje = K.Lentitud, Duracion = K.Persistencia },
 					hab.Id
 				)
-				-- PvP: el cliente del afectado invierte su lectura de controles
-				-- mientras dure (cosmético). La penalización real y verificable
-				-- es la lentitud del servidor de arriba: omitir el visual no la
-				-- evita. docs/bardo-bufon.md §3.8.
+				-- PvP: NO hay inversión de controles autoritativa (el movimiento
+				-- lo simula el cliente y no se puede garantizar sin reemplazar el
+				-- locomotion). La penalización real es la de arriba, decidida acá:
+				-- lentitud, defensa al suelo y daño. El atributo solo enciende un
+				-- aviso visual en el cliente del afectado; omitirlo no evita nada.
+				-- docs/bardo-bufon.md §3.8.
 				if o.Player then
-					o.Modelo:SetAttribute("ControlesInvertidosHasta", t + K.Persistencia)
+					o.Modelo:SetAttribute("CaosBardoHasta", t + K.Persistencia)
 				end
 				publicar(o)
 			end

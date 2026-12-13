@@ -464,7 +464,7 @@ local Habilidades: { Habilidad } = {
 			"Caos Absoluto del Juglar",
 			4,
 			"Legendaria",
-			"Zona ilusoria de 25 studs 8 s: daño, defensas al suelo y lentitud; en PvP, controles alterados.",
+			"Zona ilusoria de 25 studs 8 s: daño, defensas al suelo y lentitud (en PvP, con aviso de mareo).",
 			60,
 			0
 		)
@@ -684,12 +684,6 @@ local EscuelaArma: { [string]: Escuela } = {
 }
 
 local PENDIENTES: { [string]: string } = {
-	BurlaDesconcertante = "hito E",
-	ZancadillaGrotesca = "hito E",
-	RisaSardonica = "hito E",
-	ImitacionBurlesca = "hito E",
-	BromaMacabra = "hito E",
-	FintaHumillante = "hito E",
 	BanqueteBufon = "hito F",
 	CaosAbsolutoJuglar = "hito F",
 	AcordeAsalto = "hito G",
