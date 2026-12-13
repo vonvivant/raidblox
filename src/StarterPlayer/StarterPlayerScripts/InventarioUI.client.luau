@@ -417,7 +417,7 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
-UserInputService.InputEnded:Connect(function(input: InputObject)
+local function terminarArrastre(input: InputObject)
 	local a = arrastre
 	if not a then
 		return
@@ -453,7 +453,8 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 			EventosCliente.SoltarPocionEnBarra:Fire(referencia, pos)
 		end
 	end
-end)
+end
+UserInputService.InputEnded:Connect(terminarArrastre)
 
 ------------------------------------------------------------------------
 -- Construcción de ranuras
