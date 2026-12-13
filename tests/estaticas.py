@@ -1018,6 +1018,13 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "la recarga se dibuja sin crear objetos y sin reescribir el texto en cada frame"),
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "ranuraTarjeta", ["BarrasVisuales.Indice(clase, id)", "BarrasVisuales.Ejecutable(clase, id, fila, equipadas)"], [],
      "la tarjeta usa el índice de la habilidad (recarga compartida por SkillId) y marca lo no equipado"),
+    # Vaciado de casilla por clic derecho y por arrastre exterior (13/12).
+    ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "ranuraTarjeta", ["Enum.UserInputType.MouseButton2", "quitarTarjeta(r)"], ["BarraAlternar", "UsarHabilidad"],
+     "el clic derecho sobre una skill pide solo quitar su tarjeta, nunca lanzarla ni cambiar equipamiento"),
+    ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "soltarArrastre", ["if cancelado or not origen then", "if not destino then", "solicitarVaciado(origen.Fila, origen.Slot, origen.SkillId)"], ["BarraAlternar", "usarHabilidad"],
+     "soltar fuera quita únicamente una tarjeta, nunca en una cancelación del input"),
+    ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "solicitarVaciado", ["BarrasVisuales.VaciarTarjeta(", "pedir(table.unpack(args))"], ["UsarHabilidad", "BarraAlternar", "SetAttribute"],
+     "el clic derecho y el drop exterior usan un pedido validado por servidor, sin ejecutar ni equipar"),
     # Barras expandibles: arrastrar y soltar (13/12).
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "soltarArrastre", ["ArrastreTarjetas.Soltar(arrastre)", "limpiarArrastre()", "if not era then", "evaluarArrastre(origen, destino)", "pedir(table.unpack(args))"], ["SetAttribute", "BarrasVisualesPorClase", "usarHabilidad", "UsarHabilidad"],
      "soltar pide al servidor lo que valida la regla pura; nunca guarda solo en el cliente ni lanza una habilidad"),
