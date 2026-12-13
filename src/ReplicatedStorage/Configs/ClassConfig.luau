@@ -639,7 +639,8 @@ function ClassConfig.BarrasPorDefecto(claseId: string?): { string }
 	return lista
 end
 
--- Cuántas habilidades de cada categoría entran en una barra.
+-- Cuántas casillas visuales iniciales se muestran por categoría.
+-- No es límite de ejecución ni de disponibilidad del catálogo.
 ClassConfig.RanurasPorBarra = 4
 
 -- Todas las habilidades personales del catálogo válido de la clase están
