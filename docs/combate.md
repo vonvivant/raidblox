@@ -239,7 +239,7 @@ ya no existen: sus talentos se reapuntaron sin perder progreso ([asesino.md](ase
 | Minijuego de cerradura o trampa | Espacio o clic en la barra | A | Tocar la barra |
 | Parry | F | L1 | Atajo independiente; sin tarjeta en la barra |
 
-**Barras expandibles (13/12):** barra principal de 16 posiciones centrada, sin las cuatro tarjetas de utilidades (Parry, pociones y montura); hasta 5 filas adicionales encima de la barra
+**Barras expandibles (13/12):** barra principal centrada, sin las cuatro tarjetas **fijas** de utilidades (Parry, pociones y montura). Las pociones se pueden agregar a cualquier hueco como accesos rápidos arrastrados desde la mochila con el candado abierto: muestran `xN`, se consumen a través de `UsarItem` y no alteran habilidades ni inventario al colocarlas. Hasta 5 filas adicionales encima de la barra
 (ver [interfaz](interfaz.md)).
 Las barras son solo presentación: **no existe equipamiento manual ni límite de
 4 habilidades por categoría**. Todas las habilidades de la clase están
