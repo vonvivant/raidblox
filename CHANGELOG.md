@@ -11,6 +11,16 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Pociones del inventario a cualquier casilla del HUD
+
+- Nuevo arrastre de pociones desde InventarioUI (mouse/táctil) a las casillas de la barra principal o adicionales. Se incorpora el evento local `EventosCliente.SoltarPocionEnBarra`; no se añade ningún remoto para gestionar inventario.
+- Las barras admiten referencias seguras `item:<ItemId>` a pociones de `ItemCatalog` y las persisten en la disposición v2, sin UIDs de pila. Arrastrar, intercambiar, quitar y persistir funcionan como una tarjeta de skill.
+- Un acceso rápido muestra nombre y stock total `xN`, incluido `x0`. Clic, tecla o mando ejecutan `UsarItem` contra la primera pila actual disponible y respetan el cooldown de consumibles; no duplican ni consumen al colocar.
+- El servidor valida que la poción exista en el inventario al crear el acceso y rechaza materiales, equipos y referencias inventadas. El candado cerrado impide agregar/modificar desde la interfaz.
+- Pruebas puras, contratos estáticos, documentación y guion de Roblox Studio actualizados; ejecución runtime y Studio pendiente (**NO-GO**).
+
+
+
 ### 2026-12-13 · Barra de habilidades centrada sin tarjetas de utilidades
 
 - Eliminado del armado de `CombatClient` el bloque de cuatro tarjetas F Parry, 5 Poción de vida, 6 Poción de maná y G Montura. Solo quedan las tarjetas de habilidades de la clase (16 en clases con categorías; 4 en las básicas).
