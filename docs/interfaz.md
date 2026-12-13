@@ -38,9 +38,10 @@ flowchart TB
 - **✎** activa o desactiva la edición directamente en el HUD, **sin ventana «Barras: dónde va cada tarjeta»** ni catálogo duplicado.
 - **Arrastrar y soltar (✎ activo):** cualquier tarjeta ocupada → casilla vacía mueve; ocupada → ocupada intercambia, incluso entre la barra 1 y las barras 2–6 y entre categorías. **Soltar una tarjeta ocupada fuera de todas las barras vacía su casilla de origen**; si el gesto se cancela, no se borra nada.
 - **Clic derecho:** sobre una tarjeta ocupada de cualquier barra, también fuera de ✎, la quita de esa casilla. No se desequipa la habilidad ni se elimina de su catálogo.
-- **Dos clics:** tocar una tarjeta ocupada y después un hueco la mueve. También se puede elegir primero el hueco (+) y después la tarjeta de origen. Dos ocupadas intercambian.
-- **Desde Habilidades (K):** elegir un hueco con + mientras ✎ está activo, abrir K y usar **Colocar** en la habilidad elegida. Esto añade o reemplaza la tarjeta en ese hueco. **No existen botones Equipar/Quitar, contador 4/4 ni cupos de habilidades equipadas.**
-- Los huecos vacíos son visibles; fuera de ✎, los huecos de las barras extra no capturan clics al mundo. En ✎ muestran +.
+- **Casilla vacía (+):** hacer clic o tocar cualquier + de una barra visible abre automáticamente Habilidades (K), **sin activar ✎**. La casilla queda seleccionada. Un solo clic sobre el nombre o la fila de una habilidad coloca su tarjeta en esa casilla y cierra K. No es necesario pulsar «Colocar». Un destino ocupado entretanto es rechazado, jamás se sobrescribe.
+- **Habilidades (K) abierto normalmente:** el botón **Colocar** coloca la tarjeta en la **primera casilla vacía de las barras visibles**, recorriendo primero la barra 1 de izquierda a derecha y después las barras 2–6 por orden. Si no existe ninguna, se muestra «No hay casillas vacías disponibles en las barras visibles» y K permanece abierto. No se despliegan automáticamente barras ocultas ni se reemplazan tarjetas existentes.
+- **Editar con ✎:** tocar dos tarjetas ocupadas las intercambia, y tocar una tarjeta ocupada y después un destino vacío la mueve. El + ahora abre K en lugar de exigir un segundo clic en otra tarjeta.
+- Las casillas vacías de todas las barras se ven y son botones interactivos incluso fuera de ✎; pulsar una tecla asociada a una casilla vacía no abre K. Las habilidades permanecen disponibles aunque no tengan tarjeta. **No existen botones Equipar/Quitar, contador 4/4 ni cupos de habilidades equipadas.**
 - **Persistencia:** disposiciones v2 representan explícitamente los huecos de barra 1. Datos anteriores v1 se leen con la disposición antigua y se migran a v2 al editar. Las antiguas listas `Barras` y `BarrasPorClase` no restringen el catálogo; se conservan en perfiles históricos, pero se ignoran para autorizar skills. Las nuevas tarjetas se colocan desde K.
 - Toda habilidad propia de la clase puede utilizarse aunque no tenga tarjeta visible. El servidor mantiene recargas, maná, arma, silencio, estados de combate y verificaciones de la invocación activa del Summoner; la recarga es compartida por SkillId.
 - Todas las modificaciones requieren confirmación de `BarraVisualEditar`; no hay guardado optimista local.
@@ -51,8 +52,8 @@ flowchart TB
 1. Mover barra 1 casilla 4 a barra 2 casilla 4 vacía. Verificar hueco persistente en barra 1.
 2. Devolver la tarjeta de barra 2 a barra 1; verificar su tecla.
 3. Intercambiar tarjetas de diferentes categorías y entre barra 1 y barra 6.
-4. Elegir hueco (+) y después tarjeta ocupada; repetir en orden inverso.
-5. Elegir hueco (+), abrir K y pulsar Colocar; comprobar que se agrega la tarjeta y que K no muestra Equipar/Quitar ni 4/4.
+4. Con ✎ activado, seleccionar tarjeta ocupada y después otra ocupada: intercambio. Seleccionar tarjeta ocupada y después un hueco vacío: movimiento. El + inicia selección desde catálogo en vez del anterior flujo de dos clics.
+5. Con ✎ desactivado, pulsar + en la barra 2, casilla 4: se abre K; hacer clic en el nombre de una habilidad y comprobar que la tarjeta aparece exactamente en 2.4, y K se cierra sin pulsar Colocar.
 6. Comprobar que el modal «Barras: dónde va cada tarjeta» no existe.
 7. Confirmar que no hay ejecución de skills ni gastos de maná en edición.
 8. Salir, reconectar y cambiar de clase; comprobar posiciones exactas.
@@ -64,6 +65,12 @@ flowchart TB
 14. Enviar un Quitar obsoleto y confirmar rechazo DESACTUALIZADO; reconectar y verificar persistencia.
 15. Con el Bardo, Asesino, Arquero y Chatarrero, ubicar una habilidad quinta/sexta de su categoría desde K; comprobar que se ejecuta, aunque nunca figurara en el antiguo loadout 4/4.
 16. Verificar que las habilidades del Summoner dependientes de una invocación diferente continúan bloqueadas y que los pedidos `BarraAlternar` ya no existen en la red.
+17. Abrir K con su botón o la tecla K (sin pulsar ningún +); elegir «Colocar» para una habilidad y verificar que ocupa el primer hueco visible en barra 1, o si está llena, en la primera barra adicional visible con espacio.
+18. Llenar todas las casillas visibles y pulsar «Colocar» desde K: mostrar aviso «No hay casillas vacías disponibles en las barras visibles», conservar las tarjetas existentes y mantener K abierto.
+19. Pulsar +, abrir K y cerrar con X o K: comprobar que se cancela la selección, no hay cambios de datos ni tarjetas fantasma.
+20. Enviar «AsignarVacia» contra una casilla que otro pedido ya ocupó: el servidor debe devolver OCUPADA y no reemplazar el SkillId.
+21. Probar clic sobre fila/nombre con mouse y táctil, HUD escalado y barras con scrolling; un atajo de teclado hacia una casilla vacía no debe abrir K.
+22. Probar K con Guerrero/Tanque y Summoner: las clases básicas pueden reponer tarjetas vacías, y la barra derivada del Summoner conserva sus reglas.
 
 **Histórico:** los pasos de la guía original de 33 pruebas (anteriores a la revisión v2) describían restricciones de categoría y la antigua ventana. Se reemplazan por este guion y no deben usarse como criterios actuales.
 
