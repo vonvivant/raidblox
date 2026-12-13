@@ -908,6 +908,56 @@ def regla_composicion_bardo() -> list[str]:
 
 
 # ----------------------------------------------------------------------
+# Regla 20: Mago Elemental: el elemento lo decide el perfil y lo cambia solo
+# un altar; cada mecánica declarada tiene su manejador en el servidor
+# ----------------------------------------------------------------------
+#
+# Lo que tiene que seguir siendo cierto en el texto:
+#   * Ninguna habilidad del catálogo declara un manejador (Handler = "ME_x")
+#     que el servidor no registre (RegistrarEspecial("ME_x")): un Especial sin
+#     registrar no haría nada (no cuenta como implementada).
+#   * Solo TemplosElementales escribe el atributo visual `ElementoActivo`, y
+#     ningún script del servidor lo LEE para decidir algo (decide el perfil).
+#   * El campo del perfil `MagoElemental` solo se escribe en DataManager.
+#   * No hay un remote para elegir o cambiar el elemento.
+
+MANEJADOR_DECLARADO = re.compile(r'Handler\s*=\s*"(ME_[A-Za-z]+)"')
+MANEJADOR_REGISTRADO = re.compile(r'RegistrarEspecial\(\s*"(ME_[A-Za-z]+)"')
+REMOTE_ELEMENTO = re.compile(r"^\s*(\w*(?:Elegir|Cambiar|Set|Poner)Elemento\w*)\s*=\s*\{", re.M)
+
+
+def revisar_mago_elemental(archivos: dict[str, str]) -> list[str]:
+    fallas: list[str] = []
+    config = next((t for r, t in archivos.items() if r.endswith("MagoElementalConfig.luau")), "")
+    manager = next((t for r, t in archivos.items() if r.endswith("MagoElementalManager.luau")), "")
+    declarados = set(MANEJADOR_DECLARADO.findall(config))
+    registrados = set(MANEJADOR_REGISTRADO.findall(manager))
+    for falta in sorted(declarados - registrados):
+        fallas.append(f"MagoElementalConfig: el manejador {falta} no está registrado en MagoElementalManager")
+    for ruta, texto in archivos.items():
+        servidor = "ServerScriptService" in ruta
+        for n, linea in enumerate(texto.splitlines(), 1):
+            codigo = re.sub(r'"[^"]*"', lambda m: m.group(0) if "ElementoActivo" in m.group(0) else '""', linea.split("--", 1)[0])
+            if 'SetAttribute("ElementoActivo"' in codigo and not ruta.endswith("TemplosElementales.luau"):
+                fallas.append(f"{ruta}:{n}: solo TemplosElementales publica ElementoActivo")
+            if servidor and 'GetAttribute("ElementoActivo"' in codigo:
+                fallas.append(f"{ruta}:{n}: el servidor no decide con el atributo ElementoActivo (usa el perfil)")
+            if re.search(r"\b(?:datos|d|Data|data|perfil)\.MagoElemental\s*=[^=]", codigo) and not ruta.endswith("DataManager.luau"):
+                fallas.append(f"{ruta}:{n}: el campo MagoElemental del perfil solo lo escribe DataManager.Consagrar")
+        if ruta.endswith("NetworkBridge.luau"):
+            for m in REMOTE_ELEMENTO.finditer(texto):
+                fallas.append(f"{ruta}: remote {m.group(1)}: el elemento no se elige por red")
+    return fallas
+
+
+def regla_mago_elemental() -> list[str]:
+    archivos = {
+        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+    }
+    return revisar_mago_elemental(archivos)
+
+
+# ----------------------------------------------------------------------
 # Regla 12: contratos de seguridad de mecanismos y supremas del Asesino
 # ----------------------------------------------------------------------
 #
@@ -1075,12 +1125,42 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "la Danza ata su reembolso a su propio cobro y un pulso de otra clase no hace nada"),
     # Catálogo disponible sin equipamiento manual: las 4 casillas son visuales.
     ("../../ReplicatedStorage/Configs/ClassConfig.luau", "ClassConfig.HabilidadesDisponibles",
-     ["if not def or def.BarrasDerivadas then", "for _, h in def.Habilidades do", "not h.Selector", "table.insert(salida, h.Id)"],
+     ["if not def or def.BarrasDerivadas then", "for _, h in ClassConfig.HabilidadesVista(claseId) do", "not h.Selector", "table.insert(salida, h.Id)"],
      ["porCategoria[cat]", "BarrasPorClase", "RanurasPorBarra"],
      "todo el catálogo propio está disponible, sin tope por categoría ni listas guardadas"),
-    ("DataManager.luau", "DataManager.Barras", ["ClassConfig.HabilidadesDisponibles(datos.Clase)"],
+    # Mago Elemental: las clases NO elementales siguen viendo su catálogo
+    # entero; la elemental, solo el de su elemento (ninguno sin elemento).
+    ("../../ReplicatedStorage/Configs/ClassConfig.luau", "ClassConfig.HabilidadesVista",
+     ["ClassConfig.LeerVista(clave)", "if not def.Elemental then", "return def.Habilidades", "if elemento then", "if h.ElementId == elemento then"],
+     ["BarrasPorClase", "Equipad"],
+     "una clase sin elementos ve todo su catálogo; el Mago Elemental solo las diez de su elemento"),
+    ("DataManager.luau", "DataManager.Barras", ["ClassConfig.HabilidadesDisponibles(DataManager.ClaveBarras(datos))"],
      ["datos.BarrasPorClase", "datos.Barras)"],
      "DataSync publica todo el catálogo y no lo restringe por un perfil viejo"),
+    ("DataManager.luau", "DataManager.ClaveBarras",
+     ["DataManager.EstadoElemental(datos)", "ClassConfig.ClaveVista(datos.Clase, estado.Elemento)"],
+     ["GetAttribute"],
+     "la clave de las barras sale del perfil saneado, nunca de un atributo del cliente"),
+    ("DataManager.luau", "DataManager.Consagrar",
+     ['datos.Clase ~= "MagoElemental"', "actual.Generacion ~= generacionEsperada", "ReglasElementales.Consagrado(actual, elemento)", "DataManager.Mutar(player"],
+     ["task.", "wait(", "GetAttribute", "Cooldowns", ".Mana", "Health", "Inventario", "Equipamiento"],
+     "la consagración se escribe atómica contra la generación ofrecida, sin ceder el hilo y sin tocar recargas, maná, vida ni ítems"),
+    ("Combate/CombatManager.luau", "intentarHabilidad",
+     ["local deshabilitada = hab.Deshabilitada", "if def.Elemental and datos then", "DataManager.EstadoElemental(datos)", "ReglasElementales.Autoriza(true, estado, hab)", "genElemental = estado.Generacion", "EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab))", "GenElemental = genElemental"],
+     ["GetAttribute(\"ElementoActivo\")"],
+     "el Mago Elemental solo lanza las diez de su elemento del perfil, antes de cobrar, y el casteo recuerda la generación"),
+    ("Combate/CombatManager.luau", "completarCasteo",
+     ["local genInicio = casteo.GenElemental", "ReglasElementales.Vigente(genInicio", "ReglasElementales.Autoriza(true", '"Cambiaste de elemento: se canceló el hechizo."', "cancelarCasteo(c, cancelar)", "ejecutar(c, hab, casteo.Indice"],
+     [],
+     "un casteo empezado con otro elemento (o generación) no se completa"),
+    ("TemplosElementales.luau", "alResponder",
+     ["NetworkBridge.Guard.String(tokenCrudo, 64)", "p.Token ~= token", "validar(player, parte, altar)", "ReglasElementales.Confirmar(p, token", "CombatManager.CancelarCasteo(c", "MagoElementalManager.Limpiar(player)", "DataManager.Consagrar(player, p.Elemento, p.Generacion)", 'player:SetAttribute("ElementoActivo", nuevo.Elemento)', "DataManager.SaveNowAsync(player)"],
+     ["GetAttribute(", "task.wait", "Cooldowns", "ReiniciarCooldowns", ".Mana =", "Health =", "Inventario"],
+     "la consagración se confirma solo con el token de la oferta, revalidando altar y contexto, y escribe el perfil sin ceder el hilo"),
+    ("TemplosElementales.luau", "validar",
+     ["datos.Clase ~= CLASE", "NpcsPrueba.Permitido(player)", "ElementalTempleConfig.ValidarAltar(", "ZoneManager.Viajando(player)", "CombatManager.EnCombate(player)", "(raiz.Position - parte.Position).Magnitude > altar.Radio + 2", "Workspace:Raycast(raiz.Position"],
+     [],
+     "un altar solo consagra a un Mago Elemental vivo, cerca, viéndolo, fuera de combate y en un altar legítimo para este place"),
     ("Combate/CombatManager.luau", "intentarHabilidad",
      ["def.BarrasDerivadas", "and not hab.Selector", "and not table.find(barrasDe(player, datos), hab.Id)"],
      ["if def.Barras and player and datos and not hab.Selector"],
@@ -1185,7 +1265,7 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      [],
      "la tarjeta de pocion sigue usando el indicador de recarga"),
     # Barras expandibles (13/12): la presentación no altera permisos de clase.
-    ("Combate/BarrasManager.luau", "BarrasManager.EditarVisual", ["DataManager.GetData(player)", "local clase = datos.Clase", "claseEsperada ~= clase", "BarrasVisuales.Aplicar(clase", "DataManager.SetBarrasVisuales(player, clase, nueva)"], ["SetBarras(", "BarrasPorClase", "FireAllClients"],
+    ("Combate/BarrasManager.luau", "BarrasManager.EditarVisual", ["DataManager.GetData(player)", "local clase = DataManager.ClaveBarras(datos)", "claseEsperada ~= clase", "BarrasVisuales.Aplicar(clase", "DataManager.SetBarrasVisuales(player, clase, nueva)"], ["SetBarras(", "BarrasPorClase", "FireAllClients"],
      "las barras visuales se guardan en la clase de la sesión, validadas, sin tocar lo equipado ni replicar a otros"),
     ("Combate/BarrasManager.luau", "BarrasManager.Init", ["BarrasVisuales.LeerPedido", "not claseEsperada or not pedido", "ultimoVisual[player]", "BarrasManager.EditarVisual(player"], [],
      "el remote valida el pedido y limita la frecuencia antes de editar"),
@@ -1723,6 +1803,7 @@ def main() -> int:
         ("estado del Bardo y Bufón coherente", regla_estado_bardo),
         ("sin posturas del Bardo", regla_sin_posturas),
         ("Bardo sin restricciones de composición", regla_composicion_bardo),
+        ("Mago Elemental: elemento del perfil y manejadores registrados", regla_mago_elemental),
         ("contratos de mecanismos y supremas", regla_contratos),
         ("acciones de clase del mando registradas", regla_acciones_gamepad),
         ("fuente de las auras del Summoner coherente", regla_fuente_auras_summoner),

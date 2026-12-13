@@ -152,6 +152,19 @@ local CONTRATOS: { Contrato } = {
 		Sistema = "RecoleccionManager",
 	},
 	{
+		-- Altar de un templo del Mago Elemental (TemplosElementales). El
+		-- servidor además exige que el templo esté habilitado para este place.
+		Etiqueta = "AltarElemental",
+		Categoria = "STATION",
+		Clase = "BasePart",
+		Atributos = { "TempleId", "ElementId" },
+		Id = "TempleId",
+		ConFaccion = false,
+		ExigeRaiz = false,
+		Valores = idsDe("ElementalTempleConfig", { "Templos" }),
+		Sistema = "TemplosElementales",
+	},
+	{
 		Etiqueta = "EstacionCrafteo",
 		Categoria = "STATION",
 		Clase = "BasePart",

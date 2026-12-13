@@ -17,6 +17,7 @@ export type Clase =
 	| "Chatarrero"
 	| "Summoner"
 	| "BardoBufon"
+	| "MagoElemental"
 
 export type SkinEstructura = "Ninguna" | "Gotica" | "Hielo" | "Jade"
 
@@ -236,6 +237,15 @@ export type DatosJugador = {
 	-- Summoner: la skin elegida por arquetipo (opcional; sin DataStore nuevo).
 	-- Se valida al leer (SummonerConfig.SkinDe): lo inválido vuelve al default.
 	SummonerSkins: { [string]: string }?,
+	-- Mago Elemental: elemento consagrado ("FIRE"…"POISON", nil = ninguno) y
+	-- generación (crece con cada consagración). Opcional, sin subir la versión
+	-- del esquema (como SummonerSkins): un perfil sin el campo es «sin
+	-- consagración». Se sanea al leer (ReglasElementales.Sanear) y solo lo
+	-- escribe TemplosElementales al confirmar en un altar. No se toca al
+	-- cambiar de clase: vuelve a valer si el jugador vuelve a la clase.
+	-- Las barras de cada elemento se guardan aparte en BarrasVisualesPorClase
+	-- con la clave "MagoElemental/<ELEMENTO>".
+	MagoElemental: { Elemento: string?, Generacion: number }?,
 	SkinsEstructura: { SkinEstructura }, -- desbloqueadas
 	SkinEstructuraEquipada: SkinEstructura,
 	-- v3: profesiones y economía

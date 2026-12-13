@@ -31,6 +31,7 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Signal = require(ReplicatedStorage.Modules.Signal)
 local Geometria = require(ReplicatedStorage.Modules.Geometria)
 local EfectosCombate = require(ReplicatedStorage.Modules.EfectosCombate)
+local ReglasElementales = require(ReplicatedStorage.Modules.ReglasElementales)
 local LibroCobros = require(ReplicatedStorage.Modules.LibroCobros)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ForjaConfig = require(ReplicatedStorage.Configs.ForjaConfig)
@@ -73,6 +74,9 @@ type Casteo = {
 	Punto: Vector3?, -- modo apuntado: hacia dónde apuntaba la mira
 	PosInicio: Vector3,
 	Fin: number,
+	-- Mago Elemental: generación de la consagración al empezar. Si cambió al
+	-- terminar el casteo (se consagró a otro elemento), no sale.
+	GenElemental: number?,
 }
 
 export type Combatiente = {
@@ -1598,6 +1602,57 @@ function CombatManager.Purificar(c: Combatiente, conservar: string): number
 	return quitados
 end
 
+-- Quita UN debilitamiento elegible, el más reciente: un debuff de porcentaje
+-- (no de consumibles propios: fuentes que empiezan con `conservar`), un daño
+-- en el tiempo o, si no hay, las ralentizaciones. No toca aturdimientos,
+-- inmovilizaciones ni silencios (Luz Depuradora del Mago Elemental).
+-- Devuelve si quitó algo.
+function CombatManager.PurificarUno(c: Combatiente, conservar: string): boolean
+	for i = #c.Periodicos, 1, -1 do
+		if c.Periodicos[i].Tipo == "Danio" then
+			table.remove(c.Periodicos, i)
+			emitir(c.Raiz.Position, "Estado", c.Modelo, "Purificado")
+			publicarEfectos(c)
+			return true
+		end
+	end
+	for i = #c.Buffs, 1, -1 do
+		local buff = c.Buffs[i]
+		if buff.Porcentaje < 0 and string.sub(buff.Fuente, 1, #conservar) ~= conservar then
+			table.remove(c.Buffs, i)
+			emitir(c.Raiz.Position, "Estado", c.Modelo, "Purificado")
+			publicarEfectos(c)
+			return true
+		end
+	end
+	if CombatManager.LimpiarRalentizaciones(c) > 0 then
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Purificado")
+		publicarEfectos(c)
+		return true
+	end
+	return false
+end
+
+-- Probabilidad de crítico actual de `c` (estadística, bonos y modificadores de
+-- clase), ya con el tope. Solo lectura: la usa el Mago Elemental para que sus
+-- críticos extra no pasen de ClassConfig.CriticoMaximo.
+function CombatManager.ProbabilidadCritico(c: Combatiente, escuela: Escuela): number
+	return probabilidad(c, "Critico", criticoExtra(c, escuela))
+end
+
+-- Dosis de un veneno con nombre que `fuente` tiene puestas en `objetivo`
+-- (vigentes). Solo lectura.
+function CombatManager.DosisVeneno(objetivo: Combatiente, fuente: Combatiente, nombre: string): number
+	local t = ahora()
+	local total = 0
+	for _, p in objetivo.Periodicos do
+		if p.Tipo == "Danio" and p.Veneno == nombre and p.Fuente == fuente and p.Hasta > t then
+			total += p.Dosis
+		end
+	end
+	return total
+end
+
 function CombatManager.DarEscudo(c: Combatiente, cantidad: number, duracion: number)
 	local t = ahora()
 	local actual = if c.EscudoHasta > t then c.Escudo else 0
@@ -2316,6 +2371,17 @@ local function cancelarCasteo(c: Combatiente, motivo: string)
 	end
 end
 
+-- Corta el casteo en curso de `c` (si castea), con su aviso. Lo usa la
+-- consagración del Mago Elemental: lo que se casteaba con el elemento
+-- anterior no se completa. Devuelve si había casteo.
+function CombatManager.CancelarCasteo(c: Combatiente, motivo: string): boolean
+	if c.Estado ~= "Casting" or not c.Casteo then
+		return false
+	end
+	cancelarCasteo(c, motivo)
+	return true
+end
+
 -- Termina un casteo: valida que siga en pie y ejecuta la habilidad.
 local function completarCasteo(c: Combatiente, id: number, hab: Habilidad, _player: Player?): nil
 	local casteo = c.Casteo
@@ -2326,7 +2392,20 @@ local function completarCasteo(c: Combatiente, id: number, hab: Habilidad, _play
 	local cancelar: string? = nil
 	local centro: Vector3? = nil
 	local lista: { Combatiente }? = nil
-	if CombatManager.Desarmado(c) and EfectosCombate.BloqueadaPorDesarme(hab) then
+	local genInicio = casteo.GenElemental
+	local datosFinal = if genInicio and c.Player then DataManager.GetData(c.Player) else nil
+	if
+		genInicio
+		and (
+			not datosFinal
+			or not ReglasElementales.Vigente(genInicio, DataManager.EstadoElemental(datosFinal))
+			or ReglasElementales.Autoriza(true, DataManager.EstadoElemental(datosFinal), hab) ~= nil
+		)
+	then
+		-- Mago Elemental: se consagró a otro elemento (o cambió de clase)
+		-- mientras casteaba: el hechizo del elemento anterior no sale.
+		cancelar = "Cambiaste de elemento: se canceló el hechizo."
+	elseif CombatManager.Desarmado(c) and EfectosCombate.BloqueadaPorDesarme(hab) then
 		-- Desarmado a mitad del casteo (el Railgun): no sale.
 		cancelar = "Estás desarmado."
 	elseif (c.Raiz.Position - casteo.PosInicio).Magnitude > ClassConfig.MovimientoMaxCasteo then
@@ -2422,6 +2501,19 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	if deshabilitada then
 		avisar(player, deshabilitada)
 		return
+	end
+	-- Mago Elemental: solo las diez del elemento consagrado del PERFIL (nunca
+	-- lo que diga el cliente, un atributo o una tarjeta de la barra). Falla
+	-- cerrada y antes de cobrar nada: sin consagración, ninguna.
+	local genElemental: number? = nil
+	if def.Elemental and datos then
+		local estado = DataManager.EstadoElemental(datos)
+		local motivo = ReglasElementales.Autoriza(true, estado, hab)
+		if motivo then
+			avisar(player, motivo)
+			return
+		end
+		genElemental = estado.Generacion
 	end
 	-- Restricciones de los modificadores (silencio selectivo, banquete,
 	-- canal en curso): antes de cobrar nada.
@@ -2575,6 +2667,7 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 		Punto = punto,
 		PosInicio = c.Raiz.Position,
 		Fin = t + tiempoCasteo,
+		GenElemental = genElemental,
 	}
 	emitir(c.Raiz.Position, "Casteo", c.Modelo, hab.Id, { Duracion = tiempoCasteo })
 	if player then
@@ -3405,9 +3498,10 @@ end
 -- quien detone después no encuentra nada (sin detonaciones dobles).
 function CombatManager.ConsumirVenenos(
 	objetivo: Combatiente,
-	filtro: (Combatiente) -> boolean
+	filtro: (Combatiente) -> boolean,
+	nombre: string?
 ): { { Restante: number, Escuela: Escuela, Veneno: string, Dosis: number } }
-	local salida = EfectosCombate.ExtraerVenenos(objetivo.Periodicos, filtro, ahora()) :: any
+	local salida = EfectosCombate.ExtraerVenenos(objetivo.Periodicos, filtro, ahora(), nombre) :: any
 	if #salida > 0 then
 		publicarEfectos(objetivo)
 	end

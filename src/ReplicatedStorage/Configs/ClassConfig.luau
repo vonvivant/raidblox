@@ -2,7 +2,9 @@
 -- ClassConfig: las clases jugables, sus estadísticas por nivel y sus habilidades
 -- (7 clases con 4 habilidades; el Chatarrero, el Asesino, el Arquero, el
 -- Summoner y el Bardo y Bufón con 30, ver ChatarreroConfig, AsesinoConfig,
--- ArqueroConfig, SummonerConfig y BardoBufonConfig).
+-- ArqueroConfig, SummonerConfig y BardoBufonConfig; el Mago Elemental con 80,
+-- diez por elemento, de las que solo usa las de su elemento consagrado:
+-- MagoElementalConfig).
 -- El servidor calcula todo a partir de esta tabla; el cliente la lee solo para
 -- mostrar nombres, costos y tiempos de recarga.
 --
@@ -19,6 +21,7 @@ local AsesinoConfig = require(script.Parent.AsesinoConfig)
 local ArqueroConfig = require(script.Parent.ArqueroConfig)
 local SummonerConfig = require(script.Parent.SummonerConfig)
 local BardoBufonConfig = require(script.Parent.BardoBufonConfig)
+local MagoElementalConfig = require(script.Parent.MagoElementalConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -58,6 +61,11 @@ export type DefinicionClase = {
 	BarrasDerivadas: boolean?,
 	-- El jugador no tiene ataques personales: el clic con mira es una orden.
 	SinAtaquePersonal: boolean?,
+	-- Mago Elemental: cada habilidad tiene `ElementId` y solo se usan las del
+	-- elemento consagrado. Las barras y la lista de disponibles se piden con
+	-- la clave de vista "Clase/ELEMENTO" (ClassConfig.ClaveVista); la clase
+	-- sola no muestra ni habilita ninguna habilidad.
+	Elemental: boolean?,
 	Habilidades: { Habilidad },
 }
 
@@ -525,6 +533,22 @@ Clases.Chatarrero = {
 	Habilidades = ChatarreroConfig.Habilidades,
 }
 
+-- Duodécima clase: el Mago Elemental (MagoElementalConfig). Independiente del
+-- Mago tradicional, que no cambia.
+Clases.MagoElemental = {
+	Nombre = "Mago Elemental",
+	Rol = "Maestro de los Ocho Elementos",
+	Descripcion = "Peregrino de los Templos: se consagra a uno de ocho elementos en su templo y usa sus diez habilidades sin equiparlas.",
+	Base = stats(95, 160, 6, 5, 16, 6, 0.07),
+	PorNivel = stats(10, 12, 0.35, 0.4, 2.6, 0.8, 0),
+	MultiplicadorAmenaza = 1,
+	Recurso = "Maná",
+	Barras = 4,
+	Categorias = MagoElementalConfig.Categorias,
+	Elemental = true,
+	Habilidades = MagoElementalConfig.Habilidades,
+}
+
 local ClassConfig = {
 	Clases = Clases,
 	-- Orden de presentación en el selector.
@@ -540,6 +564,7 @@ local ClassConfig = {
 		"Chatarrero",
 		"Summoner",
 		"BardoBufon",
+		"MagoElemental",
 	},
 	-- Cooldowns desde este valor (segundos) sobreviven a morir y a desconectarse.
 	CooldownLargo = 60,
@@ -619,17 +644,86 @@ local ClassConfig = {
 	EsquivaMaximaTemporal = 0.5,
 }
 
+------------------------------------------------------------------------
+-- Clave de vista (Mago Elemental)
+------------------------------------------------------------------------
+-- Las clases elementales no tienen UN catálogo usable, sino uno por elemento.
+-- Lo que la interfaz y las barras necesitan saber se pide con una clave
+-- "Clase/ELEMENTO" (p. ej. "MagoElemental/FIRE"). Para las demás clases la
+-- clave es la clase misma: nada cambia para ellas.
+
+local SEPARADOR_VISTA = "/"
+
+-- Clave de vista de una clase con su elemento consagrado. Una clase
+-- elemental sin elemento (o con uno inválido) devuelve la clase sola, que no
+-- tiene ninguna habilidad disponible.
+function ClassConfig.ClaveVista(claseId: string?, elemento: unknown): string?
+	local def = if claseId then Clases[claseId] else nil
+	if not def then
+		return claseId
+	end
+	if def.Elemental and MagoElementalConfig.EsElemento(elemento) then
+		return (claseId :: string) .. SEPARADOR_VISTA .. (elemento :: string)
+	end
+	return claseId
+end
+
+-- Separa una clave de vista: (clase, elemento?). Una clave mal formada o de
+-- un elemento desconocido devuelve (nil, nil).
+function ClassConfig.LeerVista(clave: string?): (string?, string?)
+	if typeof(clave) ~= "string" then
+		return nil, nil
+	end
+	local s = clave :: string
+	local i = string.find(s, SEPARADOR_VISTA, 1, true)
+	if not i then
+		return s, nil
+	end
+	local clase = string.sub(s, 1, i - 1)
+	local elemento = string.sub(s, i + 1)
+	local def = Clases[clase]
+	if not def or not def.Elemental or not MagoElementalConfig.EsElemento(elemento) then
+		return nil, nil
+	end
+	return clase, elemento
+end
+
+-- Habilidades de la vista: el catálogo de la clase o, en una clase
+-- elemental, solo las del elemento (ninguna sin elemento).
+function ClassConfig.HabilidadesVista(clave: string?): { Habilidad }
+	local clase, elemento = ClassConfig.LeerVista(clave)
+	local def = if clase then Clases[clase] else nil
+	if not def then
+		return {}
+	end
+	if not def.Elemental then
+		return def.Habilidades
+	end
+	local salida: { Habilidad } = {}
+	if elemento then
+		for _, h in def.Habilidades do
+			if h.ElementId == elemento then
+				table.insert(salida, h)
+			end
+		end
+	end
+	return salida
+end
+
 -- Distribución visual inicial (4 tarjetas por categoría), no lista de
 -- habilidades equipadas. Las 30 habilidades de la clase siguen disponibles
 -- aunque no tengan una tarjeta visible; este default solo llena el HUD.
+-- Mago Elemental (clave "MagoElemental/FIRE"): 4/3/2/1 tarjetas de su
+-- elemento y seis huecos libres en la barra principal.
 function ClassConfig.BarrasPorDefecto(claseId: string?): { string }
-	local def = if claseId then Clases[claseId] else nil
+	local clase = ClassConfig.LeerVista(claseId)
+	local def = if clase then Clases[clase] else nil
 	if not def or def.BarrasDerivadas then
 		return {} -- barras derivadas en sesión: no hay lista por defecto
 	end
 	local lista: { string } = {}
 	local cuenta: { [number]: number } = {}
-	for _, h in def.Habilidades do
+	for _, h in ClassConfig.HabilidadesVista(claseId) do
 		local cat = h.Categoria or 1
 		if (cuenta[cat] or 0) < 4 then
 			cuenta[cat] = (cuenta[cat] or 0) + 1
@@ -648,13 +742,17 @@ ClassConfig.RanurasPorBarra = 4
 -- habilidades de su entidad invocada siguen autorizándose por el estado de
 -- esa invocación, no por este catálogo personal. No se lee el loadout antiguo
 -- (Barras/BarrasPorClase); permanece en el perfil solo por compatibilidad.
+-- Mago Elemental: con la clave de vista "MagoElemental/ELEMENTO" devuelve las
+-- diez de ese elemento; con la clase sola, ninguna. La autorización real la
+-- vuelve a hacer el servidor con el elemento del perfil (ReglasElementales).
 function ClassConfig.HabilidadesDisponibles(claseId: string?): { string }
-	local def = if claseId then Clases[claseId] else nil
+	local clase = ClassConfig.LeerVista(claseId)
+	local def = if clase then Clases[clase] else nil
 	if not def or def.BarrasDerivadas then
 		return {}
 	end
 	local salida: { string } = {}
-	for _, h in def.Habilidades do
+	for _, h in ClassConfig.HabilidadesVista(claseId) do
 		if not h.Selector then
 			table.insert(salida, h.Id)
 		end
@@ -672,7 +770,8 @@ end
 
 -- Las barras de la clase, o una lista vacía si no usa barras.
 function ClassConfig.Categorias(claseId: string?): { { Nombre: string, Recarga: string } }
-	local def = if claseId then Clases[claseId] else nil
+	local clase = ClassConfig.LeerVista(claseId)
+	local def = if clase then Clases[clase] else nil
 	return (if def then def.Categorias else nil) or {}
 end
 

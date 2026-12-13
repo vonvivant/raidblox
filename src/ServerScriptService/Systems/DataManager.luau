@@ -26,6 +26,7 @@ local Workspace = game:GetService("Workspace")
 local Signal = require(ReplicatedStorage.Modules.Signal)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
+local ReglasElementales = require(ReplicatedStorage.Modules.ReglasElementales)
 local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
 
 type DatosJugador = Types.DatosJugador
@@ -244,11 +245,49 @@ function DataManager.ElegirSkinSummoner(player: Player, arquetipo: unknown, skin
 	return ok, if ok then nil else "DATA_NOT_LOADED"
 end
 
+-- Estado elemental saneado (Mago Elemental). Lo que esté guardado, venga
+-- como venga, pasa por ReglasElementales.Sanear: nunca inventa un elemento.
+function DataManager.EstadoElemental(datos: DatosJugador): ReglasElementales.Estado
+	return ReglasElementales.Sanear(datos.MagoElemental)
+end
+
+-- Clave de las barras visuales: la clase, o "MagoElemental/<ELEMENTO>" para
+-- el Mago Elemental (una disposición por elemento; sin elemento, la clase
+-- sola, que no tiene tarjetas de habilidad).
+function DataManager.ClaveBarras(datos: DatosJugador): string
+	local estado = DataManager.EstadoElemental(datos)
+	return ClassConfig.ClaveVista(datos.Clase, estado.Elemento) or datos.Clase
+end
+
 function DataManager.Barras(datos: DatosJugador): { string }
 	-- Catálogo completo de habilidades válidas de la clase. Las listas
 	-- antiguas del perfil ya no pueden limitar el acceso a una habilidad.
 	-- El Summoner conserva sus barras derivadas mediante su propio gancho.
-	return ClassConfig.HabilidadesDisponibles(datos.Clase)
+	-- Mago Elemental: solo las diez de su elemento consagrado.
+	return ClassConfig.HabilidadesDisponibles(DataManager.ClaveBarras(datos))
+end
+
+-- Escribe la consagración (lo llama SOLO TemplosElementales, después de
+-- validar el altar y la confirmación). Atómico respecto de la generación: si
+-- el perfil ya no tiene la generación esperada (otra consagración, otro
+-- servidor), no escribe nada. No cede el hilo. Devuelve el estado nuevo o nil.
+function DataManager.Consagrar(player: Player, elemento: string, generacionEsperada: number): ReglasElementales.Estado?
+	local datos = DataManager.GetData(player)
+	if not datos or datos.Clase ~= "MagoElemental" then
+		return nil
+	end
+	local actual = DataManager.EstadoElemental(datos)
+	if actual.Generacion ~= generacionEsperada then
+		return nil
+	end
+	local nuevo = ReglasElementales.Consagrado(actual, elemento)
+	if not nuevo then
+		return nil
+	end
+	local ok = DataManager.Mutar(player, "Cosmeticos", function(d)
+		d.MagoElemental = { Elemento = nuevo.Elemento, Generacion = nuevo.Generacion }
+	end)
+	return if ok then nuevo else nil
 end
 
 -- Disposición visual de las barras (hito de barras expandibles) de una clase,
@@ -318,9 +357,12 @@ local function valorSeccion(datos: DatosJugador, seccion: SeccionDatos): any
 			CosmeticosAnterior = datos.CosmeticosAnterior or {},
 			Transmog = datos.Transmog or {},
 			Barras = DataManager.Barras(datos),
-			-- Solo la de la clase actual, saneada (false = sin guardar).
-			BarrasVisuales = BarrasVisuales.ParaCliente(datos.Clase, datos.BarrasVisualesPorClase),
-			BarrasVisualesClase = datos.Clase, -- el cliente la ignora si su clase ya es otra
+			-- Solo la de la clase actual (o del elemento consagrado del Mago
+			-- Elemental), saneada (false = sin guardar).
+			BarrasVisuales = BarrasVisuales.ParaCliente(DataManager.ClaveBarras(datos), datos.BarrasVisualesPorClase),
+			-- El cliente la ignora si su clave de vista ya es otra.
+			BarrasVisualesClase = DataManager.ClaveBarras(datos),
+			MagoElemental = DataManager.EstadoElemental(datos),
 			Apariencia = datos.Apariencia or {},
 			MonturasCompradas = datos.MonturasCompradas or {},
 			MonturaAlquiler = datos.MonturaAlquiler or false,
@@ -517,8 +559,9 @@ local function snapshotCliente(d: DatosJugador): { [string]: any }
 		Apariencias = d.Apariencias or {},
 		Transmog = d.Transmog or {},
 		Barras = DataManager.Barras(d),
-		BarrasVisuales = BarrasVisuales.ParaCliente(d.Clase, d.BarrasVisualesPorClase),
-		BarrasVisualesClase = d.Clase,
+		BarrasVisuales = BarrasVisuales.ParaCliente(DataManager.ClaveBarras(d), d.BarrasVisualesPorClase),
+		BarrasVisualesClase = DataManager.ClaveBarras(d),
+		MagoElemental = DataManager.EstadoElemental(d),
 		Profesiones = d.Profesiones,
 		Ajustes = d.Ajustes,
 		Vault = d.Vault or false,

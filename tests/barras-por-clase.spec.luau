@@ -26,6 +26,12 @@ prueba("barras: una clase con barras trae cuatro por categoría", function()
 		if not def.Barras or def.BarrasDerivadas then
 			continue
 		end
+		-- El Mago Elemental no tiene UNA barra por defecto sino una por
+		-- elemento, con 4/3/2/1 (sus categorías traen 4/3/2/1 habilidades):
+		-- lo prueba mago-elemental-hud.spec.luau.
+		if def.Elemental then
+			continue
+		end
 		local lista = ClassConfig.BarrasPorDefecto(id)
 		local porCategoria: { [number]: number } = {}
 		for _, habId in lista do
@@ -118,6 +124,24 @@ prueba("habilidades disponibles: todas las propias, sin limite de cuatro por cat
 		local disponibles = ClassConfig.HabilidadesDisponibles(id)
 		if def.BarrasDerivadas then
 			exigir(#disponibles == 0, `{id}: la entidad activa decide sus habilidades`)
+		elseif def.Elemental then
+			-- Mago Elemental: sin elemento, ninguna; con su elemento, sus diez
+			-- (y ninguna de otro), siempre sin equipamiento manual.
+			exigir(#disponibles == 0, `{id}: sin consagración no tiene habilidades disponibles`)
+			local porElemento: { [string]: number } = {}
+			for _, h in def.Habilidades do
+				local elemento = h.ElementId :: string
+				porElemento[elemento] = (porElemento[elemento] or 0) + 1
+				local vista = ClassConfig.ClaveVista(id, elemento)
+				exigir(
+					table.find(ClassConfig.HabilidadesDisponibles(vista), h.Id) ~= nil,
+					`{id}/{h.Id}: no está disponible con su elemento consagrado`
+				)
+			end
+			for elemento, n in porElemento do
+				local lista = ClassConfig.HabilidadesDisponibles(ClassConfig.ClaveVista(id, elemento))
+				exigir(#lista == n, `{id}/{elemento}: {#lista} disponibles, se esperaban {n}`)
+			end
 		else
 			local esperadas = 0
 			for _, h in def.Habilidades do

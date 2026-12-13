@@ -433,13 +433,27 @@ export type VenenoExtraido = { Restante: number, Escuela: any, Veneno: string, D
 -- con nombre, vigentes, cuya fuente acepta `filtro`, y devuelve lo que les
 -- faltaba hacer. Sacar y contar es un solo paso: una segunda detonación no
 -- encuentra nada. Lo usa CombatManager.ConsumirVenenos.
-function EfectosCombate.ExtraerVenenos(periodicos: { any }, filtro: (any) -> boolean, ahora: number): { VenenoExtraido }
+-- `nombre` (opcional): solo los venenos con ese nombre (la Reacción Química
+-- del Mago Elemental consume su Toxina y deja la Quemadura). Sin él, todos.
+function EfectosCombate.ExtraerVenenos(
+	periodicos: { any },
+	filtro: (any) -> boolean,
+	ahora: number,
+	nombre: string?
+): { VenenoExtraido }
 	local salida: { VenenoExtraido } = {}
 	for i = #periodicos, 1, -1 do
 		local p = periodicos[i]
 		local veneno = p.Veneno
 		local fuente = p.Fuente
-		if p.Tipo == "Danio" and veneno and fuente and p.Hasta > ahora and filtro(fuente) then
+		if
+			p.Tipo == "Danio"
+			and veneno
+			and fuente
+			and p.Hasta > ahora
+			and (nombre == nil or veneno == nombre)
+			and filtro(fuente)
+		then
 			table.remove(periodicos, i)
 			-- Un tick ya vencido que el bucle todavía no cobró también cuenta.
 			local ticks = EfectosCombate.TicksRestantes(p.Siguiente, p.Hasta, p.Intervalo)

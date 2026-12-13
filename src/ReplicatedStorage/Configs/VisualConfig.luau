@@ -225,4 +225,57 @@ local VisualConfig: { [string]: Visual } = {
 	AtaqueNpc = { Anim = "Zarpazo", Impacto = { Estilo = "Chispas", Color = BLANCO } },
 }
 
+-- Mago Elemental (80 habilidades): visual procedural por elemento y por tipo
+-- de efecto de su ficha (MagoElementalConfig). Son placeholders de código,
+-- no el arte final: zonas, rayos, muros, meteorito, ola y sombras además
+-- tienen piezas temporales del servidor (MagoElementalManager).
+local MagoElementalConfig = require(script.Parent.MagoElementalConfig)
+
+local IMPACTO_ELEMENTO: { [string]: string } = {
+	FIRE = "Explosion",
+	AIR = "Chispas",
+	EARTH = "Raices",
+	WATER = "Hielo",
+	LIGHTNING = "Chispas",
+	LIFE = "Curacion",
+	DEATH = "Chispas",
+	POISON = "Veneno",
+}
+
+for _, h in MagoElementalConfig.Habilidades do
+	local ficha = MagoElementalConfig.Fichas[h.Id]
+	local info = if h.ElementId then MagoElementalConfig.Elementos[h.ElementId] else nil
+	if not ficha or not info then
+		continue
+	end
+	local color = info.Color
+	local impacto = { Estilo = IMPACTO_ELEMENTO[info.Id] or "Chispas", Color = color }
+	local v: Visual = {
+		AnimCasteo = if h.TiempoCasteo > 0 then "Conjurar" else nil,
+		Casteo = if h.TiempoCasteo > 0 then color else nil,
+	}
+	local tipo = ficha.Vfx
+	if tipo == "Proyectil" then
+		v.Anim = "Lanzar"
+		v.Proyectil = { Estilo = "Orbe", Color = color, Velocidad = if info.Id == "AIR" then 140 else 95 }
+		v.Impacto = impacto
+	elseif tipo == "Area" then
+		v.Anim = if h.Centro == "Propio" then "Pisoton" else "Lanzar"
+		v.Area = { Estilo = if info.Id == "LIFE" or info.Id == "EARTH" then "Aura" else "Onda", Color = color }
+	elseif tipo == "Impacto" then
+		v.Anim = "Lanzar"
+		v.Impacto = impacto
+	elseif tipo == "Propio" then
+		v.Anim = "Guardia"
+		v.Impacto = { Estilo = "Escudo", Color = color }
+	elseif tipo == "Haz" then
+		v.Anim = "Bendecir"
+		v.Haz = color
+		v.Impacto = impacto
+	else -- Zona, Linea, Cadena: las piezas las pone el servidor
+		v.Anim = "Lanzar"
+	end
+	VisualConfig[h.Id] = v
+end
+
 return VisualConfig

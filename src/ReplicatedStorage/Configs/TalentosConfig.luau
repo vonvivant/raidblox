@@ -292,6 +292,26 @@ Config.Arbol = {
 		},
 		{ Id = "RepertorioAmplio", Nombre = "Repertorio amplio", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
 	} :: { Talento },
+	-- Mago Elemental (13/12): talentos sobre las básicas (Cat I) de cada
+	-- elemento; ninguno toca recargas (las de Cat II–IV son exactas). Solo
+	-- valen para el elemento que se use: un talento de Fuego no autoriza nada.
+	MagoElemental = {
+		{ Id = "BrasaViva", Nombre = "Brasa viva", Habilidad = "FIRE_001", Nivel = 1, Por = { Danio = 0.03 } },
+		{ Id = "FiloDelViento", Nombre = "Filo del viento", Habilidad = "AIR_001", Nivel = 1, Por = { Rango = 0.05 } },
+		{ Id = "PiedraPesada", Nombre = "Piedra pesada", Habilidad = "EARTH_001", Nivel = 1, Por = { Danio = 0.03 } },
+		{ Id = "ChorroFino", Nombre = "Chorro fino", Habilidad = "WATER_001", Nivel = 1, Por = { Rango = 0.05 } },
+		{
+			Id = "ChispaCargada",
+			Nombre = "Chispa cargada",
+			Habilidad = "LIGHTNING_001",
+			Nivel = 2,
+			Por = { Danio = 0.04 },
+		},
+		{ Id = "BroteGeneroso", Nombre = "Brote generoso", Habilidad = "LIFE_001", Nivel = 2, Por = { Danio = 0.04 } },
+		{ Id = "AgujaFria", Nombre = "Aguja fría", Habilidad = "DEATH_003", Nivel = 2, Por = { Danio = 0.04 } },
+		{ Id = "DardoLigero", Nombre = "Dardo ligero", Habilidad = "POISON_001", Nivel = 3, Por = { Costo = -0.05 } },
+		{ Id = "PeregrinoSabio", Nombre = "Peregrino sabio", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
+	} :: { Talento },
 	-- Reapuntados el 08/12 (Arquero, hito B): las 30 del documento maestro
 	-- reemplazaron a las cuatro de antes (docs/arquero.md, sección 4). Mismos
 	-- ids, así nadie pierde puntos. Ningún talento de recarga toca Cat II–IV

@@ -70,6 +70,13 @@ local function claseIdActual(): string?
 	return if typeof(clase) == "string" then clase else nil
 end
 
+-- Clave de vista para las barras y el catálogo: la clase o, para el Mago
+-- Elemental, "MagoElemental/<ELEMENTO>" con el elemento que publica el
+-- servidor (atributo solo visual; el servidor autoriza con el perfil).
+local function claveVistaActual(): string?
+	return ClassConfig.ClaveVista(claseIdActual(), jugador:GetAttribute("ElementoActivo"))
+end
+
 local function claseActual(): ClassConfig.DefinicionClase?
 	local clase = claseIdActual()
 	return if clase then ClassConfig.Clases[clase] else nil
@@ -85,7 +92,7 @@ local function barrasActuales(): { string }
 		local arquetipo = jugador:GetAttribute("InvocacionArquetipo")
 		return SummonerConfig.BarrasDerivadas(if typeof(arquetipo) == "string" then arquetipo else nil)
 	end
-	return ClassConfig.HabilidadesDisponibles(claseIdActual())
+	return ClassConfig.HabilidadesDisponibles(claveVistaActual())
 end
 
 local function combatienteVivo(modelo: Model?): boolean
@@ -1030,7 +1037,7 @@ local COLOR_VACIA = Color3.fromRGB(90, 90, 110)
 -- La disposición guardada de la clase actual (nil = nunca la tocó). Se
 -- vuelve a sanear acá: el cliente tampoco confía en lo que llega.
 local function disposicionActual(): BarrasVisuales.Disposicion?
-	local clase = claseIdActual()
+	local clase = claveVistaActual()
 	local d = EstadoCliente.Get("BarrasVisuales")
 	if not clase or typeof(d) ~= "table" or EstadoCliente.Get("BarrasVisualesClase") ~= clase then
 		return nil
@@ -1040,7 +1047,7 @@ local function disposicionActual(): BarrasVisuales.Disposicion?
 end
 
 local function vistaActual(): BarrasVisuales.Vista
-	return BarrasVisuales.Vista(claseIdActual(), disposicionActual(), barrasActuales())
+	return BarrasVisuales.Vista(claveVistaActual(), disposicionActual(), barrasActuales())
 end
 
 -- Una tarjeta de habilidad (fila 1 o extra) para un SkillId (nil = vacía).
@@ -1054,7 +1061,7 @@ local function ranuraTarjeta(
 	padre: Instance,
 	equipadas: { string }
 ): Ranura
-	local clase = claseIdActual()
+	local clase = claveVistaActual()
 	local def = claseActual()
 	local indice = BarrasVisuales.Indice(clase, id)
 	local itemId = BarrasVisuales.PocionDeTarjeta(id)
@@ -1459,7 +1466,7 @@ local function armarBarra()
 			end
 		end
 	elseif def then
-		for i = 1, BarrasVisuales.SlotsFila1(claseIdActual()) do
+		for i = 1, BarrasVisuales.SlotsFila1(claveVistaActual()) do
 			orden += 1
 			local r =
 				ranuraTarjeta(orden, 1, i, vista.Filas[1][i], tostring(i), COLORES_BARRA[1], barraAccion, equipadas)
@@ -1711,9 +1718,19 @@ local function dibujarHabilidades()
 	end
 	local recurso = def.Recurso or "Maná"
 	local orden = 0
+	if def.Elemental and not jugador:GetAttribute("ElementoActivo") then
+		local aviso = UIKit.Texto(
+			listaHab,
+			"Sin consagración: visitá el altar de un templo para usar las habilidades de su elemento.",
+			UDim2.new(1, 0, 0, 40)
+		)
+		aviso.TextWrapped = true
+		aviso.LayoutOrder = 0
+		orden += 1
+	end
 	for b = 1, def.Barras or 1 do
 		orden += 1
-		local cat = ClassConfig.Categorias(claseIdActual())[b]
+		local cat = ClassConfig.Categorias(claveVistaActual())[b]
 		local titulo = UIKit.Texto(
 			listaHab,
 			`Barra {if cat then cat.Nombre else tostring(b)}  ·  recarga {if cat then cat.Recarga else "?"}  ·  teclas {table.concat(
@@ -1725,7 +1742,9 @@ local function dibujarHabilidades()
 		titulo.TextXAlignment = Enum.TextXAlignment.Left
 		titulo.TextColor3 = COLORES_BARRA[b]
 		titulo.LayoutOrder = orden
-		for _, hab in def.Habilidades do
+		-- Mago Elemental: solo las diez de su elemento consagrado (las otras
+		-- setenta no se dibujan ni se pueden colocar).
+		for _, hab in ClassConfig.HabilidadesVista(claveVistaActual()) do
 			if (hab.Categoria or 1) ~= b then
 				continue
 			end
@@ -1812,6 +1831,20 @@ ContextActionService:BindAction("HabilidadesRaidBlox", function(_, estado: Enum.
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.K)
 
+-- Mago Elemental: una consagración legítima cambia el catálogo y la
+-- disposición (una por elemento). Se redibuja aunque el candado esté
+-- cerrado: no es una edición del jugador. Las recargas siguen (son por
+-- habilidad y no se reinician al cambiar de elemento).
+jugador:GetAttributeChangedSignal("ElementoActivo"):Connect(function()
+	local def = claseActual()
+	if def and def.Elemental then
+		armarBarra()
+		if ventanaHab.Visible then
+			dibujarHabilidades()
+		end
+	end
+end)
+
 -- Summoner: invocar, reemplazar o perder la entidad cambia las barras.
 jugador:GetAttributeChangedSignal("InvocacionArquetipo"):Connect(function()
 	if claseIdActual() == "Summoner" then
@@ -1878,7 +1911,7 @@ local enVuelo = false
 -- Pide un cambio al servidor. No se cambia nada en pantalla hasta que llegue
 -- lo guardado (DataSync); si falla, el servidor ya avisó el motivo.
 local function pedir(accion: string, ...: any): boolean
-	local clase = claseIdActual()
+	local clase = claveVistaActual()
 	if not editando or enVuelo or not clase then
 		return false
 	end
@@ -1976,7 +2009,7 @@ local function desmarcar(nombre: string)
 end
 
 local function evaluarArrastre(origen: OrigenArrastre, r: Ranura): (BarrasVisuales.ResultadoArrastre, { any }?, string?)
-	return BarrasVisuales.Arrastre(claseIdActual(), disposicionActual(), barrasActuales(), origen, r.Fila, r.Slot)
+	return BarrasVisuales.Arrastre(claveVistaActual(), disposicionActual(), barrasActuales(), origen, r.Fila, r.Slot)
 end
 
 -- La mochila avisa localmente cuando se suelta una poción fuera de ella.
@@ -1992,7 +2025,7 @@ EventosCliente.SoltarPocionEnBarra:Connect(function(referencia: string, posicion
 		return
 	end
 	local resultado, args, motivo = BarrasVisuales.Arrastre(
-		claseIdActual(),
+		claveVistaActual(),
 		disposicionActual(),
 		barrasActuales(),
 		{ Tipo = "Catalogo", SkillId = referencia },
@@ -2043,7 +2076,7 @@ local function empezarVisual(origen: OrigenArrastre)
 			end
 		end
 	end
-	local indice = BarrasVisuales.Indice(claseIdActual(), id)
+	local indice = BarrasVisuales.Indice(claveVistaActual(), id)
 	local itemId = BarrasVisuales.PocionDeTarjeta(id)
 	local hab = if def and indice > 0 then def.Habilidades[indice] else nil
 	local calidad = if hab and hab.Calidad then HabilidadTipos.Calidades[hab.Calidad] else nil
@@ -2149,7 +2182,7 @@ local function solicitarVaciado(fila: number, slot: number, skillId: string)
 		return
 	end
 	local resultado, args, motivo =
-		BarrasVisuales.VaciarTarjeta(claseIdActual(), disposicionActual(), barrasActuales(), fila, slot, skillId)
+		BarrasVisuales.VaciarTarjeta(claveVistaActual(), disposicionActual(), barrasActuales(), fila, slot, skillId)
 	if resultado == "Pedir" and args then
 		seleccion = nil
 		pedir(table.unpack(args))
@@ -2372,7 +2405,7 @@ colocarDesdeHabilidades = function(id: string)
 	if not editando then
 		return
 	end
-	local fila, slot = BarrasVisuales.PrimerHueco(claseIdActual(), disposicionActual(), barrasActuales())
+	local fila, slot = BarrasVisuales.PrimerHueco(claveVistaActual(), disposicionActual(), barrasActuales())
 	if not fila or not slot then
 		Avisos.Mostrar("No hay casillas vacías disponibles en las barras visibles.", "Error")
 		return

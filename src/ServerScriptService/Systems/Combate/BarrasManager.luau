@@ -40,9 +40,12 @@ function BarrasManager.EditarVisual(player: Player, claseEsperada: string, pedid
 	if not datos then
 		return NetworkBridge.Fail("DATA_NOT_LOADED")
 	end
-	local clase = datos.Clase
+	-- Clave de vista: la clase, o "MagoElemental/<ELEMENTO>" (una disposición
+	-- por elemento). Si el cliente pidió con otra (cambió de clase o de
+	-- elemento con el pedido en vuelo), se descarta: nunca se guarda en otra.
+	local clase = DataManager.ClaveBarras(datos)
 	if claseEsperada ~= clase then
-		avisar(player, "Cambiaste de clase: ese cambio de barras se descartó.")
+		avisar(player, "Cambiaste de clase o de elemento: ese cambio de barras se descartó.")
 		return NetworkBridge.Fail("NOT_ALLOWED")
 	end
 	-- Asignar una poción crea un acceso rápido, NO añade objetos al

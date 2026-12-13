@@ -14,7 +14,11 @@ export type Stat = "Ataque" | "Poder" | "Defensa"
 -- físico y de fuego. La resistencia la pone el modelo del objetivo con el
 -- atributo `Resistencia<Elemento>` (0..1; 1 = inmune). Sin elemento, igual
 -- que siempre.
-export type Elemento = "Fuego" | "Hielo" | "Electrico" | "Veneno"
+-- Mago Elemental (13/12): Aire, Tierra, Agua, Vida y Muerte se suman sin
+-- cambiar los cuatro de siempre (el Arquero sigue igual). Vida es curación:
+-- no se mitiga como daño. La resistencia se lee igual para todos, en un
+-- solo lugar del motor (EfectosCombate.FactorElemental).
+export type Elemento = "Fuego" | "Hielo" | "Electrico" | "Veneno" | "Aire" | "Tierra" | "Agua" | "Vida" | "Muerte"
 
 export type Efecto =
 	{ Tipo: "Danio", Escuela: "Fisico" | "Magico", Base: number, Escala: Stat, Factor: number, Elemento: Elemento? }
@@ -181,6 +185,10 @@ export type Habilidad = {
 	-- fuera de las cuatro barras (`Selector`).
 	Invoca: string?,
 	Selector: boolean?,
+	-- Mago Elemental: elemento al que pertenece ("FIRE", "AIR", ...). El
+	-- servidor solo la deja lanzar si coincide con el elemento consagrado
+	-- del jugador (ReglasElementales.Autoriza), antes de cobrar nada.
+	ElementId: string?,
 }
 
 -- Parámetros de un disparo balístico. El perfil del arma (ArqueroConfig.

@@ -145,10 +145,15 @@ local function info(claseId: string?): InfoClase?
 	if hecho then
 		return hecho
 	end
-	local def = ClassConfig.Clases[id]
+	-- Clave de vista ("MagoElemental/FIRE"): el catálogo de esa vista. Una
+	-- clase elemental sin elemento no tiene tarjetas de habilidad (solo
+	-- pociones). El índice sigue siendo el global de la clase.
+	local claseBase = ClassConfig.LeerVista(id)
+	local def = if claseBase then ClassConfig.Clases[claseBase] else nil
 	if not def then
 		return nil
 	end
+	local habilidades = ClassConfig.HabilidadesVista(id)
 	local conBarras = def.Barras ~= nil
 	local slots1 = if conBarras
 		then math.min((def.Barras or 4) * ClassConfig.RanurasPorBarra, BarrasVisuales.SlotsPorFila)
@@ -160,9 +165,14 @@ local function info(claseId: string?): InfoClase?
 		Slots1 = slots1,
 		ConBarras = conBarras,
 		Derivada = def.BarrasDerivadas == true,
-		Orden = def.Habilidades,
+		Orden = habilidades,
 	}
+	local global: { [string]: number } = {}
 	for indice, h in def.Habilidades do
+		global[h.Id] = indice
+	end
+	for orden, h in habilidades do
+		local indice = global[h.Id] or orden
 		i.PorId[h.Id] = h
 		i.Indice[h.Id] = indice
 		local cat = h.Categoria or 1

@@ -85,6 +85,12 @@ local DEFINICIONES: { [string]: Definicion } = {
 	-- Chatarrero
 	-- Barras expandibles: solo presentación (qué tarjeta va en qué fila/botón).
 	BarraVisualEditar = { Tipo = "Function", Critico = false }, -- (claseEsperada, accion, a, b, c, d, e, f)
+	-- Mago Elemental: consagración en el altar de un templo. El servidor
+	-- ofrece (tras el ProximityPrompt validado) y el cliente solo confirma o
+	-- rechaza esa oferta con su token de un solo uso. No hay remote para
+	-- elegir un elemento.
+	ConsagracionOferta = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- ({ Token, TempleId, Elemento, Nombre, Hasta } | { Cerrar = true })
+	ConsagracionResponder = { Tipo = "Event", Critico = true }, -- (token, aceptar)
 	ChatarreroDesmantelar = { Tipo = "Function", Critico = false }, -- (ranura), cerca de tu Yunque Portátil
 	ChatarreroOlfato = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (segundos, radio)
 	-- Fase 7.4: panel de administración (el servidor valida que seas admin)

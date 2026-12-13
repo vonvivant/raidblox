@@ -58,6 +58,8 @@ local ProyectilesManager = require(Systems.Combate.ProyectilesManager)
 local ArqueroManager = require(Systems.Combate.ArqueroManager)
 local SummonerManager = require(Systems.Combate.SummonerManager)
 local BardoBufonManager = require(Systems.Combate.BardoBufonManager)
+local MagoElementalManager = require(Systems.Combate.MagoElementalManager)
+local TemplosElementales = require(Systems.TemplosElementales)
 local BuffManager = require(Systems.Combate.BuffManager)
 local ExploracionManager = require(Systems.ExploracionManager)
 local ProgresionSocialManager = require(Systems.ProgresionSocialManager)
@@ -154,6 +156,7 @@ arrancar("ArqueroManager", ArqueroManager.Init)
 arrancar("SummonerManager", SummonerManager.Init)
 -- Después de AccionesClase y ZonasCombate (registra acciones y crea zonas).
 arrancar("BardoBufonManager", BardoBufonManager.Init)
+arrancar("MagoElementalManager", MagoElementalManager.Init)
 arrancar("BuffManager", BuffManager.Init)
 arrancar("NpcManager", NpcManager.Init)
 arrancar("ExploracionManager", function()
@@ -185,6 +188,7 @@ end
 -- 8. Herramientas de prueba: comandos (solo Studio) y NPCs de oro y materiales.
 arrancar("DebugStudio", DebugStudio.Init)
 arrancar("NpcsPrueba", NpcsPrueba.Init)
+arrancar("TemplosElementales", TemplosElementales.Init)
 arrancar("EditorPiedra", EditorPiedra.Init)
 
 ------------------------------------------------------------------------
