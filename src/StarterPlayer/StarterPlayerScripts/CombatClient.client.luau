@@ -13,8 +13,9 @@
 -- El cliente solo pide; el servidor valida rango, maná, cooldown y estado.
 -- HUD (Fase 7): marco del jugador (retrato, nivel, vida, maná, XP), marco del
 -- objetivo (vida y buffs/debuffs con cuenta regresiva), barra de casteo y
--- barra de acción con recarga circular: las habilidades (4, o 4 barras de 4
--- para el Chatarrero), parry, poción de vida (5), de maná (6) y montura (G).
+-- barra de habilidades centrada (4 o 16 tarjetas en la fila principal),
+-- con recarga circular. Parry, pociones y montura NO ocupan casillas del HUD;
+-- sus controles independientes de teclado/mando permanecen disponibles.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -562,7 +563,8 @@ local barraCasteo, textoCasteo =
 --     en cada barra.
 --   * Mando: X Y B ↑ usan la barra ACTIVA; R1 + X/Y/B/↑ la eligen (I–IV).
 --     Ver ModificadorGamepad y la sección «Mando» más abajo.
---   * Siempre al final: parry (F), pociones (5, 6) y montura (G).
+--   * SIN bloques de utilidades en la barra: parry/pociones/montura se
+--     controlan por sus atajos propios. Las habilidades se centran solas.
 ------------------------------------------------------------------------
 
 local TECLAS_BARRAS: { { Enum.KeyCode } } = {
@@ -617,7 +619,6 @@ local ranuras: { Ranura } = {}
 -- Tarjetas de las filas 2..6 (barras expandibles). Aparte de `ranuras`:
 -- no tienen tecla ni entran en el ancho de la barra principal.
 local tarjetasExtra: { Ranura } = {}
-local ranuraMontura: Ranura? = nil
 local tamRanura = 58
 local conBarras = false
 local pocionLista = 0
@@ -1292,16 +1293,17 @@ local function ubicarExtras(tactil: boolean, zurdo: boolean): number
 	if tactil then
 		barrasExtra.AnchorPoint = barraAccion.AnchorPoint
 		barrasExtra.Position = barraAccion.Position - UDim2.fromOffset(0, altoBarra + 6 * esc)
-		controlBarras.AnchorPoint = barraAccion.AnchorPoint
+		controlBarras.AnchorPoint = Vector2.new(if zurdo then 0 else 1, 1)
 		controlBarras.Position = barraAccion.Position
-			+ UDim2.fromOffset(if zurdo then anchoBarra + 8 * esc else -(anchoBarra + 8 * esc), 0)
+			+ UDim2.fromOffset(if zurdo then anchoBarra / 2 + 8 * esc else -anchoBarra / 2 - 8 * esc, 0)
 	else
-		-- Alineadas con el bloque de habilidades de la barra principal (no con
-		-- las utilidades); en las clases de 4 habilidades, centradas.
+		-- Barras superiores alineadas al extremo izquierdo de las
+		-- habilidades centradas (sin bloque de utilidades a la derecha).
+		-- Las clases de 4 habilidades centran sus barras extra completas.
 		barrasExtra.AnchorPoint = Vector2.new(0, 1)
 		local izquierda = if conBarras then -anchoBarra / 2 else -anchoFila * esc / 2
 		barrasExtra.Position = UDim2.new(0.5, izquierda, 1, -12 - altoBarra - 6 * esc)
-		-- «+» del lado izquierdo de la barra; con zurdo, del derecho (sin tapar la montura).
+		-- Control de barras adyacente a la barra centrada, sin solaparla.
 		controlBarras.AnchorPoint = Vector2.new(if zurdo then 0 else 1, 1)
 		controlBarras.Position =
 			UDim2.new(0.5, if zurdo then anchoBarra / 2 + 8 * esc else -anchoBarra / 2 - 8 * esc, 1, -12)
@@ -1331,7 +1333,8 @@ local function ubicarHud()
 	end
 	local n = #ranuras
 	if tactil then
-		-- Bloque de 4 columnas del lado de la mano hábil.
+		-- En táctil se conserva la cuadrícula 4 columnas, pero se centra
+		-- horizontalmente como en PC (ya no hay bloque de utilidades).
 		local grilla = Instance.new("UIGridLayout")
 		grilla.CellSize = UDim2.fromOffset(tamRanura, tamRanura)
 		grilla.CellPadding = UDim2.fromOffset(ESPACIO, ESPACIO)
@@ -1340,8 +1343,8 @@ local function ubicarHud()
 		grilla.Parent = barraAccion
 		local filas = math.ceil(n / 4)
 		barraAccion.Size = UDim2.fromOffset(4 * tamRanura + 3 * ESPACIO, filas * tamRanura + (filas - 1) * ESPACIO)
-		barraAccion.AnchorPoint = Vector2.new(if zurdo then 0 else 1, 1)
-		barraAccion.Position = if zurdo then UDim2.new(0, 12, 1, -150) else UDim2.new(1, -12, 1, -150)
+		barraAccion.AnchorPoint = Vector2.new(0.5, 1)
+		barraAccion.Position = UDim2.new(0.5, 0, 1, -150)
 	else
 		-- Una fila centrada, con un espacio entre barra y barra.
 		local fila = Instance.new("UIListLayout")
@@ -1418,7 +1421,11 @@ local function armarBarra()
 				r.Barra, r.Pos = b, pos
 				table.insert(ranuras, r)
 			end
-			separador()
+			-- Solo separadores ENTRE categorías; el separador final
+			-- desplazaba ligeramente el centro visual de las habilidades.
+			if b < (def.Barras or 4) then
+				separador()
+			end
 		end
 	elseif def then
 		for i = 1, BarrasVisuales.SlotsFila1(claseIdActual()) do
@@ -1437,20 +1444,9 @@ local function armarBarra()
 			table.insert(ranuras, r)
 		end
 	end
+	-- El HUD solo contiene habilidades de la clase. Parry, pociones y
+	-- montura siguen siendo acciones independientes fuera de esta barra.
 	armarExtras(vista, equipadas)
-	local utilidad = Color3.fromRGB(150, 130, 80)
-	local verde = Color3.fromRGB(80, 140, 90)
-	local function extra(tipo: TipoRanura, tecla: string, nombre: string, color: Color3, itemId: string?): Ranura
-		orden += 1
-		local r = crearRanura(orden, tipo, 0, tecla, color, itemId)
-		r.Nombre.Text = nombre
-		table.insert(ranuras, r)
-		return r
-	end
-	extra("Parry", "F", "Parry", utilidad)
-	extra("Pocion", "5", "Poción vida", verde, "PocionVida")
-	extra("Pocion", "6", "Poción maná", verde, "PocionMana")
-	ranuraMontura = extra("Montura", "G", "Montura", utilidad)
 	refrescarRanuras()
 	ubicarHud()
 	actualizarMando()
@@ -2720,13 +2716,6 @@ RunService.RenderStepped:Connect(function()
 				dibujarRecarga(r, t)
 			end
 		end
-	end
-	-- La montura se marca mientras estás montado.
-	local rm = ranuraMontura
-	if rm then
-		rm.Boton.BackgroundColor3 = if typeof(jugador:GetAttribute("Montura")) == "string"
-			then Color3.fromRGB(60, 110, 60)
-			else Color3.fromRGB(28, 28, 40)
 	end
 end)
 
