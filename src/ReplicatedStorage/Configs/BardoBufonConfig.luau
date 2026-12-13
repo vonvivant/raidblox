@@ -684,8 +684,6 @@ local EscuelaArma: { [string]: Escuela } = {
 }
 
 local PENDIENTES: { [string]: string } = {
-	BanqueteBufon = "hito F",
-	CaosAbsolutoJuglar = "hito F",
 	AcordeAsalto = "hito G",
 	MalabarismoOfensivo = "hito G",
 	OndasChoqueSonicas = "hito G",

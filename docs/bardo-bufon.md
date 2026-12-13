@@ -248,8 +248,8 @@ I.3A, los costos de maná, los daños y las estadísticas de la clase son
 | 24 | `ZapateoArcanista` | Implementado sin verificar | BARDO_024, hito D |
 | 25 | `SinfoniaCelestialGranJuglar` | Implementado sin verificar | BARDO_025, hito C |
 | 26 | `BalletEpicoHorda` | Implementado sin verificar | BARDO_026, hito D |
-| 27 | `BanqueteBufon` | Pendiente | BARDO_027, hito F |
-| 28 | `CaosAbsolutoJuglar` | Pendiente | BARDO_028, hito F |
+| 27 | `BanqueteBufon` | Implementado sin verificar | BARDO_027, hito F |
+| 28 | `CaosAbsolutoJuglar` | Implementado sin verificar | BARDO_028, hito F |
 | 29 | `GranFinale` | Pendiente | BARDO_029, hito G |
 | 30 | `DanzaMuerteAcordes` | Pendiente | BARDO_030, hito G |
 <!-- estado-bardo:fin -->

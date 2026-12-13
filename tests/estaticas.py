@@ -949,6 +949,10 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "la duración del buff es DuracionBuff (120 s), nunca la recarga"),
     ("Combate/BardoBufonManager.luau", "escuelaDe", ["DataManager.GetData(p)", "datos.Equipamiento.ArmaPrincipal", "ItemCatalog[arma.ItemId]", "BardoBufonConfig.EscuelaDe"], ["GetAttribute", "FindFirstChildOfClass"],
      "la escuela del daño sale del perfil del servidor, nunca de una Tool ni de un atributo"),
+    ("Combate/BardoBufonManager.luau", "aplicarDebuff", ["CombatManager.PuedeImpactar(c, o)", "CombatManager.AgresionPvP(c, o)", "B.Banquete[rangoDe(o)]", "fila.Desarme", "nuevo.Extra = fila.CuraRecibida"], [],
+     "el Banquete usa la matriz por rango (jefes sin desarme y con curas) y cuenta como agresión PvP"),
+    ("Combate/BardoBufonManager.luau", "BardoBufonManager.Caos", ["enemigosVisibles(", "continue", "golpear(c, o", "CombatManager.EsJefe(o)", "K.DefensaJefe"], ["ControlesInvertidos"],
+     "el Caos respeta fases protegidas y defensas mínimas de jefes, y no finge una inversión de controles"),
     # Revisión independiente (hito J).
     ("Combate/CombatManager.luau", "marcarCombate", ["c.EsInvocacion and duenio", "duenio.UltimoCombate = t"], [],
      "la pelea de la invocación pone en combate al dueño"),
