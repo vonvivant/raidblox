@@ -122,7 +122,7 @@ prueba("arrastre 6-7: del catálogo a una casilla, reemplazando y repitiendo", f
 	if noEq then
 		d = soltar(d, catalogo(noEq), 2, 16)
 		exigir(d.Barras["2"]["16"] == noEq, "no deja poner una no equipada")
-		exigir(not BV.Ejecutable(CLASE, noEq, 2, EQ), "una no equipada quedó ejecutable")
+		exigir(BV.Ejecutable(CLASE, noEq, 2, EQ), "toda habilidad propia debe estar disponible aunque no figure en el loadout viejo")
 	end
 end)
 
