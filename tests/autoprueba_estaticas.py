@@ -328,6 +328,16 @@ q = e.revisar_estado_bardo(CFG_BARDO.replace('buff(30, "H30"', "-- quitada"), do
 if not any("30 habilidades" in x for x in q):
     fallas.append(f"bardo: un catálogo de 29 tendría que fallar: {q}")
 
+# Regla 18: sin posturas del Bardo.
+if e.revisar_sin_posturas({"src/x.luau": "-- antes había SONG y DANCE\nlocal a = 1"}):
+    fallas.append("sin posturas: un comentario no tendría que fallar")
+if not e.revisar_sin_posturas({"src/x.luau": 'local p = "SONG"'}):
+    fallas.append("sin posturas: SONG en código tendría que fallar")
+if not e.revisar_sin_posturas({"src/UI.client.luau": 'Fire("AccionClase", "CambiarPostura")'}):
+    fallas.append("sin posturas: CambiarPostura fuera del manager tendría que fallar")
+if e.revisar_sin_posturas({"src/Combate/BardoBufonManager.luau": 'Registrar("BardoBufon", "CambiarPostura", f)'}):
+    fallas.append("sin posturas: el descarte en el manager está permitido")
+
 # ---------------------------------- regla 12: contratos
 CONTRATOS_PRUEBA = [
     ("A.luau", "M.Abrir", ["Cobrar", "Confirmar"], ["Instance.new"], "orden"),

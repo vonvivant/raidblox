@@ -7,8 +7,12 @@
 -- `UsarHabilidad`. Nunca cambia de significado.
 --
 -- Cuatro pilares (7–7–8–8) y cuatro categorías (8–8–8–6):
---   Cantos (7)  DEFENSIVOS, postura SONG: 001 002 009 010 017 023 025
---   Bailes (7)  OFENSIVOS,  postura DANCE: 003 004 011 012 018 024 026
+--   Cantos (7)  DEFENSIVOS: 001 002 009 010 017 023 025
+--   Bailes (7)  OFENSIVOS:  003 004 011 012 018 024 026
+-- El pilar NO es una postura: desde el hito L no hay posturas y Cantos y
+-- Bailes se usan directo desde sus ranuras. El pilar sigue sirviendo para
+-- los efectos, la afinidad, los iconos, las descripciones y el silencio
+-- selectivo (un Canto es verbal).
 --   Bufón (8)   debuffs: 005 006 013 014 019 020 027 028 (028 es AoE)
 --   Daño (8)    adaptativo al arma: 007 008 015 016 021 022 029 030
 --
@@ -37,7 +41,6 @@ export type Pilar = "Canto" | "Baile" | "Bufon" | "Danio"
 -- Afinidad del receptor de un buff (no el nombre de su clase).
 export type Afinidad = "MAGICAL" | "PHYSICAL"
 export type AfinidadClase = "MAGICAL" | "PHYSICAL" | "HYBRID"
-export type Postura = "SONG" | "DANCE"
 export type Escuela = "Fisico" | "Magico"
 
 -- Ejes que mueve un buff. Unidades:
@@ -610,8 +613,6 @@ local Balance = {
 	} :: { [string]: number },
 	-- Oda: un tick de vida cada tantos segundos.
 	IntervaloRegenVida = 5,
-	-- Espera entre cambios de postura (además del límite de AccionesClase).
-	EsperaPostura = 0.5,
 	-- (P) Risa Sardónica: rangos de NPC que la admiten (el maestro: élite/jugador).
 	RangosVulnerables = { Elite = true, Jefe = true, RaidBoss = true } :: { [string]: boolean },
 	-- (P) Tope de la suma de vulnerabilidades del Bardo (013 + 030), en %.
@@ -720,20 +721,6 @@ local function escuelaDe(tipoArma: string?, armaRota: boolean?): Escuela?
 	return EscuelaArma[tipoArma]
 end
 
--- ¿Qué postura exige? (Daño y Bufón: ninguna.)
-local function posturaDe(id: string): Postura?
-	local f = Fichas[id]
-	if not f then
-		return nil
-	end
-	if f.Pilar == "Canto" then
-		return "SONG"
-	elseif f.Pilar == "Baile" then
-		return "DANCE"
-	end
-	return nil
-end
-
 return {
 	Habilidades = Habilidades,
 	Fichas = Fichas,
@@ -744,8 +731,6 @@ return {
 	Pendientes = PENDIENTES,
 	AfinidadDe = afinidadDe,
 	EscuelaDe = escuelaDe,
-	PosturaDe = posturaDe,
-	PosturaInicial = "SONG" :: Postura,
 	Categorias = {
 		{ Nombre = "I · Cantos, bailes, burlas y golpes", Recarga = "2-3 s" },
 		{ Nombre = "II · Mayores", Recarga = "2 min" },

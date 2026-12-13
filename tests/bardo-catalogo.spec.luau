@@ -265,13 +265,16 @@ prueba("bardo: escuela del daño según el arma del servidor", function()
 	exigir(B.EscuelaDe("Inventada") == nil, "tipo inventado")
 end)
 
-prueba("bardo: postura que exige cada pilar", function()
+prueba("bardo: los pilares siguen, pero ninguno exige postura (hito L)", function()
+	local n = { Canto = 0, Baile = 0, Bufon = 0, Danio = 0 }
 	for _, h in B.Habilidades do
-		local p = B.Fichas[h.Id].Pilar
-		local esperado = if p == "Canto" then "SONG" elseif p == "Baile" then "DANCE" else nil
-		exigir(B.PosturaDe(h.Id) == esperado, `{h.Id}: postura {tostring(B.PosturaDe(h.Id))}`)
+		local f = B.Fichas[h.Id]
+		n[f.Pilar] += 1
+		exigir(h.Postura == nil and f.Postura == nil, `{h.Id}: sin postura`)
 	end
-	exigir(B.PosturaInicial == "SONG", "inicial SONG")
+	exigir(n.Canto == 7 and n.Baile == 7 and n.Bufon == 8 and n.Danio == 8, "pilares 7/7/8/8")
+	exigir(B.PosturaDe == nil and B.PosturaInicial == nil, "sin PosturaDe ni postura inicial")
+	exigir(B.Balance.EsperaPostura == nil, "sin espera de postura")
 end)
 
 prueba("bardo: topes finitos para todos los ejes de los buffs", function()

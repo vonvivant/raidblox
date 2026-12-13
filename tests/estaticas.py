@@ -819,6 +819,33 @@ def regla_estado_bardo() -> list[str]:
     return revisar_estado_bardo(BARDO.read_text(encoding="utf-8"), DOC_BARDO.read_text(encoding="utf-8"))
 
 
+# Regla 18 (hito L): sin posturas del Bardo. Ningún archivo de src usa
+# SONG/DANCE ni la API de posturas (fuera de comentarios); el atributo viejo
+# y la acción obsoleta solo pueden aparecer en BardoBufonManager (que borra el
+# atributo y descarta la acción).
+POSTURA_PROHIBIDA = re.compile(r"\b(SONG|DANCE|PosturaDe|PosturaInicial|EsperaPostura|BardoPostura)\b")
+POSTURA_SOLO_MANAGER = re.compile(r"\b(PosturaBardo|CambiarPostura)\b")
+
+
+def revisar_sin_posturas(archivos: dict[str, str]) -> list[str]:
+    fallas: list[str] = []
+    for ruta, texto in archivos.items():
+        for n, linea in enumerate(texto.splitlines(), 1):
+            codigo = linea.split("--", 1)[0]
+            if POSTURA_PROHIBIDA.search(codigo):
+                fallas.append(f"{ruta}:{n}: postura del Bardo (eliminadas en el hito L): {linea.strip()}")
+            elif POSTURA_SOLO_MANAGER.search(codigo) and not ruta.endswith("BardoBufonManager.luau"):
+                fallas.append(f"{ruta}:{n}: {POSTURA_SOLO_MANAGER.search(codigo).group(1)} fuera de BardoBufonManager: {linea.strip()}")
+    return fallas
+
+
+def regla_sin_posturas() -> list[str]:
+    archivos = {
+        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+    }
+    return revisar_sin_posturas(archivos)
+
+
 # ----------------------------------------------------------------------
 # Regla 12: contratos de seguridad de mecanismos y supremas del Asesino
 # ----------------------------------------------------------------------
@@ -947,6 +974,10 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "un buff del Bardo solo llega a su Party aliada, en su instancia, a su piso y con la afinidad"),
     ("Combate/BardoBufonManager.luau", "primeraPared", ["Workspace:Raycast", "FindFirstChildOfClass", "table.insert(lista, modelo)"], [],
      "un personaje en el medio no tapa una pared: se lo excluye y se sigue buscando"),
+    ("Combate/BardoBufonManager.luau", "puedeBuff", ["f.Afinidad", "receptores(c, f.Afinidad)"], ["Postura", "postura"],
+     "un Canto o un Baile se autoriza sin postura (hito L)"),
+    ("Combate/BardoBufonManager.luau", "posturaObsoleta", [], ["SetAttribute", "Reembolsar", "AplicarBuff", "CombatManager.", "posturas"],
+     "CambiarPostura obsoleto no cambia estado, no cobra ni lanza nada"),
     ("Combate/BardoBufonManager.luau", "aplicarBuff", ["EstadosBardo.AplicarBuff(e, hab.Id, fuente, t, DURACION)"], ["Cooldown"],
      "la duración del buff es DuracionBuff (120 s), nunca la recarga"),
     ("Combate/BardoBufonManager.luau", "escuelaDe", ["DataManager.GetData(p)", "datos.Equipamiento.ArmaPrincipal", "ItemCatalog[arma.ItemId]", "BardoBufonConfig.EscuelaDe"], ["GetAttribute", "FindFirstChildOfClass"],
@@ -1364,6 +1395,7 @@ def main() -> int:
         ("estado del Arquero coherente", regla_estado_arquero),
         ("estado del Summoner coherente", regla_estado_summoner),
         ("estado del Bardo y Bufón coherente", regla_estado_bardo),
+        ("sin posturas del Bardo", regla_sin_posturas),
         ("contratos de mecanismos y supremas", regla_contratos),
         ("acciones de clase del mando registradas", regla_acciones_gamepad),
         ("fuente de las auras del Summoner coherente", regla_fuente_auras_summoner),
