@@ -39,6 +39,7 @@ local ModificadorGamepad = require(ReplicatedStorage.Modules.ModificadorGamepad)
 local AccionesClaseCliente = require(ReplicatedStorage.Modules.AccionesClaseCliente)
 local InterfazModal = require(ReplicatedStorage.Modules.InterfazModal)
 local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
+local ArrastreTarjetas = require(ReplicatedStorage.Modules.ArrastreTarjetas)
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 
@@ -684,6 +685,12 @@ local usarRanura: (Ranura) -> ()
 local editando = false
 local elegirTarjeta: (Ranura) -> ()
 local marcarSeleccion: () -> ()
+-- Arrastrar y soltar en el editor (sección «Barras expandibles»): empezar a
+-- presionar una tarjeta, cancelar un arrastre en curso y cuándo terminó el
+-- último (el clic que sigue a soltar no cuenta como elegir).
+local presionarTarjeta: (Ranura, InputObject) -> () = function() end
+local cancelarArrastre: () -> () = function() end
+local ultimoSoltado = 0
 -- Pinta la barra activa del mando (definida en la sección «Mando»).
 local actualizarMando: () -> ()
 
@@ -778,9 +785,10 @@ local function usarPocion(itemId: string)
 end
 
 usarRanura = function(r: Ranura)
-	-- Editando, tocar una tarjeta la elige: nunca ejecuta nada.
+	-- Editando, tocar una tarjeta la elige: nunca ejecuta nada. El clic que
+	-- cierra un arrastre tampoco elige.
 	if editando then
-		if r.Tipo == "Habilidad" and r.Fila >= 1 then
+		if r.Tipo == "Habilidad" and r.Fila >= 1 and os.clock() - ultimoSoltado > 0.25 then
 			elegirTarjeta(r)
 		end
 		return
@@ -1028,20 +1036,50 @@ local function ranuraTarjeta(
 		r.Boton.Size = UDim2.fromOffset(TAM_EXTRA, TAM_EXTRA)
 	end
 	if not hab then
-		-- Vacía: en la fila 1 como siempre; en las extra, invisible salvo editando.
-		r.Boton.BackgroundTransparency = if fila == 1 or editando then 0.6 else 1
+		-- Vacía: en la fila 1 como siempre; en las extra solo existe como
+		-- tarjeta editando (fuera del editor es una casilla que no toma clics).
+		r.Boton.BackgroundTransparency = 0.6
 		r.Boton.AutoButtonColor = editando
-		local borde = r.Boton:FindFirstChildOfClass("UIStroke")
-		if borde and fila >= 2 and not editando then
-			borde.Transparency = 1
-		end
-		r.Boton.Active = fila == 1 or editando
-		r.Boton.Selectable = fila == 1 or editando
 	elseif not r.Ejecutable then
 		r.Boton.BackgroundTransparency = 0.45
 		r.Nombre.TextTransparency = 0.35
 	end
+	-- Editando: mantener presionado y mover arrastra la tarjeta (la conexión
+	-- se va con el botón al rearmar).
+	r.Boton.InputBegan:Connect(function(input: InputObject)
+		if editando then
+			presionarTarjeta(r, input)
+		end
+	end)
 	return r
+end
+
+-- Casilla vacía de una fila extra fuera del editor: se ve (fondo oscuro,
+-- borde tenue) pero es un Frame inactivo: no toma clics ni tapa el mundo.
+local function casillaVacia(padre: Instance, orden: number, numeroFila: number?)
+	local casilla = Instance.new("Frame")
+	casilla.Name = "Vacia"
+	casilla.Size = UDim2.fromOffset(TAM_EXTRA, TAM_EXTRA)
+	casilla.BackgroundColor3 = Color3.fromRGB(18, 18, 28)
+	casilla.BackgroundTransparency = 0.45
+	casilla.Active = false
+	casilla.Selectable = false
+	casilla.LayoutOrder = orden
+	local esquinas = Instance.new("UICorner")
+	esquinas.CornerRadius = UDim.new(0, 10)
+	esquinas.Parent = casilla
+	local borde = Instance.new("UIStroke")
+	borde.Color = COLOR_VACIA
+	borde.Transparency = 0.5
+	borde.Thickness = 1
+	borde.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	borde.Parent = casilla
+	if numeroFila then
+		local numero = etiqueta(casilla, UDim2.fromScale(0.45, 0.26), UDim2.fromScale(0.05, 0.02), tostring(numeroFila))
+		numero.TextXAlignment = Enum.TextXAlignment.Left
+		numero.TextColor3 = Color3.fromRGB(150, 150, 170)
+	end
+	casilla.Parent = padre
 end
 
 -- Contenedor de las filas 2..6: crece hacia arriba desde la barra principal,
@@ -1177,16 +1215,10 @@ local function armarExtras(vista: BarrasVisuales.Vista, equipadas: { string })
 			end
 			orden += 1
 			local id = vista.Filas[f][s]
-			if not id and not editando and s > 1 then
-				-- Lugar vacío fuera de la edición: un hueco que no toma clics
-				-- (así se puede seguir eligiendo objetivo detrás) y mantiene la
-				-- alineación. El primero queda para mostrar el número de fila.
-				local hueco = Instance.new("Frame")
-				hueco.Name = "Vacio"
-				hueco.Size = UDim2.fromOffset(TAM_EXTRA, TAM_EXTRA)
-				hueco.BackgroundTransparency = 1
-				hueco.LayoutOrder = orden
-				hueco.Parent = fila
+			if not id and not editando then
+				-- Las 16 casillas siempre se ven; las vacías, fuera del editor,
+				-- no toman clics (se puede elegir objetivo detrás).
+				casillaVacia(fila, orden, if s == 1 then f else nil)
 				continue
 			end
 			local r =
@@ -1304,6 +1336,7 @@ end
 
 -- Arma las ranuras según la clase y las habilidades equipadas.
 local function armarBarra()
+	cancelarArrastre() -- las tarjetas se rehacen: un arrastre en curso no sigue
 	for _, hijo in barraAccion:GetChildren() do
 		if hijo:IsA("GuiObject") then
 			hijo:Destroy()
@@ -1803,6 +1836,313 @@ end
 
 local NUMEROS = { "I", "II", "III", "IV" }
 
+------------------------------------------------------------------------
+-- Arrastrar y soltar (editor ✎). Mouse: clic sostenido y arrastre; táctil:
+-- el dedo (empieza sobre un botón, así la cámara no lo toma); mando: sigue
+-- el elegir con A y tocar otra (no hay cursor). El estado es de
+-- ArrastreTarjetas y la validez de BarrasVisuales.Arrastre, la misma regla
+-- que aplica el servidor; soltar pide por BarraVisualEditar y la pantalla
+-- cambia cuando llega lo guardado. Nada se guarda solo en el cliente.
+------------------------------------------------------------------------
+
+type OrigenArrastre = BarrasVisuales.Origen
+local arrastre: ArrastreTarjetas.Estado<OrigenArrastre> = ArrastreTarjetas.Nuevo()
+local guiArrastre = UIKit.Gui("ArrastreTarjetasUI", 70)
+local fantasma: TextLabel? = nil -- la tarjeta flotante (una sola, se destruye al terminar)
+local conexionesArrastre: { RBXScriptConnection } = {}
+local bajoCursor: Ranura? = nil
+local MARCA_VALIDA = "DestinoValido"
+local MARCA_ENCIMA = "DestinoEncima"
+local MARCA_ORIGEN = "OrigenArrastre"
+local COLOR_VALIDO = Color3.fromRGB(90, 210, 120)
+local COLOR_INVALIDO = Color3.fromRGB(220, 70, 60)
+local COLOR_ORIGEN = Color3.fromRGB(255, 205, 80)
+
+-- Todas las tarjetas que pueden recibir: la fila 1 y las extra (las vacías
+-- existen como tarjeta solo editando).
+local function tarjetasDeBarras(): { Ranura }
+	local todas: { Ranura } = {}
+	for _, r in ranuras do
+		if r.Tipo == "Habilidad" and r.Fila == 1 then
+			table.insert(todas, r)
+		end
+	end
+	for _, r in tarjetasExtra do
+		table.insert(todas, r)
+	end
+	return todas
+end
+
+-- La tarjeta bajo el punto (en el espacio de InputObject.Position, el mismo
+-- de AbsolutePosition). Las de las filas extra cuentan solo si se ven dentro
+-- del contenedor desplazable.
+local function tarjetaEn(x: number, y: number): Ranura?
+	local pc, tc = barrasExtra.AbsolutePosition, barrasExtra.AbsoluteSize
+	for _, r in tarjetasDeBarras() do
+		local b = r.Boton
+		local pos, tam = b.AbsolutePosition, b.AbsoluteSize
+		if b.Visible and ArrastreTarjetas.Dentro(x, y, pos.X, pos.Y, tam.X, tam.Y) then
+			if r.Fila == 1 or ArrastreTarjetas.Dentro(x, y, pc.X, pc.Y, tc.X, tc.Y) then
+				return r
+			end
+		end
+	end
+	return nil
+end
+
+-- Velo de color sobre una tarjeta (no es un UIStroke: no pisa sus bordes).
+local function marcar(r: Ranura, nombre: string, color: Color3, transparencia: number)
+	local velo = r.Boton:FindFirstChild(nombre)
+	if not velo then
+		local nuevo = Instance.new("Frame")
+		nuevo.Name = nombre
+		nuevo.Size = UDim2.fromScale(1, 1)
+		nuevo.BorderSizePixel = 0
+		nuevo.Active = false
+		nuevo.ZIndex = 8
+		local esquinas = Instance.new("UICorner")
+		esquinas.CornerRadius = UDim.new(0, 10)
+		esquinas.Parent = nuevo
+		nuevo.Parent = r.Boton
+		velo = nuevo
+	end
+	local f = velo :: Frame
+	f.BackgroundColor3 = color
+	f.BackgroundTransparency = transparencia
+end
+
+local function desmarcar(nombre: string)
+	for _, r in tarjetasDeBarras() do
+		local velo = r.Boton:FindFirstChild(nombre)
+		if velo then
+			velo:Destroy()
+		end
+	end
+end
+
+local function evaluarArrastre(origen: OrigenArrastre, r: Ranura): (BarrasVisuales.ResultadoArrastre, { any }?, string?)
+	return BarrasVisuales.Arrastre(claseIdActual(), disposicionActual(), barrasActuales(), origen, r.Fila, r.Slot)
+end
+
+-- Corta el arrastre sin pedir nada: estado, tarjeta flotante, velos y
+-- conexiones. Idempotente.
+local function limpiarArrastre()
+	ArrastreTarjetas.Cancelar(arrastre)
+	for _, c in conexionesArrastre do
+		c:Disconnect()
+	end
+	table.clear(conexionesArrastre)
+	local f = fantasma
+	if f then
+		f:Destroy()
+		fantasma = nil
+	end
+	bajoCursor = nil
+	desmarcar(MARCA_VALIDA)
+	desmarcar(MARCA_ENCIMA)
+	desmarcar(MARCA_ORIGEN)
+	listaEditor.ScrollingEnabled = true
+	barrasExtra.ScrollingEnabled = true
+end
+cancelarArrastre = limpiarArrastre
+
+-- Pasó el umbral: aparece la tarjeta flotante, se marca el origen y se
+-- iluminan los destinos válidos.
+local function empezarVisual(origen: OrigenArrastre)
+	local def = claseActual()
+	local id = origen.SkillId
+	if origen.Tipo == "Tarjeta" then
+		for _, r in tarjetasDeBarras() do
+			if r.Fila == origen.Fila and r.Slot == origen.Slot then
+				id = r.SkillId
+				marcar(r, MARCA_ORIGEN, COLOR_ORIGEN, 0.55)
+			end
+		end
+	end
+	local indice = BarrasVisuales.Indice(claseIdActual(), id)
+	local hab = if def and indice > 0 then def.Habilidades[indice] else nil
+	local calidad = if hab and hab.Calidad then HabilidadTipos.Calidades[hab.Calidad] else nil
+	local esc = Hud.Escala()
+	local f = Instance.new("TextLabel")
+	f.Name = "TarjetaFlotante"
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Size = UDim2.fromOffset(TAM_EXTRA * esc, TAM_EXTRA * esc)
+	f.BackgroundColor3 = Color3.fromRGB(28, 28, 40)
+	f.BackgroundTransparency = 0.15
+	f.TextColor3 = Color3.fromRGB(235, 235, 245)
+	f.Font = Enum.Font.GothamMedium
+	f.TextScaled = true
+	f.TextWrapped = true
+	f.Text = if hab then hab.Nombre else ""
+	f.Active = false
+	f.ZIndex = 20
+	local esquinas = Instance.new("UICorner")
+	esquinas.CornerRadius = UDim.new(0, 10)
+	esquinas.Parent = f
+	local borde = Instance.new("UIStroke")
+	borde.Color = if calidad then calidad.Color else COLOR_VACIA
+	borde.Thickness = 2
+	borde.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	borde.Parent = f
+	f.Position = UDim2.fromOffset(arrastre.X, arrastre.Y)
+	f.Parent = guiArrastre
+	fantasma = f
+	for _, r in tarjetasDeBarras() do
+		if evaluarArrastre(origen, r) == "Pedir" then
+			marcar(r, MARCA_VALIDA, COLOR_VALIDO, 0.8)
+		end
+	end
+	-- Ni la lista del catálogo ni el contenedor de las barras se desplazan con
+	-- el dedo mientras se arrastra (el contenedor lo mueve el código, abajo).
+	listaEditor.ScrollingEnabled = false
+	barrasExtra.ScrollingEnabled = false
+	-- Desplazamiento automático del contenedor al acercarse a sus bordes.
+	table.insert(
+		conexionesArrastre,
+		RunService.RenderStepped:Connect(function(dt: number)
+			if not ArrastreTarjetas.Activo(arrastre) or not barrasExtra.Visible or not barrasExtra.Active then
+				return
+			end
+			local pc, tc = barrasExtra.AbsolutePosition, barrasExtra.AbsoluteSize
+			if arrastre.X < pc.X or arrastre.X > pc.X + tc.X then
+				return
+			end
+			local d = ArrastreTarjetas.AutoDesplazar(arrastre.Y, pc.Y, pc.Y + tc.Y, dt)
+			if d ~= 0 then
+				local maximo = math.max(0, barrasExtra.AbsoluteCanvasSize.Y - tc.Y)
+				barrasExtra.CanvasPosition = Vector2.new(0, math.clamp(barrasExtra.CanvasPosition.Y + d, 0, maximo))
+			end
+		end)
+	)
+end
+
+-- La tarjeta flotante sigue al cursor o al dedo; la casilla de abajo se
+-- ilumina en verde (válida) o rojo (no permitida).
+local function moverVisual(origen: OrigenArrastre, x: number, y: number)
+	local f = fantasma
+	if f then
+		f.Position = UDim2.fromOffset(x, y)
+	end
+	local r = tarjetaEn(x, y)
+	if r == bajoCursor then
+		return
+	end
+	local antes = bajoCursor
+	if antes then
+		local velo = antes.Boton:FindFirstChild(MARCA_ENCIMA)
+		if velo then
+			velo:Destroy()
+		end
+	end
+	bajoCursor = r
+	local borde = f and f:FindFirstChildOfClass("UIStroke")
+	if r then
+		local resultado = evaluarArrastre(origen, r)
+		if resultado == "Pedir" then
+			marcar(r, MARCA_ENCIMA, COLOR_VALIDO, 0.45)
+		elseif resultado == "Invalido" then
+			marcar(r, MARCA_ENCIMA, COLOR_INVALIDO, 0.4)
+		end
+		if f then
+			f.BackgroundColor3 = if resultado == "Invalido"
+				then Color3.fromRGB(70, 24, 24)
+				else Color3.fromRGB(28, 28, 40)
+		end
+	elseif f then
+		f.BackgroundColor3 = Color3.fromRGB(28, 28, 40)
+	end
+	if borde then
+		borde.Transparency = 0
+	end
+end
+
+-- Se soltó (o se canceló el toque). Un clic sin arrastre no hace nada acá:
+-- lo maneja Activated (elegir). Afuera de toda casilla: se cancela.
+local function soltarArrastre(x: number, y: number, cancelado: boolean)
+	local era, origen = ArrastreTarjetas.Soltar(arrastre)
+	local destino = if era and not cancelado then tarjetaEn(x, y) else nil
+	limpiarArrastre()
+	if not era then
+		return
+	end
+	ultimoSoltado = os.clock()
+	if not destino or not origen then
+		return
+	end
+	local resultado, args, motivo = evaluarArrastre(origen, destino)
+	if resultado == "Pedir" and args then
+		seleccion = nil
+		pedir(table.unpack(args))
+		marcarSeleccion()
+	elseif resultado == "Invalido" then
+		local texto = (BarrasVisuales.Motivos :: { [string]: string })[motivo or ""]
+		Avisos.Mostrar(texto or "No se puede soltar ahí.", "Error")
+	end
+end
+
+local function esPuntero(input: InputObject): boolean
+	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+end
+
+-- Empieza a seguir una presión (tarjeta o catálogo). Las conexiones globales
+-- viven solo mientras dura y se cortan en limpiarArrastre.
+local function presionar(origen: OrigenArrastre, input: InputObject)
+	if not editando or not esPuntero(input) then
+		return
+	end
+	if not ArrastreTarjetas.Presionar(arrastre, origen, input.Position.X, input.Position.Y, input) then
+		return
+	end
+	local tactil = input.UserInputType == Enum.UserInputType.Touch
+	table.insert(
+		conexionesArrastre,
+		UserInputService.InputChanged:Connect(function(i: InputObject)
+			local mismo = if tactil then i == input else i.UserInputType == Enum.UserInputType.MouseMovement
+			if not mismo then
+				return
+			end
+			local paso = ArrastreTarjetas.Mover(arrastre, i.Position.X, i.Position.Y)
+			if paso == "Empezo" then
+				empezarVisual(origen)
+			end
+			if ArrastreTarjetas.Activo(arrastre) then
+				moverVisual(origen, i.Position.X, i.Position.Y)
+			end
+		end)
+	)
+	table.insert(
+		conexionesArrastre,
+		UserInputService.InputEnded:Connect(function(i: InputObject)
+			local mismo = if tactil then i == input else i.UserInputType == Enum.UserInputType.MouseButton1
+			if mismo then
+				soltarArrastre(i.Position.X, i.Position.Y, i.UserInputState == Enum.UserInputState.Cancel)
+			end
+		end)
+	)
+end
+
+presionarTarjeta = function(r: Ranura, input: InputObject)
+	local def = claseActual()
+	if not r.SkillId or (r.Fila == 1 and def and def.BarrasDerivadas) then
+		return -- casilla vacía o fila 1 del Summoner: no hay nada que arrastrar
+	end
+	presionar({ Tipo = "Tarjeta", Fila = r.Fila, Slot = r.Slot }, input)
+end
+
+-- Morir o perder el foco de la ventana cancela el arrastre (cambiar de clase
+-- cierra el editor, que también lo cancela).
+UserInputService.WindowFocusReleased:Connect(limpiarArrastre)
+local function vigilarMuerte(personaje: Model)
+	local humanoid = personaje:WaitForChild("Humanoid", 10)
+	if humanoid and humanoid:IsA("Humanoid") then
+		humanoid.Died:Connect(limpiarArrastre)
+	end
+end
+jugador.CharacterAdded:Connect(vigilarMuerte)
+if jugador.Character then
+	task.spawn(vigilarMuerte, jugador.Character)
+end
+
 local function dibujarEditor()
 	UIKit.Limpiar(listaEditor)
 	local def = claseActual()
@@ -1816,23 +2156,24 @@ local function dibujarEditor()
 	end
 	local base = "Solo cambia dónde se ve cada tarjeta. Lo que podés usar se equipa en ⚙ Habilidades (K)."
 	if not sel then
-		textoEditor.Text = `{base}\nTocá una tarjeta para elegirla; tocá otra para intercambiarlas.`
-		return
-	end
-	local hab = if sel.SkillId then BarrasVisuales.Tarjeta(clase, sel.SkillId) else nil
-	local nombre = if hab then hab.Nombre else "vacía"
-	if sel.Fila == 1 then
-		local equipada = sel.SkillId ~= nil and table.find(barrasActuales(), sel.SkillId) ~= nil
 		textoEditor.Text =
-			`Barra principal, botón {sel.Slot}: {nombre}.\nTocá otra del mismo bloque para intercambiarlas.`
-		botonVaciar.Text = "Quitar (no equipada)"
-		botonVaciar.Visible = sel.SkillId ~= nil and not equipada and not def.BarrasDerivadas
-		return
+			`{base}\nArrastrá una tarjeta a otra casilla o una habilidad de la lista a las barras 2 a 6 (con mando: A elige, A en otra intercambia).`
+	else
+		local hab = if sel.SkillId then BarrasVisuales.Tarjeta(clase, sel.SkillId) else nil
+		local nombre = if hab then hab.Nombre else "vacía"
+		if sel.Fila == 1 then
+			local equipada = sel.SkillId ~= nil and table.find(barrasActuales(), sel.SkillId) ~= nil
+			textoEditor.Text =
+				`Barra principal, botón {sel.Slot}: {nombre}.\nTocá otra del mismo bloque para intercambiarlas.`
+			botonVaciar.Text = "Quitar (no equipada)"
+			botonVaciar.Visible = sel.SkillId ~= nil and not equipada and not def.BarrasDerivadas
+		else
+			textoEditor.Text =
+				`Barra {sel.Fila}, botón {sel.Slot}: {nombre}.\nElegí qué poner o tocá otra tarjeta para intercambiar.`
+			botonVaciar.Text = "Vaciar"
+			botonVaciar.Visible = sel.SkillId ~= nil
+		end
 	end
-	textoEditor.Text =
-		`Barra {sel.Fila}, botón {sel.Slot}: {nombre}.\nElegí qué poner o tocá otra tarjeta para intercambiar.`
-	botonVaciar.Text = "Vaciar"
-	botonVaciar.Visible = sel.SkillId ~= nil
 	local equipadas = barrasActuales()
 	local categorias = ClassConfig.Categorias(clase)
 	local t = ahora()
@@ -1842,7 +2183,7 @@ local function dibujarEditor()
 			continue -- las del selector del Summoner no van en tarjetas
 		end
 		orden += 1
-		local usable = BarrasVisuales.Ejecutable(clase, h.Id, sel.Fila, equipadas)
+		local usable = BarrasVisuales.Ejecutable(clase, h.Id, 2, equipadas)
 		local resta = (cooldowns[indice] or 0) - t
 		local cat = h.Categoria or 1
 		local nombreCat = if categorias[cat] then NUMEROS[cat] or tostring(cat) else ""
@@ -1859,9 +2200,20 @@ local function dibujarEditor()
 		fila.TextXAlignment = Enum.TextXAlignment.Left
 		fila.TextSize = 13
 		local id = h.Id
-		local destino = sel
 		fila.Activated:Connect(function()
-			pedir("Asignar", destino.Fila, destino.Slot, id)
+			if os.clock() - ultimoSoltado <= 0.25 then
+				return -- era el final de un arrastre desde la lista
+			end
+			local destino = seleccion
+			if destino and destino.Fila >= 2 then
+				pedir("Asignar", destino.Fila, destino.Slot, id)
+			else
+				Avisos.Mostrar("Arrastrala a una casilla de las barras 2 a 6, o elegí primero esa casilla.")
+			end
+		end)
+		-- Arrastrar desde la lista a una casilla de las barras 2 a 6.
+		fila.InputBegan:Connect(function(input: InputObject)
+			presionar({ Tipo = "Catalogo", SkillId = id }, input)
 		end)
 	end
 end
@@ -1928,6 +2280,7 @@ local function cerrarEditor()
 	if not editando then
 		return
 	end
+	limpiarArrastre() -- cerrar el editor corta cualquier arrastre
 	editando = false
 	seleccion = nil
 	ventanaEditor.Visible = false

@@ -78,6 +78,7 @@ BarrasVisuales.Motivos = {
 	EQUIPADA = "Está equipada: para sacarla de la barra principal, desequipala en ⚙ Habilidades (K).",
 	CATEGORIA = "En la barra principal cada bloque solo admite su categoría.",
 	DESACTUALIZADO = "Tus barras cambiaron: probá de nuevo.",
+	VACIA = "Esa casilla está vacía: no hay nada que mover.",
 }
 
 local CLAVES: { string } = {}
@@ -584,6 +585,74 @@ function BarrasVisuales.Aplicar(
 		return aDisposicion(i, v), nil
 	end
 	return nil, "ACCION"
+end
+
+------------------------------------------------------------------------
+-- Arrastrar y soltar (editor ✎)
+------------------------------------------------------------------------
+
+-- Qué se arrastra: una tarjeta de una casilla, o una habilidad del catálogo.
+export type Origen = {
+	Tipo: "Tarjeta" | "Catalogo",
+	Fila: number?, -- Tarjeta
+	Slot: number?, -- Tarjeta
+	SkillId: string?, -- Catalogo
+}
+
+export type ResultadoArrastre = "Pedir" | "Nada" | "Invalido"
+
+-- Qué pasa al soltar `origen` en (fila, slot): "Nada" (misma casilla o la
+-- misma habilidad), "Invalido" con el motivo, o "Pedir" con los argumentos
+-- exactos de `BarraVisualEditar` (Mover con lo que se ve en cada casilla, o
+-- Asignar). La validez la decide `Aplicar`, la MISMA función que corre el
+-- servidor: lo que acá se ve válido el servidor lo acepta, y al revés (el
+-- servidor igual vuelve a validar todo).
+function BarrasVisuales.Arrastre(
+	claseId: string?,
+	d: Disposicion?,
+	equipadas: { string },
+	origen: Origen,
+	fila: number,
+	slot: number
+): (ResultadoArrastre, { any }?, string?)
+	if not info(claseId) then
+		return "Invalido", nil, "CLASE"
+	end
+	local v = BarrasVisuales.Vista(claseId, d, equipadas)
+	local destino = if v.Filas[fila] then v.Filas[fila][slot] else nil
+	local args: { any }
+	if origen.Tipo == "Tarjeta" then
+		local f0, s0 = origen.Fila, origen.Slot
+		if not f0 or not s0 or not v.Filas[f0] then
+			return "Invalido", nil, "ACCION"
+		end
+		if f0 == fila and s0 == slot then
+			return "Nada", nil, nil
+		end
+		local id = v.Filas[f0][s0]
+		if not id then
+			return "Invalido", nil, "VACIA"
+		end
+		args = { "Mover", f0, s0, id, fila, slot, destino or "" }
+	else
+		local id = origen.SkillId
+		if not id then
+			return "Invalido", nil, "ACCION"
+		end
+		if destino == id then
+			return "Nada", nil, nil
+		end
+		args = { "Asignar", fila, slot, id }
+	end
+	local pedido = BarrasVisuales.LeerPedido(table.unpack(args, 1, 7))
+	if not pedido then
+		return "Invalido", nil, "ACCION"
+	end
+	local _, motivo = BarrasVisuales.Aplicar(claseId, d, equipadas, pedido)
+	if motivo then
+		return "Invalido", nil, motivo
+	end
+	return "Pedir", args, nil
 end
 
 return BarrasVisuales
