@@ -97,6 +97,15 @@ talentos — `TalentoManager` le registra un gancho (`SetTalentos`) y el combate
 de los consumibles (`SetPrisa`). Los NPC no tienen talentos, así que el gancho solo se consulta cuando el
 combatiente es un jugador.
 
+**Reembolsos (hito L.11).** Cuando una mecánica no llega a ocurrir después de cobrar (un disparo que no sale, una
+invocación que no aparece, la Danza del Bardo cancelada antes del primer pulso), `CombatManager.Reembolsar`
+devuelve **exactamente lo cobrado en esa ejecución**, una sola vez: cada cobro queda anotado en `LibroCobros` con
+su costo efectivo, la clase y la generación de clase del pagador y la recarga que puso. Sin cobro anotado no se
+devuelve nada; si el pagador cambió de clase (aunque haya vuelto), murió o se fue, tampoco; y la recarga solo se
+borra si sigue siendo la de esa ejecución. `ElegirClase` cierra la clase anterior **antes** de cambiarla (casteo
+cortado, cobros olvidados, ganchos de clase como el del Bardo) sin ceder el hilo. Detalle y orden de eventos en
+[bardo-bufon.md](bardo-bufon.md) §7.5.
+
 Un combatiente puede además poner **su propia condición de quién lo puede atacar** (`SoloLoAtaca`). Hoy lo usa
 una sola cosa: el núcleo de un castillo, que durante un asedio solo acepta golpes de la hermandad atacante (ver
 [asedios](asedios.md)). Si no está, valen las reglas normales de bando.

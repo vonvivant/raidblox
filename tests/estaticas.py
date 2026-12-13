@@ -989,10 +989,14 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
     # Hito L.11 (13/12): reembolsos seguros y cambio de clase.
     ("Combate/CombatManager.luau", "cerrarClaseAnterior", ["generacionClase[player] = (generacionClase[player] or 0) + 1", "LibroCobros.Vaciar(libro)", "cancelarCasteo(c", "antesDeCambiarClase"], ["task.wait", "task.delay", ":Wait("],
      "antes de cambiar de clase: generación nueva, cobros olvidados, casteo cortado y ganchos de clase, sin ceder el hilo"),
-    ("Combate/CombatManager.luau", "CombatManager.Init", ["cerrarClaseAnterior(player)", "DataManager.SetClase(player"], [],
+    ("Combate/CombatManager.luau", "CombatManager.Init", ["datos.Clase == id", "cerrarClaseAnterior(player)", "DataManager.SetClase(player"], [],
      "ElegirClase cierra la clase anterior antes de cambiarla"),
     ("Combate/BardoBufonManager.luau", "BardoBufonManager.Init", ["CombatManager.RegistrarCambioClase(", "cancelarCanal(c", "GetAttributeChangedSignal", "cancelarCanal(c"], [],
      "la Danza se corta sin reembolso antes del cambio de clase (y como red, al cambiar el atributo)"),
+    ("Combate/BardoBufonManager.luau", "serie", ["local generacion = generacionDe(c)", "generacionDe(c) ~= generacion", "escuelaDe(c)"], [],
+     "una serie en vuelo se corta si el jugador cambió de clase, aunque haya vuelto"),
+    ("Combate/BardoBufonManager.luau", "BardoBufonManager.Finale", ["local generacion = generacionDe(c)", "generacionDe(c) ~= generacion", "escuelaDe(c)"], [],
+     "las descargas del Gran Finale se cortan si el jugador cambió de clase"),
     ("Combate/BardoBufonManager.luau", "BardoBufonManager.IniciarCanal", ["Cobro = CombatManager.UltimoCobro(c, hab.Id)", "actual.Id ~= id", "not sigueBardo(c)", "actual.Pulsos += 1"], [],
      "la Danza ata su reembolso a su propio cobro y un pulso de otra clase no hace nada"),
     # Barras expandibles (13/12): la presentación no toca el equipamiento ni la autorización.

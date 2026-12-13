@@ -3322,6 +3322,12 @@ end
 -- Nunca se acredita en el recurso de otra clase. La recarga (y la larga
 -- persistida) solo se borra si sigue siendo la que puso esa ejecución.
 -- Devuelve si devolvió algo.
+-- Generación de clase de un jugador (sube con cada cambio de clase): un
+-- efecto en vuelo la guarda y se corta si cambió.
+function CombatManager.GeneracionClase(player: Player): number
+	return generacionClase[player] or 0
+end
+
 function CombatManager.Reembolsar(c: Combatiente, hab: Habilidad, seq: number?): boolean
 	local libro = cobrados[c]
 	local cobro = if libro then LibroCobros.Tomar(libro, hab.Id, seq, ahora()) else nil
@@ -3987,12 +3993,15 @@ function CombatManager.Init()
 		if not primeraVez and not (Pruebas.Activas() and NpcsPrueba.Permitido(player)) then
 			return NetworkBridge.Fail("NOT_ALLOWED")
 		end
+		-- Elegir la misma clase no hace nada (revisión L.11: borraba las
+		-- recargas cortas sin cerrar nada de la clase).
+		if datos.Clase == id then
+			return NetworkBridge.Ok(id)
+		end
 		-- Hito L.11: lo de la clase anterior se cierra antes de cambiarla, en
 		-- el mismo hilo (canales, casteos y cobros pendientes: sin reembolsos
 		-- hacia la clase nueva).
-		if datos.Clase ~= id then
-			cerrarClaseAnterior(player)
-		end
+		cerrarClaseAnterior(player)
 		DataManager.SetClase(player, id :: any)
 		local c = porJugador[player]
 		if c then

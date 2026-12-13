@@ -152,10 +152,15 @@ jugó. Una corrección que solo cubre al jugador nuevo no es una corrección.
   un cliente modificado: los scripts del cliente vienen del servidor), con su
   propio reloj para no gastar el turno compartido. R1 + ↓ del Bardo quedó
   libre, sin asignar.
-- **Previo al hito L (visto en la revisión L.9, sin tocar):** si se cambia de
-  clase antes del primer pulso de la Danza de la Muerte, el reembolso de
-  `cancelarCanal` podría ir al recurso de la nueva clase. A revisar en
-  `CombatManager.Reembolsar` (no lo causó este hito).
+- **Resuelto en el hito L.11 (13/12):** cambiar de clase con la Danza de la
+  Muerte en curso acreditaba su costo en el recurso de la clase nueva y
+  borraba su recarga de 20 min del perfil; y `Reembolsar` sin cobro anotado
+  regalaba el costo de la ficha. Ahora cada cobro se anota por ejecución
+  (`LibroCobros`), `ElegirClase` cierra la clase anterior antes de cambiarla
+  y al cambiar de clase no se devuelve nada. Probado con
+  `tests/reembolsos-cambio-clase.spec.luau` y contratos (sin Studio). Queda
+  como decisión: un jugador muerto o desconectado no recibe reembolsos
+  (también un disparo del Arquero que falla en el instante de morir).
 - **Resuelto en el hito K:** costo efectivo de maná en la validación previa
   (afecta a todas las clases con descuentos de talento: ahora pueden lanzar
   con el maná justo del costo rebajado) y debuffs resistidos que habilitaban

@@ -708,11 +708,19 @@ end
 -- Una serie de golpes espaciados contra un objetivo. Cada golpe revalida
 -- todo (vivo, control, arma, alcance, pared): si algo falla, la serie corta
 -- ahí (lo ya pegado queda; no se reembolsa).
+-- Generación de clase al lanzar: un golpe en vuelo se corta si el jugador
+-- cambió de clase en el medio, aunque haya vuelto a Bardo (revisión L.11).
+local function generacionDe(c: Combatiente): number
+	local p = c.Player
+	return if p then CombatManager.GeneracionClase(p) else 0
+end
+
 local function serie(c: Combatiente, o: Combatiente, hab: Habilidad, golpes: number, intervalo: number)
 	local dan = FICHAS[hab.Id].Danio :: any
 	local alcance = hab.Rango + ClassConfig.ToleranciaRango
+	local generacion = generacionDe(c)
 	local function golpe(i: number)
-		if not CombatManager.PuedeActuar(c) or CombatManager.Desarmado(c) then
+		if not CombatManager.PuedeActuar(c) or CombatManager.Desarmado(c) or generacionDe(c) ~= generacion then
 			return
 		end
 		local escuela: Escuela? = escuelaDe(c)
@@ -792,8 +800,9 @@ function BardoBufonManager.Finale(c: Combatiente, hab: Habilidad)
 	if r then
 		largo = (r.Position - origen).Magnitude
 	end
+	local generacion = generacionDe(c)
 	local function descarga(i: number)
-		if not CombatManager.PuedeActuar(c) or CombatManager.Desarmado(c) then
+		if not CombatManager.PuedeActuar(c) or CombatManager.Desarmado(c) or generacionDe(c) ~= generacion then
 			return
 		end
 		local escuela: Escuela? = escuelaDe(c)

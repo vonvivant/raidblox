@@ -359,17 +359,17 @@ end)
 ------------------------------------------------------------------------
 
 prueba("L.11 17: Arquero, Summoner y NPC: una vez por cobro y sin tocar otra ejecución", function()
-	-- Arquero: dos disparos de la misma habilidad; falla el primero.
+	-- Arquero: un disparo sale (A) y, 2 s después, otro falla (B) en el
+	-- mismo cuadro de su cobro: se devuelve B (su costo y su recarga), no A.
 	local a = jugador("Arquero", 150)
-	cobrar(a, "Disparo", 10, 3, 0)
-	cobrar(a, "Disparo", 10, 3, 4)
-	exigir(reembolsar(a, "Disparo", 4.1, nil), "no devolvió el primer disparo")
-	exigir(a.Mana == 140, "devolvió de más o de menos")
-	exigir(a.Cooldowns.Disparo == 7, "borró la recarga del segundo disparo")
-	-- Un segundo «devolver» del mismo disparo: antes regalaba el costo.
-	exigir(reembolsar(a, "Disparo", 4.2, nil), "no devolvió el segundo disparo")
-	exigir(not reembolsar(a, "Disparo", 4.3, nil), "un tercer reembolso regaló maná")
-	exigir(a.Mana == 150, "el total devuelto superó lo cobrado")
+	cobrar(a, "Disparo", 10, 1.5, 0) -- A sale
+	cobrar(a, "Disparo", 6, 1.5, 2) -- B, con descuento, falla
+	exigir(reembolsar(a, "Disparo", 2, nil), "no devolvió el disparo que falló")
+	exigir(a.Mana == 150 - 10, `devolvió el costo de otro disparo: maná {a.Mana}`)
+	exigir(a.Cooldowns.Disparo == nil, "quedó la recarga de un disparo que no salió")
+	-- Un segundo «devolver» de B: antes regalaba el costo de la ficha.
+	exigir(reembolsar(a, "Disparo", 2.1, 2) == false, "devolvió dos veces el mismo disparo")
+	exigir(a.Mana == 140, "el total devuelto superó lo cobrado")
 	-- Summoner: la invocación paga y el dueño sigue Summoner: se devuelve.
 	local s = jugador("Summoner", 180)
 	cobrar(s, "Embestida", 15, 3, 0)

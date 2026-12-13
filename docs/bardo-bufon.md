@@ -262,7 +262,9 @@ de antes. Lo que cambió del motor:
   restricciones antes de cobrar, estados del marco de objetivo y
   purificación.
 - `CombatManager.AplicarEfecto` acepta la habilidad (opcional).
-- `CombatManager.Reembolsar` devuelve lo que se cobró de verdad.
+- `CombatManager.Reembolsar` devuelve lo que se cobró de verdad en UNA
+  ejecución, una sola vez, y nunca al recurso de otra clase (hito L.11,
+  §7.5).
 
 Contratos estáticos (`tests/estaticas.py`, regla 12) atan el orden de estas
 garantías.
@@ -409,8 +411,7 @@ Sin hallazgos críticos. Corregido:
 | Fichas incompletas fallarían después de cobrar. | Baja | Se validan al iniciar. |
 | Buffs al piso de arriba (20 studs) y sin línea de visión. | Baja | Altura 12 y línea de visión. |
 
-Quedan, a propósito: el reembolso del motor sin registro de cobro devuelve
-el costo de la ficha (comportamiento previo, lo usan otras clases); varios
+Quedan, a propósito: varios
 Bardos alternando la Imitación pueden encadenar silencios porque los
 rendimientos arrancan al terminar uno (misma regla que el silencio del
 motor); y el costo de los modificadores en cada golpe (≈10 `pcall`), que es
@@ -441,6 +442,85 @@ archivo que no existe (antes lo salteaba en silencio).
 | L.6 Silencio | Sin cambios: los Cantos son verbales (los bloquea la Imitación); los Bailes no. |
 | L.7 Pruebas | `tests/bardo-sin-posturas.spec.luau` (11), prueba de catálogo sin posturas, regla estática 18 «sin posturas del Bardo» y dos contratos. |
 
+### 7.5 Hito L.11: reembolsos seguros y cambio de clase (13/12)
+
+**Causa raíz.** El corte de la Danza por cambio de clase colgaba del atributo
+`Clase`, que se escribe **después** de que la clase, las estadísticas y el
+maná ya son de la clase nueva. `CombatManager.Reembolsar` sumaba entonces el
+costo del Bardo (60) al recurso nuevo y borraba del perfil la recarga de la
+Danza (20 min). Además, sin cobro anotado, recalculaba un costo hipotético y
+devolvía maná que nunca se cobró (un segundo reembolso de la misma
+ejecución, o el de una ejecución pisada por otra de la misma habilidad).
+
+**Orden real de los eventos al elegir otra clase** (remote `ElegirClase`,
+un solo hilo; `Signal:Fire` usa `task.spawn`, así que sus manejadores corren
+en el acto, y los de un atributo pueden correr al final o en el acto según
+`Workspace.SignalBehavior`: el código no depende de ese orden):
+
+1. Permiso (primera vez o probador).
+2. **Nuevo:** se cierra la clase anterior: sube la generación de clase del
+   jugador, se olvidan sus cobros pendientes, se corta el casteo en curso
+   (`CasteoFin` y `HabilidadEstado { Cancelado }` al cliente) y corren los
+   ganchos de clase. El del Bardo corta la Danza **sin reembolso** y borra
+   `CanalBardo`.
+3. `DataManager.SetClase`: escribe la clase; `DatosCambiados("Clase")` →
+   CombatManager vuelve a subir la generación y vaciar cobros (red por si
+   la clase cambiara por otra vía) y `RecalcularJugador`: estadísticas,
+   vida y maná de la clase nueva **en proporción**, y el atributo `Clase`.
+4. El atributo dispara la red del Bardo (ya no hay Danza que cortar).
+5. `ElegirClase` limpia las recargas cortas, acota vida y maná y restaura las
+   largas vigentes desde `cooldownsLargos`: la de la Danza sigue.
+
+**Política.** Cancelación manual (o interrupción) antes del primer pulso,
+siguiendo Bardo: se devuelve exactamente lo cobrado por esa ejecución (maná
+y recarga). Después del primer pulso: nada. Al cambiar de clase, al morir o
+al desconectarse: **nada, ni maná ni recarga** (política conservadora:
+como el maná pasa de clase en proporción, devolver antes del cambio también
+acreditaría el costo del Bardo en la clase nueva). La regla pura es
+`ReglasBardo.ReembolsoCanal`.
+
+**Motor (todas las clases).** `LibroCobros` anota cada cobro con su costo
+efectivo real, la clase y la generación del pagador y la recarga que puso.
+`Reembolsar(c, hab, seq?)` consume un cobro (el de esa ejecución o, sin
+número, el más nuevo vigente, que es el de la ejecución que falla en el
+mismo cuadro: hasta 8 por habilidad y 30 s), una sola vez; sin cobro no
+devuelve nada; con otra clase o generación, muerto o desconectado, nada; y
+la recarga (también la larga del perfil) solo se borra si sigue siendo la de
+esa ejecución. La Danza guarda el número de su cobro
+(`CombatManager.UltimoCobro`) y un pulso de un jugador que ya no es Bardo
+corta sin reembolso.
+
+**Efecto en otras clases.** Arquero, Summoner (también lo que paga la
+invocación: la clase es la del dueño) y NPC: el reembolso legítimo sigue
+igual. Cambia, a propósito: un segundo reembolso de la misma ejecución ya no
+regala el costo; un disparo pisado por otro no borra la recarga del nuevo;
+y un muerto o un desconectado no recibe reembolsos.
+
+**Pruebas (puras, sin Studio):** `tests/reembolsos-cambio-clase.spec.luau`
+(los 17 escenarios del pedido más vencimiento y tope), contratos de
+`cobrar`, `Reembolsar`, `cerrarClaseAnterior`, `ElegirClase`, la Danza, el
+gancho del Bardo, la serie y el Gran Finale; mutaciones detectadas.
+
+**Revisión de seguridad independiente (L.11.6, solo lectura).** Sin
+críticos ni altos.
+
+| Hallazgo | Severidad | Decisión |
+| --- | --- | --- |
+| Sin número, el reembolso tomaba el cobro **más viejo**: si la misma habilidad había salido hace menos de 30 s y la siguiente fallaba, se devolvía el costo de la anterior y quedaba la recarga de la que no salió (con un descuento en el medio, ganancia acotada). | Media | Corregido: sin número se toma el **más nuevo** (los llamadores devuelven en el mismo cuadro del cobro). Prueba «sale A, falla B». |
+| Elegir la misma clase borraba las recargas cortas sin cerrar nada (solo probadores). | Baja | Corregido: elegir la misma clase no hace nada. |
+| Golpes en vuelo del Bardo (series y Gran Finale) seguían si el jugador cambiaba de clase y volvía a Bardo enseguida (solo probadores, sin recursos de por medio). | Baja | Corregido: guardan la generación de clase al lanzar y se cortan si cambió. |
+
+Sin hallazgos en: repetir cancelaciones, orden del cambio de clase (sin
+ventana entre cerrar y cambiar), recarga de 20 min de la Danza, estado de un
+personaje anterior, recurso equivocado, reembolsos legítimos de Arquero,
+Summoner (también lo que paga la invocación) y NPC, `CobrarDiferido` y
+`ReiniciarCooldowns`.
+
+**Límite que queda:** un llamador que, por error, pidiera dos veces el
+reembolso de la misma ejecución sin número consumiría el cobro anterior de
+esa habilidad (si lo hay en los últimos 30 s). El total devuelto nunca supera
+lo cobrado; los llamadores actuales devuelven una sola vez por uso.
+
 ### 7.3 Revisión de seguridad independiente del hito K (solo lectura)
 
 Sin críticos ni altos. Lo que encontró y qué se hizo:
@@ -453,7 +533,7 @@ Sin críticos ni altos. Lo que encontró y qué se hizo:
 | Ganar inmunidad a control después de la marca dejaba hasta 1,5 s invertido. | Baja | El mantenimiento la borra si el control ya no entraría. |
 | Si el `ControlModule` no estaba listo, no se reintentaba; el `Humanoid` se buscaba sin esperar. | Baja | Reintento cada 1 s mientras dure; espera del `Humanoid` (5 s). |
 | El Banquete se anota aunque su silencio y su desarme fallen (habilita el Corte). | Baja | **Decisión documentada:** el Banquete no es control como un todo; su defensa y sus curas sí entran, así que cuenta como debuff vigente del Bufón. |
-| `Reembolsar` sin registro de cobro devuelve el costo de la ficha. | Baja | Sin cambio: comportamiento previo que usan otras clases; los llamadores lo usan una vez. |
+| `Reembolsar` sin registro de cobro devuelve el costo de la ficha. | Baja | Sin cambio en el hito K. **Corregido en el hito L.11** (§7.5): sin cobro anotado no se devuelve nada. |
 | El diagnóstico armaba un texto por debuff aun apagado. | Baja | Claves fijas. |
 
 Sin hallazgos en: validación y cobro con el mismo costo, ausencia de yields
@@ -561,4 +641,17 @@ Hito L (agregados el 13/12, sin ejecutar; dos clientes como mínimo: B Bardo y M
 71. Imitación Burlesca sobre B (PvP): no puede cantar (verbal) ni usar ataques con báculo; sí puede bailar y pegar con espada.
 72. B aturdido: no puede lanzar ni Cantos ni Bailes; muerto, sus buffs ya aplicados en M siguen; reaparecido, usa los dos pilares sin elegir nada.
 73. B cambia de clase y vuelve a Bardo: sus barras y las recargas largas (120/600/1200 s) siguen; ninguna postura aparece.
+
+Hito L.11 (agregados el 13/12, sin ejecutar; B Bardo probador con el cambio de clase de Studio, M Mago en Party)
+74. B lanza la Danza de la Muerte y la cancela antes del primer pulso: vuelve el maná exacto (anotarlo antes y después) y la recarga queda libre.
+75. Con el Zapateo del Arcanista activo (descuento), B lanza la Danza, espera que el Zapateo venza y cancela antes del primer pulso: vuelve lo descontado, no el costo lleno.
+76. B lanza la Danza, deja pasar un pulso y cancela: no vuelve nada; la recarga de 20 min sigue.
+77. B lanza la Danza y antes del primer pulso cambia a Mago: el maná del Mago es la proporción que tenía el Bardo ya cobrado (no +60); la barra de canal desaparece; ningún pulso pega después.
+78. Repetir el 77 cambiando a Guerrero, y otra vez en el segundo y en el tercer pulso.
+79. B cambia a Mago y vuelve a Bardo enseguida: la Danza no vuelve a pulsar y su recarga de 20 min sigue (también después de reconectar).
+80. B pulsa «Cancelar Danza» dos veces seguidas (y con spam): una sola devolución.
+81. B pulsa «Cancelar Danza» y cambia de clase en el mismo instante: o se devolvió al Bardo (antes del cambio) o nada; nunca al Mago.
+82. B muere durante la Danza: no vuelve nada; reaparece con la recarga intacta. B se desconecta durante la Danza: al volver, la recarga sigue.
+83. Un Mago con un casteo largo cambia a Guerrero a mitad: el casteo se corta (desaparece la barra), no se cobra nada y no sale el hechizo.
+84. Regresión de reembolsos: un Arquero con un disparo que no puede salir recupera maná y munición una vez; un Summoner cuya invocación no aparece recupera el costo; con la consola, ningún reembolso duplicado.
 

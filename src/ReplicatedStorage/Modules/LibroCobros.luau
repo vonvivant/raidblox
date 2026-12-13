@@ -10,8 +10,11 @@
 -- una habilidad del Bardo en el recurso de la clase nueva. Ahora:
 --   * cada cobro queda anotado aparte, con su costo efectivo real, la clase
 --     y la "generación de clase" del pagador, y la recarga que puso;
---   * un reembolso consume UN cobro (el pedido por número o el más viejo
---     vigente): nunca se devuelve más de lo cobrado ni dos veces lo mismo;
+--   * un reembolso consume UN cobro (el pedido por número o, sin número, el
+--     MÁS NUEVO: los llamadores devuelven en el mismo cuadro en que se
+--     cobró, así que es el de la ejecución que falló; un cobro viejo de una
+--     ejecución que sí salió no se toca): nunca se devuelve más de lo
+--     cobrado ni dos veces lo mismo;
 --   * sin cobro anotado no se devuelve nada (no hay costo hipotético);
 --   * si el pagador cambió de clase (aunque haya vuelto a la misma), murió o
 --     se desconectó, no se devuelve nada: ni maná ni recarga;
@@ -88,8 +91,8 @@ function LibroCobros.Ultimo(libro: Libro, habilidad: string): number?
 end
 
 -- Saca del libro el cobro a devolver: el pedido por número o, sin número, el
--- más viejo vigente. Lo vencido se descarta. Sacarlo es lo que impide
--- devolverlo dos veces.
+-- más nuevo vigente (el de la ejecución en curso; revisión L.11). Lo vencido
+-- se descarta. Sacarlo es lo que impide devolverlo dos veces.
 function LibroCobros.Tomar(libro: Libro, habilidad: string, seq: number?, ahora: number): Cobro?
 	local lista = libro.Pendientes[habilidad]
 	if not lista then
@@ -104,7 +107,8 @@ function LibroCobros.Tomar(libro: Libro, habilidad: string, seq: number?, ahora:
 		end
 	end
 	local elegido: Cobro? = nil
-	for j, cobro in lista do
+	for j = #lista, 1, -1 do
+		local cobro = lista[j]
 		if seq == nil or cobro.Seq == seq then
 			elegido = cobro
 			table.remove(lista, j)

@@ -74,6 +74,7 @@ src/
 │       ├── AspectoPiedra.luau        Material y color de la piedra del castillo
 │       ├── EstadoCliente.luau        Espejo local de los datos (cliente)
 │       ├── BarrasVisuales.luau       Barras expandibles: tarjetas por fila y botón (puro)
+│       ├── LibroCobros.luau          Cobros por ejecución y si se pueden reembolsar (puro)
 │       ├── EventosCliente.luau       Señales entre scripts del cliente
 │       ├── Hud.luau                  Escala del HUD y ajustes de interfaz (cliente)
 │       ├── UIKit.luau                Piezas de interfaz compartidas (cliente)

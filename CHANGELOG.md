@@ -11,6 +11,25 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Bardo y Bufón, hito L.11: reembolsos seguros y cambio de clase
+
+- **Arreglado:** cambiar de clase con la Danza de la Muerte antes del primer
+  pulso acreditaba su costo en el recurso de la clase nueva y borraba del
+  perfil su recarga de 20 min. Ahora `ElegirClase` cierra la clase anterior
+  **antes** de cambiarla (casteo cortado, cobros olvidados, Danza cortada
+  sin reembolso) y al cambiar de clase no se devuelve nada.
+- **Motor:** `LibroCobros` anota cada cobro por ejecución (costo efectivo,
+  clase y generación del pagador, recarga). `Reembolsar` devuelve una vez lo
+  cobrado; sin cobro anotado, nada (antes recalculaba un costo hipotético);
+  la recarga solo se borra si es la de esa ejecución. Muertos y
+  desconectados no reciben reembolsos.
+- Revisión independiente: sin críticos ni altos. Corregido lo que encontró:
+  sin número, el reembolso toma el cobro más nuevo (no el más viejo); elegir
+  la misma clase no hace nada; series y Gran Finale en vuelo se cortan si
+  cambió la generación de clase.
+- Pruebas puras (`reembolsos-cambio-clase.spec.luau`), contratos y guion de
+  Studio ampliado a 84 pasos. **Sin verificar en Studio; NO-GO.**
+
 ### 2026-12-13 · Barras de habilidades expandibles (hasta 6)
 
 - **+ / − / ✎** al costado de la barra: hasta 5 filas de 16 tarjetas encima
