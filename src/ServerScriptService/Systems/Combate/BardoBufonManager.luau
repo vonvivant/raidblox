@@ -170,15 +170,6 @@ local function armaDe(player: Player): (string?, boolean)
 	return if def then def.TipoArma else nil, ForjaConfig.Roto(arma)
 end
 
-local function afinidadDe(player: Player): BardoBufonConfig.Afinidad?
-	local datos = DataManager.GetData(player)
-	if not datos then
-		return nil
-	end
-	local tipo, rota = armaDe(player)
-	return BardoBufonConfig.AfinidadDe(datos.Clase, tipo, rota)
-end
-
 -- Escuela del daño del Bardo ahora (nil = el arma no sirve).
 local function escuelaDe(c: Combatiente): Escuela?
 	local p = c.Player
@@ -255,15 +246,20 @@ end
 -- Party: snapshot autoritativo de receptores
 ------------------------------------------------------------------------
 
--- El Bardo y los de su grupo (GrupoManager), vivos, aliados (sin rivales ni
--- la regla del Violeta), misma instancia, a `RadioBuffParty` del Bardo, sin
--- pasar a otro piso, y con la afinidad del buff. Nadie fuera de la Party.
-local function receptores(c: Combatiente, afinidad: string): { Combatiente }
-	local p = c.Player
+-- Todo Canto/Baile afecta SIEMPRE al Bardo vivo (también sin Party) y a
+-- cualquier miembro válido de su Party, independientemente de raza, clase,
+-- profesión, arma o afinidad. Solo se mantienen restricciones de mundo:
+-- aliados, misma instancia, alcance, altura, visión y personajes vivos.
+-- El servidor selecciona destinatarios, nunca el cliente.
+local function receptores(c: Combatiente): { Combatiente }
 	local lista: { Combatiente } = {}
-	if not p then
+	local p = c.Player
+	if not p or not CombatManager.EstaVivo(c) then
 		return lista
 	end
+	-- El Bardo propio NO depende de que AliadosEnRadio lo enumere,
+	-- ni de poseer grupo, arma o afinidad. Agregarlo una sola vez.
+	table.insert(lista, c)
 	local miembros: { [Player]: boolean } = {}
 	for _, m in GrupoManager.MiembrosDe(p) do
 		miembros[m] = true
@@ -272,13 +268,13 @@ local function receptores(c: Combatiente, afinidad: string): { Combatiente }
 	for _, o in CombatManager.AliadosEnRadio(c, origen, B.RadioBuffParty) do
 		local po = o.Player
 		if
-			po
+			o ~= c
+			and po ~= nil
 			and miembros[po]
 			and CombatManager.EstaVivo(o)
 			and CombatManager.MismaInstancia(c, o)
 			and math.abs(o.Raiz.Position.Y - origen.Y) <= B.AlturaBuffParty
-			and afinidadDe(po) == afinidad
-			and (o == c or not pared(origen, o.Raiz.Position, { c.Modelo, o.Modelo }))
+			and not pared(origen, o.Raiz.Position, { c.Modelo, o.Modelo })
 		then
 			table.insert(lista, o)
 		end
@@ -432,29 +428,25 @@ local MODIFICADORES: CombatManager.Modificadores = {
 local function puedeBuff(c: Combatiente, hab: Habilidad): string?
 	local p = c.Player
 	local f = FICHAS[hab.Id]
-	if not p or not f or not f.Afinidad then
+	if not p or not f or not f.Ejes then
 		return "Solo un Bardo puede usarla."
 	end
-	-- Sin postura (hito L): el resto (clase, barra, maná, recarga, GCD, casteo,
-	-- silencio y controles) ya lo validó el motor antes de llegar acá.
-	if #receptores(c, f.Afinidad) == 0 then
-		return if f.Afinidad == "MAGICAL"
-			then "Nadie de tu Party cerca tiene afinidad mágica."
-			else "Nadie de tu Party cerca tiene afinidad física."
-	end
+	-- Cantos y Bailes siempre están permitidos solo o en cualquier Party.
+	-- No comprobar número de compañeros, afinidad, raza, arma ni clase.
+	-- El motor ya validó requisitos legítimos como maná, GCD, recarga,
+	-- silencio, estados y clase; el Bardo vivo siempre recibe su propio buff.
 	return nil
 end
 
 local function aplicarBuff(c: Combatiente, hab: Habilidad)
 	local f = FICHAS[hab.Id]
 	local ejes = f.Ejes
-	local afinidad = f.Afinidad
-	if not ejes or not afinidad then
+	if not ejes then
 		return
 	end
 	local t = ahora()
 	local fuente = fuenteDe(c)
-	for _, o in receptores(c, afinidad) do
+	for _, o in receptores(c) do
 		local e = estadoDe(o, true) :: Estado
 		local vidaAntes = EstadosBardo.Eje(e, t, "VidaMaxima", EJES, B.Topes)
 		EstadosBardo.AplicarBuff(e, hab.Id, fuente, t, DURACION)
@@ -1122,7 +1114,7 @@ function BardoBufonManager.Init()
 		assert(f, `{h.Id} sin ficha`)
 		assert(f.Pilar ~= "Danio" or f.Danio ~= nil, `{h.Id} sin daño`)
 		assert(f.Pilar ~= "Bufon" or f.Debuff ~= nil, `{h.Id} sin debuff`)
-		assert((f.Pilar ~= "Canto" and f.Pilar ~= "Baile") or (f.Ejes ~= nil and f.Afinidad ~= nil), `{h.Id} sin ejes`)
+		assert((f.Pilar ~= "Canto" and f.Pilar ~= "Baile") or f.Ejes ~= nil, `{h.Id} sin ejes`)
 	end
 	CombatManager.RegistrarModificadores(MODIFICADORES)
 
