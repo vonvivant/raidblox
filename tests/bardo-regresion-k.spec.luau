@@ -37,11 +37,12 @@ local function todo()
 	return e
 end
 
-prueba("regresión K: las 11 clases existen y tienen afinidad para recibir buffs", function()
+prueba("regresión K: las 11 clases existen y ninguna necesita afinidad para recibir buffs", function()
 	for _, c in CLASES do
 		exigir(ClassConfig.Clases[c] ~= nil, `{c} falta`)
-		exigir(B.AfinidadClase[c] ~= nil, `{c} sin afinidad`)
 	end
+	exigir(B.AfinidadClase == nil and B.AfinidadArma == nil and B.AfinidadDe == nil,
+		"no deben existir afinidades de recepción por clase o arma")
 end)
 
 prueba("regresión K: sin estado del Bardo, ninguna habilidad de ninguna clase cambia", function()
@@ -110,21 +111,21 @@ prueba("regresión K: Asesino y Summoner conservan sus acciones de mando; el Bar
 	)
 end)
 
-prueba("regresión K: Bardo — 7/7/8/8, afinidades aprobadas y 14 buffs de 120 s", function()
+prueba("regresión K: Bardo — 7/7/8/8, orientacion del efecto y 14 buffs de 120 s", function()
 	local pil = {}
 	local af = { Canto = { MAGICAL = 0, PHYSICAL = 0 }, Baile = { MAGICAL = 0, PHYSICAL = 0 } }
 	for _, h in B.Habilidades do
 		local f = B.Fichas[h.Id]
 		pil[f.Pilar] = (pil[f.Pilar] or 0) + 1
-		if f.Afinidad then
-			af[f.Pilar][f.Afinidad] += 1
+		if f.Orientacion then
+			af[f.Pilar][f.Orientacion] += 1
 		end
 		exigir(h.Deshabilitada == nil, `{h.Id} sigue habilitada`)
 	end
 	exigir(pil.Canto == 7 and pil.Baile == 7 and pil.Bufon == 8 and pil.Danio == 8, "pilares")
 	exigir(
 		af.Canto.MAGICAL == 4 and af.Canto.PHYSICAL == 3 and af.Baile.MAGICAL == 3 and af.Baile.PHYSICAL == 4,
-		"afinidades"
+		"orientacion de los efectos"
 	)
 	exigir(B.Balance.DuracionBuff == 120, "120 s")
 end)
