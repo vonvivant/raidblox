@@ -11,6 +11,15 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Restaurar botón de bloqueo y desbloqueo de barras
+
+- El antiguo símbolo ✎ aparecía como un cuadro ilegible en Gotham. El control ahora muestra estados ASCII **FIJA** (bloqueada) y **LIBRE** (desbloqueada, ámbar), y expone el atributo local `Bloqueada` para diagnóstico.
+- Con FIJA se bloquean arrastre, intercambio y clic derecho para quitar; las habilidades se usan normalmente. Con LIBRE se vuelve a permitir edición y vaciado. Cerrar edición cancela conexiones de arrastre y selección pendiente.
+- Se mantienen el + para abrir Habilidades (K) y Colocar desde K aun con FIJA, conforme a las reglas anteriores. El bloqueo protege tarjetas colocadas; no elimina la incorporación directa desde K.
+- Contratos estáticos y documentación actualizados. **Pendiente validar interacción real con mouse, táctil y mando en Studio — NO-GO.**
+
+
+
 ### 2026-12-13 · Click en + y colocación automática desde Habilidades (K)
 
 - Cada hueco `+` visible es interactivo incluso sin modo ✎; al pulsarlo abre automáticamente K con ese destino seleccionado. Clic en cualquier fila/nombre de habilidad la coloca en la casilla y cierra K.
@@ -31,7 +40,7 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ### 2026-12-13 · Quitar tarjetas de las barras con clic derecho o arrastre exterior
 
-- Clic derecho sobre una tarjeta ocupada vacía solo su casilla visual, incluso fuera del modo ✎. Arrastrarla fuera de todas las barras con ✎ activo hace lo mismo; gestos cancelados y catálogo externo no borran nada.
+- Clic derecho sobre una tarjeta ocupada vacía solo su casilla visual **con edición LIBRE**. Arrastrarla fuera de todas las barras con ✎ activo hace lo mismo; gestos cancelados y catálogo externo no borran nada.
 - `BarrasVisuales.VaciarTarjeta` usa `Quitar` con SkillId esperado; el servidor rechaza pedidos obsoletos, validando la clase y sin cambiar qué habilidades están equipadas.
 - Pruebas puras y guion Studio ampliados. Roblox Studio y el runner Luau todavía no ejecutados; **NO-GO**.
 
