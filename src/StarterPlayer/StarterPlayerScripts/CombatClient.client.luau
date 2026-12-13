@@ -35,6 +35,7 @@ local EstadoCliente = require(ReplicatedStorage.Modules.EstadoCliente)
 local Hud = require(ReplicatedStorage.Modules.Hud)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local HabilidadTipos = require(ReplicatedStorage.Configs.HabilidadTipos)
+local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ControlesGamepad = require(ReplicatedStorage.Configs.ControlesGamepad)
 local ModificadorGamepad = require(ReplicatedStorage.Modules.ModificadorGamepad)
 local AccionesClaseCliente = require(ReplicatedStorage.Modules.AccionesClaseCliente)
@@ -787,7 +788,7 @@ end
 usarRanura = function(r: Ranura)
 	-- En modo bloqueado, ningún hueco permite agregar una tarjeta.
 	-- Las teclas vacías tampoco abren K.
-	if r.Tipo == "Habilidad" and r.Fila >= 1 and not r.SkillId then
+	if r.Fila >= 1 and not r.SkillId then
 		if editando then
 			abrirCatalogoParaCasilla(r)
 		end
@@ -796,7 +797,7 @@ usarRanura = function(r: Ranura)
 	-- Editando, tocar una tarjeta la elige: nunca ejecuta nada. El clic que
 	-- cierra un arrastre tampoco elige.
 	if editando then
-		if r.Tipo == "Habilidad" and r.Fila >= 1 and os.clock() - ultimoSoltado > 0.25 then
+		if r.Fila >= 1 and r.SkillId and os.clock() - ultimoSoltado > 0.25 then
 			elegirTarjeta(r)
 		end
 		return
@@ -828,14 +829,18 @@ end
 -- al empezar y terminar no hace nada.
 local function empezarPosicion(b: number, p: number): (boolean, number?)
 	for _, r in ranuras do
-		if r.Tipo == "Habilidad" and r.Barra == b and r.Pos == p then
+		if (r.Tipo == "Habilidad" or r.Tipo == "Pocion") and r.Fila == 1 and r.Barra == b and r.Pos == p then
 			-- El atajo de una casilla vacía NO debe abrir el catálogo.
 			-- K solo se abre al pulsar el + de la interfaz.
-			if r.Indice <= 0 then
+			if r.Tipo == "Habilidad" and r.Indice <= 0 then
 				return true, nil
 			end
 			if editando or not r.Ejecutable then
 				usarRanura(r) -- elige (editando) o avisa si falta invocación; no tensa
+				return true, nil
+			end
+			if r.Tipo == "Pocion" then
+				usarRanura(r)
 				return true, nil
 			end
 			if r.Indice > 0 and tensionDe(r.Indice) then
@@ -853,8 +858,8 @@ end
 -- no se come, por ejemplo, el de un ProximityPrompt cercano.)
 local function posicionVacia(b: number, p: number): boolean
 	for _, r in ranuras do
-		if r.Tipo == "Habilidad" and r.Barra == b and r.Pos == p then
-			return r.Indice <= 0
+		if (r.Tipo == "Habilidad" or r.Tipo == "Pocion") and r.Fila == 1 and r.Barra == b and r.Pos == p then
+			return r.Tipo == "Habilidad" and r.Indice <= 0
 		end
 	end
 	return true
@@ -949,9 +954,11 @@ local function refrescarRanura(r: Ranura, def: ClassConfig.DefinicionClase?)
 			r.Costo.TextColor3 = COLOR_COSTO
 		end
 	elseif r.Tipo == "Pocion" and r.ItemId then
+		-- La barra guarda el tipo, nunca la pila: muestra la suma de las
+		-- unidades de TODAS las pilas del inventario actual.
 		local n = cantidadItem(r.ItemId)
 		r.Costo.Text = `x{n}`
-		r.Costo.TextColor3 = Color3.fromRGB(220, 220, 220)
+		r.Costo.TextColor3 = if n > 0 then Color3.fromRGB(220, 220, 220) else COLOR_NO_EQUIPADA
 		r.Boton.BackgroundTransparency = if n > 0 then 0 else 0.5
 	end
 end
@@ -1039,6 +1046,7 @@ local function ranuraTarjeta(
 	local clase = claseIdActual()
 	local def = claseActual()
 	local indice = BarrasVisuales.Indice(clase, id)
+	local itemId = BarrasVisuales.PocionDeTarjeta(id)
 	local hab = if def and indice > 0 then def.Habilidades[indice] else nil
 	local calidad = if hab and hab.Calidad then HabilidadTipos.Calidades[hab.Calidad] else nil
 	local color = if calidad
@@ -1046,13 +1054,17 @@ local function ranuraTarjeta(
 		elseif hab and fila >= 2 then COLORES_BARRA[hab.Categoria or 1] or colorBase
 		elseif hab then colorBase
 		else COLOR_VACIA
-	local r = crearRanura(orden, "Habilidad", if hab then indice else 0, tecla, color, nil, padre)
-	r.Fila, r.Slot, r.SkillId = fila, slot, if hab then id else nil
-	r.Ejecutable = hab ~= nil and BarrasVisuales.Ejecutable(clase, id, fila, equipadas)
+	local r = crearRanura(orden, if itemId then "Pocion" else "Habilidad", if hab then indice else 0, tecla, color, itemId, padre)
+	r.Fila, r.Slot, r.SkillId = fila, slot, if hab or itemId then id else nil
+	r.Ejecutable = if itemId then true else hab ~= nil and BarrasVisuales.Ejecutable(clase, id, fila, equipadas)
+	if itemId then
+		local pocion = ItemCatalog[itemId]
+		r.Nombre.Text = if pocion then pocion.Nombre else "Poción"
+	end
 	if fila >= 2 then
 		r.Boton.Size = UDim2.fromOffset(TAM_EXTRA, TAM_EXTRA)
 	end
-	if not hab then
+	if not hab and not itemId then
 		-- Los huecos permanecen como casillas visuales; solo LIBRE
 		-- los convierte en botones + para abrir el catálogo.
 		r.Boton.BackgroundTransparency = 0.6
@@ -1521,7 +1533,7 @@ actualizarMando = function()
 	local mando = usandoMando()
 	local activa = estadoMando.Barra
 	for _, r in ranuras do
-		if r.Tipo ~= "Habilidad" then
+		if r.Tipo ~= "Habilidad" and r.Tipo ~= "Pocion" then
 			continue
 		end
 		local trazo = r.Boton:FindFirstChild("BarraActiva")
@@ -1884,7 +1896,7 @@ local COLOR_ORIGEN = Color3.fromRGB(255, 205, 80)
 local function tarjetasDeBarras(): { Ranura }
 	local todas: { Ranura } = {}
 	for _, r in ranuras do
-		if r.Tipo == "Habilidad" and r.Fila == 1 then
+		if (r.Tipo == "Habilidad" or r.Tipo == "Pocion") and r.Fila == 1 then
 			table.insert(todas, r)
 		end
 	end
@@ -1945,6 +1957,36 @@ local function evaluarArrastre(origen: OrigenArrastre, r: Ranura): (BarrasVisual
 	return BarrasVisuales.Arrastre(claseIdActual(), disposicionActual(), barrasActuales(), origen, r.Fila, r.Slot)
 end
 
+-- La mochila avisa localmente cuando se suelta una poción fuera de ella.
+-- Solo con candado abierto se puede crear/reemplazar una tarjeta. El inventario
+-- no se mueve ni consume; el servidor valida existencia y asigna una referencia.
+EventosCliente.SoltarPocionEnBarra:Connect(function(referencia: string, posicion: Vector2)
+	local destino = tarjetaEn(posicion.X, posicion.Y)
+	if not destino then
+		return
+	end
+	if not editando then
+		Avisos.Mostrar("Abrí el candado de las barras para colocar una poción.", "Error")
+		return
+	end
+	local resultado, args, motivo = BarrasVisuales.Arrastre(
+		claseIdActual(),
+		disposicionActual(),
+		barrasActuales(),
+		{ Tipo = "Catalogo", SkillId = referencia },
+		destino.Fila,
+		destino.Slot
+	)
+	if resultado == "Pedir" and args then
+		seleccion = nil
+		pedir(table.unpack(args))
+		marcarSeleccion()
+	elseif resultado == "Invalido" then
+		local mensaje = (BarrasVisuales.Motivos :: { [string]: string })[motivo or ""]
+		Avisos.Mostrar(mensaje or "No se pudo colocar esa poción.", "Error")
+	end
+end)
+
 -- Corta el arrastre sin pedir nada: estado, tarjeta flotante, velos y
 -- conexiones. Idempotente.
 local function limpiarArrastre()
@@ -1980,6 +2022,7 @@ local function empezarVisual(origen: OrigenArrastre)
 		end
 	end
 	local indice = BarrasVisuales.Indice(claseIdActual(), id)
+	local itemId = BarrasVisuales.PocionDeTarjeta(id)
 	local hab = if def and indice > 0 then def.Habilidades[indice] else nil
 	local calidad = if hab and hab.Calidad then HabilidadTipos.Calidades[hab.Calidad] else nil
 	local esc = Hud.Escala()
@@ -1993,7 +2036,7 @@ local function empezarVisual(origen: OrigenArrastre)
 	f.Font = Enum.Font.GothamMedium
 	f.TextScaled = true
 	f.TextWrapped = true
-	f.Text = if hab then hab.Nombre else ""
+	f.Text = if hab then hab.Nombre elseif itemId then ItemCatalog[itemId].Nombre else ""
 	f.Active = false
 	f.ZIndex = 20
 	local esquinas = Instance.new("UICorner")
