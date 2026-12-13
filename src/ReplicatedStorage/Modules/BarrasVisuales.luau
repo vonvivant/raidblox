@@ -5,9 +5,9 @@
 -- y lo prueban tests/barras-visuales.spec.luau.
 --
 -- Dos cosas distintas que no hay que mezclar:
---   * EQUIPAMIENTO (`BarrasPorClase`, ClassConfig.BarrasDe): qué habilidades
---     puede lanzar el jugador. Lo decide el servidor (`BarraAlternar`) y
---     `CombatManager` rechaza lo que no esté equipado. Este módulo NO lo toca.
+--   * DISPONIBILIDAD: todas las habilidades del catálogo propio están
+--     disponibles automáticamente; el servidor valida sus requisitos.
+--     La barra derivada del Summoner conserva su filtro por invocación.
 --   * PRESENTACIÓN (`BarrasVisualesPorClase`, este módulo): en qué fila y
 --     botón se ve cada tarjeta. Es solo personalización del HUD: una tarjeta
 --     no da permiso para nada.
@@ -234,7 +234,7 @@ local function conjunto(lista: { string }): { [string]: boolean }
 end
 
 -- ¿La tarjeta se puede usar? Solo una comodidad del cliente: el servidor
--- vuelve a validar todo en `UsarHabilidad` (equipada, recarga, maná...).
+-- vuelve a validar todo en `UsarHabilidad` (recarga, maná, estados...).
 -- `equipadas`: lo que el servidor dice que está en las barras (en el Summoner,
 -- lo que arma la invocación activa).
 function BarrasVisuales.Ejecutable(claseId: string?, id: string?, fila: number, equipadas: { string }): boolean
@@ -249,10 +249,15 @@ function BarrasVisuales.Ejecutable(claseId: string?, id: string?, fila: number, 
 	if fila > 1 and h.Selector then
 		return false
 	end
-	if i.ConBarras then
+	-- El equipamiento manual se eliminó: una tarjeta de la clase siempre
+	-- puede intentar usarse, tenga o no una copia en las barras. El servidor
+	-- sigue comprobando maná, recarga, estado y restricciones propias.
+	-- Summoner es especial: su entidad invocada determina el arquetipo
+	-- disponible, y el selector solo se muestra en la barra derivada.
+	if i.Derivada then
 		return table.find(equipadas, id) ~= nil or (fila == 1 and h.Selector == true)
 	end
-	return true
+	return not h.Selector
 end
 
 ------------------------------------------------------------------------
