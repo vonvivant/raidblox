@@ -285,47 +285,28 @@ prueba("barras visuales: una tarjeta repetida usa la misma habilidad (recarga po
 	end
 end)
 
-prueba("barras visuales: equipar y desequipar solo cambia si la tarjeta se puede usar", function()
-	local eq = table.clone(equipadas(CON_BARRAS))
-	local cats = porCategoria(CON_BARRAS)
-	local quitada = eq[2] -- de la categoría I
-	local base = BV.Vista(CON_BARRAS, nil, eq).Filas[1]
-	local lugar = table.find(base, quitada)
-	local d = aplicar(CON_BARRAS, nil, eq, "Agregar", 1)
-	d = aplicar(CON_BARRAS, d, eq, "Asignar", 2, 5, quitada)
-	-- Desequipar: la tarjeta queda en su lugar, deshabilitada («No equipada»).
-	local sin = {}
-	for _, id in eq do
-		if id ~= quitada then
-			table.insert(sin, id)
-		end
-	end
-	local v = BV.Vista(CON_BARRAS, d, sin)
-	exigir(v.Filas[1][lugar] == quitada, "desequipar movió la tarjeta de la fila 1")
-	exigir(v.Filas[2][5] == quitada, "desequipar borró la tarjeta de la fila 2")
-	exigir(not BV.Ejecutable(CON_BARRAS, quitada, 1, sin), "una tarjeta no equipada sería ejecutable")
-	exigir(not BV.Ejecutable(CON_BARRAS, quitada, 2, sin), "una tarjeta no equipada sería ejecutable (fila 2)")
-	-- Equipar otra de la misma categoría: ocupa el lugar de la no equipada.
-	local nueva = nil
-	for _, id in cats[1] do
-		if not table.find(eq, id) then
-			nueva = id
+prueba("barras visuales: catalogo propio siempre ejecutable sin equipamiento", function()
+	local eqAnterior = equipadas(CON_BARRAS)
+	local todas = ClassConfig.HabilidadesDisponibles(CON_BARRAS)
+	exigir(#todas > #eqAnterior, "falta una habilidad que no estaba en el loadout viejo")
+	local idNuevo = nil
+	for _, id in todas do
+		if not table.find(eqAnterior, id) then
+			idNuevo = id
 			break
 		end
 	end
-	if nueva then
-		local con = table.clone(sin)
-		table.insert(con, nueva)
-		local v2 = BV.Vista(CON_BARRAS, d, con)
-		exigir(table.find(v2.Filas[1], nueva) == nil, "v2 no debe rellenar tarjetas al equipar")
-		exigir(v2.Filas[2][5] == quitada, "equipar otra tocó la fila 2")
-	end
-	-- Re-equipar: vuelve a su lugar de siempre.
-	local v3 = BV.Vista(CON_BARRAS, d, eq)
-	exigir(v3.Filas[1][lugar] == quitada and BV.Ejecutable(CON_BARRAS, quitada, 1, eq), "re-equipar no la reactivó")
-	-- Quitar de la fila 1 una que ya no está equipada: sí.
-	local fuera = aplicar(CON_BARRAS, d, sin, "Quitar", 1, lugar)
-	exigir(fuera ~= nil, "no deja quitar una tarjeta no equipada de la fila 1")
+	exigir(idNuevo ~= nil, "no encontro una habilidad fuera del loadout antiguo")
+	exigir(BV.Ejecutable(CON_BARRAS, idNuevo, 1, {}), "la barra 1 sigue bloqueando habilidades no equipadas")
+	exigir(BV.Ejecutable(CON_BARRAS, idNuevo, 2, eqAnterior), "la barra extra sigue bloqueando habilidades no equipadas")
+	exigir(not BV.Ejecutable(CON_BARRAS, "HabilidadInventada", 1, todas), "aceptó una habilidad ajena al catalogo")
+	local d = aplicar(CON_BARRAS, nil, todas, "Agregar", 1)
+	d = aplicar(CON_BARRAS, d, todas, "Asignar", 2, 7, idNuevo)
+	exigir(BV.Vista(CON_BARRAS, d, todas).Filas[2][7] == idNuevo, "no colocó la habilidad nueva")
+	-- Cambiar el conjunto legado no altera la disposición v2 ni la ejecución.
+	local v = BV.Vista(CON_BARRAS, d, {})
+	exigir(v.Filas[2][7] == idNuevo and BV.Ejecutable(CON_BARRAS, idNuevo, 2, {}),
+		"una lista de equipamiento vacía desactivó la habilidad")
 end)
 
 prueba("barras visuales: pedidos malformados, repetidos y guardados corruptos", function()
