@@ -1,5 +1,7 @@
 # Deuda técnica
 
+> **RAIDBLOX — 13/12/2026, click directo en + y colocación automática (NO-GO):** el menú K permite asignar desde una casilla o colocar en primer hueco; `AsignarVacia` y `ColocarPrimera` validan en servidor que no se reemplacen posiciones ocupadas. Pendiente ejecutar pruebas de UI con mouse, táctil, mando, UIScale, barras desplazables, HUD de clases básicas y reconexión; los tests automáticos aún no están ejecutados en este entorno.
+
 > **RAIDBLOX — 13/12/2026, catálogo siempre disponible (NO-GO):** ya no hay equipamiento manual de habilidades ni límite 4/4. `ClassConfig.HabilidadesDisponibles` ignora `Barras`/`BarrasPorClase` del perfil, cuyos campos históricos permanecen para compatibilidad de lectura; evaluar migración de datos/versionado con backups antes de eliminarlos del esquema. Revisar las dependencias de documentación y validar en Roblox Studio todas las habilidades de las clases, incluida la entidad activa del Summoner. Tests Luau y Studio pendientes de ejecución.
 
 
