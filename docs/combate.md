@@ -244,7 +244,7 @@ Las barras son solo presentación: **no existe equipamiento manual ni límite de
 accesibles, aunque no estén colocadas en una tarjeta. La primera fila conserva
 sus 16 teclas, y las barras adicionales aceptan cualquier skill de la clase.
 Un clic en el `+` de una casilla vacía abre automáticamente Habilidades (K), incluso sin activar ✎. Un clic sobre la fila/nombre de una skill la coloca en ese hueco y cierra K. Si K se abre normalmente, el botón «Colocar» busca la primera casilla vacía de las barras visibles (1 a 6) o muestra un aviso si no hay ninguna; no reemplaza tarjetas ocupadas ni despliega barras ocultas.
-El editor ✎ cambia posiciones; editar nunca lanza habilidades. Una tarjeta pide
+El botón lateral de bloqueo indica **FIJA** al bloquear las tarjetas existentes y **LIBRE** (ámbar) al habilitar arrastre, intercambio y clic derecho para vaciar. Volver a FIJA cancela arrastres y permite ejecutar habilidades mediante las tarjetas. El + y K siguen permitiendo agregar tarjetas aunque la barra esté fija, según el flujo de asignación solicitado. Editar nunca lanza habilidades. Una tarjeta pide
 `UsarHabilidad` como cualquier botón, y `CombatManager` sigue validando maná,
 recarga, requisitos, estado y clase. Para el Summoner, la entidad invocada
 sigue determinando las habilidades de su barra derivada. La recarga es por
