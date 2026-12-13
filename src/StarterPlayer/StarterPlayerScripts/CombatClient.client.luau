@@ -72,10 +72,9 @@ local function claseActual(): ClassConfig.DefinicionClase?
 	return if clase then ClassConfig.Clases[clase] else nil
 end
 
--- Las habilidades equipadas, o las que trae la clase por defecto. El default
--- sale de la clase y no del Chatarrero: antes cualquier clase con barras y sin
--- barras guardadas dibujaba las del Chatarrero, y el servidor además no la
--- dejaba lanzar ninguna propia.
+-- Todas las habilidades del catálogo de la clase están disponibles.
+-- La posición visual de una tarjeta NO determina si se puede ejecutar.
+-- Summoner conserva las habilidades derivadas de la invocación activa.
 local function barrasActuales(): { string }
 	-- Summoner: las barras las arma la entidad invocada (el servidor hace lo
 	-- mismo con su estado; esto es solo lo que se dibuja).
@@ -83,11 +82,7 @@ local function barrasActuales(): { string }
 		local arquetipo = jugador:GetAttribute("InvocacionArquetipo")
 		return SummonerConfig.BarrasDerivadas(if typeof(arquetipo) == "string" then arquetipo else nil)
 	end
-	local equipadas = EstadoCliente.Get("Barras")
-	if typeof(equipadas) == "table" then
-		return equipadas :: { string }
-	end
-	return ClassConfig.BarrasPorDefecto(claseIdActual())
+	return ClassConfig.HabilidadesDisponibles(claseIdActual())
 end
 
 local function combatienteVivo(modelo: Model?): boolean
@@ -802,7 +797,7 @@ usarRanura = function(r: Ranura)
 		-- Tarjeta de algo no equipado (o de otro arquetipo del Summoner): se ve
 		-- pero no se pide. Aunque se pidiera, el servidor la rechaza.
 		if not r.Ejecutable then
-			Avisos.Mostrar(`{r.Nombre.Text}: no equipada. Equipala en ⚙ Habilidades (K).`, "Error")
+			Avisos.Mostrar(`{r.Nombre.Text}: no está disponible con tu invocación actual.`, "Error")
 			return
 		end
 		usarHabilidad(r.Indice)
@@ -927,7 +922,7 @@ local function refrescarRanura(r: Ranura, def: ClassConfig.DefinicionClase?)
 		end
 		r.Nombre.Text = if hab then hab.Nombre else "-"
 		if hab and not r.Ejecutable then
-			r.Costo.Text = "No equipada"
+			r.Costo.Text = "No disponible"
 			r.Costo.TextColor3 = COLOR_NO_EQUIPADA
 		else
 			r.Costo.Text = if hab and hab.CostoMana > 0 then tostring(hab.CostoMana) else ""
@@ -984,7 +979,7 @@ local armarBarraDiferida: () -> ()
 -- tarjeta va en cada botón lo guarda el servidor por clase
 -- (BarraVisualEditar → perfil); acá solo se dibuja lo confirmado, sin
 -- optimismo local. Una tarjeta no es un permiso: usarla es `UsarHabilidad`,
--- y el servidor rechaza lo no equipado, en recarga o sin maná. La recarga es
+-- y el servidor valida el uso, las recargas y el maná. La recarga es
 -- por habilidad (cooldowns[indice]): la misma tarjeta repetida muestra el
 -- mismo contador. Las reglas puras están en BarrasVisuales.
 ------------------------------------------------------------------------
@@ -1340,7 +1335,7 @@ local function ubicarHud()
 	marcoCasteo.Position = UDim2.new(0.5, 0, 1, -100 - (if tactil then 0 else desplazamientoExtra))
 end
 
--- Arma las ranuras según la clase y las habilidades equipadas.
+-- Arma las ranuras según la clase y las posiciones visuales guardadas.
 local function armarBarra()
 	cancelarArrastre() -- las tarjetas se rehacen: un arrastre en curso no sigue
 	for _, hijo in barraAccion:GetChildren() do
@@ -1648,21 +1643,14 @@ local function dibujarHabilidades()
 	if not def or not def.Barras then
 		return
 	end
-	local lista: { string } = barrasActuales()
 	local recurso = def.Recurso or "Maná"
 	local orden = 0
 	for b = 1, def.Barras do
-		local puestas = 0
-		for _, hab in def.Habilidades do
-			if hab.Categoria == b and table.find(lista, hab.Id) then
-				puestas += 1
-			end
-		end
 		orden += 1
 		local cat = ClassConfig.Categorias(claseIdActual())[b]
 		local titulo = UIKit.Texto(
 			listaHab,
-			`Barra {if cat then cat.Nombre else tostring(b)}  ·  recarga {if cat then cat.Recarga else "?"}  ·  {puestas}/4  ·  teclas {table.concat(
+			`Barra {if cat then cat.Nombre else tostring(b)}  ·  recarga {if cat then cat.Recarga else "?"}  ·  teclas {table.concat(
 				NOMBRES_TECLAS[b],
 				" "
 			)}`,
@@ -1676,11 +1664,10 @@ local function dibujarHabilidades()
 				continue
 			end
 			orden += 1
-			local puesta = table.find(lista, hab.Id) ~= nil
 			local fila = Instance.new("Frame")
 			fila.Size = UDim2.new(1, 0, 0, 58)
 			fila.BackgroundColor3 = UIKit.Colores.Fondo
-			fila.BackgroundTransparency = if puesta then 0 else 0.35
+			fila.BackgroundTransparency = 0
 			fila.LayoutOrder = orden
 			UIKit.Esquinas(fila, 8)
 			fila.Parent = listaHab
@@ -1708,18 +1695,13 @@ local function dibujarHabilidades()
 			desc.TextWrapped = true
 			desc.Font = Enum.Font.Gotham
 			desc.TextColor3 = UIKit.Colores.TextoSuave
-			local boton = UIKit.Boton(
-				fila,
-				if puesta then "✔ Quitar" else "Equipar",
-				UDim2.new(0.12, -8, 0, 34),
-				UDim2.new(0.88, 0, 0, 12),
-				if puesta then UIKit.Colores.Boton else UIKit.Colores.BotonPrimario
-			)
+			-- Catálogo sin botones Equipar/Quitar: todas las habilidades
+			-- de esta clase ya están disponibles automáticamente.
 			local id = hab.Id
-			boton.Activated:Connect(function()
-				NetworkBridge.Client.Invoke("BarraAlternar", id)
-			end)
-			local colocar = UIKit.Boton(fila, "Colocar", UDim2.new(0.12, -8, 0, 34), UDim2.new(0.76, 0, 0, 12))
+			local colocar = UIKit.Boton(
+				fila, "Colocar", UDim2.new(0.2, -10, 0, 34),
+				UDim2.new(0.8, 0, 0, 12), UIKit.Colores.BotonPrimario
+			)
 			colocar.Activated:Connect(function()
 				colocarDesdeHabilidades(id)
 			end)
