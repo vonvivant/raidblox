@@ -11,6 +11,14 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Habilidades de clase disponibles automáticamente — sin límite 4/4
+
+- Eliminados los botones **Equipar/Quitar** y el contador 4/4 del catálogo Habilidades (K); «Colocar» únicamente posiciona tarjetas en el HUD.
+- `ClassConfig.HabilidadesDisponibles` publica todas las habilidades válidas de una clase sin depender de los antiguos loadouts del perfil; `DataManager.Barras` y la interfaz usan el catálogo completo.
+- Eliminado el remote y handler `BarraAlternar` y el mutador `DataManager.SetBarras`; `CombatManager` deja de exigir una habilidad seleccionada entre cuatro por categoría. Conservadas las validaciones de maná, cooldowns y la autorización derivada de la invocación activa del Summoner.
+- Pruebas unitarias y contratos actualizados; **sin ejecutar Roblox Studio ni runner Luau: NO-GO**.
+
+
 ### 2026-12-13 · Quitar tarjetas de las barras con clic derecho o arrastre exterior
 
 - Clic derecho sobre una tarjeta ocupada vacía solo su casilla visual, incluso fuera del modo ✎. Arrastrarla fuera de todas las barras con ✎ activo hace lo mismo; gestos cancelados y catálogo externo no borran nada.
