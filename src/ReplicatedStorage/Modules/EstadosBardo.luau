@@ -318,11 +318,14 @@ function EstadosBardo.AplicarDebuff(
 	t: number,
 	duracion: number,
 	magnitud: number?
-): Debuff
+): (Debuff, boolean)
 	assert(finito(t) and finito(duracion) and duracion > 0, "tiempo o duración inválidos")
+	local previo = e.Debuffs[skillId]
+	local refrescado = previo ~= nil and previo.Hasta > t
 	local d: Debuff = { SkillId = skillId, Fuente = fuente, Hasta = t + duracion, Magnitud = magnitud or 0, Extra = 1 }
 	e.Debuffs[skillId] = d
-	return d
+	-- Segundo valor: true si reemplazó a uno vigente (refresco), false si es nuevo.
+	return d, refrescado
 end
 
 function EstadosBardo.Debuff(e: Estado, skillId: string, t: number): Debuff?

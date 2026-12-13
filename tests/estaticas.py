@@ -970,6 +970,10 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "se cobra exactamente el costo efectivo y se anota para el reembolso"),
     ("Combate/CombatManager.luau", "CombatManager.CobrarDiferido", ["EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab))", "cobrar(c, hab, t)"], ["hab.CostoMana"],
      "el cobro diferido también usa el costo efectivo"),
+    ("Combate/BardoBufonManager.luau", "aplicarDebuff", ["ReglasBardo.ClasificarDebuff(id, CombatManager.ResultadoControl(o, tipo))", "return", "EstadosBardo.AplicarDebuff"], [],
+     "un debuff se clasifica (resistido/bloqueado) ANTES de anotarlo: lo resistido no deja marca"),
+    ("Combate/CombatManager.luau", "CombatManager.ResultadoControl", ["vivo(c)", "c.Modelo:GetAttribute", "inmuneControl(c)", "EfectosCombate.InmunePorRango"], [],
+     "el resultado de un control usa las mismas condiciones que el motor"),
     # Revisión independiente (hito J).
     ("Combate/CombatManager.luau", "marcarCombate", ["c.EsInvocacion and duenio", "duenio.UltimoCombate = t"], [],
      "la pelea de la invocación pone en combate al dueño"),

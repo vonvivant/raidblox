@@ -1638,13 +1638,14 @@ export type OpcionesControl = {
 -- Silencia (no puede lanzar habilidades) e interrumpe un casteo. Sin opciones
 -- es la regla de siempre; Dominio del Silencio pide jefes a la mitad y
 -- rendimientos decrecientes en PvP. Nunca es permanente: dura `duracion`.
-function CombatManager.Silenciar(c: Combatiente, duracion: number, opciones: OpcionesControl?)
+-- Devuelve si el silencio entró (false: muerto, inmune o por rendimientos).
+function CombatManager.Silenciar(c: Combatiente, duracion: number, opciones: OpcionesControl?): boolean
 	if not vivo(c) then
-		return
+		return false
 	end
 	if inmuneControl(c) then
 		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
-		return
+		return false
 	end
 	local o: OpcionesControl = opciones or {}
 	local t = ahora()
@@ -1659,7 +1660,7 @@ function CombatManager.Silenciar(c: Combatiente, duracion: number, opciones: Opc
 		d = EfectosCombate.DuracionConRendimientos(d, t, c.SilenciadoHasta, c.SilenciadoInmuneHasta)
 		if d <= 0 then
 			emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
-			return
+			return false
 		end
 	end
 	c.SilenciadoHasta = math.max(c.SilenciadoHasta, t + d)
@@ -1677,6 +1678,7 @@ function CombatManager.Silenciar(c: Combatiente, duracion: number, opciones: Opc
 	end
 	emitir(c.Raiz.Position, "Estado", c.Modelo, "Silenciado")
 	publicarEfectos(c)
+	return true
 end
 
 function CombatManager.Inmovilizar(c: Combatiente, duracion: number)
@@ -2845,6 +2847,25 @@ end
 -- objetivo, el modo apuntado y el alcance de los proyectiles.
 function CombatManager.RegistrarModificadorAlcance(fn: ModificadorAlcance)
 	table.insert(modificadoresAlcance, fn)
+end
+
+-- Qué pasaría si se le aplica un control de tipo `tipo` ("Ralentizar",
+-- "Silenciar", "Desarmar"…) ahora, sin aplicarlo: "Invalido" (muerto o sin
+-- modelo), "Fase" (protección `Invulnerable` del encuentro), "Inmune"
+-- (inmunidad a control o del rango, como un jefe al desarme) o "Aplicable".
+-- Las mismas condiciones que usan aplicarEfecto, Silenciar y Desarmar. Lo usa
+-- el Bardo para no anotar un debuff que no entró (hito K.2).
+function CombatManager.ResultadoControl(c: Combatiente, tipo: string): string
+	if not vivo(c) or not c.Modelo.Parent then
+		return "Invalido"
+	end
+	if c.Modelo:GetAttribute("Invulnerable") == true then
+		return "Fase"
+	end
+	if inmuneControl(c) or EfectosCombate.InmunePorRango(jerarquiaDe(c), tipo) then
+		return "Inmune"
+	end
+	return "Aplicable"
 end
 
 -- ¿Se puede mover a este combatiente con un desplazamiento forzado

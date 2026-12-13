@@ -277,6 +277,35 @@ function ReglasBardo.EnPasillo(
 	return a
 end
 
+------------------------------------------------------------------------
+-- Resultado de aplicar un debuff (hito K.2)
+------------------------------------------------------------------------
+
+-- Debuffs del Bufón que son CONTROL (los resiste la inmunidad a control y
+-- la del rango). Los demás (precisión, vulnerabilidad, defensa, finta,
+-- banquete como un todo) solo los frena una fase protegida.
+ReglasBardo.Controles = {
+	ZancadillaGrotesca = "Ralentizar",
+	ImitacionBurlesca = "Silenciar",
+} :: { [string]: string }
+
+-- `control`: lo que devuelve CombatManager.ResultadoControl. Resultado:
+--   "Aplicado"   entra y queda anotado (vale para el Corte Armónico)
+--   "Resistido"  inmunidad a control o del rango: no se anota
+--   "Bloqueado"  fase protegida del encuentro: no se anota
+--   "Invalido"   objetivo muerto o inexistente: no se anota
+-- (El refresco de uno vigente lo informa EstadosBardo.AplicarDebuff.)
+function ReglasBardo.ClasificarDebuff(id: string, control: string): string
+	if control == "Invalido" then
+		return "Invalido"
+	elseif control == "Fase" then
+		return "Bloqueado"
+	elseif control == "Inmune" and ReglasBardo.Controles[id] ~= nil then
+		return "Resistido"
+	end
+	return "Aplicado"
+end
+
 -- Vida nueva al cambiar la vida máxima: conserva el porcentaje, nunca mata
 -- (piso 1) ni pasa de la máxima. Es la regla de CombatManager.RecalcularJugador.
 function ReglasBardo.VidaConservada(vida: number, maxAntes: number, maxDespues: number): number

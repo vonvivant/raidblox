@@ -515,6 +515,10 @@ end
 
 local cancelarCanal: (c: Combatiente, motivo: string) -> ()
 
+-- Resultado del último debuff aplicado, para las pruebas de Studio y el
+-- diagnóstico: "Aplicado", "Refrescado", "Resistido", "Bloqueado", "Invalido".
+local ultimoResultado: { [Combatiente]: string } = setmetatable({}, { __mode = "k" }) :: any
+
 local function aplicarDebuff(c: Combatiente, hab: Habilidad, o: Combatiente?)
 	local f = FICHAS[hab.Id]
 	local d = f.Debuff
@@ -529,11 +533,30 @@ local function aplicarDebuff(c: Combatiente, hab: Habilidad, o: Combatiente?)
 		CombatManager.Reembolsar(c, hab)
 		return
 	end
+	local id = hab.Id
+	-- K.2: qué pasaría con el control antes de aplicar nada. Un debuff
+	-- resistido o bloqueado NO queda anotado (el Corte Armónico no lo usa).
+	local tipo = ReglasBardo.Controles[id] or "Silenciar"
+	local resultado = ReglasBardo.ClasificarDebuff(id, CombatManager.ResultadoControl(o, tipo))
+	if resultado == "Invalido" or resultado == "Bloqueado" then
+		-- Ya se validó antes de cobrar; si cambió en el mismo instante, se devuelve.
+		CombatManager.Reembolsar(c, hab)
+		CombatManager.Anunciar(o, if resultado == "Bloqueado" then "Protegido" else "Inválido")
+		ultimoResultado[c] = resultado
+		return
+	end
 	CombatManager.AgresionPvP(c, o)
+	if resultado == "Resistido" then
+		-- Cuenta el intento (como cualquier control contra un inmune).
+		CombatManager.Anunciar(o, "Resistido")
+		ultimoResultado[c] = resultado
+		CombatManager.EmitirVisual(o.Raiz.Position, "Impacto", o.Modelo, id)
+		return
+	end
 	local t = ahora()
 	local fuente = fuenteDe(c)
 	local e = estadoDe(o, true) :: Estado
-	local id = hab.Id
+	local refrescado = false
 	if id == "ZancadillaGrotesca" then
 		CombatManager.AplicarEfecto(
 			c,
@@ -541,7 +564,8 @@ local function aplicarDebuff(c: Combatiente, hab: Habilidad, o: Combatiente?)
 			{ Tipo = "Ralentizar", Porcentaje = d.Magnitud or 30, Duracion = d.Duracion },
 			id
 		)
-		EstadosBardo.AplicarDebuff(e, id, fuente, t, d.Duracion, d.Magnitud)
+		local _anotado, r = EstadosBardo.AplicarDebuff(e, id, fuente, t, d.Duracion, d.Magnitud)
+		refrescado = r
 	elseif id == "ImitacionBurlesca" then
 		if o.Player then
 			-- Silencio SELECTIVO (solo magia y voz) con rendimientos en PvP.
@@ -554,34 +578,46 @@ local function aplicarDebuff(c: Combatiente, hab: Habilidad, o: Combatiente?)
 			)
 			if dur <= 0 then
 				CombatManager.Anunciar(o, "Inmune")
+				ultimoResultado[c] = "Resistido"
 				publicar(o)
 				return
 			end
-			local nuevo = EstadosBardo.AplicarDebuff(e, id, fuente, t, dur)
+			local nuevo, r = EstadosBardo.AplicarDebuff(e, id, fuente, t, dur)
+			refrescado = r
 			silencioInmune[o] = nuevo.Hasta + ClassConfig.InmunidadAturdir
 		else
 			-- Un NPC no distingue hechizos de golpes: silencio del motor, jefes
-			-- a la mitad.
-			CombatManager.Silenciar(o, d.Duracion, { ReduccionJefes = true, Rendimientos = true })
-			EstadosBardo.AplicarDebuff(e, id, fuente, t, d.Duracion)
+			-- a la mitad. Solo se anota si el silencio entró.
+			if not CombatManager.Silenciar(o, d.Duracion, { ReduccionJefes = true, Rendimientos = true }) then
+				ultimoResultado[c] = "Resistido"
+				publicar(o)
+				return
+			end
+			local _anotado, r = EstadosBardo.AplicarDebuff(e, id, fuente, t, d.Duracion)
+			refrescado = r
 		end
 		interrumpirMagia(c, o)
 	elseif id == "BanqueteBufon" then
+		-- El Banquete como un todo solo lo frena una fase protegida; su silencio
+		-- y su desarme respetan cada uno su inmunidad.
 		local fila = B.Banquete[rangoDe(o)] or B.Banquete.Comun
 		local dur = d.Duracion
 		CombatManager.Silenciar(o, dur * fila.Silencio, { Rendimientos = true })
 		if fila.Desarme then
 			CombatManager.Desarmar(o, dur)
 		end
-		local nuevo = EstadosBardo.AplicarDebuff(e, id, fuente, t, dur, -fila.Defensa)
+		local nuevo, r = EstadosBardo.AplicarDebuff(e, id, fuente, t, dur, -fila.Defensa)
+		refrescado = r
 		nuevo.Extra = fila.CuraRecibida
 		if canales[o] then
 			cancelarCanal(o, "El Banquete te cortó la Danza.")
 		end
 	else
 		-- Burla (precisión), Risa (vulnerabilidad), Broma (defensa), Finta.
-		EstadosBardo.AplicarDebuff(e, id, fuente, t, d.Duracion, d.Magnitud)
+		local _anotado, r = EstadosBardo.AplicarDebuff(e, id, fuente, t, d.Duracion, d.Magnitud)
+		refrescado = r
 	end
+	ultimoResultado[c] = if refrescado then "Refrescado" else "Aplicado"
 	publicar(o)
 	CombatManager.EmitirVisual(o.Raiz.Position, "Impacto", o.Modelo, id)
 end
