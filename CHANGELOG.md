@@ -11,6 +11,16 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Candado gráfico y bloqueo completo de barras
+
+- El botón FIJA/LIBRE se reemplazó por un candado abierto o cerrado dibujado con `Frame`, `UICorner` y `UIStroke`; sin depender de soporte de emojis en fuentes Roblox.
+- **Cerrado:** no permite agregar, eliminar, intercambiar, mover ni ocultar/expandir filas. Los + en las casillas y los botones +/- de filas desaparecen. K sigue visible como catálogo de consulta, sin acción Colocar ni filas interactivas; tampoco acepta pedidos de edición visual el cliente.
+- **Abierto:** reaparecen los +, Colocar desde K, clic derecho, arrastres e intercambios. Al cerrar se cancelan selección/arrastre y se cierra el catálogo abierto.
+- Guardas en punto de entrada, catálogo y función común `pedir` evitan cambios visuales desde la interfaz bloqueada. El candado es un estado UX local, no autorización de servidor adicional.
+- Pruebas estáticas actualizadas. **Pruebas Luau y Roblox Studio pendientes — NO-GO.**
+
+
+
 ### 2026-12-13 · Restaurar botón de bloqueo y desbloqueo de barras
 
 - El antiguo símbolo ✎ aparecía como un cuadro ilegible en Gotham. El control ahora muestra estados ASCII **FIJA** (bloqueada) y **LIBRE** (desbloqueada, ámbar), y expone el atributo local `Bloqueada` para diagnóstico.
