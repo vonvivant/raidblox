@@ -28,6 +28,8 @@ local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local MenuLateral = require(ReplicatedStorage.Modules.MenuLateral)
 local ItemInfo = require(ReplicatedStorage.Modules.ItemInfo)
 local Avisos = require(ReplicatedStorage.Modules.Avisos)
+local EventosCliente = require(ReplicatedStorage.Modules.EventosCliente)
+local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
 
 local jugador = Players.LocalPlayer
 local playerGui = jugador:WaitForChild("PlayerGui")
@@ -338,9 +340,22 @@ fantasma.ZIndex = 30
 fantasma.BackgroundTransparency = 0.2
 fantasma.BackgroundColor3 = UIKit.Colores.Panel
 
-type Arrastre = { Tipo: "Ranura" | "Equipo", Clave: string, Inicio: Vector2, Activo: boolean }
+type Arrastre = {
+	Tipo: "Ranura" | "Equipo",
+	Clave: string,
+	Inicio: Vector2,
+	Posicion: Vector2,
+	Entrada: InputObject,
+	Activo: boolean,
+}
 local arrastre: Arrastre? = nil
 local ignorarActivadoHasta = 0
+
+local function posicionGui(input: InputObject): Vector2
+	-- Coincide con AbsolutePosition de los GuiObject de ambas ScreenGui.
+	local punto = input.Position
+	return Vector2.new(punto.X, punto.Y) - GuiService:GetGuiInset()
+end
 
 local function destinoBajoMouse(posicion: Vector2): (string?, string?)
 	for _, objeto in playerGui:GetGuiObjectsAtPosition(posicion.X, posicion.Y) do
@@ -357,19 +372,36 @@ local function destinoBajoMouse(posicion: Vector2): (string?, string?)
 end
 
 local function empezarArrastre(tipo: "Ranura" | "Equipo", clave: string, input: InputObject)
-	if input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
 		return
 	end
-	arrastre = { Tipo = tipo, Clave = clave, Inicio = Vector2.new(input.Position.X, input.Position.Y), Activo = false }
+	local pos = posicionGui(input)
+	arrastre = { Tipo = tipo, Clave = clave, Inicio = pos, Posicion = pos, Entrada = input, Activo = false }
 end
+
+-- El toque se sigue por su InputObject, sin confundir un segundo dedo con el
+-- primero. En PC se toma la posición actual del mouse, como antes.
+UserInputService.InputChanged:Connect(function(input: InputObject)
+	local a = arrastre
+	if a and a.Entrada.UserInputType == Enum.UserInputType.Touch and input == a.Entrada then
+		a.Posicion = posicionGui(input)
+	end
+end)
 
 RunService.RenderStepped:Connect(function()
 	local a = arrastre
 	if not a then
 		return
 	end
-	local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
-	if not a.Activo and (mouse - a.Inicio).Magnitude > 8 then
+	if not ventana.Visible then
+		arrastre = nil
+		fantasma.Visible = false
+		return
+	end
+	local pos = if a.Entrada.UserInputType == Enum.UserInputType.Touch
+		then a.Posicion
+		else UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	if not a.Activo and (pos - a.Inicio).Magnitude > 8 then
 		local item = if a.Tipo == "Ranura" then itemEnRanura(a.Clave) else itemEquipado(a.Clave)
 		if not item then
 			arrastre = nil
@@ -381,32 +413,45 @@ RunService.RenderStepped:Connect(function()
 		fantasma.Visible = true
 	end
 	if a.Activo then
-		fantasma.Position = UDim2.fromOffset(mouse.X + 10, mouse.Y + 10)
+		fantasma.Position = UDim2.fromOffset(pos.X + 10, pos.Y + 10)
 	end
 end)
 
 UserInputService.InputEnded:Connect(function(input: InputObject)
 	local a = arrastre
-	if input.UserInputType ~= Enum.UserInputType.MouseButton1 or not a then
+	if not a then
+		return
+	end
+	local mismo = if a.Entrada.UserInputType == Enum.UserInputType.Touch
+		then input == a.Entrada
+		else input.UserInputType == Enum.UserInputType.MouseButton1
+	if not mismo then
 		return
 	end
 	arrastre = nil
 	fantasma.Visible = false
-	if not a.Activo then
-		return -- fue un clic: lo maneja Activated
-	end
-	ignorarActivadoHasta = os.clock() + 0.2
-	local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
-	local tipo, clave = destinoBajoMouse(mouse)
-	if not tipo or not clave then
+	if not a.Activo or not ventana.Visible or input.UserInputState == Enum.UserInputState.Cancel then
 		return
 	end
-	if a.Tipo == "Ranura" and tipo == "Ranura" then
+	ignorarActivadoHasta = os.clock() + 0.2
+	local pos = if a.Entrada.UserInputType == Enum.UserInputType.Touch
+		then posicionGui(input)
+		else UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	local tipo, clave = destinoBajoMouse(pos)
+	if a.Tipo == "Ranura" and tipo == "Ranura" and clave then
 		mover(a.Clave, clave)
 	elseif a.Tipo == "Ranura" and tipo == "Equipo" then
 		equipar(a.Clave)
 	elseif a.Tipo == "Equipo" and tipo == "Ranura" then
 		desequipar(a.Clave)
+	elseif a.Tipo == "Ranura" and not tipo then
+		-- Arrastrar una poción fuera de la mochila NO la mueve ni consume:
+		-- el HUD comprueba candado/destino y envía un pedido visual seguro.
+		local item = itemEnRanura(a.Clave)
+		local referencia = item and BarrasVisuales.ReferenciaPocion(item.ItemId)
+		if referencia then
+			EventosCliente.SoltarPocionEnBarra:Fire(referencia, pos)
+		end
 	end
 end)
 
