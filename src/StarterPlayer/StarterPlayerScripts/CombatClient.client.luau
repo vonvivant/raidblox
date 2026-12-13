@@ -928,8 +928,9 @@ local function refrescarRanura(r: Ranura, def: ClassConfig.DefinicionClase?)
 	if r.Tipo == "Habilidad" then
 		local hab = def and def.Habilidades[r.Indice]
 		if r.Fila >= 1 and not hab then
-			-- Lugar vacío de una fila extra: solo se ve editando.
-			r.Nombre.Text = if editando then "+" else ""
+			-- Siempre mostrar +: un clic abre Habilidades (K), también
+			-- cuando el modo de edición ✎ está desactivado.
+			r.Nombre.Text = "+"
 			r.Costo.Text = ""
 			return
 		end
