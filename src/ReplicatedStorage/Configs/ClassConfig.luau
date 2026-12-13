@@ -619,15 +619,9 @@ local ClassConfig = {
 	EsquivaMaximaTemporal = 0.5,
 }
 
--- Las habilidades que trae equipadas quien nunca tocó sus barras: las primeras
--- cuatro de cada categoría. Se deriva de la lista de la clase, así que una
--- clase nueva con 30 habilidades funciona sin agregar datos.
---
--- Esto importa más de lo que parece: `CombatManager` no deja lanzar una
--- habilidad que no esté en las barras, así que para una clase con `Barras`
--- este default decide qué puede usar un jugador nuevo. Mientras la regla vivió
--- en `ChatarreroConfig`, cualquier clase con barras y sin barras guardadas
--- recibía los ids del Chatarrero y no podía lanzar nada propio.
+-- Distribución visual inicial (4 tarjetas por categoría), no lista de
+-- habilidades equipadas. Las 30 habilidades de la clase siguen disponibles
+-- aunque no tengan una tarjeta visible; este default solo llena el HUD.
 function ClassConfig.BarrasPorDefecto(claseId: string?): { string }
 	local def = if claseId then Clases[claseId] else nil
 	if not def or def.BarrasDerivadas then
@@ -647,37 +641,6 @@ end
 
 -- Cuántas habilidades de cada categoría entran en una barra.
 ClassConfig.RanurasPorBarra = 4
-
--- ¿Todas las habilidades de esta lista son de esta clase?
-local function idsDeClase(claseId: string): { [string]: number }
-	local def = Clases[claseId]
-	local ids: { [string]: number } = {}
-	if def then
-		for _, h in def.Habilidades do
-			ids[h.Id] = h.Categoria or 1
-		end
-	end
-	return ids
-end
-
--- Quita de una lista guardada lo que no es de la clase, lo repetido y lo que
--- se pasa de cuatro por categoría. Un perfil viejo, una habilidad que salió
--- del juego o un dato manipulado no pueden dejar una barra inválida.
-local function sanear(claseId: string, lista: { string }): { string }
-	local ids = idsDeClase(claseId)
-	local salida: { string } = {}
-	local vistos: { [string]: boolean } = {}
-	local porCategoria: { [number]: number } = {}
-	for _, id in lista do
-		local cat = if typeof(id) == "string" then ids[id] else nil
-		if cat and not vistos[id] and (porCategoria[cat] or 0) < ClassConfig.RanurasPorBarra then
-			vistos[id] = true
-			porCategoria[cat] = (porCategoria[cat] or 0) + 1
-			table.insert(salida, id)
-		end
-	end
-	return salida
-end
 
 -- Todas las habilidades personales del catálogo válido de la clase están
 -- disponibles sin equipamiento manual. El selector del Summoner y las
