@@ -52,10 +52,14 @@ function BarrasManager.EditarVisual(player: Player, claseEsperada: string, pedid
 		local itemId = BarrasVisuales.PocionDeTarjeta(pedido.SkillId)
 		if itemId then
 			local existe = false
-			for _, item in datos.Inventario.Slots do
-				if item.ItemId == itemId and item.Cantidad > 0 then
-					existe = true
-					break
+			local inventario = datos.Inventario
+			if typeof(inventario) == "table" and typeof(inventario.Slots) == "table" then
+				for _, item in inventario.Slots do
+					if typeof(item) == "table" and item.ItemId == itemId
+						and typeof(item.Cantidad) == "number" and item.Cantidad > 0 then
+						existe = true
+						break
+					end
 				end
 			end
 			if not existe then
