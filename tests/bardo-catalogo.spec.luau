@@ -3,14 +3,14 @@
 -- (RAIDBLOX_BARDO_BUFON_PROMPT_MAESTRO_INTEGRADO_V2.md, tabla I.3A) y
 -- docs/bardo-bufon.md.
 --
--- SkillIds, pilares, categorías, recargas, afinidades y ejes copiados a mano
+-- SkillIds, pilares, categorías, recargas, orientación del efecto y ejes copiados a mano
 -- del documento: si alguien cambia la config sin cambiar el documento, falla.
 
 local B = cargar("ReplicatedStorage/Configs/BardoBufonConfig")
 local ClassConfig = cargar("ReplicatedStorage/Configs/ClassConfig")
 local T = cargar("ReplicatedStorage/Configs/TalentosConfig")
 
--- { Numero, Id, Pilar, Categoria, Recarga, Calidad, Afinidad|nil }
+-- { Numero, Id, Pilar, Categoria, Recarga, Calidad, Orientacion|nil }
 local DOCUMENTO = {
 	{ 1, "BaladaBastionArcano", "Canto", 1, 3, "Comun", "MAGICAL" },
 	{ 2, "HimnoMuroBronce", "Canto", 1, 3, "Inusual", "PHYSICAL" },
@@ -100,7 +100,7 @@ prueba("bardo: 30 habilidades en el orden fijo BARDO_001…030", function()
 		local f = B.Fichas[h.Id]
 		exigir(f ~= nil, `{h.Id}: sin ficha`)
 		exigir(f.Pilar == fila[3], `{h.Id}: pilar {f.Pilar}`)
-		exigir(f.Afinidad == fila[7], `{h.Id}: afinidad {tostring(f.Afinidad)}`)
+		exigir(f.Orientacion == fila[7], `{h.Id}: orientación de efecto {tostring(f.Orientacion)}`)
 	end
 end)
 
@@ -121,7 +121,7 @@ prueba("bardo: Cantos 4 mágicos + 3 físicos, Bailes 3 mágicos + 4 físicos (I
 	for _, h in B.Habilidades do
 		local f = B.Fichas[h.Id]
 		if f.Pilar == "Canto" or f.Pilar == "Baile" then
-			n[f.Pilar][f.Afinidad] += 1
+			n[f.Pilar][f.Orientacion] += 1
 		end
 	end
 	exigir(n.Canto.MAGICAL == 4 and n.Canto.PHYSICAL == 3, "Cantos 4M/3F")
@@ -241,19 +241,25 @@ prueba("bardo: ids únicos entre TODAS las clases (las recargas largas son por i
 	end
 end)
 
-prueba("bardo: afinidad por clase para todas las clases de ClassConfig", function()
-	for clase in ClassConfig.Clases do
-		exigir(B.AfinidadClase[clase] ~= nil, `falta la afinidad de {clase}`)
+prueba("bardo: ninguna clase, raza ni arma condiciona cantos y bailes", function()
+	-- La afinidad del receptor se eliminó por completo de la configuración.
+	exigir(B.AfinidadClase == nil and B.AfinidadArma == nil and B.AfinidadDe == nil,
+		"siguen publicándose filtros obsoletos de afinidad")
+	for _, h in B.Habilidades do
+		local f = B.Fichas[h.Id]
+		if f.Pilar == "Canto" or f.Pilar == "Baile" then
+			exigir(f.Ejes ~= nil, `{h.Id}: faltan los efectos de la habilidad`)
+			exigir(f.Orientacion == "MAGICAL" or f.Orientacion == "PHYSICAL",
+				`{h.Id}: la orientación es solo descriptiva`)
+			exigir(not string.find(string.lower(h.Descripcion), "afinidad", 1, true),
+				`{h.Id}: la descripción aún exige afinidad`)
+		end
 	end
-	exigir(B.AfinidadDe("Mago", nil) == "MAGICAL", "Mago")
-	exigir(B.AfinidadDe("Guerrero", "Baculo") == "PHYSICAL", "la clase manda aunque lleve báculo")
-	exigir(B.AfinidadDe("Druida", "Baculo") == "MAGICAL", "Druida con báculo")
-	exigir(B.AfinidadDe("Druida", "Espada") == "PHYSICAL", "Druida con espada")
-	exigir(B.AfinidadDe("Druida", nil) == nil, "híbrido sin arma: ninguna (conservador)")
-	exigir(B.AfinidadDe("Druida", "Baculo", true) == nil, "arma rota: ninguna")
-	exigir(B.AfinidadDe("SinClase", nil) == nil, "sin clase")
-	exigir(B.AfinidadDe(nil, nil) == nil, "nil")
-	exigir(B.AfinidadDe("Inventada", "Espada") == nil, "clase inexistente")
+	-- Sigue existiendo el catálogo de TODAS las clases; ninguna se usa
+	-- para decidir quién recibe un buff. Solo el servidor valida la Party.
+	for clase in ClassConfig.Clases do
+		exigir(type(clase) == "string", "identificador de clase inválido")
+	end
 end)
 
 prueba("bardo: escuela del daño según el arma del servidor", function()
