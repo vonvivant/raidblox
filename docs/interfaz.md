@@ -60,11 +60,40 @@ hay una columna chica:
   ya no esté equipada. Lo equipado siempre aparece en su bloque: lo nuevo
   ocupa el primer lugar libre (o el de una tarjeta no equipada).
 - **Editor ✎:** tocar una tarjeta la elige; tocar otra las intercambia; con
-  una tarjeta de una fila extra elegida, la lista muestra las habilidades de
-  la clase con su estado (equipada / no equipada, categoría y recarga) para
-  ponerla, o «Vaciar». Editando, tocar una tarjeta **nunca** la lanza. Los
-  lugares vacíos de las filas extra solo se ven editando (gris con «+»);
-  fuera del editor son huecos que no toman clics.
+  una tarjeta de una fila extra elegida, tocar una habilidad de la lista la
+  pone ahí, o «Vaciar». La lista (siempre visible en el editor) muestra cada
+  habilidad de la clase con su estado: equipada / no equipada, categoría y
+  recarga. Editando, tocar o arrastrar una tarjeta **nunca** la lanza.
+- **Casillas:** las 16 de cada barra desplegada se ven siempre (fondo oscuro
+  semitransparente, borde gris tenue, esquinas redondeadas). Fuera del
+  editor, las vacías no toman clics (se puede elegir objetivo detrás);
+  editando muestran un «+».
+- **Arrastrar y soltar (editor ✎):**
+
+  | Arrastre | Resultado |
+  | --- | --- |
+  | Tarjeta → casilla vacía | La mueve. |
+  | Tarjeta → casilla ocupada | Las intercambia. |
+  | Tarjeta → la misma casilla | Nada. |
+  | Barra 1 → barra 1, mismo bloque | Reordena (sin cambiar lo equipado). |
+  | Barra 1 → otro bloque, o barra 1 ↔ barras 2–6 | No permitido (rojo, aviso). |
+  | Barras 2–6 entre sí | Libre, cualquier categoría. |
+  | Lista → casilla de las barras 2–6 | La pone (reemplaza lo que había; se puede repetir). |
+  | Lista → barra 1 | No permitido: lo equipado se elige en ⚙. |
+  | Soltar fuera de toda casilla | Se cancela. |
+
+  Mientras se arrastra: una tarjeta flotante con el nombre y el color de la
+  rareza sigue al cursor o al dedo; la casilla de origen queda marcada en
+  amarillo; los destinos válidos se iluminan en verde y la casilla de abajo
+  se pone verde (válida) o roja (no permitida). Hace falta moverse 8 píxeles
+  para que un clic sea arrastre. Al acercarse al borde del contenedor de las
+  barras, se desplaza solo. Lo cancelan: cerrar el editor, cambiar de clase,
+  morir, perder el foco de la ventana, un toque interrumpido o que lleguen
+  barras nuevas del servidor. La validez es la misma regla que aplica el
+  servidor (`BarrasVisuales.Arrastre` usa `Aplicar`); soltar pide por
+  `BarraVisualEditar` y la tarjeta cambia de lugar cuando llega lo guardado.
+  Si el servidor lo rechaza, todo queda como estaba. Las tarjetas no
+  equipadas se pueden acomodar pero siguen sin poder usarse.
 - **Summoner:** su fila 1 la arma la entidad invocada (no se edita). En las
   filas extra no entran las invocaciones (van por su selector), y las
   tarjetas de un arquetipo que no está invocado se ven apagadas.
@@ -82,6 +111,8 @@ hay una columna chica:
   mapa, el sigilo, las acciones del Summoner o del Bardo, el parry, las
   pociones ni el chat. Con el editor abierto, el foco va por
   `GuiService.SelectedObject`, A elige y B suelta la selección o cierra.
+  No hay arrastre con mando (no hay cursor): A en una tarjeta y A en otra
+  las intercambia; A en una casilla de las barras 2–6 y A en la lista la pone.
 - **Sin animación** al desplegar (era opcional; queda anotado).
 
 ### Guion de Studio de las barras expandibles (pendiente: nada de esto se ejecutó)
@@ -107,6 +138,24 @@ básica), Studio a 1280×720 y otra prueba en ultrawide.
 16. 6 filas y 96 tarjetas: abrir y cerrar el editor 20 veces y cambiar de clase 10 veces; en la consola del desarrollador, la memoria de la interfaz no crece y no hay errores; ningún DataSync por frame (solo al confirmar un cambio).
 17. Dos clientes: A edita sus barras; B no recibe ningún DataSync de A.
 18. Regresión: Bardo (Cantos y Bailes desde las filas 1 y 2), Arquero (tensión del arco desde una tarjeta extra: tensa y suelta), Asesino (sigilo B y N), Chatarrero, Buffer, Druida y una clase básica.
+
+Casillas visibles y arrastrar y soltar (agregados el 13/12, sin ejecutar)
+
+19. Con 3 barras y el editor cerrado: las 16 casillas de cada fila se ven (vacías en gris oscuro); clic sobre una vacía con un enemigo detrás lo selecciona (no se come el clic).
+20. Mouse, editor abierto: arrastrar una tarjeta de la barra 2 a una vacía: aparece la tarjeta flotante con nombre y borde de rareza, el origen en amarillo, los destinos en verde; al soltar, la tarjeta aparece en el nuevo lugar al llegar lo guardado.
+21. Arrastrar sobre una ocupada: se intercambian. Soltar en la misma casilla: nada. Un clic corto (menos de 8 px) elige, no arrastra.
+22. Barra 2 → barra 6 (con 6 barras): funciona; con la 6 oculta no aparece como destino.
+23. Barra 1: arrastrar dentro del bloque I reordena (las teclas 1–4 lanzan lo nuevo); hacia el bloque IV o hacia una barra extra: rojo y aviso, nada cambia.
+24. Desde la lista: arrastrar una habilidad a una casilla de la barra 3 (la pone), a una ocupada (la reemplaza) y a otras dos casillas (se repite); a la barra 1: rojo y aviso. Las copias muestran la misma recarga al usarla.
+25. Una tarjeta no equipada se arrastra y se acomoda, pero sigue apagada y no se lanza.
+26. Soltar fuera de las barras: se cancela sin pedido. Durante un arrastre: cerrar con ✎ o la X, cambiar de clase, morir y Alt+Tab cancelan; no queda ninguna tarjeta flotante ni velo verde/rojo.
+27. Con el servidor rechazando (p. ej. otra ventana cambió las barras): aviso «Tus barras cambiaron» y todo queda como estaba.
+28. Táctil (emulador o tablet): arrastrar con el dedo; la cámara no gira; con 6 barras y escala grande, acercarse al borde del contenedor lo desplaza; levantar el dedo fuera cancela.
+29. Mando: con el editor abierto, A en una tarjeta y A en otra intercambia; A en una casilla de la barra 2 y A en la lista la pone. Ningún botón de combate cambió.
+30. Editar (tocar, arrastrar, soltar) nunca lanza una habilidad ni gasta maná.
+31. Salir y volver a entrar: cada tarjeta en su casilla.
+32. Fugas: 50 arrastres seguidos y abrir/cerrar el editor 20 veces; en la consola, `ArrastreTarjetasUI` sin hijos al terminar y la memoria de la interfaz estable.
+33. Comprobar que la casilla resaltada coincide con la que está bajo el cursor en PC, con la barra superior de Roblox visible (desfase del inset).
 
 ## Ajustes de interfaz (panel Personaje)
 

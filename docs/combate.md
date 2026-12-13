@@ -240,7 +240,8 @@ ya no existen: sus talentos se reapuntaron sin perder progreso ([asesino.md](ase
 **Barras expandibles (13/12):** hasta 5 filas de tarjetas encima de la barra
 (ver [interfaz](interfaz.md#barras-expandibles-1312-combatclient-modulesbarrasvisualesluau)).
 Son solo presentación: no cambian cuántas habilidades se equipan (4 por
-categoría, 16 en total) ni qué deja lanzar el servidor. Una tarjeta pide
+categoría, 16 en total) ni qué deja lanzar el servidor. Se acomodan con el
+editor ✎, también arrastrando y soltando; editar nunca lanza una habilidad. Una tarjeta pide
 `UsarHabilidad` como cualquier botón y `CombatManager` sigue rechazando lo no
 equipado, en recarga, sin maná o no autorizado; la recarga es por SkillId,
 así que repetir una tarjeta no da usos de más.

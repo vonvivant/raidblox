@@ -11,6 +11,22 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-13 · Barras expandibles: casillas visibles y arrastrar y soltar
+
+- Las 16 casillas de cada barra desplegada se ven siempre; fuera del editor
+  las vacías no toman clics.
+- **Arrastrar y soltar** en el editor ✎: tarjetas entre casillas (mueve o
+  intercambia, con las reglas de siempre: la barra 1 solo dentro de su
+  bloque, nada entre la 1 y las extra) y habilidades de la lista a las
+  barras 2 a 6 (pone, reemplaza, repite). Tarjeta flotante, origen marcado,
+  destinos en verde y rechazos en rojo; umbral de 8 px; desplazamiento
+  automático; se cancela al cerrar el editor, cambiar de clase, morir o
+  perder el foco. Con mando se sigue eligiendo con A.
+- Sin cambios en el servidor: el arrastre usa `BarraVisualEditar` y la misma
+  regla pura (`BarrasVisuales.Arrastre` → `Aplicar`). Pruebas puras
+  (`barras-arrastre.spec.luau`, `ArrastreTarjetas`), contratos y guion de
+  Studio ampliado a 33 pasos. **Sin verificar en Studio; NO-GO.**
+
 ### 2026-12-13 · Bardo y Bufón, hito L.11: reembolsos seguros y cambio de clase
 
 - **Arreglado:** cambiar de clase con la Danza de la Muerte antes del primer

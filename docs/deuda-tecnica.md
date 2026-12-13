@@ -57,8 +57,11 @@ lo otro: lo que ya existe y tiene filo.
   con un id fijo por umbral.
 - **`Meta.Pers` va por la versión 3** y las tres versiones se siguen leyendo. Cada campo nuevo suma una rama;
   cuando haya arte definitiva conviene una migración que reescriba todo a la última y borre las ramas viejas.
-- **Barras expandibles (13/12), sin probar en Studio.** Sin animación al
-  desplegar (era opcional). La disposición viaja en la sección `Cosmeticos`,
+- **Barras expandibles (13/12), sin probar en Studio.** El arrastre compara
+  `InputObject.Position` con `AbsolutePosition` (mismo espacio si la
+  interfaz no ignora el inset de la barra superior): hay un paso del guion
+  para confirmarlo. Sin animación al desplegar (era opcional).
+  Con mando no hay arrastre (no hay cursor): se elige con A. La disposición viaja en la sección `Cosmeticos`,
   que llega seguido (cada XP del pase): el cliente compara una firma y solo
   rearma si cambió, pero el saneo se hace en cada sincronización. Rearmar
   destruye y crea las tarjetas visibles (hasta 96): no es por frame, pero si
