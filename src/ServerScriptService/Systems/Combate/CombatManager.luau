@@ -2451,10 +2451,12 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 			return
 		end
 	end
-	-- Clases con barras: solo se usan las habilidades equipadas. Las del
-	-- selector (las invocaciones del Summoner) viven fuera de las barras.
-	if def.Barras and player and datos and not hab.Selector and not table.find(barrasDe(player, datos), hab.Id) then
-		avisar(player, "Esa habilidad no está en tus barras.")
+	-- Todas las habilidades personales de la clase están disponibles sin
+	-- equipamiento manual ni límite de cuatro por categoría. El Summoner
+	-- mantiene su protección: solo las habilidades de la invocación activa
+	-- pueden ejecutarse mediante los botones de la barra derivada.
+	if def.BarrasDerivadas and player and datos and not hab.Selector and not table.find(barrasDe(player, datos), hab.Id) then
+		avisar(player, "Esa habilidad no pertenece a tu invocación activa.")
 		return
 	end
 	-- Habilidad de la entidad invocada: la lanza la invocación activa (fuente
