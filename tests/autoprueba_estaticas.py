@@ -356,6 +356,16 @@ if not any("no puede contener" in x for x in q):
 q = e.revisar_contratos({"A.luau": "-- Cobrar()\nfunction M.Abrir()\n\tConfirmar()\nend\n"}, CONTRATOS_PRUEBA)
 if not q:
     fallas.append("un comentario no cumple un contrato")
+# Frases con cadenas: se exige la cadena real, en orden.
+LITERAL = [("A.luau", "M.Pedir", ['pedir("X", a)', "listo()"], [], "literal")]
+if e.revisar_contratos({"A.luau": 'function M.Pedir()\n\tpedir("X", a)\n\tlisto()\nend\n'}, LITERAL):
+    fallas.append("contratos: una frase con cadena correcta tendría que pasar")
+if not e.revisar_contratos({"A.luau": 'function M.Pedir()\n\tpedir("Y", a)\n\tlisto()\nend\n'}, LITERAL):
+    fallas.append("contratos: una cadena distinta tendría que fallar")
+if not e.revisar_contratos({"A.luau": 'function M.Pedir()\n\t-- pedir("X", a)\n\tpedir("Y", a)\n\tlisto()\nend\n'}, LITERAL):
+    fallas.append("contratos: la cadena en un comentario no cuenta")
+if not e.revisar_contratos({"A.luau": 'function M.Pedir()\n\tlisto()\n\tpedir("X", a)\nend\n'}, LITERAL):
+    fallas.append("contratos: el orden se respeta también con cadenas")
 q = e.revisar_contratos({"A.luau": "function M.Otra()\nend\n"}, CONTRATOS_PRUEBA)
 if not any("no encontré" in x for x in q):
     fallas.append(f"una función que no existe tendría que fallar: {q}")

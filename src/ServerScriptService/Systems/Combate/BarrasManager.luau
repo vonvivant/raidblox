@@ -56,8 +56,12 @@ function BarrasManager.EditarVisual(player: Player, claseEsperada: string, pedid
 			local inventario = datos.Inventario
 			if typeof(inventario) == "table" and typeof(inventario.Slots) == "table" then
 				for _, item in inventario.Slots do
-					if typeof(item) == "table" and item.ItemId == itemId
-						and typeof(item.Cantidad) == "number" and item.Cantidad > 0 then
+					if
+						typeof(item) == "table"
+						and item.ItemId == itemId
+						and typeof(item.Cantidad) == "number"
+						and item.Cantidad > 0
+					then
 						existe = true
 						break
 					end

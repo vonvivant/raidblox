@@ -231,8 +231,7 @@ function BarrasVisuales.PocionDeTarjeta(referencia: unknown): string?
 	end
 	local itemId = string.sub(id, #PREFIJO_POCION + 1)
 	local def = ItemCatalog[itemId]
-	return if def and def.Tipo == "Consumible" and string.sub(itemId, 1, 6) == "Pocion"
-		then itemId else nil
+	return if def and def.Tipo == "Consumible" and string.sub(itemId, 1, 6) == "Pocion" then itemId else nil
 end
 
 function BarrasVisuales.ReferenciaPocion(itemId: unknown): string?
@@ -250,8 +249,7 @@ function BarrasVisuales.TarjetaValida(claseId: string?, referencia: unknown): bo
 	if not info(claseId) then
 		return false
 	end
-	return BarrasVisuales.Tarjeta(claseId, referencia) ~= nil
-		or BarrasVisuales.PocionDeTarjeta(referencia) ~= nil
+	return BarrasVisuales.Tarjeta(claseId, referencia) ~= nil or BarrasVisuales.PocionDeTarjeta(referencia) ~= nil
 end
 
 -- Índice de la habilidad en la clase (lo que pide `UsarHabilidad`); 0 si no es.
@@ -345,7 +343,8 @@ function BarrasVisuales.Sanear(claseId: string?, crudo: unknown): (Disposicion?,
 				continue
 			end
 			local ok = if f == 1
-				then BarrasVisuales.TarjetaValida(claseId, id) and (t.Version == 2 or (vaEnFila1(i, s, id) and not vistos[id]))
+				then BarrasVisuales.TarjetaValida(claseId, id)
+					and (t.Version == 2 or (vaEnFila1(i, s, id) and not vistos[id]))
 				else BarrasVisuales.TarjetaValida(claseId, id)
 			if ok then
 				salida[CLAVES[s]] = id
@@ -454,11 +453,7 @@ end
 -- Primera casilla disponible, de la barra principal hacia las adicionales,
 -- solo entre las barras visibles y sin tocar la barra derivada del Summoner.
 -- Única regla compartida por el cliente y la asignación autoritativa.
-function BarrasVisuales.PrimerHueco(
-	claseId: string?,
-	d: Disposicion?,
-	disponibles: { string }
-): (number?, number?)
+function BarrasVisuales.PrimerHueco(claseId: string?, d: Disposicion?, disponibles: { string }): (number?, number?)
 	local i = info(claseId)
 	if not i then
 		return nil, nil
@@ -774,7 +769,8 @@ function BarrasVisuales.VaciarTarjeta(
 	if motivo then
 		return "Invalido", nil, motivo
 	end
-	return "Pedir", { "Quitar", fila, slot, esperado }, nil
+	local args: { any } = { "Quitar", fila, slot, esperado }
+	return "Pedir", args, nil
 end
 
 return BarrasVisuales

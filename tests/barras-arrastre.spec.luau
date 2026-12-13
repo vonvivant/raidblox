@@ -55,21 +55,20 @@ prueba("arrastre de poción: inventario -> barra -> otra casilla -> fuera", func
 	local mana = BV.ReferenciaPocion("PocionMana")
 	local d = conFilas(2)
 	local nueva, tipo = soltar(d, catalogo(vida), 2, 4)
-	exigir(tipo == "Pedir" and BV.Vista(CLASE, nueva, EQ).Filas[2][4] == vida,
-		"no aceptó poción desde el inventario")
+	exigir(tipo == "Pedir" and BV.Vista(CLASE, nueva, EQ).Filas[2][4] == vida, "no aceptó poción desde el inventario")
 	d = nueva
 	d, tipo = soltar(d, catalogo(mana), 1, 5)
-	exigir(tipo == "Pedir" and BV.Vista(CLASE, d, EQ).Filas[1][5] == mana,
-		"no aceptó poción en la barra principal")
+	exigir(tipo == "Pedir" and BV.Vista(CLASE, d, EQ).Filas[1][5] == mana, "no aceptó poción en la barra principal")
 	local vista = BV.Vista(CLASE, d, EQ)
 	local anterior = vista.Filas[1][6]
 	d, tipo = soltar(d, tarjeta(2, 4), 1, 6)
 	local v = BV.Vista(CLASE, d, EQ)
-	exigir(tipo == "Pedir" and v.Filas[1][6] == vida and v.Filas[2][4] == anterior,
-		"no intercambió poción y habilidad")
+	exigir(
+		tipo == "Pedir" and v.Filas[1][6] == vida and v.Filas[2][4] == anterior,
+		"no intercambió poción y habilidad"
+	)
 	local rQ, argsQ = BV.VaciarTarjeta(CLASE, d, EQ, 1, 6, vida)
-	exigir(rQ == "Pedir" and argsQ[1] == "Quitar",
-		"clic derecho o soltar fuera no retiran una poción visual")
+	exigir(rQ == "Pedir" and argsQ[1] == "Quitar", "clic derecho o soltar fuera no retiran una poción visual")
 	local limpia = BV.Aplicar(CLASE, d, EQ, BV.LeerPedido(table.unpack(argsQ)))
 	exigir(BV.Vista(CLASE, limpia, EQ).Filas[1][6] == nil, "no vació la casilla")
 end)
@@ -147,7 +146,10 @@ prueba("arrastre 6-7: del catálogo a una casilla, reemplazando y repitiendo", f
 	if noEq then
 		d = soltar(d, catalogo(noEq), 2, 16)
 		exigir(d.Barras["2"]["16"] == noEq, "no deja poner una no equipada")
-		exigir(BV.Ejecutable(CLASE, noEq, 2, EQ), "toda habilidad propia debe estar disponible aunque no figure en el loadout viejo")
+		exigir(
+			BV.Ejecutable(CLASE, noEq, 2, EQ),
+			"toda habilidad propia debe estar disponible aunque no figure en el loadout viejo"
+		)
 	end
 end)
 
@@ -216,8 +218,10 @@ prueba("vaciar: clic derecho y soltar fuera comparten pedido seguro de quitar", 
 	local id = BV.Vista(CLASE, d, EQ).Filas[1][4]
 	exigir(id ~= nil, "falta habilidad inicial")
 	local resultado, args, motivo = BV.VaciarTarjeta(CLASE, d, EQ, 1, 4, id)
-	exigir(resultado == "Pedir" and args[1] == "Quitar" and args[4] == id and motivo == nil,
-		"vaciar no construyó el pedido con identidad esperada")
+	exigir(
+		resultado == "Pedir" and args[1] == "Quitar" and args[4] == id and motivo == nil,
+		"vaciar no construyó el pedido con identidad esperada"
+	)
 	local pedido = BV.LeerPedido(table.unpack(args, 1, 4))
 	local nueva, rechazo = BV.Aplicar(CLASE, d, EQ, pedido)
 	exigir(nueva ~= nil and rechazo == nil, "servidor rechazó quitar visualmente")

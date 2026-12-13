@@ -243,16 +243,22 @@ end)
 
 prueba("bardo: ninguna clase, raza ni arma condiciona cantos y bailes", function()
 	-- La afinidad del receptor se eliminó por completo de la configuración.
-	exigir(B.AfinidadClase == nil and B.AfinidadArma == nil and B.AfinidadDe == nil,
-		"siguen publicándose filtros obsoletos de afinidad")
+	exigir(
+		B.AfinidadClase == nil and B.AfinidadArma == nil and B.AfinidadDe == nil,
+		"siguen publicándose filtros obsoletos de afinidad"
+	)
 	for _, h in B.Habilidades do
 		local f = B.Fichas[h.Id]
 		if f.Pilar == "Canto" or f.Pilar == "Baile" then
 			exigir(f.Ejes ~= nil, `{h.Id}: faltan los efectos de la habilidad`)
-			exigir(f.Orientacion == "MAGICAL" or f.Orientacion == "PHYSICAL",
-				`{h.Id}: la orientación es solo descriptiva`)
-			exigir(not string.find(string.lower(h.Descripcion), "afinidad", 1, true),
-				`{h.Id}: la descripción aún exige afinidad`)
+			exigir(
+				f.Orientacion == "MAGICAL" or f.Orientacion == "PHYSICAL",
+				`{h.Id}: la orientación es solo descriptiva`
+			)
+			exigir(
+				not string.find(string.lower(h.Descripcion), "afinidad", 1, true),
+				`{h.Id}: la descripción aún exige afinidad`
+			)
 		end
 	end
 	-- Sigue existiendo el catálogo de TODAS las clases; ninguna se usa

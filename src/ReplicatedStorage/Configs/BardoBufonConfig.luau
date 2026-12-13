@@ -552,7 +552,11 @@ local Fichas: { [string]: Ficha } = {
 		Orientacion = "MAGICAL",
 		Ejes = { AtaqueMagico = 30, VelocidadCasteo = 20 },
 	},
-	DanzaDiosGuerra = { Pilar = "Baile", Orientacion = "PHYSICAL", Ejes = { VelocidadAtaque = 100, CriticoFisico = 15 } },
+	DanzaDiosGuerra = {
+		Pilar = "Baile",
+		Orientacion = "PHYSICAL",
+		Ejes = { VelocidadAtaque = 100, CriticoFisico = 15 },
+	},
 	ZapateoArcanista = {
 		Pilar = "Baile",
 		Orientacion = "MAGICAL",

@@ -2455,7 +2455,13 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	-- equipamiento manual ni límite de cuatro por categoría. El Summoner
 	-- mantiene su protección: solo las habilidades de la invocación activa
 	-- pueden ejecutarse mediante los botones de la barra derivada.
-	if def.BarrasDerivadas and player and datos and not hab.Selector and not table.find(barrasDe(player, datos), hab.Id) then
+	if
+		def.BarrasDerivadas
+		and player
+		and datos
+		and not hab.Selector
+		and not table.find(barrasDe(player, datos), hab.Id)
+	then
 		avisar(player, "Esa habilidad no pertenece a tu invocación activa.")
 		return
 	end

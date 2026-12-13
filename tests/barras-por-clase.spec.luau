@@ -129,7 +129,10 @@ prueba("habilidades disponibles: todas las propias, sin limite de cuatro por cat
 			exigir(#disponibles == esperadas, `{id}: {#disponibles} disponibles, se esperaban {esperadas}`)
 			exigir(#ClassConfig.BarrasDe(id, nil, nil) == esperadas, `{id}: API legado limita habilidades`)
 			if def.Barras then
-				exigir(esperadas > #ClassConfig.BarrasPorDefecto(id), `{id}: falta probar habilidades fuera de las 16 visuales`)
+				exigir(
+					esperadas > #ClassConfig.BarrasPorDefecto(id),
+					`{id}: falta probar habilidades fuera de las 16 visuales`
+				)
 			end
 		end
 	end
@@ -144,7 +147,10 @@ prueba("habilidades disponibles: quinta o sexta de una categoria funciona", func
 			local cat = h.Categoria or 1
 			porCategoria[cat] = (porCategoria[cat] or 0) + 1
 			if porCategoria[cat] > 4 and not h.Selector then
-				exigir(table.find(disponibles, h.Id) ~= nil, `{clase}: la habilidad {h.Id} de categoria {cat} no quedó disponible`)
+				exigir(
+					table.find(disponibles, h.Id) ~= nil,
+					`{clase}: la habilidad {h.Id} de categoria {cat} no quedó disponible`
+				)
 			end
 		end
 	end
@@ -164,13 +170,18 @@ prueba("habilidades disponibles: perfiles antiguos no restringen ni contaminan c
 			exigir(leidas[i] == id, `{clase}: la habilidad {id} no coincide con el catálogo`)
 		end
 	end
-	exigir(table.find(ClassConfig.BarrasDe("Asesino", antiguas, legacy), "DisparoRapido") == nil,
-		"una habilidad de otra clase no puede habilitarse")
+	exigir(
+		table.find(ClassConfig.BarrasDe("Asesino", antiguas, legacy), "DisparoRapido") == nil,
+		"una habilidad de otra clase no puede habilitarse"
+	)
 end)
 
 prueba("habilidades disponibles: Summoner, sin clase y clases borradas", function()
 	exigir(#ClassConfig.HabilidadesDisponibles("Summoner") == 0, "Summoner no usa catalogo personal equipable")
-	exigir(#ClassConfig.BarrasDe("Summoner", { Summoner = { "Invalida" } }, {}) == 0, "Summoner ignora equipamiento guardado")
+	exigir(
+		#ClassConfig.BarrasDe("Summoner", { Summoner = { "Invalida" } }, {}) == 0,
+		"Summoner ignora equipamiento guardado"
+	)
 	exigir(#ClassConfig.BarrasDe(nil, nil, nil) == 0, "sin clase no hay habilidades")
 	exigir(#ClassConfig.BarrasDe("SinClase", nil, {}) == 0, "SinClase no existe")
 	exigir(#ClassConfig.HabilidadesDisponibles("ClaseBorrada") == 0, "clase borrada no habilita nada")

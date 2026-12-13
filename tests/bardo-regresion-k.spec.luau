@@ -41,8 +41,10 @@ prueba("regresión K: las 11 clases existen y ninguna necesita afinidad para rec
 	for _, c in CLASES do
 		exigir(ClassConfig.Clases[c] ~= nil, `{c} falta`)
 	end
-	exigir(B.AfinidadClase == nil and B.AfinidadArma == nil and B.AfinidadDe == nil,
-		"no deben existir afinidades de recepción por clase o arma")
+	exigir(
+		B.AfinidadClase == nil and B.AfinidadArma == nil and B.AfinidadDe == nil,
+		"no deben existir afinidades de recepción por clase o arma"
+	)
 end)
 
 prueba("regresión K: sin estado del Bardo, ninguna habilidad de ninguna clase cambia", function()

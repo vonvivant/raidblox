@@ -322,6 +322,35 @@ def _limpiar_luau(texto: str) -> str:
     return texto
 
 
+def _vaciar_cadenas(texto: str) -> str:
+    texto = re.sub(r'"(?:\\.|[^"\\])*"', '""', texto)
+    return re.sub(r"'(?:\\.|[^'\\])*'", "''", texto)
+
+
+def _sin_comentarios(texto: str) -> str:
+    """Saca solo los comentarios (las cadenas quedan): para frases literales."""
+    salida: list[str] = []
+    for linea in re.sub(r"--\[\[.*?\]\]", " ", texto, flags=re.S).splitlines():
+        # Un "--" dentro de una cadena no es comentario: se corta solo fuera de cadenas.
+        en, i, corte = None, 0, len(linea)
+        while i < len(linea):
+            ch = linea[i]
+            if en:
+                if ch == "\\":
+                    i += 2
+                    continue
+                if ch == en:
+                    en = None
+            elif ch in "\"'":
+                en = ch
+            elif linea.startswith("--", i):
+                corte = i
+                break
+            i += 1
+        salida.append(linea[:corte])
+    return "\n".join(salida)
+
+
 def _cuerpo_de_tabla(texto: str, tabla: str) -> str | None:
     """El texto entre las llaves de `tabla = {`, a cualquier indentación."""
     # Acepta las dos formas que usan los configs: la clave dentro de una tabla
@@ -1021,14 +1050,14 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      ["datos.BarrasPorClase", "datos.Barras)"],
      "DataSync publica todo el catálogo y no lo restringe por un perfil viejo"),
     ("Combate/CombatManager.luau", "intentarHabilidad",
-     ["if def.BarrasDerivadas and player and datos and not hab.Selector and not table.find(barrasDe(player, datos), hab.Id) then"],
+     ["def.BarrasDerivadas", "and not hab.Selector", "and not table.find(barrasDe(player, datos), hab.Id)"],
      ["if def.Barras and player and datos and not hab.Selector"],
      "la restricción de barra solo protege a la invocación del Summoner"),
-    ("Combate/BarrasManager.luau", "BarrasManager.Init", ["BarraVisualEditar"],
+    ("Combate/BarrasManager.luau", "BarrasManager.Init", ['"BarraVisualEditar"'],
      ["BarraAlternar", "BarrasManager.Alternar"],
      "sin endpoint de equipar o desequipar habilidades"),
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "dibujarHabilidades",
-     ["fila, \"Colocar\"", "colocarDesdeHabilidades(id)"],
+     ['fila,\n\t\t\t\t"Colocar"', "colocarDesdeHabilidades(id)"],
      ["BarraAlternar", "✔ Quitar", "Equipar", "puestas/4"],
      "el panel K solo posiciona tarjetas y no ofrece equipamiento manual"),
     # Dos formas de colocar: + abre K y tocar una fila coloca ahí;
@@ -1051,7 +1080,7 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      ["BarraAlternar", "usarHabilidad"],
      "elegir desde + coloca solo en hueco original, cierra K y no lanza habilidades"),
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "colocarDesdeHabilidades",
-     ["BarrasVisuales.PrimerHueco(", 'pedir("ColocarPrimera", id)', "No hay casillas vacías"],
+     ["BarrasVisuales.PrimerHueco(", 'Avisos.Mostrar("No hay casillas vacías disponibles en las barras visibles.", "Error")', 'pedir("ColocarPrimera", id)'],
      ['pedir("Asignar", sel.Fila', "usarHabilidad"],
      "el boton Colocar del menu K elige primer hueco o avisa si no hay ninguno"),
     ("../../ReplicatedStorage/Modules/BarrasVisuales.luau", "BarrasVisuales.PrimerHueco",
@@ -1526,13 +1555,24 @@ def revisar_contratos(archivos: dict[str, str], contratos=CONTRATOS) -> list[str
         if cuerpo is None:
             fallas.append(f"{archivo}: no encontré {funcion} ({por_que})")
             continue
+        # Frases con cadenas: el orden se busca con las cadenas vaciadas (como
+        # el cuerpo) y, además, la frase literal tiene que estar en la función
+        # sin comentarios. Así una frase como pedir("X", a) exige la "X" real.
+        crudo: str | None = None
         desde = 0
         for frase in deben:
-            i = cuerpo.find(frase, desde)
+            normal = _vaciar_cadenas(frase)
+            i = cuerpo.find(normal, desde)
             if i < 0:
                 fallas.append(f"{archivo} · {funcion}: falta {frase!r} o está fuera de orden ({por_que})")
                 break
-            desde = i + len(frase)
+            if normal != frase:
+                if crudo is None:
+                    crudo = cuerpo_funcion(_sin_comentarios(texto), funcion) or ""
+                if frase not in crudo:
+                    fallas.append(f"{archivo} · {funcion}: falta {frase!r} ({por_que})")
+                    break
+            desde = i + len(normal)
         for frase in prohibidos:
             if frase in cuerpo:
                 fallas.append(f"{archivo} · {funcion}: no puede contener {frase!r} ({por_que})")

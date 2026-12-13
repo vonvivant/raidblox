@@ -1065,7 +1065,15 @@ local function ranuraTarjeta(
 		elseif hab and fila >= 2 then COLORES_BARRA[hab.Categoria or 1] or colorBase
 		elseif hab then colorBase
 		else COLOR_VACIA
-	local r = crearRanura(orden, if itemId then "Pocion" else "Habilidad", if hab then indice else 0, tecla, color, itemId, padre)
+	local r = crearRanura(
+		orden,
+		if itemId then "Pocion" else "Habilidad",
+		if hab then indice else 0,
+		tecla,
+		color,
+		itemId,
+		padre
+	)
 	r.Fila, r.Slot, r.SkillId = fila, slot, if hab or itemId then id else nil
 	r.Ejecutable = if itemId then true else hab ~= nil and BarrasVisuales.Ejecutable(clase, id, fila, equipadas)
 	if itemId then
@@ -1468,7 +1476,7 @@ local function armarBarra()
 		end
 	end
 	-- El HUD no contiene utilidades fijas; las pociones sí se pueden colocar
--- individualmente en casillas por Drag & Drop desde el inventario. Parry y
+	-- individualmente en casillas por Drag & Drop desde el inventario. Parry y
 	-- montura siguen siendo acciones independientes fuera de esta barra.
 	armarExtras(vista, equipadas)
 	refrescarRanuras()
@@ -1767,8 +1775,11 @@ local function dibujarHabilidades()
 				elegirFilaCatalogo(id)
 			end)
 			local colocar = UIKit.Boton(
-				fila, "Colocar", UDim2.new(0.2, -10, 0, 34),
-				UDim2.new(0.8, 0, 0, 12), UIKit.Colores.BotonPrimario
+				fila,
+				"Colocar",
+				UDim2.new(0.2, -10, 0, 34),
+				UDim2.new(0.8, 0, 0, 12),
+				UIKit.Colores.BotonPrimario
 			)
 			colocar.Visible = editando
 			colocar.Active = editando
@@ -1879,7 +1890,6 @@ local function pedir(accion: string, ...: any): boolean
 	end)
 	return true
 end
-
 
 ------------------------------------------------------------------------
 -- Arrastrar y soltar (editor ✎). Mouse: clic sostenido y arrastre; táctil:
@@ -2266,7 +2276,10 @@ marcarSeleccion = function()
 		for _, r in lista do
 			local marca = r.Boton:FindFirstChild(SELECCION)
 			local sel = seleccion
-			local elegida = (editando or seleccionParaCatalogo) and sel ~= nil and r.Fila == sel.Fila and r.Slot == sel.Slot
+			local elegida = (editando or seleccionParaCatalogo)
+				and sel ~= nil
+				and r.Fila == sel.Fila
+				and r.Slot == sel.Slot
 			if elegida and sel then
 				encontrada = true
 				sel.SkillId = r.SkillId
@@ -2419,7 +2432,11 @@ local function abrirEditor()
 end
 
 botonEditar.Activated:Connect(function()
-	if editando then cerrarEditor() else abrirEditor() end
+	if editando then
+		cerrarEditor()
+	else
+		abrirEditor()
+	end
 end)
 botonMas.Activated:Connect(function()
 	if editando and visiblesActuales < BarrasVisuales.MaxFilas then
