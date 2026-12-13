@@ -237,9 +237,9 @@ ya no existen: sus talentos se reapuntaron sin perder progreso ([asesino.md](ase
 | Sigilo básico (Asesino) | B | — (sin botón libre) | Botón en pantalla |
 | Desarmar trampa detectada (Asesino) | N | — | Botón en pantalla |
 | Minijuego de cerradura o trampa | Espacio o clic en la barra | A | Tocar la barra |
-| Parry | F | L1 | Botón Parry |
+| Parry | F | L1 | Atajo independiente; sin tarjeta en la barra |
 
-**Barras expandibles (13/12):** hasta 5 filas de tarjetas encima de la barra
+**Barras expandibles (13/12):** barra principal de 16 posiciones centrada, sin las cuatro tarjetas de utilidades (Parry, pociones y montura); hasta 5 filas adicionales encima de la barra
 (ver [interfaz](interfaz.md)).
 Las barras son solo presentación: **no existe equipamiento manual ni límite de
 4 habilidades por categoría**. Todas las habilidades de la clase están
