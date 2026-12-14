@@ -774,19 +774,31 @@ local function registrar()
 				then nil
 				else "No hay ningún aliado caído cerca (hasta 2 minutos después de caer)."
 		end,
-		Hacer = function(c)
+		Hacer = function(c, hab)
 			local caida = caidoCerca(c)
 			if not caida then
+				CombatManager.Reembolsar(c, hab)
 				return
 			end
 			local token = Resurrecciones.Reservar(caida, c, 2)
 			if not token then
+				CombatManager.Reembolsar(c, hab)
 				return
 			end
-			Resurrecciones.Revivir(caida, token, {
+			local arranco = Resurrecciones.Revivir(caida, token, {
 				Vida = 1, -- el desfibrilador devuelve la vida completa, como antes
 				Aviso = `{c.Nombre} te revivió con el desfibrilador.`,
+				-- Si al final no volvió (salió, reapareció solo, falló la
+				-- recarga), no se pierde la recarga de 20 min.
+				AlTerminar = function(ok: boolean)
+					if not ok then
+						CombatManager.Reembolsar(c, hab)
+					end
+				end,
 			})
+			if not arranco then
+				CombatManager.Reembolsar(c, hab)
+			end
 		end,
 	})
 

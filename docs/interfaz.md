@@ -333,3 +333,14 @@ activá **Permitir solicitudes HTTP** en Configuración del juego → Seguridad.
   centro y el panel de confirmación de la oferta de un altar (Consagrarme /
   Ahora no; cerrar = rechazar; vence a los 20 s).
 - Sin probar en Studio (guion en `docs/mago-elemental.md` §10).
+
+## Paladín (`PaladinUI` y la barra de siempre)
+
+- Sin barra propia: HUD compartido 6×16 con la clave `Paladin`; 16 tarjetas iniciales (4 por
+  categoría) y las otras 14 en K.
+- `PaladinUI`: cinco segmentos «Fe» arriba al centro (y = 92), solo para la clase Paladín;
+  lee el atributo `FeCargas` que publica el servidor. No toma clics.
+- La descripción de cada habilidad muestra su costo de Fe y la Fe opcional que la potencia
+  (sale del mismo balance). Escudos, vínculos y protecciones se ven en los efectos del marco
+  del objetivo; los rechazos llegan como avisos con su motivo.
+- Sin probar en Studio (guion en `docs/paladin.md` §10).

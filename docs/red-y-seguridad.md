@@ -230,3 +230,13 @@ flowchart TD
 - No existe un remote para elegir o cambiar el elemento (regla estática 20).
   El atributo `ElementoActivo` es solo visual: el servidor autoriza con el
   perfil.
+
+## Paladín
+
+- Ningún remote nuevo: las 30 van por `UsarHabilidad` (índice 1…30) y la barra por
+  `BarraVisualEditar`, como todas las clases.
+- La Fe no viaja del cliente: el atributo `FeCargas` es solo para dibujar y el servidor no lo
+  lee (regla estática 21). Se gana solo con impactos hostiles resueltos por el motor.
+- Objetivos, Party, instancia, distancia, visión y caídas se validan en el servidor, al pedir
+  y otra vez al terminar el casteo. Un DeathId no viaja nunca: el cliente solo apunta un
+  punto, que se acota al alcance.

@@ -95,7 +95,7 @@ B.AlturaParty = 12
 B.AtributoInevitable = "DanioInevitable"
 B.Revive = {
 	Ventana = 120, -- s desde la caída (y hasta que el caído reaparezca solo)
-	Reserva = 8, -- s que dura la reserva de una caída mientras se castea
+	Reserva = 2, -- s que dura la reserva de una caída después del casteo
 }
 -- Arma que cuenta como escudo físico (ItemCatalog.TipoArma, mano secundaria).
 B.TipoEscudo = "Escudo"

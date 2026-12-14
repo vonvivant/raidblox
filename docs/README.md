@@ -51,6 +51,9 @@ otra cosa de esta lista: cada una nació de un bug que ya pasó.
 **Combate y progresión:** [combate.md](combate.md) · [talentos.md](talentos.md) · [razas.md](razas.md) ·
 [misiones.md](misiones.md) · [progresion-social.md](progresion-social.md) · [mazmorras.md](mazmorras.md)
 
+**Clases:** [asesino.md](asesino.md) · [arquero.md](arquero.md) · [bardo-bufon.md](bardo-bufon.md) ·
+[mago-elemental.md](mago-elemental.md) · [paladin.md](paladin.md)
+
 **Economía:** [economia.md](economia.md) · [forja.md](forja.md) · [chatarrero.md](chatarrero.md) ·
 [consumibles.md](consumibles.md) · [vault.md](vault.md) · [monetizacion.md](monetizacion.md)
 

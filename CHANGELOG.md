@@ -11,6 +11,25 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-14 · Paladín: decimotercera clase (30 habilidades defensivas) y resurrecciones compartidas
+
+- Clase `Paladin` («El Protector Absoluto»): `PALADIN_001` … `PALADIN_030`, 8/8/8/6, recargas
+  2–3/120/600/1200, ninguna con daño; todas disponibles sin equipar.
+- Cargas de Fe 0..5 de sesión, ganadas solo con golpes hostiles reales (deduplicadas, con
+  intervalo y presupuesto), costo explícito por habilidad y cobro atómico.
+- Motor: `ImpactoResuelto`, modificador `Bloqueo`, redirección 60/40 sin clonar ni recursión,
+  escudos del Paladín integrados con los del Bardo y el común, prevención letal.
+- Coordinador único de resurrecciones (DeathId, reserva, `LoadCharacterAsync`); el
+  Chatarrero migrado a él. `PALADIN_013` y `PALADIN_026` con fallo parcial y reembolso.
+- `PaladinUI` (cinco segmentos), `EscudoRoble`, visuales provisionales.
+- 3 specs nuevas, regla estática 21, contratos; 20 mutaciones detectadas.
+- Revisión de seguridad independiente: sin altos; 4 medios y 5 bajos corregidos (revive que
+  cobraba sin revivir, redirección a un guardián no atacable, tope de escudos al renovar,
+  reservas colgadas, retención de estado); el Chatarrero ahora recupera su recarga si su
+  revive no llega a completarse.
+  Docs: `docs/paladin.md` (matriz 30/30, guion de Studio sin ejecutar).
+- Roblox Studio: NO PROBADO. Producción: NO-GO.
+
 ### 2026-12-13 · Mago Elemental: duodécima clase (80 habilidades, templos y consagración)
 
 - Clase `MagoElemental`, independiente del Mago: 8 elementos × 10 habilidades

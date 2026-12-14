@@ -370,9 +370,12 @@ end
 ------------------------------------------------------------------------
 
 local function factorRecibido(o: Combatiente): number
+	local propias, g = reducciones[o], guardias[o]
+	if not propias and not g then
+		return 1
+	end
 	local t = ahora()
-	local lista: { ReglasPaladin.Reduccion } = table.clone(reducciones[o] or {})
-	local g = guardias[o]
+	local lista: { ReglasPaladin.Reduccion } = if propias then table.clone(propias) else {}
 	if g and g.Hasta > t and o.Humanoid.Health <= o.Humanoid.MaxHealth * g.Umbral then
 		table.insert(lista, { Skill = "PALADIN_023", Valor = g.Reduccion, Hasta = g.Hasta })
 	end
@@ -457,6 +460,7 @@ local function redirigir(
 		local g = w.Guardian :: Combatiente
 		return g ~= fuente
 			and CombatManager.EstaVivo(g)
+			and CombatManager.PuedeAtacarA(fuente, g)
 			and esPaladin(g)
 			and CombatManager.MismaInstancia(g, objetivo)
 			and (g.Raiz.Position - objetivo.Raiz.Position).Magnitude <= (w :: any).Alcance
@@ -1025,6 +1029,16 @@ local function permitidoRevivir(c: Combatiente): (Player) -> boolean
 	end
 end
 
+local function liberarReservas(c: Combatiente)
+	local r = reservas[c]
+	reservas[c] = nil
+	if r then
+		for _, x in r.Lista do
+			Resurrecciones.Liberar(x.Caida, x.Token)
+		end
+	end
+end
+
 local function puedeRevivir(c: Combatiente, hab: Habilidad, _objetivo: Combatiente?, apunte: Vector3?): string?
 	local motivo = feSuficiente(c, hab)
 	if motivo then
@@ -1032,6 +1046,9 @@ local function puedeRevivir(c: Combatiente, hab: Habilidad, _objetivo: Combatien
 	end
 	local f = fichaDe(hab)
 	local rv = f.Revive :: any
+	-- Primero se suelta la reserva de un intento anterior (casteo cortado):
+	-- si no, la caída propia figuraría como «otro ya lo está resucitando».
+	liberarReservas(c)
 	local lista, porque =
 		Resurrecciones.Candidatas(c, c.Raiz.Position, f.Radio or 30, B.Revive.Ventana, permitidoRevivir(c))
 	if #lista == 0 then
@@ -1044,12 +1061,6 @@ local function puedeRevivir(c: Combatiente, hab: Habilidad, _objetivo: Combatien
 		end)
 	end
 	-- Reserva ahora (mientras dura el casteo): nadie más las puede revivir.
-	local anterior = reservas[c]
-	if anterior then
-		for _, r in anterior.Lista do
-			Resurrecciones.Liberar(r.Caida, r.Token)
-		end
-	end
 	local reservadas = {}
 	for _, caida in lista do
 		if #reservadas >= rv.Max then
@@ -1087,7 +1098,30 @@ local function revivir(c: Combatiente, hab: Habilidad)
 	local permitido = permitidoRevivir(c)
 	local instancia = CombatManager.InstanciaDe(c)
 	local vida = ReglasResurreccion.VidaAlVolver(rv.Hp, rv.HpPorFe, extra, rv.MaxHp)
-	local revividos = 0
+	-- Un solo cobro por activación. Si al final no vuelve nadie (todos los
+	-- arranques fallan, o fallan después al recargar el personaje), se
+	-- devuelve todo una vez: Fe solo si sigue vivo y siendo Paladín.
+	local revividos, pendientes, exitos, devuelto = 0, 0, 0, false
+	local function devolverTodo(mensaje: string)
+		if devuelto then
+			return
+		end
+		devuelto = true
+		if CombatManager.EstaVivo(c) and esPaladin(c) then
+			devolverFe(c, f.Fe + extra)
+		end
+		CombatManager.Reembolsar(c, hab)
+		avisar(c.Player, mensaje)
+	end
+	local function alTerminar(volvio: boolean)
+		pendientes -= 1
+		if volvio then
+			exitos += 1
+		end
+		if pendientes == 0 and exitos == 0 then
+			devolverTodo("No volvió nadie: se te devolvió el costo.")
+		end
+	end
 	for _, x in r.Lista do
 		local caida = x.Caida
 		local player = caida.Jugador :: Player
@@ -1101,9 +1135,11 @@ local function revivir(c: Combatiente, hab: Habilidad)
 				Vida = vida,
 				Recurso = rv.Mp,
 				Aviso = `{c.Nombre} te resucitó.`,
+				AlTerminar = alTerminar,
 			})
 		then
 			revividos += 1
+			pendientes += 1
 		else
 			Resurrecciones.Liberar(caida, x.Token)
 		end
@@ -1111,9 +1147,7 @@ local function revivir(c: Combatiente, hab: Habilidad)
 	if revividos == 0 then
 		-- Ningún destino válido: no se gasta nada (fallo parcial: uno inválido
 		-- no anula a los demás; si todos fallan, se devuelve todo).
-		devolverFe(c, f.Fe + extra)
-		CombatManager.Reembolsar(c, hab)
-		avisar(c.Player, "No se pudo resucitar a nadie.")
+		devolverTodo("No se pudo resucitar a nadie.")
 	end
 end
 
@@ -1170,6 +1204,44 @@ local function darEscudoInicial(player: Player)
 end
 
 -- Todo lo que dejó un Paladín (vínculos, cúpulas, zonas) y su Fe.
+-- Suelta todo lo que cuelga de un combatiente. Las tablas son débiles, pero
+-- algunos valores apuntan a su propia clave (un escudo propio, la reserva
+-- con su ejecutor), así que no se confía en el recolector: se borra al morir,
+-- al salir y al cambiar de clase.
+local function olvidar(c: Combatiente)
+	liberarReservas(c)
+	escudos[c] = nil
+	reducciones[c] = nil
+	bloqueos[c] = nil
+	protecciones[c] = nil
+	vidaExtra[c] = nil
+	ampRecibido[c] = nil
+	ampLanzador[c] = nil
+	guardias[c] = nil
+	local av = avatares[c]
+	if av and av.Luz then
+		av.Luz:Destroy()
+	end
+	avatares[c] = nil
+end
+
+-- Vínculos y cúpulas vencidos se podan también sin golpes (cada 5 s).
+local function podar()
+	local t = ahora()
+	for i = #vinculos, 1, -1 do
+		local v = vinculos[i]
+		if v.Hasta <= t or v.Restante <= 0 then
+			table.remove(vinculos, i)
+		end
+	end
+	for i = #cupulas, 1, -1 do
+		local cu = cupulas[i]
+		if cu.Hasta <= t or cu.Zona.Hasta <= t then
+			table.remove(cupulas, i)
+		end
+	end
+end
+
 function PaladinManager.Limpiar(player: Player)
 	local e = fe[player]
 	if e then
@@ -1199,7 +1271,9 @@ function PaladinManager.Limpiar(player: Player)
 	end
 	local c = CombatManager.DeJugador(player)
 	if c then
-		reservas[c] = nil
+		-- Lo que el Paladín se dio a sí mismo como clase (bloqueo, avatar,
+		-- reservas); los escudos y buffs que recibió de otros quedan.
+		liberarReservas(c)
 		bloqueos[c] = nil
 		ampLanzador[c] = nil
 		local av = avatares[c]
@@ -1347,6 +1421,12 @@ function PaladinManager.Init()
 		VidaMaxima = vidaMaxima,
 		Efectos = efectosDe,
 	})
+	task.spawn(function()
+		while true do
+			task.wait(5)
+			podar()
+		end
+	end)
 	CombatManager.RegistrarRedireccion(redirigir)
 	CombatManager.RegistrarPrevencionMuerte(prevenir)
 	CombatManager.ImpactoResuelto:Connect(alImpacto)
@@ -1358,6 +1438,7 @@ function PaladinManager.Init()
 			ReglasPaladin.ReiniciarFe(fe[p])
 			publicarFe(p)
 		end
+		olvidar(c)
 		-- Un protegido o un guardián muerto rompe sus vínculos.
 		for i = #vinculos, 1, -1 do
 			if vinculos[i].Guardian == c or vinculos[i].Protegido == c then
@@ -1380,6 +1461,10 @@ function PaladinManager.Init()
 	-- Salir de la Party rompe los vínculos con ese grupo (se mira en cada golpe
 	-- con enParty; esto limpia la lista de los que ya no sirven).
 	Players.PlayerRemoving:Connect(function(player: Player)
+		local c = CombatManager.DeJugador(player)
+		if c then
+			olvidar(c)
+		end
 		PaladinManager.Limpiar(player)
 		fe[player] = nil
 		for i = #vinculos, 1, -1 do

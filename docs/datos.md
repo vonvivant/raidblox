@@ -267,3 +267,11 @@ leer (`ReglasElementales.Sanear`) y solo lo escribe `DataManager.Consagrar`
 generación. No se toca al cambiar de clase. Las barras de cada elemento van
 en `BarrasVisualesPorClase` con la clave `MagoElemental/<ELEMENTO>`. Las
 recargas de Cat II–IV usan `CooldownsLargos` como las de todas las clases.
+
+## Paladín (sin campos nuevos)
+
+El Paladín no agrega campos al perfil ni sube la versión. Sus barras van en
+`BarrasVisualesPorClase` con la clave `Paladin`; sus recargas de Cat II–IV, en
+`CooldownsLargos` por SkillId. Las Cargas de Fe, escudos, vínculos, protecciones, zonas y
+reservas de resurrección viven solo en la memoria del servidor (nunca se guardan). El escudo
+inicial `EscudoRoble` es un ítem normal del inventario.

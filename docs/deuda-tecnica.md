@@ -840,3 +840,17 @@ ProximityPrompt, render, física, replicación). Eso es exactamente la primera d
 - **VFX:** procedurales y provisionales.
 - **Talento «Brote generoso»** usa el modificador de potencia (`Danio`), que
   el motor aplica también a curas.
+
+## Paladín (13–14/12)
+
+- **Reaparecer automático de Roblox (5 s):** corta en la práctica la ventana de revive de
+  120 s (Paladín y Chatarrero). Hace falta decidir `CharacterAutoLoads`/`RespawnTime`.
+- **Sin estado Downed:** `PALADIN_023` es una variante defensiva (ver `docs/paladin.md` §7).
+- **Sin durabilidad de equipo:** la Guardia Devota solo exige el escudo equipado.
+- **Sin probar en Studio** ninguna de las 30 ni el coordinador de resurrecciones.
+- **Balance provisional** en `PaladinBalanceConfig` (incluidos los 40 %/75 % de revive).
+- **Filtro del desfibrilador del Chatarrero:** revive a cualquiera que no sea rival, sin
+  exigir Party (comportamiento previo, no cambiado por la regla de no tocar otras clases).
+- **Revive en el lugar de la caída:** se exige suelo debajo, pero no se detecta lava ni una
+  sala de instancia ya cerrada.
+- **VFX:** procedurales y provisionales.

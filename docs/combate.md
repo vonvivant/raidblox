@@ -480,3 +480,19 @@ Detalle completo en `docs/mago-elemental.md`. Lo que cambió en el motor:
 - API nueva (retrocompatible): `CombatManager.CancelarCasteo`,
   `PurificarUno`, `ProbabilidadCritico`, `DosisVeneno`, y `ConsumirVenenos`
   con un nombre de veneno opcional (`EfectosCombate.ExtraerVenenos` igual).
+
+## Paladín: impacto resuelto, bloqueo, redirección y resurrecciones (13–14/12)
+
+Detalle completo en `docs/paladin.md` (§3 tiene el orden efectivo). Lo que cambió en el motor,
+retrocompatible para las demás clases:
+
+- `aplicarDanio` recibe un 8.º parámetro opcional `origen` (id del golpe original) y emite
+  `CombatManager.ImpactoResuelto` **una vez por golpe**, también en las salidas tempranas
+  (Invulnerable, Parry, bloqueo o absorción total), con daño a vida, bloqueado, absorbido,
+  redirigido, parry, prevenido e inmune. `DanioAplicado` sigue igual.
+- Modificador nuevo `Bloqueo` (después de `Recibido`, antes de `Absorber`; solo con fuente).
+- `RegistrarRedireccion(fn)`: una parte del golpe va a otro combatiente antes de las
+  mitigaciones; la porción lleva `origen` y no se vuelve a redirigir.
+- `FijarRecurso(c, fraccion)`: fija el maná a una fracción del máximo (revive).
+- Resurrecciones: coordinador único `Systems/Combate/Resurrecciones.luau` (DeathId,
+  reserva con token, `LoadCharacterAsync`). El Chatarrero lo usa; no hay otro registro.

@@ -149,10 +149,18 @@ end
 -- Devuelve la capacidad efectiva que quedó del escudo nuevo.
 function ReglasPaladin.AgregarEscudo(lista: { Escudo }, nuevo: Escudo, vidaMax: number, ahora: number): number
 	vigentes(lista, ahora)
+	local tope = math.max(0, vidaMax) * Balance.Escudos.TopeVidaMax
 	for _, s in lista do
 		if s.Fuente == nuevo.Fuente and s.Skill == nuevo.Skill then
-			s.Restante = math.max(s.Restante, nuevo.Restante)
+			-- Renovar tampoco pasa el tope total (los demás escudos cuentan).
+			local otros = 0
+			for _, x in lista do
+				if x ~= s then
+					otros += x.Restante
+				end
+			end
 			s.Capacidad = math.max(s.Capacidad, nuevo.Capacidad)
+			s.Restante = math.clamp(math.max(s.Restante, nuevo.Restante), 0, math.max(0, tope - otros))
 			s.Hasta = math.max(s.Hasta, nuevo.Hasta)
 			return s.Restante
 		end
@@ -170,7 +178,6 @@ function ReglasPaladin.AgregarEscudo(lista: { Escudo }, nuevo: Escudo, vidaMax: 
 	for _, s in lista do
 		total += s.Restante
 	end
-	local tope = math.max(0, vidaMax) * Balance.Escudos.TopeVidaMax
 	nuevo.Restante = math.clamp(math.min(nuevo.Restante, tope - total), 0, nuevo.Capacidad)
 	if nuevo.Restante <= 0 then
 		return 0

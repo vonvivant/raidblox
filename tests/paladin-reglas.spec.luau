@@ -128,6 +128,14 @@ prueba("escudos: misma fuente no apila, tope de instancias y de capacidad total"
 		"capacidad"
 	)
 	exigir(R.CapacidadEscudo(60, 1.5, 0 / 0, 400, 0 / 0) == 60, "NaN")
+	-- Renovar el mismo escudo no pasa el tope (hallazgo de la revisión del 14/12).
+	local r = {}
+	R.AgregarEscudo(r, escudo(1, "P", "PALADIN_024", 900, 30), 1000, 0)
+	R.AgregarEscudo(r, escudo(2, "P", "PALADIN_002", 300, 30), 1000, 0)
+	for _ = 1, 5 do
+		R.AgregarEscudo(r, escudo(3, "P", "PALADIN_002", 300, 30), 1000, 0)
+	end
+	exigir(R.TotalEscudos(r, 0) <= 1000 * B.Escudos.TopeVidaMax, `renovar pasó el tope: {R.TotalEscudos(r, 0)}`)
 end)
 
 prueba("mitigación y bloqueo: topes finitos, la misma habilidad no apila", function()

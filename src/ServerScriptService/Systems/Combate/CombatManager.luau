@@ -893,6 +893,7 @@ aplicarDanio = function(
 			aplicarDanio(fuente, guardian, parte, escuela, false, false, nil, imp.Id)
 			if cantidad < 1 then
 				marcarCombate(objetivo)
+				marcarCombate(fuente)
 				CombatManager.ImpactoResuelto:Fire(imp)
 				return 0
 			end
@@ -1779,6 +1780,12 @@ end
 -- vuelve con un porcentaje). Acotado y sincronizado.
 function CombatManager.FijarRecurso(c: Combatiente, fraccion: number)
 	if fraccion ~= fraccion then
+		return
+	end
+	-- Solo el maná: una clase con otro recurso (Stamina, …) vuelve con el
+	-- suyo como en cualquier reaparición, sin regalo.
+	local recurso = string.lower(nombreRecurso(c))
+	if recurso ~= "maná" and recurso ~= "mana" then
 		return
 	end
 	c.Mana = c.Stats.ManaMax * math.clamp(fraccion, 0, 1)

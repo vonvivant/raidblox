@@ -1,0 +1,206 @@
+# Paladín — «El Protector Absoluto» (13–14/12)
+
+Clase `Paladin`, 30 habilidades `PALADIN_001` … `PALADIN_030`. Protege a su Party sin
+depender de la composición: no ataca, no tiene proyectiles ofensivos y no se transforma
+en DPS. Todo está en la rama `fase-4-economia`, **sin fusionar y sin publicar**.
+
+> **Roblox Studio: NO PROBADO. Producción: NO-GO.** Lo verificado es automático
+> (pruebas puras, reglas estáticas, contratos y mutaciones). Ninguna habilidad figura como
+> «probada en Studio»; el guion del §10 está sin ejecutar.
+
+## 1. Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `Configs/PaladinConfig.luau` | Catálogo de 30 en orden fijo (índices de `UsarHabilidad` 1…30), categorías, manejador por habilidad. |
+| `Configs/PaladinBalanceConfig.luau` | Todos los números: una ficha por habilidad (maná, Fe, amplificación, rango, radio, casteo, duración, magnitudes). Valores **provisionales**. |
+| `Modules/ReglasPaladin.luau` | Reglas puras: Fe, escudos, mitigación, bloqueo, reparto de redirección, prevención letal. |
+| `Modules/ReglasResurreccion.luau` | Máquina de estados pura de una caída (DeathId, reserva, consumo). |
+| `Systems/Combate/Resurrecciones.luau` | Coordinador **único** de resurrecciones (lo usan el Paladín y el Chatarrero). |
+| `Systems/Combate/PaladinManager.luau` | Manejadores `PA_*`, hooks del motor, Fe de sesión, limpieza. |
+| `Systems/Combate/CombatManager.luau` | Extensiones mínimas del pipeline (§3). |
+| `StarterPlayerScripts/PaladinUI.client.luau` | Cinco segmentos de Fe. |
+| `Configs/ItemCatalog.luau` | `EscudoRoble` (TipoArma `Escudo`, mano secundaria); lo vende el herrero y se entrega uno al elegir la clase. |
+
+No se crearon servicios paralelos de clase, equipamiento, daño ni amenaza: todo va
+por los módulos reales (ClassConfig, CombatManager, EnemyManager, GrupoManager, DataManager,
+BarrasVisuales/BarrasManager).
+
+## 2. Disponibilidad, barras y recargas
+
+- Las 30 están disponibles sin equipar (`ClassConfig.HabilidadesDisponibles`). La barra
+  6×16 es solo presentación: la primera fila arranca con 4 tarjetas por categoría y el
+  resto se coloca desde K. El servidor decide si se puede lanzar (maná, Fe, recarga,
+  objetivo, escudo físico, estados).
+- Recargas: I entre 2 y 3 s (en memoria), II 120 s, III 600 s, IV 1200 s exactas
+  (`RecargaExacta`), persistidas por SkillId con `DataManager.SetCooldownLargo` (el
+  mecanismo vigente; contrato estático en `cobrar`). Ni morir, ni revivir, ni reconectar,
+  ni cambiar de clase las borra.
+
+## 3. Pipeline de daño (orden efectivo en `aplicarDanio`)
+
+1. **Invulnerable** del encuentro → nada; resultado `Inmune`.
+2. **Parry** → anula y devuelve (regla común previa, no es del Paladín); resultado `Parry`.
+3. **Redirección** (solo si el golpe no es ya una porción redirigida, `origen == nil`): el
+   hook elige **un** vínculo (el de mayor porcentaje, apto: guardián vivo, Paladín, misma
+   instancia, en alcance, en la Party, distinto del atacante y **atacable por esa fuente**
+   según zona y bando: a un guardián en zona segura o Violeta no se le pasa daño). La porción se resta del
+   golpe y entra como **golpe aparte** contra el guardián con `Original = id del golpe`.
+   100 con 40 % ⇒ 40 al Paladín y 60 al aliado, antes de las mitigaciones de cada uno.
+   Sin clonación, sin recursión, con presupuesto y tope por golpe.
+4. Modificadores de escuela (`Infligido`, `Recibido`: aquí entra la reducción del Paladín).
+5. **Bloqueo** (solo con fuente): escudo físico equipado y daño físico.
+6. **Absorber** por escuela: primero los del Bardo, después los del Paladín (orden de
+   registro), con prioridad y vencimiento.
+7. Reducción común y **escudo común** (`DarEscudo`).
+8. **Prevención letal** (`RegistrarPrevencionMuerte`): Asesino/Arquero se registran antes;
+   después el Paladín (protecciones de un uso, luego Cúpula una vez por persona).
+9. Vida final. Cada golpe emite **una vez** `ImpactoResuelto` con id, daño a vida,
+   bloqueado, absorbido, redirigido, parry, prevenido e inmune.
+
+**Daño inevitable:** si el atacante tiene el atributo `DanioInevitable = true`, ninguna
+prevención del Paladín lo evita (escudos y reducciones sí aplican).
+
+## 4. Cargas de Fe
+
+- Entero 0..5, solo en memoria del servidor; se publica como atributo `FeCargas` del
+  jugador para la UI. Nunca se persiste ni viaja del cliente (regla estática 21).
+- Se gana **solo** con un `ImpactoResuelto` hostil contra el Paladín (atacante distinto,
+  otro jugador o NPC, y `PuedeAtacarA`) que sacó vida, fue bloqueado o fue un parry real.
+  El daño absorbido por escudo **no** da Fe (`Fe.PorAbsorcion = false`).
+- Anti-farm: deduplicación por golpe original (la porción redirigida del mismo golpe no
+  vuelve a dar), intervalo mínimo 0,75 s, como mucho 4 por ventana de 6 s, tope 5.
+- Costo: cada ficha declara `Fe` (obligatoria, 0..5) y `FeAmp` (adicional opcional que
+  potencia por `FeAmpPor`). El cobro es atómico (sin ceder el hilo), se hace una vez; si la
+  habilidad no puede hacer nada, se devuelve.
+- Vuelve a 0 al morir, al cambiar de clase y al salir. Teleport entre places = salida.
+
+## 5. Escudos, mitigación, vida máxima
+
+- Instancias con Id, Fuente, Skill, escuela (o universal), capacidad, restante, prioridad y
+  vencimiento. Misma fuente y habilidad: queda la mayor y se renueva. Máx. 4 por personaje,
+  y el restante total no pasa del 100 % de la vida máxima. Nunca recuperan capacidad.
+- Amplificación (Fe, Avatar del lanzador, Legado del receptor) se aplica **una vez al crear**
+  el escudo, con tope ×2; no se propaga.
+- Reducción: habilidades distintas suman, la misma no apila; tope 60 %.
+- Vida máxima temporal: suma ≤ +50 %, conserva el porcentaje de vida al subir y al vencer
+  (el motor ya preserva el porcentaje; tope global ×1,5).
+
+## 6. Resurrecciones compartidas
+
+- `Resurrecciones` registra cada muerte de jugador con un **DeathId** (GUID del servidor),
+  posición, instancia y hora. La marca se invalida si el jugador reaparece solo, sale o
+  muere otra vez.
+- Reservar exige token; solo un reanimador por caída. `Revivir` comprueba antes, sin ceder
+  el hilo, que el jugador siga conectado y muerto; pasa a «Reviviendo» una sola vez, vuelve
+  a comprobar, recarga el personaje con `LoadCharacterAsync`, da gracia al AntiCheat, lo
+  lleva al lugar de la caída **si hay suelo** (si no, queda donde lo puso Roblox) y fija la
+  vida y el maná (a las clases con otro recurso no se les regala nada). Nunca sube la vida
+  de un Humanoid muerto. El resultado real llega por `AlTerminar(ok)`.
+- `PALADIN_013` revive a 1; `PALADIN_026` hasta 4 en 40 m. Reservan al empezar el casteo y
+  revalidan Party, instancia y distancia al terminar. Fallo parcial: un inválido no anula
+  a los demás. Si al final no vuelve nadie (también si la recarga del personaje falla
+  después), se devuelven Fe, maná y recarga, una sola vez. La reserva dura el casteo más
+  2 s, se suelta al reintentar, al morir, al cambiar de clase y al salir.
+- El Chatarrero usa el mismo coordinador (sin registro propio): un Paladín y un
+  Chatarrero no pueden revivir la misma muerte. Si su revive no llega a completarse, ahora
+  se le devuelve la recarga. Su filtro de quién puede revivir (cualquiera que no sea rival,
+  sin exigir Party) es el de antes y no se cambió.
+- **Limitación conocida:** Roblox reaparece solo a los 5 s (`RespawnTime` por defecto). En
+  la práctica la ventana de 120 s se corta al reaparecer. Hace falta una decisión de diseño
+  (desactivar `CharacterAutoLoads` o alargar `RespawnTime`) para que el revive tenga sentido.
+- No hay autorresurrección.
+
+## 7. Variante de `PALADIN_023` (no existe estado Downed)
+
+El proyecto no tiene Downed. La variante: mientras dura, el aliado con 35 % de vida o menos
+recibe una reducción adicional (dentro del tope global), y si muere en ese lapso su marca de
+caída gana ventana extra (`Resurrecciones.ExtenderVentana`). No revive a nadie.
+
+## 8. Matriz de las 30 habilidades
+
+Columnas comunes a todas, para no repetirlas: **solo/Party** = el Paladín siempre recibe lo
+suyo; los efectos grupales llegan a cualquier miembro de su Party en radio, altura y visión,
+sin filtro de clase, raza o rol. **Jefes/PvP** = respeta `Invulnerable`, `DanioInevitable`,
+inmunidad a provocar y `PuedeAtacarA`. **Recarga persistente** = sí en categorías II–IV.
+**UI** = barra común + K; Fe en `PaladinUI`. **VFX** = dorado procedural **provisional**.
+**Ejecución en runtime** = implementada, sin ejecutar en Roblox. **Studio** = **NO PROBADO**.
+Todas están cubiertas además por `paladin-catalogo.spec.luau` (catálogo, costos, recargas,
+sin daño, disponibilidad).
+
+| SkillId | Nombre | Cat. | Calidad | Recarga (s) | Maná | Fe | Fe opcional (máx.) | Escudo físico | Objetivo | Rango / radio | Casteo (s) | Duración (s) | Manejador | Mecánica | Apilamiento | Límite | Prueba pura |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `PALADIN_001` | Guardia Devota | I | Comun | 2.5 | 10 | 0 | 0 | Sí | Propio/Party | — / — | 0 | 6 | `PA_Guardia` | Bloqueo físico con escudo equipado (prob./eficiencia) | refresca | prob. ≤ 60 %, ef. ≤ 80 % | Pura: Bloquear |
+| `PALADIN_002` | Escudo de Fe | I | Comun | 3 | 15 | 0 | 2 | No | Aliado (o sí mismo) | 35 / — | 0 | — | `PA_Escudo` | Escudo de absorción real (escuela o universal) | misma fuente+skill: mayor y refresca | 4 por personaje; total ≤ 100 % vida máx. | Pura: escudos |
+| `PALADIN_003` | Interposición Rápida | I | Inusual | 3 | 15 | 0 | 0 | No | Aliado (o sí mismo) | 25 / — | 0 | — | `PA_Redireccion` | Vínculo: parte del golpe va al Paladín antes de mitigar | un vínculo por golpe (el de mayor %) | presupuesto, tope por golpe, sin recursión | Pura: redirección |
+| `PALADIN_004` | Bendición de Vitalidad | I | Comun | 3 | 20 | 0 | 0 | No | Aliado (o sí mismo) | 35 / — | 0 | 10 | `PA_VidaMax` | Vida máxima temporal (conserva el %) | misma skill no apila | +50 % total | — |
+| `PALADIN_005` | Imposición de Manos Menor | I | Comun | 2.5 | 20 | 0 | 2 | No | Aliado (o sí mismo) | 35 / — | 0 | — | `PA_Cura` | Cura por el circuito común (amenaza normal) | — | tope vida máx. | — |
+| `PALADIN_006` | Postura del Bastión | I | Inusual | 3 | 12 | 0 | 0 | No | Propio/Party | — / — | 0 | 5 | `PA_Mitigacion` | Reducción de daño recibido | misma skill no apila | 60 % total | Pura: mitigación |
+| `PALADIN_007` | Purificación Sagrada Menor | I | Inusual | 3 | 15 | 0 | 0 | No | Aliado (o sí mismo) | 35 / — | 0 | — | `PA_Limpiar` | Limpieza de perjudiciales (PurificarUno/Purificar) | — | no quita estados de encuentro | — |
+| `PALADIN_008` | Provocación Protectora | I | Comun | 2.5 | 10 | 0 | 0 | No | Enemigo | 25 / — | 0 | — | `Motor` | Provocar del motor (EnemyManager) | — | respeta jefes inmunes | Pura: sin daño |
+| `PALADIN_009` | Barrera de los Justos | II | Rara | 120 | 60 | 1 | 2 | No | Propio/Party | — / 30 | 0 | — | `PA_Party` | Efecto a la Party en radio (cualquier clase) | como cada efecto | MaxObjetivos, radio, altura, visión | Pura: party |
+| `PALADIN_010` | Manto de Gracia | II | Rara | 120 | 55 | 0 | 0 | No | Propio/Party | — / 30 | 0 | 10 | `PA_Party` | Efecto a la Party en radio (cualquier clase) | como cada efecto | MaxObjetivos, radio, altura, visión | Pura: party |
+| `PALADIN_011` | Vínculo del Custodio | II | Rara | 120 | 50 | 1 | 0 | No | Aliado (o sí mismo) | 30 / — | 0 | — | `PA_Redireccion` | Vínculo: parte del golpe va al Paladín antes de mitigar | un vínculo por golpe (el de mayor %) | presupuesto, tope por golpe, sin recursión | Pura: redirección |
+| `PALADIN_012` | Consagración Protectora | II | Rara | 120 | 70 | 0 | 0 | No | Punto (zona) | 30 / 12 | 0.8 | 10 | `PA_Zona` | Zona con pulsos (ZonasCombate) | una zona por skill y Paladín | radio, duración | Pura: party |
+| `PALADIN_013` | Resurrección Sagrada | II | Rara | 120 | 80 | 1 | 2 | No | Propio/Party | 30 / 30 | 2 | — | `PA_Revivir` | Revive por el coordinador (DeathId, reserva, LoadCharacterAsync) | una reserva por caída | ventana 120 s, misma instancia, Party | Pura: resurrección |
+| `PALADIN_014` | Juramento de Guardia | II | Rara | 120 | 45 | 1 | 0 | No | Aliado (o sí mismo) | 30 / — | 0 | — | `PA_Redireccion` | Vínculo: parte del golpe va al Paladín antes de mitigar | un vínculo por golpe (el de mayor %) | presupuesto, tope por golpe, sin recursión | Pura: redirección |
+| `PALADIN_015` | Égida de Luz | II | Epica | 120 | 55 | 0 | 2 | No | Aliado (o sí mismo) | 35 / — | 0 | — | `PA_Escudo` | Escudo de absorción real (escuela o universal) | misma fuente+skill: mayor y refresca | 4 por personaje; total ≤ 100 % vida máx. | Pura: escudos |
+| `PALADIN_016` | Expiación Protectora | II | Rara | 120 | 50 | 0 | 0 | No | Propio/Party | — / 30 | 0 | — | `PA_Party` | Efecto a la Party en radio (cualquier clase) | como cada efecto | MaxObjetivos, radio, altura, visión | Pura: party |
+| `PALADIN_017` | Bastión Inquebrantable | III | Epica | 600 | 90 | 1 | 2 | No | Propio/Party | — / — | 0 | 8 | `PA_Mitigacion` | Reducción de daño recibido | misma skill no apila | 60 % total | Pura: mitigación |
+| `PALADIN_018` | Alas de Custodia | III | Epica | 600 | 80 | 1 | 0 | No | Aliado (o sí mismo) | 40 / — | 0 | — | `PA_Alas` | Desplazamiento seguro al aliado + escudo | — | distancia, sin atravesar paredes | — |
+| `PALADIN_019` | Voto de Sacrificio | III | Epica | 600 | 100 | 2 | 0 | No | Propio/Party | — / 25 | 0 | — | `PA_Redireccion` | Vínculo: parte del golpe va al Paladín antes de mitigar | un vínculo por golpe (el de mayor %) | presupuesto, tope por golpe, sin recursión | Pura: redirección |
+| `PALADIN_020` | Llama de Redención | III | Epica | 600 | 110 | 1 | 2 | No | Propio/Party | — / 30 | 1 | — | `PA_Party` | Efecto a la Party en radio (cualquier clase) | como cada efecto | MaxObjetivos, radio, altura, visión | Pura: party |
+| `PALADIN_021` | Ciudadela de la Fe | III | Epica | 600 | 120 | 1 | 0 | No | Punto (zona) | 30 / 14 | 1 | 12 | `PA_Zona` | Zona con pulsos (ZonasCombate) | una zona por skill y Paladín | radio, duración | Pura: party |
+| `PALADIN_022` | Corazón de Mártir | III | Epica | 600 | 90 | 2 | 0 | No | Aliado (o sí mismo) | 35 / — | 0 | 15 | `PA_Prevencion` | Prevención letal de un uso | una por fuente | un uso; no evita daño inevitable | Pura: prevención |
+| `PALADIN_023` | Guardia de los Caídos | III | Epica | 600 | 80 | 1 | 0 | No | Aliado (o sí mismo) | 35 / — | 0 | 12 | `PA_GuardiaCaidos` | Variante sin Downed: reducción bajo 35 % vida + ventana de revive extendida | misma skill no apila | tope de reducción global | — |
+| `PALADIN_024` | Égida Celestial | III | Epica | 600 | 100 | 2 | 3 | No | Aliado (o sí mismo) | 35 / — | 1 | — | `PA_Escudo` | Escudo de absorción real (escuela o universal) | misma fuente+skill: mayor y refresca | 4 por personaje; total ≤ 100 % vida máx. | Pura: escudos |
+| `PALADIN_025` | Avatar del Protector Absoluto | IV | Legendaria | 1200 | 150 | 2 | 3 | No | Propio/Party | — / — | 0 | 15 | `PA_Avatar` | Transformación: reducción, bloqueo, inmune a empuje y control, escudos + | no apila | duración fija | — |
+| `PALADIN_026` | Resurrección Masiva Sagrada | IV | Legendaria | 1200 | 200 | 2 | 3 | No | Propio/Party | — / 40 | 3 | — | `PA_Revivir` | Revive por el coordinador (DeathId, reserva, LoadCharacterAsync) | una reserva por caída | ventana 120 s, misma instancia, Party | Pura: resurrección |
+| `PALADIN_027` | Cúpula de Salvación | IV | Legendaria | 1200 | 180 | 3 | 0 | No | Punto (zona) | 30 / 15 | 1 | 8 | `PA_Cupula` | Cúpula: prevención letal una vez por persona y cúpula | una por Paladín | duración 8 s | — |
+| `PALADIN_028` | Juramento de Eternidad | IV | Legendaria | 1200 | 160 | 3 | 0 | No | Propio/Party | — / 35 | 0 | — | `PA_Redireccion` | Vínculo: parte del golpe va al Paladín antes de mitigar | un vínculo por golpe (el de mayor %) | presupuesto, tope por golpe, sin recursión | Pura: redirección |
+| `PALADIN_029` | Milagro de la Última Luz | IV | Legendaria | 1200 | 200 | 2 | 3 | No | Propio/Party | — / 40 | 1.5 | — | `PA_Party` | Efecto a la Party en radio (cualquier clase) | como cada efecto | MaxObjetivos, radio, altura, visión | Pura: party |
+| `PALADIN_030` | El Legado del Primer Paladín | IV | Legendaria | 1200 | 180 | 3 | 0 | No | Propio/Party | — / 40 | 0 | 15 | `PA_Legado` | Vida máx., reducción y amplificación de escudos a la Party | no apila; la amplificación no se propaga | topes globales | — |
+
+Ninguna fila está «terminada»: la lógica está escrita y cubierta por reglas puras y
+contratos, pero ninguna se ejecutó contra personajes reales.
+
+## 9. Verificación automática
+
+- Specs: `paladin-catalogo`, `paladin-reglas`, `paladin-resurreccion`.
+- Regla estática 21 (manejadores registrados, sin daño, `FeCargas` solo del servidor, sin
+  remote de Fe) y contratos de `aplicarDanio`, `Resurrecciones.Revivir`,
+  `PaladinManager.revivir`, `pagarFe`, `cobrar` y el Chatarrero.
+- Mutaciones detectadas (14/12): Fe > 5; doble ganancia por el mismo golpe; doble gasto;
+  escudo infinito; redirección recursiva; revivir el mismo DeathId dos veces; revivir a un
+  vivo (reglas y servidor); revivir entre instancias (reglas y manejador); recarga larga
+  borrada (config) y sin persistir (motor); tarjeta de barra sin validar; barra de otra
+  clase; Fe sin reembolso si nadie revive; Chatarrero con registro propio; renovar un
+  escudo por encima del tope; ignorar el resultado asíncrono del revive; no avisar un fallo
+  de recarga; redirigir a un guardián no atacable. Son 20 en total.
+
+## 9 bis. Revisión de seguridad independiente (14/12)
+
+Sobre el commit `a14afdf`: sin hallazgos altos; 4 medios y 6 bajos. Corregidos: el revive
+cobraba aunque fallara después (ahora `AlTerminar` y reembolso, también en el Chatarrero);
+la redirección no miraba si el guardián era atacable; renovar un escudo pasaba el tope
+total; reservas que quedaban colgadas al reintentar o cambiar de clase; la fuente no
+quedaba en combate si la redirección se llevaba todo el golpe; estado por combatiente que
+podía quedar retenido (se borra al morir y salir, con poda de vínculos cada 5 s); revive
+sobre el vacío; el revive regalaba recurso a clases sin maná; trabajo extra por golpe en
+`factorRecibido`. Queda como decisión el filtro del Chatarrero (§6).
+
+## 10. Guion de Roblox Studio (NO EJECUTADO)
+
+Pendiente, con evidencia por caso (caso, resultado, error, corrección, nuevo resultado):
+personaje R15; las 30 con jugadores y NPCs; solo y en Party; dos Paladines; latencia;
+Paladín y Chatarrero compitiendo por la misma caída; muerte/reaparición dentro y fuera de
+la ventana; jefe con `Invulnerable`/`DanioInevitable`; K, candado y 6×16 con pociones;
+mouse, táctil y mando; resoluciones y `UIScale`; 50 lanzamientos, 20 entradas/salidas y
+cambios de clase sin fugas.
+
+## 11. Pendientes
+
+- Decisión sobre el reaparecer automático (§6).
+- Arte, animaciones y sonidos finales (los visuales son provisionales).
+- Balance real de las 30 fichas.
+- Durabilidad del escudo físico: el proyecto no tiene durabilidad de equipo.

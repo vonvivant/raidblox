@@ -19,6 +19,7 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local ReglasResurreccion = require(ReplicatedStorage.Modules.ReglasResurreccion)
@@ -109,22 +110,52 @@ function Resurrecciones.ExtenderVentana(player: Player, segundos: number, duraci
 	ventanasExtra[player] = { Segundos = math.clamp(segundos, 0, 120), Hasta = ahora() + duracion }
 end
 
-export type Opciones = { Vida: number, Recurso: number?, Aviso: string? }
+-- `AlTerminar(ok)`: el resultado real, cuando termina la recarga del
+-- personaje (para devolver lo cobrado si no volvió nadie).
+export type Opciones = { Vida: number, Recurso: number?, Aviso: string?, AlTerminar: ((boolean) -> ())? }
+
+-- Suelo bajo el lugar de la caída: si no hay (murió en el vacío o cayendo),
+-- reaparece donde lo puso Roblox en vez de volver a caer.
+local paramsSuelo = RaycastParams.new()
+paramsSuelo.FilterType = Enum.RaycastFilterType.Exclude
+local function lugarDeVuelta(pos: Vector3, excluir: Model): CFrame?
+	if pos.Y < Workspace.FallenPartsDestroyHeight + 20 then
+		return nil
+	end
+	paramsSuelo.FilterDescendantsInstances = { excluir }
+	local r = Workspace:Raycast(pos + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), paramsSuelo)
+	if not r then
+		return nil
+	end
+	return CFrame.new(r.Position + Vector3.new(0, 3, 0))
+end
+
+local function terminar(op: Opciones, ok: boolean)
+	local cb = op.AlTerminar
+	if cb then
+		task.spawn(cb, ok)
+	end
+end
 
 -- Resucita con la reserva `token`. Devuelve si arrancó (el resto es
--- asíncrono: recarga del personaje). Si el jugador ya está vivo, se anula
--- sin tocarlo.
+-- asíncrono: recarga del personaje; el resultado llega por AlTerminar). Si
+-- el jugador ya está vivo o se fue, no arranca.
 function Resurrecciones.Revivir(caida: Caida, token: string, op: Opciones): boolean
+	local player = caida.Jugador :: Player
+	if player.Parent ~= Players or vivo(player) then
+		ReglasResurreccion.Invalidar(caida)
+		return false
+	end
 	if not ReglasResurreccion.Iniciar(caida, token, ahora()) then
 		return false
 	end
-	local player = caida.Jugador :: Player
 	task.spawn(function()
 		if player.Parent ~= Players or vivo(player) then
 			ReglasResurreccion.Invalidar(caida)
 			if caidas[player] == caida then
 				caidas[player] = nil
 			end
+			terminar(op, false)
 			return
 		end
 		local ok = pcall(function()
@@ -132,6 +163,7 @@ function Resurrecciones.Revivir(caida: Caida, token: string, op: Opciones): bool
 		end)
 		if not ok then
 			ReglasResurreccion.Invalidar(caida)
+			terminar(op, false)
 			return
 		end
 		local limite = os.clock() + 8
@@ -145,10 +177,14 @@ function Resurrecciones.Revivir(caida: Caida, token: string, op: Opciones): bool
 			if caidas[player] == caida then
 				caidas[player] = nil
 			end
+			terminar(op, false)
 			return
 		end
 		AntiCheat.Gracia(player, 3)
-		co.Modelo:PivotTo(CFrame.new(caida.Posicion + Vector3.new(0, 3, 0)))
+		local destino = lugarDeVuelta(caida.Posicion, co.Modelo)
+		if destino then
+			co.Modelo:PivotTo(destino)
+		end
 		co.Humanoid.Health = math.max(1, co.Humanoid.MaxHealth * math.clamp(op.Vida, 0.05, 1))
 		local rec = op.Recurso
 		if rec then
@@ -158,6 +194,7 @@ function Resurrecciones.Revivir(caida: Caida, token: string, op: Opciones): bool
 		if caidas[player] == caida then
 			caidas[player] = nil
 		end
+		terminar(op, true)
 		CombatManager.Anunciar(co, "¡Revivido!")
 		local aviso = op.Aviso
 		if aviso then
