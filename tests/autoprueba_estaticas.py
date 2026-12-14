@@ -347,6 +347,26 @@ if e.revisar_mago_elemental({"src/StarterPlayer/X.client.luau": 'local e = jugad
     fallas.append("mago: el cliente sí puede leer ElementoActivo para dibujar")
 if not e.revisar_mago_elemental({"src/ReplicatedStorage/Modules/NetworkBridge.luau": "\tCambiarElemento = { Tipo = \"Event\" },"}):
     fallas.append("mago: un remote para cambiar el elemento tendría que fallar")
+# Regla 22: una sola autoridad de carga.
+RMAIN = 'local Players = game:GetService("Players")\nPlayers.CharacterAutoLoads = false\nlocal X = require(Systems.X)'
+RRES = 'OnInvoke("Reaparecer", function(player: Player): any\nOnInvoke("EspectarLista", function(player: Player): any\nplayer:LoadCharacterAsync()'
+RB = {"src/ServerScriptService/Main.server.luau": RMAIN, "src/ServerScriptService/Systems/Combate/Resurrecciones.luau": RRES}
+if e.revisar_reaparicion(RB):
+    fallas.append("reaparición: el coordinador solo tendría que pasar")
+if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Otro.luau": "task.spawn(player.LoadCharacterAsync, player)"}):
+    fallas.append("reaparición: otro sistema cargando personajes tendría que fallar")
+if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Otro.luau": "p:LoadCharacter()"}):
+    fallas.append("reaparición: LoadCharacter suelto tendría que fallar")
+if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Otro.luau": "Players.CharacterAutoLoads = true"}):
+    fallas.append("reaparición: prender CharacterAutoLoads tendría que fallar")
+if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Main.server.luau": 'local X = require(Systems.X)\nPlayers.CharacterAutoLoads = false'}):
+    fallas.append("reaparición: apagarlo tarde tendría que fallar")
+if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Combate/Resurrecciones.luau": RRES.replace("function(player: Player): any\nOnInvoke(\"EspectarLista\"", "function(player: Player, x: unknown): any\nOnInvoke(\"EspectarLista\"")}):
+    fallas.append("reaparición: Reaparecer con argumentos tendría que fallar")
+if not e.revisar_reaparicion({**RB, "src/ReplicatedStorage/Modules/CoordinadorVida.luau": "c.Cooldowns = {}"}):
+    fallas.append("reaparición: el coordinador tocando recargas tendría que fallar")
+if e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Otro.luau": "-- antes: player:LoadCharacterAsync()"}):
+    fallas.append("reaparición: un comentario no cuenta")
 # Regla 21: Paladín.
 PCFG = '{ Id = "PALADIN_001", Handler = "PA_Guardia" },'
 PMGR = 'R("PA_Guardia", {})'

@@ -198,6 +198,19 @@ local CONTRATOS: { Contrato } = {
 		Sistema = "ExploracionManager",
 	},
 	{
+		-- Suelo donde nadie vuelve a aparecer al ser resucitado (agua mortal,
+		-- lava, bordes): Resurrecciones usa el punto de reaparición del mundo.
+		Etiqueta = "SinReaparicion",
+		Categoria = "POI",
+		Clase = "BasePart",
+		Atributos = {},
+		Id = nil,
+		ConFaccion = false,
+		ExigeRaiz = false,
+		Valores = nil,
+		Sistema = "Resurrecciones",
+	},
+	{
 		Etiqueta = "PuntoInteres",
 		Categoria = "POI",
 		Clase = "BasePart",

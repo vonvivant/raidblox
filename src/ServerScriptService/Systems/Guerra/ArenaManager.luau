@@ -33,6 +33,7 @@ local DataManager = require(script.Parent.Parent.DataManager)
 local GrupoManager = require(script.Parent.Parent.GrupoManager)
 local NpcManager = require(script.Parent.Parent.NpcManager)
 local CombatManager = require(script.Parent.Parent.Combate.CombatManager)
+local Resurrecciones = require(script.Parent.Parent.Combate.Resurrecciones)
 
 type Modo = CFG.Modo
 
@@ -843,6 +844,11 @@ function ArenaManager.Init()
 	BandoManager.SetArena(function(player: Player): boolean
 		return partidaDe[player] ~= nil
 	end, ArenaManager.Rival)
+	-- En una partida, la muerte es de la ronda: reaparece a los 5 s en su
+	-- punto de salida, sin resurrección (como antes).
+	Resurrecciones.RegistrarPolitica(function(player: Player)
+		return if partidaDe[player] then Resurrecciones.PoliticaRapida() else nil
+	end)
 
 	for _, modo in CFG.Modos do
 		colas[modo.Id] = {}

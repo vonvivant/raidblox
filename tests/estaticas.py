@@ -1006,6 +1006,57 @@ def regla_paladin() -> list[str]:
 
 
 # ----------------------------------------------------------------------
+# Regla 22: una sola autoridad para cargar personajes
+# ----------------------------------------------------------------------
+#
+#   * LoadCharacterAsync / LoadCharacter solo en Resurrecciones.luau (el
+#     coordinador). Cualquier otro sistema pide Resurrecciones.Forzar.
+#   * Main apaga Players.CharacterAutoLoads antes de requerir ningún sistema,
+#     y nadie lo vuelve a prender.
+#   * Los remotes de muerte (Reaparecer, EspectarLista) no reciben argumentos
+#     del cliente: el servidor decide la muerte, la hora y el lugar.
+
+CARGA_PERSONAJE = re.compile(r"\bLoadCharacter(?:Async)?\s*[(,]|\.LoadCharacter(?:Async)?\b")
+AUTOLOADS = re.compile(r"CharacterAutoLoads\s*=\s*(true|false)")
+
+
+def revisar_reaparicion(archivos: dict[str, str]) -> list[str]:
+    fallas: list[str] = []
+    for ruta, texto in archivos.items():
+        for n, linea in enumerate(texto.splitlines(), 1):
+            codigo = linea.split("--", 1)[0]
+            if CARGA_PERSONAJE.search(codigo) and not ruta.endswith("Combate/Resurrecciones.luau"):
+                fallas.append(f"{ruta}:{n}: solo Resurrecciones carga personajes (pedí Resurrecciones.Forzar)")
+            m = AUTOLOADS.search(codigo)
+            if m and m.group(1) == "true":
+                fallas.append(f"{ruta}:{n}: CharacterAutoLoads tiene que quedar apagado")
+    main = next((t for r, t in archivos.items() if r.endswith("Main.server.luau")), "")
+    apagado = main.find("Players.CharacterAutoLoads = false")
+    primer_sistema = main.find("require(Systems")
+    if apagado < 0:
+        fallas.append("Main.server.luau: falta Players.CharacterAutoLoads = false")
+    elif primer_sistema >= 0 and apagado > primer_sistema:
+        fallas.append("Main.server.luau: CharacterAutoLoads se apaga después de requerir sistemas")
+    for ruta, texto in archivos.items():
+        if ruta.endswith(("Combate/Resurrecciones.luau", "Modules/ReglasVida.luau", "Modules/CoordinadorVida.luau")):
+            for n, linea in enumerate(texto.splitlines(), 1):
+                if "Cooldown" in linea.split("--", 1)[0]:
+                    fallas.append(f"{ruta}:{n}: morir, revivir o reaparecer no toca recargas")
+    res = next((t for r, t in archivos.items() if r.endswith("Combate/Resurrecciones.luau")), "")
+    for remote in ("Reaparecer", "EspectarLista"):
+        if f'OnInvoke("{remote}", function(player: Player): any' not in res:
+            fallas.append(f"Resurrecciones: el remote {remote} no puede tomar argumentos del cliente")
+    return fallas
+
+
+def regla_reaparicion() -> list[str]:
+    archivos = {
+        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+    }
+    return revisar_reaparicion(archivos)
+
+
+# ----------------------------------------------------------------------
 # Regla 12: contratos de seguridad de mecanismos y supremas del Asesino
 # ----------------------------------------------------------------------
 #
@@ -1041,9 +1092,17 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      ["aplicarDanio(fuente, guardian, cantidad", "aplicarDanio(fuente, guardian, porcion"],
      "la redirección reparte el golpe (no lo clona), nunca se vuelve a redirigir una porción redirigida y cada golpe emite su resultado"),
     ("Combate/Resurrecciones.luau", "Resurrecciones.Revivir",
-     ["player.Parent ~= Players or vivo(player)", "ReglasResurreccion.Iniciar(caida, token, ahora())", "player.Parent ~= Players or vivo(player)", "player:LoadCharacterAsync()", "terminar(op, false)", "AntiCheat.Gracia(player", "ReglasResurreccion.Consumir(caida)", "terminar(op, true)"],
-     ["Humanoid.Health = co.Humanoid.MaxHealth\n", "caida.Humanoid.Health"],
-     "una caída se revive una sola vez, nunca a alguien vivo ni subiendo la vida de un Humanoid muerto"),
+     ["player.Parent ~= Players or vivo(player)", "coord:Revivir(player, caida, token", "Restaurar = function", "co.Modelo ~= personaje", "lugarDeVuelta(caida, co)", "AlTerminar = function"],
+     ["LoadCharacterAsync", "caida.Humanoid.Health", "Humanoid.Health = co.Humanoid.MaxHealth\n"],
+     "la resurrección pasa por el coordinador (exclusión mutua, validación final) y nunca sube la vida de un Humanoid muerto"),
+    ("Combate/Resurrecciones.luau", "comprobar",
+     ["PersonajeEsperado = player.Character == personaje", "Humanoid = h ~= nil and h.Parent == personaje", "HumanoidVivo = h ~= nil and h.Health > 0", "DelPersonaje = co ~= nil and co.Modelo == personaje"],
+     [],
+     "la validación final mira el personaje cargado, su combatiente y que esté vivo; no alcanza con que exista un combatiente"),
+    ("Combate/Resurrecciones.luau", "alMorir",
+     ["coord:Morir(player, personaje, player.Character, caida)"],
+     [],
+     "una muerte por personaje vigente: un evento tardío de un personaje anterior se descarta"),
     ("Combate/PaladinManager.luau", "revivir",
      ["reservas[c] = nil", "pagarFe(c, hab)", "if devuelto then", "devolverFe(c, f.Fe + extra)", "CombatManager.Reembolsar(c, hab)", "if pendientes == 0 and exitos == 0 then", "permitido(player)", "caida.Instancia == instancia", "Resurrecciones.Revivir(caida, x.Token", "AlTerminar = alTerminar", "Resurrecciones.Liberar(caida, x.Token)", "if revividos == 0 then", "devolverTodo("],
      [],
@@ -1891,6 +1950,7 @@ def main() -> int:
         ("Bardo sin restricciones de composición", regla_composicion_bardo),
         ("Mago Elemental: elemento del perfil y manejadores registrados", regla_mago_elemental),
         ("Paladín: manejadores registrados, sin daño y Fe solo del servidor", regla_paladin),
+        ("Reaparición: una sola autoridad para cargar personajes", regla_reaparicion),
         ("contratos de mecanismos y supremas", regla_contratos),
         ("acciones de clase del mando registradas", regla_acciones_gamepad),
         ("fuente de las auras del Summoner coherente", regla_fuente_auras_summoner),

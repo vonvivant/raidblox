@@ -85,6 +85,9 @@ local DEFINICIONES: { [string]: Definicion } = {
 	-- Chatarrero
 	-- Barras expandibles: solo presentación (qué tarjeta va en qué fila/botón).
 	BarraVisualEditar = { Tipo = "Function", Critico = false }, -- (claseEsperada, accion, a, b, c, d, e, f)
+	-- Muerte (Resurrecciones): sin argumentos; el servidor decide todo.
+	Reaparecer = { Tipo = "Function", Critico = false }, -- () -> { Ok, Motivo }
+	EspectarLista = { Tipo = "Function", Critico = false }, -- () -> { UserId }
 	-- Mago Elemental: consagración en el altar de un templo. El servidor
 	-- ofrece (tras el ProximityPrompt validado) y el cliente solo confirma o
 	-- rechaza esa oferta con su token de un solo uso. No hay remote para

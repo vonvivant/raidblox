@@ -1,21 +1,22 @@
 --!strict
--- Resurrecciones: el ÚNICO registro de caídas y el único camino para
--- resucitar a un jugador (docs/paladin.md §7). Lo usan el desfibrilador del
--- Chatarrero y las resurrecciones del Paladín; las de otras clases futuras se
--- conectan acá.
+-- Resurrecciones: la ÚNICA autoridad sobre la muerte, la resurrección y la
+-- reaparición de los jugadores (docs/combate.md, «Muerte, resurrección y
+-- reaparición»). Es el único lugar del juego que llama a LoadCharacterAsync
+-- (regla estática 22); todo lo demás le pide la carga.
 --
---   * Al morir un jugador, el servidor anota su caída con un DeathId único,
---     posición, hora e instancia. Una sola caída vigente por jugador: morir
---     otra vez la reemplaza.
---   * La caída deja de servir si el jugador reaparece solo, sale o vuelve a
---     morir (ReglasResurreccion: Invalida).
---   * Resucitar: Reservar (token, vencimiento) → Revivir. Solo quien tiene la
---     reserva vigente revive, una vez. Nunca a alguien vivo: si ya tiene un
---     personaje vivo, se anula. El personaje se recarga por la ruta real
---     (LoadCharacterAsync), con gracia del AntiCheat, en el lugar donde cayó y
---     con la vida/recurso de la habilidad. Las recargas largas las restaura
---     CombatManager como en cualquier reaparición; no se reinicia nada.
+--   * `Players.CharacterAutoLoads` está apagado (Main lo apaga primero): la
+--     primera aparición la hace este módulo cuando carga el perfil.
+--   * Al morir, una sola caída por muerte (Murio del motor o Humanoid.Died de
+--     respaldo, sin duplicar), con DeathId del servidor, posición, hora e
+--     instancia. Ventana de 120 s (+30 de la Guardia de los Caídos);
+--     «Reaparecer ahora» desde los 5 s; al vencer, reaparece solo.
+--   * Resucitar: Reservar (token, vencimiento) → Revivir. La carga la hace
+--     CoordinadorVida con exclusión mutua por jugador y generación: dos
+--     operaciones nunca cargan el mismo personaje ni consumen la misma muerte.
+--   * Lo usan el Chatarrero y el Paladín; el admin, el anticheat y los modos
+--     (Guerra, Arena, mazmorras) piden reapariciones por acá.
 
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,15 +24,20 @@ local Workspace = game:GetService("Workspace")
 
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local ReglasResurreccion = require(ReplicatedStorage.Modules.ReglasResurreccion)
+local ReglasVida = require(ReplicatedStorage.Modules.ReglasVida)
+local CoordinadorVida = require(ReplicatedStorage.Modules.CoordinadorVida)
+local CFG = require(ReplicatedStorage.Configs.ReaparicionConfig)
+local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local CombatManager = require(script.Parent.CombatManager)
 local AntiCheat = require(script.Parent.Parent.AntiCheat)
+local DataManager = require(script.Parent.Parent.DataManager)
+local GrupoManager = require(script.Parent.Parent.GrupoManager)
 
 type Combatiente = CombatManager.Combatiente
 type Caida = ReglasResurreccion.Caida
 
 local Resurrecciones = {}
 
-local caidas: { [Player]: Caida } = {}
 local iniciado = false
 
 local function ahora(): number
@@ -43,9 +49,166 @@ local function vivo(player: Player): boolean
 	return c ~= nil and CombatManager.EstaVivo(c) and c.Modelo == player.Character
 end
 
--- La caída vigente de un jugador (o nil).
+------------------------------------------------------------------------
+-- Políticas por lugar (Arena, Guerra)
+------------------------------------------------------------------------
+
+local politicas: { (Player) -> ReglasVida.Politica? } = {}
+
+-- Un modo con su propia rotación de muertes registra su política (la primera
+-- que responde gana). nil = la normal (ventana de resurrección).
+function Resurrecciones.RegistrarPolitica(fn: (Player) -> ReglasVida.Politica?)
+	table.insert(politicas, fn)
+end
+
+-- La de los modos rápidos (sin resurrección, reaparece a los 5 s).
+function Resurrecciones.PoliticaRapida(): ReglasVida.Politica
+	return { Ventana = CFG.Rapida, Voluntaria = CFG.Rapida, Revivible = false }
+end
+
+local function politicaDe(player: Player): ReglasVida.Politica?
+	for _, fn in politicas do
+		local ok, pol = pcall(fn, player)
+		if ok and pol then
+			return pol
+		end
+	end
+	return nil
+end
+
+------------------------------------------------------------------------
+-- Estado visible (atributos del jugador; los lee MuerteUI)
+------------------------------------------------------------------------
+
+-- Nombre y clase de quien tiene la reserva de la caída (estado de rescate).
+local function rescateDe(v: ReglasVida.Vida): string?
+	local c = v.Caida
+	if v.Estado ~= "Caido" or not ReglasVida.Reservada(c, ahora()) or not c then
+		return nil
+	end
+	local ej = c.Ejecutor :: Combatiente?
+	if not ej then
+		return "Alguien"
+	end
+	local p = ej.Player
+	local datos = if p then DataManager.GetData(p) else nil
+	local def = if datos then ClassConfig.Clases[datos.Clase] else nil
+	return if def then `{ej.Nombre} ({def.Nombre})` else ej.Nombre
+end
+
+local function publicar(player: Player, v: ReglasVida.Vida)
+	if player.Parent ~= Players then
+		return
+	end
+	local caido = v.Estado == "Caido"
+	player:SetAttribute("VidaEstado", ReglasVida.EstadoVisible(v, ahora()))
+	player:SetAttribute("MuerteVence", if caido then v.Vence else nil)
+	player:SetAttribute("MuerteVoluntaria", if caido then v.Voluntaria else nil)
+	player:SetAttribute("MuerteRevivible", if caido then v.Revivible else nil)
+	player:SetAttribute("Rescate", rescateDe(v))
+end
+
+------------------------------------------------------------------------
+-- Lugar de regreso
+------------------------------------------------------------------------
+
+-- Partes marcadas para que nadie aparezca encima (agua mortal, lava, bordes).
+local TAG_SIN_REAPARICION = "SinReaparicion"
+
+local paramsSuelo = RaycastParams.new()
+paramsSuelo.FilterType = Enum.RaycastFilterType.Exclude
+paramsSuelo.RespectCanCollide = true
+
+-- Vuelve cerca de donde cayó solo si el lugar es seguro: por encima del
+-- límite del mapa, con suelo sólido debajo (no agua ni zona marcada), con
+-- lugar para el cuerpo y en la misma instancia. Si no, queda en el punto de
+-- reaparición del mundo donde lo puso LoadCharacterAsync. Nunca una
+-- coordenada del cliente: la posición es la que anotó el servidor al morir.
+local function lugarDeVuelta(caida: Caida, co: Combatiente): CFrame?
+	local pos = caida.Posicion
+	if pos.Y < Workspace.FallenPartsDestroyHeight + 20 or pos.Y ~= pos.Y then
+		return nil
+	end
+	if caida.Instancia ~= CombatManager.InstanciaDe(co) then
+		return nil
+	end
+	paramsSuelo.FilterDescendantsInstances = { co.Modelo }
+	local suelo = Workspace:Raycast(pos + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), paramsSuelo)
+	if not suelo or suelo.Material == Enum.Material.Water then
+		return nil
+	end
+	if CollectionService:HasTag(suelo.Instance, TAG_SIN_REAPARICION) then
+		return nil
+	end
+	local pie = suelo.Position
+	-- Lugar para el cuerpo: nada sólido en 6 studs hacia arriba.
+	local techo = Workspace:Raycast(pie + Vector3.new(0, 0.5, 0), Vector3.new(0, 6, 0), paramsSuelo)
+	if techo then
+		return nil
+	end
+	return CFrame.new(pie + Vector3.new(0, 3, 0))
+end
+
+------------------------------------------------------------------------
+-- El coordinador
+------------------------------------------------------------------------
+
+local coord: CoordinadorVida.Coordinador
+
+local function comprobar(player: Player, personaje: Model, limite: number): ReglasVida.Chequeo
+	local fin = os.clock() + limite
+	local co = CombatManager.DeJugador(player)
+	while (not co or co.Modelo ~= personaje) and os.clock() < fin and player.Parent == Players do
+		task.wait(0.2)
+		co = CombatManager.DeJugador(player)
+	end
+	local h = if co then co.Humanoid else nil
+	return {
+		Conectado = player.Parent == Players,
+		PersonajeEsperado = player.Character == personaje,
+		Combatiente = co ~= nil,
+		Humanoid = h ~= nil and h.Parent == personaje,
+		HumanoidVivo = h ~= nil and h.Health > 0 and co ~= nil and CombatManager.EstaVivo(co),
+		DelPersonaje = co ~= nil and co.Modelo == personaje,
+	}
+end
+
+coord = CoordinadorVida.Nuevo({
+	Ahora = ahora,
+	Lanzar = function(fn: () -> ())
+		task.spawn(fn)
+	end,
+	CargarPersonaje = function(player: Player): (boolean, any)
+		if player.Parent ~= Players then
+			return false, nil
+		end
+		local ok = pcall(function()
+			player:LoadCharacterAsync()
+		end)
+		return ok, if ok then player.Character else nil
+	end,
+	Comprobar = comprobar,
+	Publicar = publicar,
+	Politica = politicaDe,
+}, CFG :: any)
+
+-- Para diagnóstico y pruebas de Studio.
+function Resurrecciones.Coordinador(): CoordinadorVida.Coordinador
+	return coord
+end
+
+------------------------------------------------------------------------
+-- API de resurrección (Paladín, Chatarrero)
+------------------------------------------------------------------------
+
+-- La caída vigente y resucitable de un jugador (o nil).
 function Resurrecciones.De(player: Player): Caida?
-	return caidas[player]
+	local v = coord:De(player)
+	local c = if v then v.Caida else nil
+	if v and c and ReglasVida.Resucitable(v, c, ahora()) then
+		return c
+	end
+	return nil
 end
 
 -- Caídas que `reanimador` puede resucitar desde `centro`, de la más cercana a
@@ -63,8 +226,9 @@ function Resurrecciones.Candidatas(
 	local motivo: string? = nil
 	local menor = math.huge
 	local instancia = CombatManager.InstanciaDe(reanimador)
-	for player, caida in caidas do
-		if player == reanimador.Player then
+	for player, v in coord.Vidas do
+		local caida = v.Caida
+		if player == reanimador.Player or not caida or v.Estado ~= "Caido" then
 			continue
 		end
 		local d = (caida.Posicion - centro).Magnitude
@@ -76,6 +240,9 @@ function Resurrecciones.Candidatas(
 			Radio = radio,
 			Permitido = permitido(player),
 		})
+		if not m and not ReglasVida.Resucitable(v, caida, t) then
+			m = if v.Revivible then "Pasó demasiado tiempo desde que cayó." else "No se lo puede resucitar acá."
+		end
 		if m then
 			if d < menor and d <= radio * 2 then
 				menor, motivo = d, m
@@ -92,8 +259,14 @@ end
 
 -- Reserva una caída (devuelve el token o nil).
 function Resurrecciones.Reservar(caida: Caida, ejecutor: Combatiente, ttl: number): string?
+	local player = caida.Jugador :: Player
+	local v = coord:De(player)
+	if not v or not ReglasVida.Resucitable(v, caida, ahora()) then
+		return nil
+	end
 	local token = HttpService:GenerateGUID(false)
 	if ReglasResurreccion.Reservar(caida, token, ejecutor, ahora(), ttl) then
+		publicar(player, v)
 		return token
 	end
 	return nil
@@ -101,152 +274,250 @@ end
 
 function Resurrecciones.Liberar(caida: Caida, token: string?)
 	ReglasResurreccion.Liberar(caida, token)
+	local player = caida.Jugador :: Player
+	local v = coord:De(player)
+	if v then
+		publicar(player, v)
+	end
 end
 
 -- Más tiempo para resucitar la próxima caída de `player` (Guardia de los
--- Caídos): se aplica a la caída vigente o a la que se anote mientras dure.
+-- Caídos): se aplica a la caída que se anote mientras dure, con tope
+-- `ReaparicionConfig.ExtraMax`.
 local ventanasExtra: { [Player]: { Segundos: number, Hasta: number } } = {}
 function Resurrecciones.ExtenderVentana(player: Player, segundos: number, duracion: number)
-	ventanasExtra[player] = { Segundos = math.clamp(segundos, 0, 120), Hasta = ahora() + duracion }
+	ventanasExtra[player] = { Segundos = math.clamp(segundos, 0, CFG.ExtraMax), Hasta = ahora() + duracion }
 end
 
 -- `AlTerminar(ok)`: el resultado real, cuando termina la recarga del
 -- personaje (para devolver lo cobrado si no volvió nadie).
 export type Opciones = { Vida: number, Recurso: number?, Aviso: string?, AlTerminar: ((boolean) -> ())? }
 
--- Suelo bajo el lugar de la caída: si no hay (murió en el vacío o cayendo),
--- reaparece donde lo puso Roblox en vez de volver a caer.
-local paramsSuelo = RaycastParams.new()
-paramsSuelo.FilterType = Enum.RaycastFilterType.Exclude
-local function lugarDeVuelta(pos: Vector3, excluir: Model): CFrame?
-	if pos.Y < Workspace.FallenPartsDestroyHeight + 20 then
-		return nil
-	end
-	paramsSuelo.FilterDescendantsInstances = { excluir }
-	local r = Workspace:Raycast(pos + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), paramsSuelo)
-	if not r then
-		return nil
-	end
-	return CFrame.new(r.Position + Vector3.new(0, 3, 0))
-end
-
-local function terminar(op: Opciones, ok: boolean)
-	local cb = op.AlTerminar
-	if cb then
-		task.spawn(cb, ok)
-	end
-end
-
 -- Resucita con la reserva `token`. Devuelve si arrancó (el resto es
--- asíncrono: recarga del personaje; el resultado llega por AlTerminar). Si
--- el jugador ya está vivo o se fue, no arranca.
+-- asíncrono; el resultado llega por AlTerminar exactamente una vez). Si el
+-- jugador ya está vivo, se fue, reaparece o ya lo están cargando, no arranca.
 function Resurrecciones.Revivir(caida: Caida, token: string, op: Opciones): boolean
 	local player = caida.Jugador :: Player
 	if player.Parent ~= Players or vivo(player) then
-		ReglasResurreccion.Invalidar(caida)
 		return false
 	end
-	if not ReglasResurreccion.Iniciar(caida, token, ahora()) then
-		return false
-	end
-	task.spawn(function()
-		if player.Parent ~= Players or vivo(player) then
-			ReglasResurreccion.Invalidar(caida)
-			if caidas[player] == caida then
-				caidas[player] = nil
+	local arranco = coord:Revivir(player, caida, token, {
+		Restaurar = function(personaje: Model)
+			local co = CombatManager.DeJugador(player)
+			if not co or co.Modelo ~= personaje then
+				return
 			end
-			terminar(op, false)
-			return
-		end
-		local ok = pcall(function()
-			player:LoadCharacterAsync()
-		end)
-		if not ok then
-			ReglasResurreccion.Invalidar(caida)
-			terminar(op, false)
-			return
-		end
-		local limite = os.clock() + 8
-		local co: Combatiente? = nil
-		repeat
-			task.wait(0.2)
-			co = CombatManager.DeJugador(player)
-		until (co and CombatManager.EstaVivo(co) and co.Modelo == player.Character) or os.clock() > limite
-		if not co or player.Parent ~= Players or co.Modelo ~= player.Character then
-			ReglasResurreccion.Invalidar(caida)
-			if caidas[player] == caida then
-				caidas[player] = nil
+			AntiCheat.Gracia(player, 3)
+			local destino = lugarDeVuelta(caida, co)
+			if destino then
+				personaje:PivotTo(destino)
 			end
-			terminar(op, false)
-			return
-		end
-		AntiCheat.Gracia(player, 3)
-		local destino = lugarDeVuelta(caida.Posicion, co.Modelo)
-		if destino then
-			co.Modelo:PivotTo(destino)
-		end
-		co.Humanoid.Health = math.max(1, co.Humanoid.MaxHealth * math.clamp(op.Vida, 0.05, 1))
-		local rec = op.Recurso
-		if rec then
-			CombatManager.FijarRecurso(co, rec)
-		end
-		ReglasResurreccion.Consumir(caida)
-		if caidas[player] == caida then
-			caidas[player] = nil
-		end
-		terminar(op, true)
-		CombatManager.Anunciar(co, "¡Revivido!")
-		local aviso = op.Aviso
-		if aviso then
-			NetworkBridge.Server.FireClient("Notificacion", player, aviso, "Oro")
-		end
-	end)
-	return true
+			co.Humanoid.Health = math.max(1, co.Humanoid.MaxHealth * math.clamp(op.Vida, 0.05, 1))
+			local rec = op.Recurso
+			if rec then
+				CombatManager.FijarRecurso(co, rec)
+			end
+		end,
+		AlTerminar = function(ok: boolean)
+			if ok then
+				local co = CombatManager.DeJugador(player)
+				if co then
+					CombatManager.Anunciar(co, "¡Revivido!")
+				end
+				local aviso = op.Aviso
+				if aviso then
+					NetworkBridge.Server.FireClient("Notificacion", player, aviso, "Oro")
+				end
+			end
+			local cb = op.AlTerminar
+			if cb then
+				task.spawn(cb, ok)
+			end
+		end,
+	})
+	return arranco
 end
+
+------------------------------------------------------------------------
+-- API de reaparición (admin, anticheat, modos)
+------------------------------------------------------------------------
+
+-- Reaparece aunque esté vivo (admin, anticheat, inicio de una partida). No
+-- pisa una carga en curso.
+function Resurrecciones.Forzar(player: Player): boolean
+	return (coord:Forzar(player))
+end
+
+-- Adelanta la reaparición automática de un caído (mazmorra caída entera).
+function Resurrecciones.Acortar(player: Player, segundos: number)
+	coord:Acortar(player, segundos)
+end
+
+-- El jugador está muerto según el coordinador.
+function Resurrecciones.EstaCaido(player: Player): boolean
+	local v = coord:De(player)
+	return v ~= nil and v.Estado == "Caido"
+end
+
+------------------------------------------------------------------------
+-- Muerte
+------------------------------------------------------------------------
+
+local function alMorir(player: Player, personaje: Model?, posicion: Vector3)
+	if personaje == nil then
+		return
+	end
+	local co = CombatManager.DeJugador(player)
+	local instancia = if co and co.Modelo == personaje then CombatManager.InstanciaDe(co) else nil
+	local caida = ReglasResurreccion.Nueva(HttpService:GenerateGUID(false), player, posicion, ahora(), instancia)
+	local extra = ventanasExtra[player]
+	if extra and extra.Hasta > ahora() then
+		caida.VentanaExtra = extra.Segundos
+	end
+	if coord:Morir(player, personaje, player.Character, caida) then
+		ventanasExtra[player] = nil
+	end
+end
+
+------------------------------------------------------------------------
+-- Remotes
+------------------------------------------------------------------------
+
+local MOTIVOS: { [string]: string } = {
+	Pronto = "Todavía no podés reaparecer.",
+	Rescate = "Te están resucitando: esperá a que termine.",
+	Ocupado = "Ya estás reapareciendo.",
+	Vivo = "Ya estás vivo.",
+	NoCaido = "No estás caído.",
+	Desconectado = "No estás conectado.",
+}
+
+-- Compañeros vivos de la Party a los que se puede mirar: misma instancia,
+-- personaje vivo, sin sigilo. Lo decide el servidor (nada de enemigos ni
+-- ocultos).
+local function espectables(player: Player): { number }
+	local lista: { number } = {}
+	local yo = CombatManager.DeJugador(player)
+	if not yo then
+		return lista
+	end
+	for _, otro in GrupoManager.MiembrosDe(player) do
+		if otro == player or otro.Parent ~= Players or otro:GetAttribute("Sigilo") ~= nil then
+			continue
+		end
+		local c = CombatManager.DeJugador(otro)
+		if c and CombatManager.EstaVivo(c) and c.Modelo == otro.Character and CombatManager.MismaInstancia(c, yo) then
+			table.insert(lista, otro.UserId)
+		end
+	end
+	return lista
+end
+Resurrecciones.Espectables = espectables
+
+------------------------------------------------------------------------
+-- Init
+------------------------------------------------------------------------
 
 function Resurrecciones.Init()
 	assert(not iniciado, "Resurrecciones.Init() se llamó dos veces")
 	iniciado = true
+	-- Main ya lo apagó antes que nada; acá también por si se inicia suelto.
+	Players.CharacterAutoLoads = false
+	AntiCheat.SetReaparecer(function(player: Player)
+		Resurrecciones.Forzar(player)
+	end)
+
+	local function seguirPersonaje(player: Player, personaje: Model)
+		local h = personaje:WaitForChild("Humanoid", 10)
+		if not h or not h:IsA("Humanoid") then
+			return
+		end
+		-- Respaldo de la muerte (ambiental, reset, o antes de que el motor
+		-- registre al combatiente). Murio y esto no anotan dos: la primera
+		-- gana y un evento de un personaje anterior se descarta.
+		h.Died:Connect(function()
+			local raiz = personaje:FindFirstChild("HumanoidRootPart")
+			local pos = if raiz and raiz:IsA("BasePart") then raiz.Position else personaje:GetPivot().Position
+			alMorir(player, personaje, pos)
+		end)
+	end
+
+	local function alEntrar(player: Player)
+		coord:Registrar(player)
+		player.CharacterAdded:Connect(function(personaje: Model)
+			seguirPersonaje(player, personaje)
+		end)
+		local personaje = player.Character
+		if personaje then
+			-- Ya tenía personaje (arranque en Studio): cuenta como aparición.
+			task.spawn(seguirPersonaje, player, personaje)
+		end
+		if DataManager.GetData(player) then
+			coord:PerfilListo(player)
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		alEntrar(player)
+	end
+	Players.PlayerAdded:Connect(alEntrar)
+	-- Primera aparición: con el perfil cargado (nunca antes; si el perfil no
+	-- carga, DataManager expulsa y no hay nada que cargar).
+	DataManager.PerfilCargado:Connect(function(player: Player)
+		coord:PerfilListo(player)
+	end)
 
 	CombatManager.Murio:Connect(function(c: Combatiente)
 		local player = c.Player
-		if not player then
-			return
+		if player and not c.Duenio then
+			alMorir(player, c.Modelo, c.Raiz.Position)
 		end
-		local vieja = caidas[player]
-		if vieja then
-			ReglasResurreccion.Invalidar(vieja)
-		end
-		local nueva = ReglasResurreccion.Nueva(
-			HttpService:GenerateGUID(false),
-			player,
-			c.Raiz.Position,
-			ahora(),
-			CombatManager.InstanciaDe(c)
-		)
-		local extra = ventanasExtra[player]
-		if extra and extra.Hasta > ahora() then
-			nueva.VentanaExtra = extra.Segundos
-		end
-		ventanasExtra[player] = nil
-		caidas[player] = nueva
 	end)
-	-- Reapareció (solo o por un admin): la caída ya no autoriza nada, salvo
-	-- la que se está resucitando ahora mismo.
+	-- Un personaje registrado sin carga del coordinador (no debería pasar)
+	-- cuenta como vivo; con una carga en curso, confirma la carga.
 	CombatManager.JugadorListo:Connect(function(player: Player)
-		local caida = caidas[player]
-		if caida and caida.Estado ~= "Reviviendo" then
-			ReglasResurreccion.Invalidar(caida)
-			caidas[player] = nil
-		end
+		coord:AparicionExterna(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		local caida = caidas[player]
-		if caida then
-			ReglasResurreccion.Invalidar(caida)
-		end
-		caidas[player] = nil
+		coord:Olvidar(player)
 		ventanasExtra[player] = nil
+	end)
+
+	NetworkBridge.Server.OnInvoke("Reaparecer", function(player: Player): any
+		local ok, motivo = coord:Voluntaria(player)
+		if not ok then
+			NetworkBridge.Server.FireClient(
+				"Notificacion",
+				player,
+				MOTIVOS[motivo or ""] or "No se puede reaparecer ahora.",
+				"Rojo"
+			)
+		end
+		return NetworkBridge.Ok({ Ok = ok, Motivo = motivo })
+	end)
+	NetworkBridge.Server.OnInvoke("EspectarLista", function(player: Player): any
+		local v = coord:De(player)
+		if not v or v.Estado ~= "Caido" then
+			return NetworkBridge.Ok({})
+		end
+		return NetworkBridge.Ok(espectables(player))
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(CFG.Pulso)
+			coord:Pulso()
+			-- Una reserva que venció sola: el cartel de rescate se actualiza.
+			local t = ahora()
+			for player, v in coord.Vidas do
+				if
+					v.Estado == "Caido"
+					and player:GetAttribute("Rescate") ~= nil
+					and not ReglasVida.Reservada(v.Caida, t)
+				then
+					publicar(player, v)
+				end
+			end
+		end
 	end)
 end
 

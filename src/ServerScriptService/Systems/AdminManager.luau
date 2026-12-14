@@ -28,6 +28,7 @@ local DataManager = require(script.Parent.DataManager)
 local AntiCheat = require(script.Parent.AntiCheat)
 local LootManager = require(script.Parent.Combate.LootManager)
 local RaidBloxManager = require(script.Parent.Combate.RaidBloxManager)
+local Resurrecciones = require(script.Parent.Combate.Resurrecciones)
 
 type Respuesta = Types.Respuesta
 
@@ -392,11 +393,8 @@ local function accion(admin: Player, nombre: string, a: unknown, b: unknown, c: 
 		if h and h.Health > 0 then
 			h.Health = h.MaxHealth
 		else
-			task.spawn(function()
-				pcall(function()
-					p:LoadCharacterAsync()
-				end)
-			end)
+			-- Por el coordinador: no pisa una resurrección en curso.
+			Resurrecciones.Forzar(p)
 		end
 		registrar(admin, "Revivir", p.Name)
 		return NetworkBridge.Ok(nil)

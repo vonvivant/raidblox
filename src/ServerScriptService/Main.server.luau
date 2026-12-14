@@ -2,8 +2,14 @@
 -- Main: arranque del servidor. Único Script del servidor; todos los sistemas
 -- son ModuleScripts que se inicializan acá en orden.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+
+-- Antes que nada: los personajes los carga solo Resurrecciones (primera
+-- aparición con el perfil cargado, resurrección, reaparición). Con esto en
+-- true, Roblox los recargaría por su cuenta a los 5 s de morir.
+Players.CharacterAutoLoads = false
 
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Systems = ServerScriptService.Systems

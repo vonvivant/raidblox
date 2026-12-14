@@ -218,6 +218,14 @@ local function registrar(player: Player, estado: Estado, tipo: TipoInfraccion, d
 	AntiCheat.Infraccion:Fire(player, tipo, detalle)
 end
 
+-- La reaparición forzada la hace el coordinador de personajes
+-- (Resurrecciones, que depende de este módulo: por eso se engancha acá y no
+-- se requiere). Sin coordinador, no se recarga nada.
+local reaparecer: (Player) -> () = function(_player: Player) end
+function AntiCheat.SetReaparecer(fn: (Player) -> ())
+	reaparecer = fn
+end
+
 local function devolverA(raiz: BasePart, posicion: Vector3)
 	raiz.AssemblyLinearVelocity = Vector3.zero
 	-- Mantiene la orientación actual, solo corrige la posición.
@@ -381,7 +389,7 @@ local function chequearVuelo(
 	local destino = estado.ultimaPosSuelo
 	if #recientes >= CFG.StrikesParaReaparecer or destino == nil then
 		estado.strikesVuelo = {}
-		task.spawn(player.LoadCharacterAsync, player) -- respawn forzado (CharacterAdded da gracia)
+		reaparecer(player) -- respawn forzado por el coordinador (CharacterAdded da gracia)
 	else
 		devolverA(raiz, destino)
 		estado.ultimaPosValida = destino

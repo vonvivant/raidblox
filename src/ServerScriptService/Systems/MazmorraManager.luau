@@ -29,6 +29,7 @@ local Workspace = game:GetService("Workspace")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 local MazmorrasConfig = require(ReplicatedStorage.Configs.MazmorrasConfig)
+local ReaparicionConfig = require(ReplicatedStorage.Configs.ReaparicionConfig)
 local EnemigosConfig = require(ReplicatedStorage.Configs.EnemigosConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
@@ -41,6 +42,7 @@ local Bonos = require(script.Parent.Monetizacion.Bonos)
 local PaseBatallaManager = require(script.Parent.Monetizacion.PaseBatallaManager)
 local PaseBatallaConfig = require(ReplicatedStorage.Configs.PaseBatallaConfig)
 local CombatManager = require(script.Parent.Combate.CombatManager)
+local Resurrecciones = require(script.Parent.Combate.Resurrecciones)
 local EnemyManager = require(script.Parent.Combate.EnemyManager)
 local MecanismosComun = require(script.Parent.Mecanismos.MecanismosComun)
 local CerradurasManager = require(script.Parent.Mecanismos.CerradurasManager)
@@ -766,6 +768,12 @@ local function revisarCaida(inst: Instancia)
 		return
 	end
 	inst.Caido = true
+	-- Cayó el grupo entero: nadie queda para resucitarlos, así que reaparecen
+	-- (en la entrada de la sala, o afuera si no quedan intentos) a los 5 s,
+	-- como antes de que la reaparición pasara a esperar resurrecciones.
+	for player in inst.Jugadores do
+		Resurrecciones.Acortar(player, ReaparicionConfig.Rapida)
+	end
 	inst.Intentos -= 1
 	if inst.Intentos <= 0 then
 		derrota(inst, "El grupo cayó y no quedan intentos. La mazmorra los expulsa.")

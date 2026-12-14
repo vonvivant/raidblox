@@ -34,6 +34,7 @@ local BandoManager = require(script.Parent.Parent.BandoManager)
 local ProgresionSocialManager = require(script.Parent.Parent.ProgresionSocialManager)
 local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local ArenaGuerra = require(script.Parent.ArenaGuerra)
+local Resurrecciones = require(script.Parent.Parent.Combate.Resurrecciones)
 
 type Fase = "Esperando" | "Cuenta" | "EnCurso" | "Terminada"
 type Carga = { [string]: number }
@@ -629,7 +630,7 @@ local function iniciarPartida()
 		-- Solo a quien tiene equipo: a quien apagó la Guerra en sus ajustes no
 		-- se le respawnea el personaje cada vez que empieza una partida.
 		if equipoDe(player) then
-			task.spawn(player.LoadCharacterAsync, player) -- aparecen en la base de su equipo
+			Resurrecciones.Forzar(player) -- aparecen en la base de su equipo
 		end
 	end
 	avisarTodos("¡Empieza la Guerra de Arquitectos! Recolectá recursos y construí tu castillo.")
@@ -795,6 +796,11 @@ function ArchitectWarManager.Init()
 		return
 	end
 	arena = m
+	-- Quien juega la Guerra reaparece a los 5 s en la base de su equipo, sin
+	-- ventana de resurrección (como con el RespawnTime de Roblox de antes).
+	Resurrecciones.RegistrarPolitica(function(player: Player)
+		return if equipoDe(player) then Resurrecciones.PoliticaRapida() else nil
+	end)
 
 	for _, def in GuerraConfig.Equipos do
 		local team = Instance.new("Team")
@@ -829,7 +835,7 @@ function ArchitectWarManager.Init()
 		difundir(true)
 		-- Igual que arriba: al que no juega no se lo mueve de donde está.
 		if player.Character and equipoDe(player) then
-			task.spawn(player.LoadCharacterAsync, player)
+			Resurrecciones.Forzar(player)
 		end
 	end
 	for _, player in Players:GetPlayers() do
