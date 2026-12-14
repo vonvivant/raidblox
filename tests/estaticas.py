@@ -1028,8 +1028,8 @@ def revisar_reaparicion(archivos: dict[str, str]) -> list[str]:
             if CARGA_PERSONAJE.search(codigo) and not ruta.endswith("Combate/Resurrecciones.luau"):
                 fallas.append(f"{ruta}:{n}: solo Resurrecciones carga personajes (pedí Resurrecciones.Forzar)")
             m = AUTOLOADS.search(codigo)
-            if m and m.group(1) == "true":
-                fallas.append(f"{ruta}:{n}: CharacterAutoLoads tiene que quedar apagado")
+            if m and m.group(1) == "true" and not ruta.endswith("Combate/Resurrecciones.luau"):
+                fallas.append(f"{ruta}:{n}: CharacterAutoLoads tiene que quedar apagado (salvo la emergencia del coordinador)")
     main = next((t for r, t in archivos.items() if r.endswith("Main.server.luau")), "")
     apagado = main.find("Players.CharacterAutoLoads = false")
     primer_sistema = main.find("require(Systems")
@@ -1042,6 +1042,8 @@ def revisar_reaparicion(archivos: dict[str, str]) -> list[str]:
             for n, linea in enumerate(texto.splitlines(), 1):
                 if "Cooldown" in linea.split("--", 1)[0]:
                     fallas.append(f"{ruta}:{n}: morir, revivir o reaparecer no toca recargas")
+    if main and "Resurrecciones.Emergencia()" not in main:
+        fallas.append("Main.server.luau: sin coordinador nadie tendría personaje (falta Resurrecciones.Emergencia)")
     res = next((t for r, t in archivos.items() if r.endswith("Combate/Resurrecciones.luau")), "")
     for remote in ("Reaparecer", "EspectarLista"):
         if f'OnInvoke("{remote}", function(player: Player): any' not in res:
@@ -1104,7 +1106,7 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      [],
      "una muerte por personaje vigente: un evento tardío de un personaje anterior se descarta"),
     ("Combate/PaladinManager.luau", "revivir",
-     ["reservas[c] = nil", "pagarFe(c, hab)", "if devuelto then", "devolverFe(c, f.Fe + extra)", "CombatManager.Reembolsar(c, hab)", "if pendientes == 0 and exitos == 0 then", "permitido(player)", "caida.Instancia == instancia", "Resurrecciones.Revivir(caida, x.Token", "AlTerminar = alTerminar", "Resurrecciones.Liberar(caida, x.Token)", "if revividos == 0 then", "devolverTodo("],
+     ["reservas[c] = nil", "pagarFe(c, hab)", "if devuelto then", "devolverFe(c, f.Fe + extra)", "CombatManager.Reembolsar(c, hab)", "if not lanzando and pendientes == 0 and exitos == 0 then", "pendientes += 1", "permitido(player)", "caida.Instancia == instancia", "Resurrecciones.Revivir(caida, x.Token", "AlTerminar = alTerminar", "pendientes -= 1", "Resurrecciones.Liberar(caida, x.Token)", "lanzando = false", "if revividos == 0 then", "devolverTodo(", "elseif pendientes == 0 and exitos == 0 then"],
      [],
      "revive con la reserva tomada en el casteo, revalida Party e instancia, y si al final no vuelve nadie devuelve Fe, maná y recarga una sola vez"),
     ("Combate/PaladinManager.luau", "redirigir",

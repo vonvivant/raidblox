@@ -87,6 +87,7 @@ local DEFINICIONES: { [string]: Definicion } = {
 	BarraVisualEditar = { Tipo = "Function", Critico = false }, -- (claseEsperada, accion, a, b, c, d, e, f)
 	-- Muerte (Resurrecciones): sin argumentos; el servidor decide todo.
 	Reaparecer = { Tipo = "Function", Critico = false }, -- () -> { Ok, Motivo }
+	EstadoVida = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- ({ Estado, Vence, Voluntaria, Revivible, Rescate }) solo al dueño
 	EspectarLista = { Tipo = "Function", Critico = false }, -- () -> { UserId }
 	-- Mago Elemental: consagración en el altar de un templo. El servidor
 	-- ofrece (tras el ProximityPrompt validado) y el cliente solo confirma o

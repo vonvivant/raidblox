@@ -330,7 +330,7 @@ prueba("coordinador 17-18: combatiente tarde o muerto no confirman", function()
 		exigir(r.ok == false and r.motivo == caso[2] and r.restaurado == 0, `{caso[1]}: {r.motivo}`)
 		exigir(c.Estado ~= "Consumida", "consumió la muerte sin revivir")
 		-- El registro tardío llega después: cuenta como aparición, sin carga.
-		exigir(e.c:AparicionExterna("C") and e.c:De("C").Estado == "Vivo", "registro tardío")
+		exigir(e.c:AparicionExterna("C", true) and e.c:De("C").Estado == "Vivo", "registro tardío")
 	end
 end)
 
@@ -376,7 +376,7 @@ prueba("coordinador 29-30: cinco pedidos de reaparición y repetir uno consumido
 	exigir(e.llamadas == 2, "cargas de más")
 end)
 
-prueba("coordinador: carga colgada pierde el turno y su resultado se descarta", function()
+prueba("coordinador: carga colgada pierde el turno, avisa una vez y no se pisa", function()
 	local e = entorno()
 	e.entrar("C")
 	local c = e.matar("C")
@@ -386,14 +386,70 @@ prueba("coordinador: carga colgada pierde el turno y su resultado se descarta", 
 	local colgada = e.pendientes[1]
 	e.pendientes = {}
 	e.T = CFG.TimeoutCarga + 1
-	e.c:Pulso() -- falla la colgada
+	e.c:Pulso() -- falla la colgada: quien la pidió se entera ya (reembolso)
+	exigir(r.fin == 1 and r.ok == false and r.motivo == "Tiempo", `resultado {r.motivo}`)
 	exigir(e.c:De("C").Estado == "Caido", "quedó colgado")
 	e.T += CFG.Recuperacion
 	e.c:Pulso()
-	e.resolver(true) -- la nueva
+	exigir(#e.pendientes == 0, "otra LoadCharacterAsync con la anterior todavía en vuelo")
 	coroutine.resume(colgada.co, true) -- vuelve tarde la vieja
-	exigir(e.c:De("C").Estado == "Vivo" and r.ok == false and r.restaurado == 0, "la vieja confirmó tarde")
-	exigir(r.fin == 1, "dos resultados")
+	exigir(r.fin == 1 and r.restaurado == 0, "la vieja actuó al volver")
+	exigir(e.c:De("C").Estado == "Caido", "la vieja confirmó tarde")
+	e.c:Pulso()
+	e.resolver(true)
+	exigir(e.c:De("C").Estado == "Vivo" and e.maxEnVuelo == 1, "no se recuperó")
+end)
+
+prueba("coordinador: una carga que no vuelve nunca no deja atrapado al jugador", function()
+	local e = entorno()
+	e.entrar("C")
+	e.matar("C")
+	e.T = 5
+	e.c:Voluntaria("C")
+	e.pendientes = {} -- nunca vuelve
+	e.T = 5 + CFG.TimeoutCarga * 2 + 0.1
+	e.c:Pulso() -- falla por tiempo
+	e.T += CFG.Recuperacion
+	e.c:Pulso() -- pasado el techo, se permite otra carga
+	e.resolver(true)
+	exigir(e.c:De("C").Estado == "Vivo", "quedó atrapado")
+end)
+
+prueba("coordinador: forzar sin perfil cargado no da personaje", function()
+	local e = entorno()
+	e.c:Registrar("C")
+	local ok, motivo = e.c:Forzar("C")
+	exigir(not ok and motivo == "SinPerfil" and e.llamadas == 0, "personaje sin perfil")
+	e.c:PerfilListo("C")
+	e.resolver(true)
+	exigir(e.c:De("C").Estado == "Vivo", "primera aparición")
+end)
+
+prueba("coordinador: desconexión con la carga en curso avisa enseguida, una vez", function()
+	local e = entorno()
+	e.entrar("C")
+	local c = e.matar("C")
+	RR.Reservar(c, TA, "P", 0, 5)
+	local opts, r = e.op("rev")
+	e.c:Revivir("C", c, TA, opts)
+	e.c:Olvidar("C")
+	exigir(r.fin == 1 and r.ok == false, "no avisó al salir")
+	e.resolver(true)
+	exigir(r.fin == 1 and r.restaurado == 0, "avisó dos veces o restauró")
+end)
+
+prueba("coordinador: tope de reservas por muerte", function()
+	local e = entorno()
+	e.entrar("C")
+	local c = e.matar("C")
+	for i = 1, CFG.MaxReservas do
+		local tk = `token-griefer{i}`
+		exigir(RR.Reservar(c, tk, "P", i * 10, 5, CFG.MaxReservas), `reserva {i}`)
+		RR.Liberar(c, tk)
+	end
+	exigir(not RR.Reservar(c, "token-griefer9", "P", 50, 5, CFG.MaxReservas), "retiene con reservas infinitas")
+	e.T = 50
+	exigir(e.c:Voluntaria("C"), "bloqueado tras el tope")
 end)
 
 prueba("coordinador: modos rápidos (Arena, Guerra) sin resurrección", function()
@@ -421,26 +477,4 @@ prueba("coordinador: acortar (mazmorra caída entera) y forzar estando vivo", fu
 	exigir(not e.c:Forzar("C"), "dos forzadas")
 	e.resolver(true)
 	exigir(e.maxEnVuelo == 1, "cargas en paralelo")
-end)
-
-prueba("coordinador: una carga vieja que falla tarde no toca a la nueva", function()
-	local e = entorno()
-	e.entrar("C")
-	e.matar("C")
-	e.T = 5
-	local opts, r = e.op("vieja")
-	exigir(e.c:Cargar("C", "Voluntaria", opts), "voluntaria")
-	local vieja = e.pendientes[1]
-	e.pendientes = {}
-	e.T += CFG.TimeoutCarga + 0.1
-	e.c:Pulso()
-	e.T += CFG.Recuperacion
-	e.c:Pulso() -- arranca la nueva (vencimiento de la recuperación)
-	local v = e.c:De("C")
-	local nueva = v.Carga
-	exigir(nueva ~= nil, "no arrancó la nueva")
-	coroutine.resume(vieja.co, false) -- la vieja vuelve tarde con error
-	exigir(r.motivo == "Obsoleta" and v.Carga == nueva, `la vieja actuó: {r.motivo}`)
-	e.resolver(true)
-	exigir(v.Estado == "Vivo", "la nueva no terminó")
 end)

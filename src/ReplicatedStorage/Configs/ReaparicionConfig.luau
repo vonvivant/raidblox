@@ -29,5 +29,12 @@ ReaparicionConfig.Pulso = 0.5
 -- reaparición rápida sin resurrección, como el RespawnTime de Roblox que
 -- usaban antes.
 ReaparicionConfig.Rapida = 5
+-- Reservas de resurrección que admite una misma muerte: quien empieza y corta
+-- casteos no puede retener a nadie (ni bloquearle «Reaparecer ahora»).
+ReaparicionConfig.MaxReservas = 3
+-- La posición de la muerte sale de la última posición validada por el
+-- AntiCheat; si la que informa el personaje se aleja más que esto, se usa la
+-- validada (el cliente es dueño de la física de su personaje).
+ReaparicionConfig.DesvioPosicionMax = 12
 
 return ReaparicionConfig

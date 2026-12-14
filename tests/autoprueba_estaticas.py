@@ -348,7 +348,7 @@ if e.revisar_mago_elemental({"src/StarterPlayer/X.client.luau": 'local e = jugad
 if not e.revisar_mago_elemental({"src/ReplicatedStorage/Modules/NetworkBridge.luau": "\tCambiarElemento = { Tipo = \"Event\" },"}):
     fallas.append("mago: un remote para cambiar el elemento tendría que fallar")
 # Regla 22: una sola autoridad de carga.
-RMAIN = 'local Players = game:GetService("Players")\nPlayers.CharacterAutoLoads = false\nlocal X = require(Systems.X)'
+RMAIN = 'local Players = game:GetService("Players")\nPlayers.CharacterAutoLoads = false\nlocal X = require(Systems.X)\nResurrecciones.Emergencia()'
 RRES = 'OnInvoke("Reaparecer", function(player: Player): any\nOnInvoke("EspectarLista", function(player: Player): any\nplayer:LoadCharacterAsync()'
 RB = {"src/ServerScriptService/Main.server.luau": RMAIN, "src/ServerScriptService/Systems/Combate/Resurrecciones.luau": RRES}
 if e.revisar_reaparicion(RB):
@@ -359,7 +359,9 @@ if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Otro.luau":
     fallas.append("reaparición: LoadCharacter suelto tendría que fallar")
 if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Otro.luau": "Players.CharacterAutoLoads = true"}):
     fallas.append("reaparición: prender CharacterAutoLoads tendría que fallar")
-if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Main.server.luau": 'local X = require(Systems.X)\nPlayers.CharacterAutoLoads = false'}):
+if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Main.server.luau": RMAIN.replace("Resurrecciones.Emergencia()", "")}):
+    fallas.append("reaparición: Main sin emergencia tendría que fallar")
+if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Main.server.luau": 'local X = require(Systems.X)\nPlayers.CharacterAutoLoads = false\nResurrecciones.Emergencia()'}):
     fallas.append("reaparición: apagarlo tarde tendría que fallar")
 if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Combate/Resurrecciones.luau": RRES.replace("function(player: Player): any\nOnInvoke(\"EspectarLista\"", "function(player: Player, x: unknown): any\nOnInvoke(\"EspectarLista\"")}):
     fallas.append("reaparición: Reaparecer con argumentos tendría que fallar")

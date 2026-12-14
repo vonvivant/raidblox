@@ -106,9 +106,12 @@ prevención del Paladín lo evita (escudos y reducciones sí aplican).
   Chatarrero no pueden revivir la misma muerte. Si su revive no llega a completarse, ahora
   se le devuelve la recarga. Su filtro de quién puede revivir (cualquiera que no sea rival,
   sin exigir Party) es el de antes y no se cambió.
-- **Limitación conocida:** Roblox reaparece solo a los 5 s (`RespawnTime` por defecto). En
-  la práctica la ventana de 120 s se corta al reaparecer. Hace falta una decisión de diseño
-  (desactivar `CharacterAutoLoads` o alargar `RespawnTime`) para que el revive tenga sentido.
+- **Resuelto el 14/12:** `CharacterAutoLoads` está apagado y la muerte espera 120 s (150 con
+  la Guardia de los Caídos) antes de reaparecer sola. Toda carga de personaje pasa por un
+  coordinador con exclusión mutua (`docs/combate.md`, «Muerte, resurrección y
+  reaparición»): un revive, una reaparición voluntaria o un vencimiento nunca cargan dos
+  veces ni resucitan dos veces la misma muerte. Si la carga de un revivido falla después de
+  arrancar, el resultado llega como fallo y se aplica el reembolso de siempre.
 - No hay autorresurrección.
 
 ## 7. Variante de `PALADIN_023` (no existe estado Downed)

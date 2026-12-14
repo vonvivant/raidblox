@@ -11,6 +11,24 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-14 · Muerte, resurrección y reaparición centralizadas
+
+- `CharacterAutoLoads` apagado; `Resurrecciones` es la única autoridad que carga
+  personajes (regla estática 22): primera aparición con el perfil cargado, resurrección,
+  «Reaparecer ahora» (desde 5 s), vencimiento (120 s, 150 con la Guardia de los Caídos) y
+  forzada (admin, anticheat, inicio de Guerra).
+- Máquina de estados pura (`ReglasVida`) y orquestador puro (`CoordinadorVida`) con
+  exclusión mutua por jugador, generación, una sola `LoadCharacterAsync` en vuelo,
+  validación final del personaje y resultado exactamente una vez.
+- Pantalla de muerte (`MuerteUI`): temporizador, estado de rescate, Espectar Party y
+  Reaparecer ahora con confirmación; estado privado por `EstadoVida`.
+- Arena y Guerra conservan su reaparición de 5 s; la mazmorra caída entera reaparece a los
+  5 s y no reubica a un revivido; la llegada por teleport espera al perfil.
+- Paladín y Chatarrero sin cambios de balance; reembolsos con el resultado real.
+- Pruebas: `vida-reglas` y `coordinador-vida` (31 nuevas); 22 mutaciones detectadas.
+  Revisión de seguridad independiente: 12 de 13 hallazgos corregidos.
+- Roblox Studio: NO PROBADO (guion en `docs/combate.md`). Producción: NO-GO.
+
 ### 2026-12-14 · Paladín: decimotercera clase (30 habilidades defensivas) y resurrecciones compartidas
 
 - Clase `Paladin` («El Protector Absoluto»): `PALADIN_001` … `PALADIN_030`, 8/8/8/6, recargas

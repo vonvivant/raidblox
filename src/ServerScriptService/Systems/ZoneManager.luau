@@ -394,6 +394,10 @@ local function alEntrar(player: Player)
 	if typeof(spawnId) ~= "string" or #spawnId > 50 then
 		return
 	end
+	-- El personaje aparece recién con el perfil cargado (Resurrecciones), y
+	-- eso puede tardar hasta el tiempo de carga de datos: primero el perfil,
+	-- después los 30 s de siempre para el personaje.
+	DataManager.WaitForData(player, 70)
 	if esperarPersonaje(player, 30) then
 		task.wait() -- deja que el motor termine de ubicar el personaje
 		ZoneManager.UbicarEnLlegada(player, spawnId)

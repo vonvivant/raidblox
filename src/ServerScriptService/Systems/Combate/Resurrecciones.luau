@@ -39,6 +39,7 @@ type Caida = ReglasResurreccion.Caida
 local Resurrecciones = {}
 
 local iniciado = false
+local activo = false -- Init terminó: hay quien cargue personajes
 
 local function ahora(): number
 	return CombatManager.Ahora()
@@ -77,7 +78,9 @@ local function politicaDe(player: Player): ReglasVida.Politica?
 end
 
 ------------------------------------------------------------------------
--- Estado visible (atributos del jugador; los lee MuerteUI)
+-- Estado visible (solo para el dueño, por el remote EstadoVida; lo lee
+-- MuerteUI). No va en atributos: esos los ven todos los clientes, y un rival
+-- sabría quién está caído, hasta cuándo y quién lo está reviviendo.
 ------------------------------------------------------------------------
 
 -- Nombre y clase de quien tiene la reserva de la caída (estado de rescate).
@@ -96,16 +99,23 @@ local function rescateDe(v: ReglasVida.Vida): string?
 	return if def then `{ej.Nombre} ({def.Nombre})` else ej.Nombre
 end
 
+-- El último rescate publicado (para avisar cuando una reserva vence sola).
+local rescatePublicado: { [Player]: string? } = {}
+
 local function publicar(player: Player, v: ReglasVida.Vida)
 	if player.Parent ~= Players then
 		return
 	end
 	local caido = v.Estado == "Caido"
-	player:SetAttribute("VidaEstado", ReglasVida.EstadoVisible(v, ahora()))
-	player:SetAttribute("MuerteVence", if caido then v.Vence else nil)
-	player:SetAttribute("MuerteVoluntaria", if caido then v.Voluntaria else nil)
-	player:SetAttribute("MuerteRevivible", if caido then v.Revivible else nil)
-	player:SetAttribute("Rescate", rescateDe(v))
+	local rescate = rescateDe(v)
+	rescatePublicado[player] = rescate
+	NetworkBridge.Server.FireClient("EstadoVida", player, {
+		Estado = ReglasVida.EstadoVisible(v, ahora()),
+		Vence = if caido then v.Vence else nil,
+		Voluntaria = if caido then v.Voluntaria else nil,
+		Revivible = if caido then v.Revivible else nil,
+		Rescate = rescate,
+	})
 end
 
 ------------------------------------------------------------------------
@@ -265,7 +275,7 @@ function Resurrecciones.Reservar(caida: Caida, ejecutor: Combatiente, ttl: numbe
 		return nil
 	end
 	local token = HttpService:GenerateGUID(false)
-	if ReglasResurreccion.Reservar(caida, token, ejecutor, ahora(), ttl) then
+	if ReglasResurreccion.Reservar(caida, token, ejecutor, ahora(), ttl, CFG.MaxReservas) then
 		publicar(player, v)
 		return token
 	end
@@ -353,6 +363,15 @@ function Resurrecciones.Acortar(player: Player, segundos: number)
 	coord:Acortar(player, segundos)
 end
 
+-- Hay una resurrección cargando su personaje ahora mismo (los sistemas que
+-- reubican en CharacterAdded, como las mazmorras, no lo mueven: vuelve donde
+-- cayó).
+function Resurrecciones.Reviviendo(player: Player): boolean
+	local v = coord:De(player)
+	local carga = if v then v.Carga else nil
+	return carga ~= nil and carga.Tipo == "Revivir"
+end
+
 -- El jugador está muerto según el coordinador.
 function Resurrecciones.EstaCaido(player: Player): boolean
 	local v = coord:De(player)
@@ -363,9 +382,17 @@ end
 -- Muerte
 ------------------------------------------------------------------------
 
-local function alMorir(player: Player, personaje: Model?, posicion: Vector3)
+local function alMorir(player: Player, personaje: Model?, informada: Vector3)
 	if personaje == nil then
 		return
+	end
+	-- La posición del personaje la decide el cliente: se usa la última que
+	-- validó el AntiCheat si la informada se aleja (teleport a través de una
+	-- reja y reset, para que lo revivan adentro).
+	local validada = AntiCheat.UltimaPosicionValida(player)
+	local posicion = informada
+	if validada and (informada ~= informada or (informada - validada).Magnitude > CFG.DesvioPosicionMax) then
+		posicion = validada
 	end
 	local co = CombatManager.DeJugador(player)
 	local instancia = if co and co.Modelo == personaje then CombatManager.InstanciaDe(co) else nil
@@ -418,13 +445,38 @@ Resurrecciones.Espectables = espectables
 -- Init
 ------------------------------------------------------------------------
 
+function Resurrecciones.Activo(): boolean
+	return activo
+end
+
+-- Si este módulo no pudo arrancar, nadie cargaría personajes nunca (con
+-- CharacterAutoLoads apagado). Main llama a esto en ese caso: vuelve al
+-- comportamiento de Roblox (aparición y reaparición automáticas, sin
+-- ventana de resurrección) y carga a los que ya están sin personaje.
+function Resurrecciones.Emergencia()
+	if activo then
+		return
+	end
+	warn("[Resurrecciones] NO ARRANCÓ: se vuelve a la reaparición automática de Roblox")
+	Players.CharacterAutoLoads = true
+	for _, player in Players:GetPlayers() do
+		if not player.Character then
+			task.spawn(function()
+				pcall(function()
+					player:LoadCharacterAsync()
+				end)
+			end)
+		end
+	end
+end
+
 function Resurrecciones.Init()
 	assert(not iniciado, "Resurrecciones.Init() se llamó dos veces")
 	iniciado = true
 	-- Main ya lo apagó antes que nada; acá también por si se inicia suelto.
 	Players.CharacterAutoLoads = false
-	AntiCheat.SetReaparecer(function(player: Player)
-		Resurrecciones.Forzar(player)
+	AntiCheat.SetReaparecer(function(player: Player): boolean
+		return Resurrecciones.Forzar(player)
 	end)
 
 	local function seguirPersonaje(player: Player, personaje: Model)
@@ -435,10 +487,17 @@ function Resurrecciones.Init()
 		-- Respaldo de la muerte (ambiental, reset, o antes de que el motor
 		-- registre al combatiente). Murio y esto no anotan dos: la primera
 		-- gana y un evento de un personaje anterior se descarta.
-		h.Died:Connect(function()
+		local conexion = h.Died:Connect(function()
 			local raiz = personaje:FindFirstChild("HumanoidRootPart")
 			local pos = if raiz and raiz:IsA("BasePart") then raiz.Position else personaje:GetPivot().Position
 			alMorir(player, personaje, pos)
+		end)
+		-- Un personaje viejo puede quedar fuera del mundo sin destruirse: la
+		-- conexión se suelta igual.
+		personaje.AncestryChanged:Connect(function(_, padre: Instance?)
+			if padre == nil then
+				conexion:Disconnect()
+			end
 		end)
 	end
 
@@ -474,12 +533,13 @@ function Resurrecciones.Init()
 	end)
 	-- Un personaje registrado sin carga del coordinador (no debería pasar)
 	-- cuenta como vivo; con una carga en curso, confirma la carga.
-	CombatManager.JugadorListo:Connect(function(player: Player)
-		coord:AparicionExterna(player)
+	CombatManager.JugadorListo:Connect(function(player: Player, c: Combatiente)
+		coord:AparicionExterna(player, CombatManager.EstaVivo(c) and c.Humanoid.Health > 0)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		coord:Olvidar(player)
 		ventanasExtra[player] = nil
+		rescatePublicado[player] = nil
 	end)
 
 	NetworkBridge.Server.OnInvoke("Reaparecer", function(player: Player): any
@@ -505,20 +565,27 @@ function Resurrecciones.Init()
 	task.spawn(function()
 		while true do
 			task.wait(CFG.Pulso)
-			coord:Pulso()
-			-- Una reserva que venció sola: el cartel de rescate se actualiza.
-			local t = ahora()
-			for player, v in coord.Vidas do
-				if
-					v.Estado == "Caido"
-					and player:GetAttribute("Rescate") ~= nil
-					and not ReglasVida.Reservada(v.Caida, t)
-				then
-					publicar(player, v)
+			-- Protegido: un error acá no puede dejar a nadie muerto para siempre.
+			local ok, err = pcall(function()
+				coord:Pulso()
+				-- Una reserva que venció sola: el cartel de rescate se actualiza.
+				local t = ahora()
+				for player, v in coord.Vidas do
+					if
+						v.Estado == "Caido"
+						and rescatePublicado[player] ~= nil
+						and not ReglasVida.Reservada(v.Caida, t)
+					then
+						publicar(player, v)
+					end
 				end
+			end)
+			if not ok then
+				warn(`[Resurrecciones] pulso: {err}`)
 			end
 		end
 	end)
+	activo = true
 end
 
 return Resurrecciones

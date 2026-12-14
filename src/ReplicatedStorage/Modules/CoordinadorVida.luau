@@ -57,13 +57,25 @@ export type Coordinador = typeof(setmetatable(
 		Cfg: Config,
 		Vidas: { [any]: Vida },
 		Listos: { [any]: boolean },
+		-- Hora en que empezó la LoadCharacterAsync que todavía no volvió.
+		EnVuelo: { [any]: number },
+		-- El cierre de cada operación (para cerrarla si se cuelga).
+		Fines: { [Operacion]: (boolean, string?) -> () },
 		Cargas: number, -- cargas confirmadas (para pruebas y diagnóstico)
 	},
 	CoordinadorVida
 ))
 
 function CoordinadorVida.Nuevo(deps: Deps, cfg: Config): Coordinador
-	return setmetatable({ Deps = deps, Cfg = cfg, Vidas = {}, Listos = {}, Cargas = 0 }, CoordinadorVida)
+	return setmetatable({
+		Deps = deps,
+		Cfg = cfg,
+		Vidas = {},
+		Listos = {},
+		EnVuelo = {},
+		Fines = setmetatable({}, { __mode = "k" }) :: any,
+		Cargas = 0,
+	}, CoordinadorVida)
 end
 
 function CoordinadorVida.De(self: Coordinador, jugador: any): Vida?
@@ -83,16 +95,25 @@ end
 -- toda operación pendiente queda obsoleta.
 function CoordinadorVida.Olvidar(self: Coordinador, jugador: any)
 	local v = self.Vidas[jugador]
+	local pendiente: Operacion? = nil
 	if v then
 		local c = v.Caida
 		if c and c.Estado ~= "Consumida" then
 			ReglasResurreccion.Invalidar(c)
 		end
+		pendiente = v.Carga
 		v.Carga = nil
 		v.Generacion += 1
 	end
 	self.Vidas[jugador] = nil
 	self.Listos[jugador] = nil
+	self.EnVuelo[jugador] = nil
+	-- Quien pidió esa carga se entera ya (reembolso); si la carga vuelve
+	-- después, su resultado ya está cerrado.
+	local fin = if pendiente then self.Fines[pendiente] else nil
+	if fin then
+		fin(false, "Obsoleta")
+	end
 end
 
 local function publicar(self: Coordinador, jugador: any, v: Vida)
@@ -108,6 +129,7 @@ local function correr(self: Coordinador, jugador: any, v: Vida, op: Operacion, o
 			return
 		end
 		terminado = true
+		self.Fines[op] = nil
 		publicar(self, jugador, v)
 		local cb = opciones.AlTerminar
 		if cb then
@@ -118,8 +140,14 @@ local function correr(self: Coordinador, jugador: any, v: Vida, op: Operacion, o
 		ReglasVida.Fallar(v, op, self.Deps.Ahora(), self.Cfg)
 		fin(false, motivo)
 	end
+	self.Fines[op] = fin
 	self.Deps.Lanzar(function()
+		local inicio = self.Deps.Ahora()
+		self.EnVuelo[jugador] = inicio
 		local ok, personaje = self.Deps.CargarPersonaje(jugador)
+		if self.EnVuelo[jugador] == inicio then
+			self.EnVuelo[jugador] = nil
+		end
 		if not ReglasVida.Vigente(v, op) then
 			fin(false, "Obsoleta")
 			return
@@ -162,6 +190,13 @@ function CoordinadorVida.Cargar(
 	local v = self.Vidas[jugador]
 	if not v then
 		return false, "Desconectado"
+	end
+	-- Nunca dos LoadCharacterAsync a la vez para el mismo jugador, aunque la
+	-- anterior haya perdido el turno: se espera a que vuelva (con un techo,
+	-- para que una llamada que no vuelve nunca no lo deje atrapado).
+	local enVuelo = self.EnVuelo[jugador]
+	if enVuelo and self.Deps.Ahora() - enVuelo < self.Cfg.TimeoutCarga * 2 then
+		return false, "Ocupado"
 	end
 	local op, motivo = ReglasVida.TomarCarga(v, tipo, self.Deps.Ahora(), self.Cfg, token)
 	if not op then
@@ -217,8 +252,13 @@ function CoordinadorVida.Voluntaria(self: Coordinador, jugador: any): (boolean, 
 	return self:Cargar(jugador, "Voluntaria")
 end
 
--- Admin, anticheat, inicio de partida: reaparece aunque esté vivo.
+-- Admin, anticheat, inicio de partida: reaparece aunque esté vivo. Sin el
+-- perfil cargado no hay personaje (la primera aparición lo espera).
 function CoordinadorVida.Forzar(self: Coordinador, jugador: any, opciones: Opciones?): (boolean, string?)
+	local v = self.Vidas[jugador]
+	if v and v.Estado == "SinPersonaje" and not self.Listos[jugador] then
+		return false, "SinPerfil"
+	end
 	return self:Cargar(jugador, "Forzada", opciones)
 end
 
@@ -231,12 +271,12 @@ function CoordinadorVida.Acortar(self: Coordinador, jugador: any, segundos: numb
 end
 
 -- Apareció un personaje sin pasar por acá: solo cuenta si no hay carga.
-function CoordinadorVida.AparicionExterna(self: Coordinador, jugador: any): boolean
+function CoordinadorVida.AparicionExterna(self: Coordinador, jugador: any, vivo: boolean): boolean
 	local v = self.Vidas[jugador]
 	if not v then
 		return false
 	end
-	local ok = ReglasVida.AparicionExterna(v)
+	local ok = ReglasVida.AparicionExterna(v, vivo, self.Deps.Ahora(), self.Cfg)
 	if ok then
 		publicar(self, jugador, v)
 	end
@@ -250,9 +290,15 @@ function CoordinadorVida.Pulso(self: Coordinador)
 		local carga = v.Carga
 		if carga and carga.Hasta <= t then
 			-- Una carga colgada (LoadCharacterAsync que no vuelve) pierde el
-			-- turno: su resultado tardío se descarta y el jugador se recupera.
+			-- turno: su resultado tardío se descarta, quien la pidió recibe el
+			-- fallo ahora (reembolsos) y el jugador se recupera.
 			ReglasVida.Fallar(v, carga, t, self.Cfg)
-			publicar(self, jugador, v)
+			local fin = self.Fines[carga]
+			if fin then
+				fin(false, "Tiempo")
+			else
+				publicar(self, jugador, v)
+			end
 		end
 		if v.Estado == "Caido" and ReglasVida.Motivo(v, "Vencimiento", t, self.Cfg) == nil then
 			self:Cargar(jugador, "Vencimiento")

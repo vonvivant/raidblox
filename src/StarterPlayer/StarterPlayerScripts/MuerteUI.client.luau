@@ -1,12 +1,13 @@
 --!strict
 -- MuerteUI: la pantalla de muerte (docs/interfaz.md, «Pantalla de muerte»).
--- Solo muestra lo que publica el servidor en atributos del jugador
--- (VidaEstado, MuerteVence, MuerteVoluntaria, MuerteRevivible, Rescate) y
--- pide cosas sin argumentos: «Reaparecer ahora» y la lista de compañeros a
+-- Solo muestra lo que el servidor le manda a este jugador por el remote
+-- EstadoVida (estado, vencimiento, voluntaria, rescate) y pide cosas sin
+-- argumentos: «Reaparecer ahora» y la lista de compañeros a
 -- espectar. El cliente nunca carga personajes ni decide tiempos; la cámara de
 -- espectador no autoriza nada (el personaje muerto no actúa).
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -77,14 +78,15 @@ no.LayoutOrder = 2
 -- Estado publicado por el servidor
 ------------------------------------------------------------------------
 
-local function num(nombre: string): number?
-	local v = jugador:GetAttribute(nombre)
-	return if typeof(v) == "number" and v == v then v else nil
+type Info = { Estado: string, Vence: number?, Voluntaria: number?, Revivible: boolean, Rescate: string? }
+local info: Info = { Estado = "Vivo", Vence = nil, Voluntaria = nil, Revivible = false, Rescate = nil }
+
+local function numero(x: any): number?
+	return if typeof(x) == "number" and x == x then x else nil
 end
 
 local function estado(): string
-	local e = jugador:GetAttribute("VidaEstado")
-	return if typeof(e) == "string" then e else "Vivo"
+	return info.Estado
 end
 
 local function caido(): boolean
@@ -120,9 +122,13 @@ local function restaurarCamara()
 	end
 end
 
+-- Vivo y visible (un compañero que entra en sigilo deja de ser espectable).
 local function humanoidDe(userId: number): Humanoid?
 	local p = Players:GetPlayerByUserId(userId)
-	local h = p and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+	if not p or p:GetAttribute("Sigilo") ~= nil then
+		return nil
+	end
+	local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
 	return if h and h.Health > 0 then h else nil
 end
 
@@ -200,15 +206,21 @@ end)
 
 local pidiendo = false
 
+local function enfocar(b: GuiObject)
+	if game:GetService("UserInputService").GamepadEnabled then
+		GuiService.SelectedObject = b
+	end
+end
+
 reaparecer.Activated:Connect(function()
 	if reaparecer.AutoButtonColor and caido() then
 		confirmar.Visible = true
-		UIKit.EnfocarPrimero(confirmar)
+		enfocar(no) -- con mando, el foco arranca en la opción segura
 	end
 end)
 no.Activated:Connect(function()
 	confirmar.Visible = false
-	UIKit.EnfocarPrimero(panel)
+	enfocar(espectar)
 end)
 si.Activated:Connect(function()
 	confirmar.Visible = false
@@ -238,12 +250,21 @@ local buscando = false
 
 local function refrescar()
 	local e = estado()
-	local mostrar = e == "Caido" or e == "Reservado" or e == "Reviviendo" or e == "Reapareciendo"
+	-- Reviviendo/Reapareciendo solo siguen mostrando el panel si el jugador
+	-- venía de estar caído (a un vivo al que se fuerza a reaparecer, por el
+	-- inicio de una Guerra o un admin, no se le dice «Has muerto»).
+	local mostrar = e == "Caido" or e == "Reservado" or ((e == "Reviviendo" or e == "Reapareciendo") and visibleAntes)
 	panel.Visible = mostrar
 	if not mostrar then
 		confirmar.Visible = false
 		if espectando then
 			restaurarCamara()
+		end
+		if visibleAntes then
+			local sel = GuiService.SelectedObject
+			if sel and sel:IsDescendantOf(panel) then
+				GuiService.SelectedObject = nil
+			end
 		end
 		visibleAntes = false
 		return
@@ -251,7 +272,7 @@ local function refrescar()
 	if not visibleAntes then
 		visibleAntes = true
 		espectar.Text = "Espectar Party"
-		UIKit.EnfocarPrimero(panel)
+		enfocar(espectar)
 	end
 	local t = Workspace:GetServerTimeNow()
 	if e == "Reviviendo" then
@@ -259,17 +280,17 @@ local function refrescar()
 	elseif e == "Reapareciendo" then
 		reloj.Text = "Reapareciendo…"
 	else
-		local vence = num("MuerteVence") or t
+		local vence = info.Vence or t
 		local resta = math.max(0, math.ceil(vence - t))
-		local revivible = jugador:GetAttribute("MuerteRevivible") == true
+		local revivible = info.Revivible
 		reloj.Text = if revivible then `Pueden resucitarte durante {resta} s` else `Reaparecés en {resta} s`
 	end
-	local quien = jugador:GetAttribute("Rescate")
-	rescate.Text = if e == "Reservado" and typeof(quien) == "string"
+	local quien = info.Rescate
+	rescate.Text = if e == "Reservado" and quien ~= nil
 		then `{quien} está intentando resucitarte`
 		elseif e == "Reviviendo" then "¡Te están resucitando!"
 		else ""
-	local desde = num("MuerteVoluntaria") or math.huge
+	local desde = info.Voluntaria or math.huge
 	local puede = e == "Caido" and t >= desde and not pidiendo
 	habilitar(reaparecer, puede)
 	if e == "Caido" and t < desde then
@@ -296,9 +317,20 @@ local function refrescar()
 	end
 end
 
-for _, nombre in { "VidaEstado", "MuerteVence", "MuerteVoluntaria", "Rescate", "MuerteRevivible" } do
-	jugador:GetAttributeChangedSignal(nombre):Connect(refrescar)
-end
+NetworkBridge.Client.OnEvent("EstadoVida", function(datos: any)
+	if typeof(datos) ~= "table" then
+		return
+	end
+	local e = datos.Estado
+	info = {
+		Estado = if typeof(e) == "string" then e else "Vivo",
+		Vence = numero(datos.Vence),
+		Voluntaria = numero(datos.Voluntaria),
+		Revivible = datos.Revivible == true,
+		Rescate = if typeof(datos.Rescate) == "string" then datos.Rescate else nil,
+	}
+	refrescar()
+end)
 
 -- Al reaparecer o revivir: la cámara vuelve al personaje propio.
 jugador.CharacterAdded:Connect(function(personaje: Model)

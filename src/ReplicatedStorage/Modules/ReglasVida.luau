@@ -321,8 +321,10 @@ end
 
 -- Apareció un personaje que no cargó el coordinador (no debería pasar con
 -- CharacterAutoLoads apagado; un registro tardío tras un fallo, por ejemplo).
--- Sin carga en curso, cuenta como vivo y la caída deja de servir.
-function ReglasVida.AparicionExterna(v: Vida): boolean
+-- Sin carga en curso, la caída deja de servir; si el personaje está vivo
+-- cuenta como vivo, y si llegó ya muerto queda caído y se recupera (nunca
+-- «vivo» con el cuerpo muerto, que no vencería nunca).
+function ReglasVida.AparicionExterna(v: Vida, vivo: boolean, ahora: number, cfg: Config): boolean
 	if v.Carga ~= nil then
 		return false
 	end
@@ -332,7 +334,14 @@ function ReglasVida.AparicionExterna(v: Vida): boolean
 	end
 	v.Caida = nil
 	v.Revivible = false
-	v.Estado = "Vivo"
+	if vivo then
+		v.Estado = "Vivo"
+	elseif v.Estado ~= "Caido" then
+		v.Estado = "Caido"
+		v.Muerte = ahora
+		v.Vence = ahora + cfg.Recuperacion
+		v.Voluntaria = ahora
+	end
 	return true
 end
 

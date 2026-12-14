@@ -797,6 +797,8 @@ local function registrar()
 				end,
 			})
 			if not arranco then
+				-- Suelta la reserva ya: si no, bloquea a otros reanimadores.
+				Resurrecciones.Liberar(caida, token)
 				CombatManager.Reembolsar(c, hab)
 			end
 		end,

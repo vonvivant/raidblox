@@ -166,6 +166,11 @@ arrancar("SummonerManager", SummonerManager.Init)
 arrancar("BardoBufonManager", BardoBufonManager.Init)
 arrancar("MagoElementalManager", MagoElementalManager.Init)
 arrancar("Resurrecciones", Resurrecciones.Init)
+-- Sin coordinador nadie tendría personaje (CharacterAutoLoads está apagado):
+-- se vuelve a la reaparición automática de Roblox y se avisa fuerte.
+if not Resurrecciones.Activo() then
+	Resurrecciones.Emergencia()
+end
 arrancar("PaladinManager", PaladinManager.Init)
 arrancar("BuffManager", BuffManager.Init)
 arrancar("NpcManager", NpcManager.Init)

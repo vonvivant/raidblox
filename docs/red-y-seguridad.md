@@ -240,3 +240,20 @@ flowchart TD
 - Objetivos, Party, instancia, distancia, visión y caídas se validan en el servidor, al pedir
   y otra vez al terminar el casteo. Un DeathId no viaja nunca: el cliente solo apunta un
   punto, que se acota al alcance.
+
+## Muerte y reaparición
+
+- `Reaparecer` y `EspectarLista` son RemoteFunctions sin argumentos (regla estática 22), con
+  el límite de frecuencia del puente. El cliente no manda DeathId, tokens, estados, horas ni
+  coordenadas: todo eso es del servidor.
+- Cinco pedidos seguidos de «Reaparecer ahora» cargan una sola vez (permiso exclusivo); un
+  pedido estando vivo, antes de los 5 s o con un rescate en curso se rechaza con su motivo.
+- `EspectarLista` solo devuelve compañeros de la Party, vivos, en la misma instancia y sin
+  sigilo: ni enemigos ni ocultos.
+- El estado de muerte va por `EstadoVida`, solo al dueño: un rival no sabe quién está
+  caído, hasta cuándo ni quién lo está reviviendo.
+- La posición de la muerte no es la que informa el cliente cuando se aleja de la última
+  validada por el AntiCheat (teleport más reset para que lo revivan del otro lado de una
+  reja).
+- Solo `Resurrecciones` carga personajes; `CharacterAutoLoads` queda apagado. Un reset no
+  esquiva la espera ni las reglas de PvP: es una muerte más.

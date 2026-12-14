@@ -221,9 +221,22 @@ end
 -- La reaparición forzada la hace el coordinador de personajes
 -- (Resurrecciones, que depende de este módulo: por eso se engancha acá y no
 -- se requiere). Sin coordinador, no se recarga nada.
-local reaparecer: (Player) -> () = function(_player: Player) end
-function AntiCheat.SetReaparecer(fn: (Player) -> ())
+local reaparecer: (Player) -> boolean = function(_player: Player): boolean
+	return false
+end
+function AntiCheat.SetReaparecer(fn: (Player) -> boolean)
 	reaparecer = fn
+end
+
+-- La última posición que el servidor dio por buena (suelo o movimiento
+-- válido). La usa Resurrecciones para anotar dónde cayó alguien sin creerle
+-- al cliente, que es dueño de la física de su personaje.
+function AntiCheat.UltimaPosicionValida(player: Player): Vector3?
+	local estado = estados[player]
+	if not estado then
+		return nil
+	end
+	return estado.ultimaPosSuelo or estado.ultimaPosValida
 end
 
 local function devolverA(raiz: BasePart, posicion: Vector3)
@@ -387,10 +400,12 @@ local function chequearVuelo(
 	)
 
 	local destino = estado.ultimaPosSuelo
-	if #recientes >= CFG.StrikesParaReaparecer or destino == nil then
+	-- Respawn forzado por el coordinador (CharacterAdded da gracia). Si lo
+	-- rechaza (ya hay una carga en curso), se corrige devolviéndolo al suelo
+	-- y los strikes siguen contando.
+	if (#recientes >= CFG.StrikesParaReaparecer or destino == nil) and reaparecer(player) then
 		estado.strikesVuelo = {}
-		reaparecer(player) -- respawn forzado por el coordinador (CharacterAdded da gracia)
-	else
+	elseif destino then
 		devolverA(raiz, destino)
 		estado.ultimaPosValida = destino
 		estado.ultimaY = destino.Y

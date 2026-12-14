@@ -24,6 +24,9 @@ export type Caida = {
 	Ejecutor: any?,
 	-- Segundos extra de ventana (Guardia de los Caídos).
 	VentanaExtra: number,
+	-- Reservas tomadas sobre esta muerte (tope: nadie la retiene para siempre
+	-- empezando y cortando casteos).
+	Reservas: number,
 }
 
 -- Lo que el servidor sabe del caído y del reanimador en este momento.
@@ -54,6 +57,7 @@ function ReglasResurreccion.Nueva(
 		ReservaHasta = 0,
 		Ejecutor = nil,
 		VentanaExtra = 0,
+		Reservas = 0,
 	}
 end
 
@@ -91,8 +95,19 @@ function ReglasResurreccion.Elegible(c: Caida, ahora: number, ventana: number, c
 end
 
 -- Reserva la caída para un reanimador. Una reserva vencida se puede pisar.
-function ReglasResurreccion.Reservar(c: Caida, token: string, ejecutor: any, ahora: number, ttl: number): boolean
+-- `maximo`: cuántas reservas admite una muerte (nil = sin tope).
+function ReglasResurreccion.Reservar(
+	c: Caida,
+	token: string,
+	ejecutor: any,
+	ahora: number,
+	ttl: number,
+	maximo: number?
+): boolean
 	if #token < 8 then
+		return false
+	end
+	if maximo and c.Reservas >= maximo then
 		return false
 	end
 	if c.Estado == "Reservado" and c.ReservaHasta <= ahora then
@@ -102,6 +117,7 @@ function ReglasResurreccion.Reservar(c: Caida, token: string, ejecutor: any, aho
 		return false
 	end
 	c.Estado = "Reservado"
+	c.Reservas += 1
 	c.Token = token
 	c.Ejecutor = ejecutor
 	c.ReservaHasta = ahora + math.max(0.5, ttl)

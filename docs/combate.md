@@ -496,3 +496,133 @@ retrocompatible para las demás clases:
 - `FijarRecurso(c, fraccion)`: fija el maná a una fracción del máximo (revive).
 - Resurrecciones: coordinador único `Systems/Combate/Resurrecciones.luau` (DeathId,
   reserva con token, `LoadCharacterAsync`). El Chatarrero lo usa; no hay otro registro.
+
+## Muerte, resurrección y reaparición (14/12)
+
+Una sola autoridad: `Systems/Combate/Resurrecciones.luau`, sobre la máquina de estados pura
+`Modules/ReglasVida.luau` y el orquestador puro `Modules/CoordinadorVida.luau`. Es el único
+código del juego que llama a `LoadCharacterAsync` (regla estática 22). Los tiempos están en
+`Configs/ReaparicionConfig.luau`.
+
+### Inventario de la auditoría (antes de este cambio)
+
+| Ruta | Qué hacía | Ahora |
+|---|---|---|
+| Roblox (`CharacterAutoLoads`, `RespawnTime` 5 s) | Aparición y reaparición automáticas | Apagado en `Main` antes de requerir sistemas |
+| `Resurrecciones.Revivir` | `LoadCharacterAsync` del Paladín y el Chatarrero | Por el coordinador, con validación final |
+| `AntiCheat` (vuelo reiterado) | `LoadCharacterAsync` suelto | `Resurrecciones.Forzar` (enganche `SetReaparecer`) |
+| `AdminManager` «Revivir» | `LoadCharacterAsync` suelto | `Resurrecciones.Forzar` |
+| `ArchitectWarManager` (inicio y entrada) | `LoadCharacterAsync` suelto | `Resurrecciones.Forzar` + política rápida |
+| `ArenaManager` | Dependía del reaparecer de 5 s | Política rápida en partida |
+| `MazmorraManager` (grupo caído) | Dependía del reaparecer de 5 s | `Resurrecciones.Acortar` a 5 s |
+| `CombatManager` (`Murio`, `JugadorListo`) | Señales; registro del combatiente | Sin cambios; el coordinador las escucha |
+
+### Política
+
+| Situación | Tiempo / regla |
+|---|---|
+| Primera aparición | Al cargar el perfil (`PerfilCargado`); nunca dos aunque se dispare dos veces |
+| Ventana de resurrección | 120 s (`Ventana`) |
+| Guardia de los Caídos | Hasta +30 s (`ExtraMax`): 150 s |
+| «Reaparecer ahora» | Desde los 5 s (`VoluntariaTras`); no con una resurrección reservada o en curso |
+| Vencimiento | Reaparece solo; si hay una reserva vigente espera como mucho 10 s más (`EsperaReservaMax`) |
+| Arena (en partida) y Guerra (con equipo) | 5 s (`Rapida`), sin resurrección, como antes |
+| Mazmorra con el grupo entero caído | Reaparece a los 5 s en la entrada de la sala, como antes |
+| Reset del personaje | Es una muerte más: misma ventana, mismos 5 s; no esquiva nada |
+| Desconexión o teleport a otro place | La caída se pierde (no se persiste); toda operación en curso queda obsoleta y quien la pidió recibe el fallo enseguida |
+| Reservas sobre una misma muerte | Como mucho 3 (`MaxReservas`): nadie retiene a otro empezando y cortando casteos |
+| Posición de la muerte | La última validada por el AntiCheat si la del personaje se aleja más de 12 studs (`DesvioPosicionMax`) |
+| Forzada sin perfil cargado | Rechazada: el personaje llega con la primera aparición |
+| El coordinador no arranca | `Main` llama a `Resurrecciones.Emergencia()`: vuelve la reaparición automática de Roblox |
+
+### Estados y transiciones
+
+`SinPersonaje → Apareciendo → Vivo → Caido → (Reviviendo | Reapareciendo) → Vivo`.
+`Reservado` se deriva de la caída (Caido con reserva vigente). Las caídas terminan en
+`Consumida` (resucitada) o `Invalida` (reapareció, salió, venció, falló, modo sin resurrección).
+Forzada (admin, anticheat, inicio de partida) sale de Vivo, Caido o SinPersonaje.
+
+### Exclusión mutua
+
+Cada jugador tiene un solo permiso de carga (`Carga`) y una `Generacion` que sube en cada
+operación. Además, nunca hay dos `LoadCharacterAsync` en vuelo para el mismo jugador: una
+carga nueva espera a que vuelva la anterior, aunque esta haya perdido el turno (con un techo
+de 50 s para una llamada que no vuelve nunca). Solo la operación vigente confirma o falla: el resultado de una vieja (otra la
+reemplazó tras `TimeoutCarga` = 25 s, el jugador salió) se descarta. Revivir toma el permiso
+y pasa la caída a Reviviendo en el mismo paso; cualquier otra carga invalida la caída, así
+que después de reaparecer no se puede resucitar esa muerte. El permiso se suelta en éxito,
+error, tiempo agotado y salida.
+
+### Secuencia de una carga
+
+TomarCarga → `LoadCharacterAsync` → ¿sigue vigente? → esperar al combatiente (≤ 8 s) →
+validación final (conectado, personaje esperado, combatiente de ese personaje, Humanoid
+presente y vivo, misma operación, mismo DeathId) → restaurar (vida, recurso, lugar) sin ceder
+el hilo → confirmar. El resultado llega exactamente una vez (`AlTerminar`).
+
+### Fallos
+
+- `LoadCharacterAsync` falla, el combatiente no aparece, aparece muerto o es otro personaje:
+  la operación falla, la muerte deja de ser resucitable y reaparece en 3 s (`Recuperacion`).
+- Primera aparición fallida: reintenta a los 3 s.
+- Carga colgada más de 25 s: pierde el turno en el siguiente pulso y quien la pidió recibe
+  el fallo en ese momento (reembolsos); su resultado tardío se descarta.
+- Registro tardío de un personaje sin carga en curso: cuenta como vivo si está vivo; si
+  llegó muerto, queda caído y reaparece en 3 s (nunca «vivo» con el cuerpo muerto).
+- El pulso del servidor corre protegido: un error no deja a nadie muerto para siempre.
+
+### Lugar de regreso
+
+Solo la posición anotada por el servidor al morir. Vuelve ahí si está por encima del límite
+del mapa, hay suelo sólido (no agua ni etiqueta `SinReaparicion`), hay 6 studs libres arriba y
+es la misma instancia; si no, queda en el punto de reaparición del mundo.
+
+### Resultados (14/12)
+
+`vida-reglas.spec.luau` (11 pruebas) y `coordinador-vida.spec.luau` (20, con un
+planificador falso que reproduce las carreras) cubren los casos 1–26 y 29–30 de la orden.
+El 24 (recargas largas) lo garantizan el contrato de `cobrar` y la regla 22 (el coordinador
+no toca recargas); el 25 (cambio de clase) depende de `LibroCobros`, que no devuelve a otra
+clase. El 27 (cámara) y el 28 (espectador sin compañeros) son de cliente y quedan para
+Studio. Regla 22 y contratos de `Revivir`, `comprobar`, `alMorir` y `revivir` del Paladín.
+22 mutaciones detectadas, entre ellas: guarda del DeathId, exclusión mutua, una sola
+`LoadCharacterAsync` en vuelo, éxito con el combatiente muerto, doble devolución, reaparecer
+estando vivo, pérdida de la extensión, resucitar después de reaparecer y dos cargas sobre
+una misma muerte.
+
+### Revisión de seguridad independiente (14/12)
+
+Sobre `44a4845`: ningún camino a dos cargas confirmadas, a resucitar dos veces una muerte ni
+a revivir a un vivo. 13 hallazgos en los bordes, corregidos 12: posición de la muerte tomada
+del cliente (ahora la validada por el AntiCheat); punto único de falla en el arranque
+(`Emergencia`); llegada por teleport que no esperaba la carga del perfil; mazmorra que
+reubicaba a un revivido; forzada sin perfil; aparición externa muerta marcada viva; carga
+colgada sin aviso y con riesgo de dos llamadas en vuelo; estado de muerte público (ahora por
+el remote `EstadoVida`, solo al dueño); reembolso del Paladín con resultados en el mismo
+hilo; reservas sin tope y la del Chatarrero colgada; pulso sin protección; forzada del
+AntiCheat rechazada en silencio; interfaz (sigilo, foco del mando, «Has muerto» a un vivo
+forzado); conexiones `Died` de personajes viejos. Queda abierto: espectar con
+`StreamingEnabled` (ver deuda técnica).
+
+### Guion de Roblox Studio (PENDIENTE, no ejecutado)
+
+Con Test → Clients and Servers, 3 jugadores (A Paladín, B Chatarrero, C el que muere) y otra
+corrida con una Party de 5:
+
+1. Entrar: ninguno queda en negro; F9 sin errores de `Resurrecciones`.
+2. C muere por un enemigo: pantalla «Has muerto», temporizador 120, «Reaparecer ahora» con
+   cuenta de 5.
+3. C muere por caída al vacío y por reset: misma pantalla, una sola muerte.
+4. A castea `PALADIN_013` sobre C: «A (Paladín) está intentando resucitarte», «Reaparecer
+   ahora» bloqueado; C vuelve con 40 % de vida y maná, en el lugar de la caída.
+5. A y B a la vez sobre C: solo uno lo revive; al otro se le devuelve el costo.
+6. C pulsa «Reaparecer ahora» mientras A castea: rechazado; al cancelar A, habilitado.
+7. C deja vencer los 120 s: reaparece solo en el spawn.
+8. Guardia de los Caídos sobre C y C muere: temporizador 150.
+9. Party de 5, cuatro caídos: `PALADIN_026` revive a los 4; con uno desconectado, revive 3.
+10. «Espectar Party»: cambia entre compañeros vivos con ◀ ▶ / Q E / cruceta; sin compañeros,
+    el botón lo dice; al revivir, la cámara vuelve al propio personaje.
+11. Arena y Guerra: reaparece a los 5 s como antes; mazmorra con el grupo caído: reaparecen
+    en la entrada.
+12. Recargas largas del revivido y del Paladín intactas tras revivir y reconectar.
+13. Mouse, táctil y mando; resoluciones y `UIScale`.

@@ -1113,12 +1113,16 @@ local function revivir(c: Combatiente, hab: Habilidad)
 		CombatManager.Reembolsar(c, hab)
 		avisar(c.Player, mensaje)
 	end
+	-- Mientras se recorren los objetivos no se decide nada: un resultado que
+	-- llegue en el mismo hilo (una carga que falla sin ceder) no puede
+	-- devolver el costo con otros objetivos todavía por arrancar.
+	local lanzando = true
 	local function alTerminar(volvio: boolean)
 		pendientes -= 1
 		if volvio then
 			exitos += 1
 		end
-		if pendientes == 0 and exitos == 0 then
+		if not lanzando and pendientes == 0 and exitos == 0 then
 			devolverTodo("No volvió nadie: se te devolvió el costo.")
 		end
 	end
@@ -1127,6 +1131,9 @@ local function revivir(c: Combatiente, hab: Habilidad)
 		local player = caida.Jugador :: Player
 		-- Revalidación al terminar el casteo: sigue en la Party, en esta
 		-- instancia y cerca (el resto lo vuelve a mirar Revivir con el token).
+		-- El pendiente se cuenta antes de arrancar (el resultado puede llegar
+		-- antes de que Revivir devuelva).
+		pendientes += 1
 		if
 			permitido(player)
 			and caida.Instancia == instancia
@@ -1139,15 +1146,19 @@ local function revivir(c: Combatiente, hab: Habilidad)
 			})
 		then
 			revividos += 1
-			pendientes += 1
 		else
+			pendientes -= 1
 			Resurrecciones.Liberar(caida, x.Token)
 		end
 	end
+	lanzando = false
 	if revividos == 0 then
 		-- Ningún destino válido: no se gasta nada (fallo parcial: uno inválido
 		-- no anula a los demás; si todos fallan, se devuelve todo).
 		devolverTodo("No se pudo resucitar a nadie.")
+	elseif pendientes == 0 and exitos == 0 then
+		-- Todos los que arrancaron ya fallaron en el mismo hilo.
+		devolverTodo("No volvió nadie: se te devolvió el costo.")
 	end
 end
 

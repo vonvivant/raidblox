@@ -843,8 +843,6 @@ ProximityPrompt, render, física, replicación). Eso es exactamente la primera d
 
 ## Paladín (13–14/12)
 
-- **Reaparecer automático de Roblox (5 s):** corta en la práctica la ventana de revive de
-  120 s (Paladín y Chatarrero). Hace falta decidir `CharacterAutoLoads`/`RespawnTime`.
 - **Sin estado Downed:** `PALADIN_023` es una variante defensiva (ver `docs/paladin.md` §7).
 - **Sin durabilidad de equipo:** la Guardia Devota solo exige el escudo equipado.
 - **Sin probar en Studio** ninguna de las 30 ni el coordinador de resurrecciones.
@@ -854,3 +852,16 @@ ProximityPrompt, render, física, replicación). Eso es exactamente la primera d
 - **Revive en el lugar de la caída:** se exige suelo debajo, pero no se detecta lava ni una
   sala de instancia ya cerrada.
 - **VFX:** procedurales y provisionales.
+
+## Muerte y reaparición (14/12)
+
+- **Sin probar en Studio** el ciclo completo (guion en `docs/combate.md`).
+- **La caída no viaja entre places:** al teleportarse, la muerte se pierde y en el destino
+  se aparece de cero.
+- **Una carga colgada más de 25 s** pierde el turno; si esa `LoadCharacterAsync` vuelve
+  después, Roblox ya reemplazó al personaje y su resultado se descarta (nunca confirma).
+- **Lugar de regreso:** no detecta lava ni partes dañinas sin la etiqueta `SinReaparicion`.
+- **Espectar con `StreamingEnabled`:** si el place transmite por zonas, un compañero lejano
+  puede no existir en el cliente del caído; falta mover `ReplicationFocus` en el servidor.
+- **Filtro de Party del Chatarrero:** sigue reviviendo a cualquiera que no sea rival (decisión
+  vigente; la orden del 14/12 pidió conservarla).

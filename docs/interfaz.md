@@ -344,3 +344,23 @@ activá **Permitir solicitudes HTTP** en Configuración del juego → Seguridad.
   (sale del mismo balance). Escudos, vínculos y protecciones se ven en los efectos del marco
   del objetivo; los rechazos llegan como avisos con su motivo.
 - Sin probar en Studio (guion en `docs/paladin.md` §10).
+
+## Pantalla de muerte (`MuerteUI`, 14/12)
+
+- Panel arriba al centro mientras el jugador está caído: «Has muerto», temporizador
+  («Pueden resucitarte durante N s» o «Reaparecés en N s» en modos rápidos), estado de
+  rescate («Nombre (Clase) está intentando resucitarte») y dos botones.
+- **Reaparecer ahora:** bloqueado con cuenta regresiva los primeros 5 s y mientras hay una
+  resurrección reservada o en curso; pide confirmación («Si reaparecés ahora, perderás la
+  oportunidad de ser resucitado en el lugar donde caíste.») y manda `Reaparecer` sin
+  argumentos. El resultado se ve por el cambio de estado.
+- **Espectar Party:** pide `EspectarLista` (compañeros vivos de la Party, misma instancia,
+  sin sigilo) y mueve solo la cámara. ◀ ▶, Q/E o cruceta ←/→ cambian de compañero mientras
+  se espectea (acción de prioridad alta, se suelta al terminar). Si no hay nadie, lo dice.
+  Si el observado muere o se va, pasa al siguiente. Al aparecer el personaje propio, la
+  cámara vuelve a él.
+- Solo muestra lo que el servidor le manda a ese jugador por el remote `EstadoVida`
+  (estado, vencimiento, desde cuándo puede reaparecer, si es resucitable y quién lo
+  rescata): no va en atributos, que verían todos. Componentes de `UIKit`; con mando, el foco
+  arranca en «Espectar Party» y en la confirmación, en «Esperar».
+- Sin probar en Studio (guion en `docs/combate.md`).

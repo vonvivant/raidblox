@@ -1088,7 +1088,8 @@ function MazmorraManager.Init(zona: string?)
 	Players.PlayerAdded:Connect(function(player: Player)
 		player.CharacterAdded:Connect(function()
 			local inst = instanciaDe[player]
-			if inst and inst.Estado ~= "Derrota" then
+			-- Una resurrección lo devuelve donde cayó: no se lo lleva al punto de control.
+			if inst and inst.Estado ~= "Derrota" and not Resurrecciones.Reviviendo(player) then
 				task.wait(0.2)
 				ubicar(inst, player)
 			end
@@ -1097,7 +1098,8 @@ function MazmorraManager.Init(zona: string?)
 	for _, player in Players:GetPlayers() do
 		player.CharacterAdded:Connect(function()
 			local inst = instanciaDe[player]
-			if inst and inst.Estado ~= "Derrota" then
+			-- Una resurrección lo devuelve donde cayó: no se lo lleva al punto de control.
+			if inst and inst.Estado ~= "Derrota" and not Resurrecciones.Reviviendo(player) then
 				task.wait(0.2)
 				ubicar(inst, player)
 			end
