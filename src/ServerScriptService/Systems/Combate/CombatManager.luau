@@ -222,14 +222,51 @@ export type Modificadores = {
 	CuraRecibida: ((c: Combatiente) -> number)?,
 	Empuje: ((c: Combatiente) -> number)?,
 	Restriccion: ((c: Combatiente, hab: Habilidad) -> string?)?,
+	-- Bloqueo (Paladín): cuánto del golpe para un bloqueo legítimo (escudo
+	-- físico equipado, leído en el servidor). Va después de los modificadores
+	-- de daño recibido y antes de las absorciones. Solo golpes con fuente.
+	Bloqueo: ((objetivo: Combatiente, fuente: Combatiente, escuela: Escuela, cantidad: number) -> number)?,
 	Efectos: ((c: Combatiente) -> { { Nombre: string, Hasta: number, Bueno: boolean } })?,
 	Purificar: ((c: Combatiente) -> number)?,
 }
 
 local CombatManager = {}
 
+-- Resultado de UN golpe que entró a la tubería de daño (aplicarDanio), con un
+-- identificador único: lo paró un parry, lo anuló una invulnerabilidad, se
+-- bloqueó, se absorbió, se redirigió, se previno la muerte o sacó vida. Sale
+-- una sola vez por golpe, en el mismo paso (sin ceder el hilo). Lo usa el
+-- Paladín para ganar Fe solo con golpes hostiles reales (DanioAplicado no
+-- cubre el parry ni el bloqueo). `Original` = el golpe del que salió una
+-- porción redirigida (esa porción no se vuelve a redirigir).
+export type Impacto = {
+	Id: number,
+	Original: number?,
+	Fuente: Combatiente?,
+	Objetivo: Combatiente,
+	Escuela: Escuela,
+	Entrante: number,
+	Bloqueado: number,
+	Absorbido: number,
+	Redirigido: number,
+	AHp: number,
+	Parry: boolean,
+	Prevenido: boolean,
+	Inmune: boolean,
+}
+
+-- Redirección (Paladín): quién se lleva qué parte de un golpe. Devuelve el
+-- guardián y la porción (antes de las mitigaciones de cada destinatario).
+export type Redireccion = (
+	fuente: Combatiente,
+	objetivo: Combatiente,
+	cantidad: number,
+	escuela: Escuela
+) -> (Combatiente?, number)
+
 -- Señales para otros sistemas (amenaza, aportes a jefes, recompensas).
 CombatManager.DanioAplicado = Signal.new() :: Signal.Signal<Combatiente?, Combatiente, number, number>
+CombatManager.ImpactoResuelto = Signal.new() :: Signal.Signal<Impacto>
 CombatManager.CuraAplicada = Signal.new() :: Signal.Signal<Combatiente, Combatiente, number>
 CombatManager.Murio = Signal.new() :: Signal.Signal<Combatiente, Combatiente?>
 CombatManager.Provocado = Signal.new() :: Signal.Signal<Combatiente, Combatiente, number>
@@ -735,8 +772,12 @@ local aplicarDanio: (
 	escuela: Escuela,
 	critico: boolean,
 	parryable: boolean,
-	bruto: number?
+	bruto: number?,
+	origen: number?
 ) -> number
+
+local contadorImpactos = 0
+local redireccion: Redireccion? = nil
 
 local function morir(c: Combatiente, asesino: Combatiente?)
 	if c.Estado == "Dead" then
@@ -784,16 +825,35 @@ aplicarDanio = function(
 	escuela: Escuela,
 	critico: boolean,
 	parryable: boolean,
-	bruto: number?
+	bruto: number?,
+	origen: number?
 )
 	if not vivo(objetivo) then
 		return 0
 	end
 	local t = ahora()
+	contadorImpactos += 1
+	local imp: Impacto = {
+		Id = contadorImpactos,
+		Original = origen,
+		Fuente = fuente,
+		Objetivo = objetivo,
+		Escuela = escuela,
+		Entrante = cantidad,
+		Bloqueado = 0,
+		Absorbido = 0,
+		Redirigido = 0,
+		AHp = 0,
+		Parry = false,
+		Prevenido = false,
+		Inmune = false,
+	}
 	-- Protección de un encuentro (fases de jefe): el atributo `Invulnerable`
 	-- del modelo anula todo daño, de cualquier clase.
 	if objetivo.Modelo:GetAttribute("Invulnerable") == true then
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
+		imp.Inmune = true
+		CombatManager.ImpactoResuelto:Fire(imp)
 		return 0
 	end
 
@@ -801,12 +861,42 @@ aplicarDanio = function(
 	if parryable and fuente and objetivo.ParryHasta > t and vivo(fuente) then
 		objetivo.ParryHasta = 0
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "¡PARRY!")
+		imp.Parry = true
+		CombatManager.ImpactoResuelto:Fire(imp)
 		-- El golpe devuelto se mitiga con la defensa del agresor, no con la del que paró.
 		local defensaFuente = statEfectivo(fuente, "Defensa", escuela)
 		local devuelto = (bruto or cantidad) * (1 - defensaFuente / (defensaFuente + 100))
 		aplicarDanio(objetivo, fuente, devuelto, escuela, false, false)
 		CombatManager.Aturdir(fuente, ClassConfig.AturdimientoParry)
 		return 0
+	end
+
+	-- Redirección (Paladín): una parte del golpe va al guardián ANTES de las
+	-- mitigaciones de cada destinatario (las suyas se aplican a su parte). La
+	-- porción redirigida lleva `origen`: no se vuelve a redirigir (sin
+	-- recursión ni rebotes) y es un golpe aparte con su propio resultado.
+	local redirigir = redireccion
+	if redirigir and origen == nil and fuente and fuente ~= objetivo and cantidad > 0 then
+		local okR, guardian, porcion = pcall(redirigir, fuente, objetivo, cantidad, escuela)
+		if
+			okR
+			and guardian
+			and guardian ~= objetivo
+			and typeof(porcion) == "number"
+			and porcion == porcion
+			and porcion > 0
+			and vivo(guardian)
+		then
+			local parte = math.min(porcion, cantidad)
+			cantidad -= parte
+			imp.Redirigido = parte
+			aplicarDanio(fuente, guardian, parte, escuela, false, false, nil, imp.Id)
+			if cantidad < 1 then
+				marcarCombate(objetivo)
+				CombatManager.ImpactoResuelto:Fire(imp)
+				return 0
+			end
+		end
 	end
 
 	-- Modificadores por escuela (Bardo): daño infligido por la fuente, daño
@@ -824,6 +914,18 @@ aplicarDanio = function(
 				cantidad *= numeroMod(rec, 1, 0, 3, objetivo, escuela)
 			end
 		end
+		-- Bloqueo legítimo (Paladín con escudo físico): después de las
+		-- reducciones y antes de las absorciones.
+		if fuente then
+			for _, m in modificadores do
+				local bl = m.Bloqueo
+				if bl and cantidad > 0 then
+					local b = numeroMod(bl, 0, 0, cantidad, objetivo, fuente, escuela, cantidad)
+					cantidad -= b
+					imp.Bloqueado += b
+				end
+			end
+		end
 		local absorbidoEscuela = 0
 		for _, m in modificadores do
 			local abs = m.Absorber
@@ -833,13 +935,20 @@ aplicarDanio = function(
 				absorbidoEscuela += a
 			end
 		end
-		if absorbidoEscuela > 0 and cantidad < 1 then
+		imp.Absorbido += absorbidoEscuela
+		if (absorbidoEscuela > 0 or imp.Bloqueado > 0) and cantidad < 1 then
 			marcarCombate(objetivo)
 			if fuente then
 				marcarCombate(fuente)
 			end
-			emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Absorbido")
-			CombatManager.DanioAplicado:Fire(fuente, objetivo, 0, absorbidoEscuela)
+			emitir(
+				objetivo.Raiz.Position,
+				"Estado",
+				objetivo.Modelo,
+				if imp.Bloqueado > 0 then "Bloqueado" else "Absorbido"
+			)
+			CombatManager.DanioAplicado:Fire(fuente, objetivo, 0, absorbidoEscuela + imp.Bloqueado)
+			CombatManager.ImpactoResuelto:Fire(imp)
 			return 0
 		end
 	end
@@ -853,6 +962,7 @@ aplicarDanio = function(
 			local absorbido = math.min(objetivo.Escudo, cantidad)
 			objetivo.Escudo -= absorbido
 			cantidad -= absorbido
+			imp.Absorbido += absorbido
 			if cantidad < 1 then
 				marcarCombate(objetivo)
 				if fuente then
@@ -861,6 +971,7 @@ aplicarDanio = function(
 				emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Absorbido")
 				-- El golpe cuenta para la amenaza aunque no haya sacado vida.
 				CombatManager.DanioAplicado:Fire(fuente, objetivo, 0, absorbido)
+				CombatManager.ImpactoResuelto:Fire(imp)
 				return 0
 			end
 		end
@@ -886,6 +997,8 @@ aplicarDanio = function(
 			marcarCombate(fuente)
 		end
 		CombatManager.DanioAplicado:Fire(fuente, objetivo, 0, final)
+		imp.Prevenido = true
+		CombatManager.ImpactoResuelto:Fire(imp)
 		return 0
 	end
 	marcarCombate(objetivo)
@@ -905,6 +1018,8 @@ aplicarDanio = function(
 		end
 	end
 	CombatManager.DanioAplicado:Fire(fuente, objetivo, final, amenaza)
+	imp.AHp = final
+	CombatManager.ImpactoResuelto:Fire(imp)
 
 	if h.Health <= 0 then
 		morir(objetivo, fuente)
@@ -1652,6 +1767,22 @@ function CombatManager.DosisVeneno(objetivo: Combatiente, fuente: Combatiente, n
 		end
 	end
 	return total
+end
+
+-- Registra la redirección de daño (Paladín). Una sola: el Paladín la
+-- administra para todos sus vínculos.
+function CombatManager.RegistrarRedireccion(fn: Redireccion)
+	redireccion = fn
+end
+
+-- Recurso de un combatiente a una fracción de su máximo (resurrección:
+-- vuelve con un porcentaje). Acotado y sincronizado.
+function CombatManager.FijarRecurso(c: Combatiente, fraccion: number)
+	if fraccion ~= fraccion then
+		return
+	end
+	c.Mana = c.Stats.ManaMax * math.clamp(fraccion, 0, 1)
+	sincronizarMana(c)
 end
 
 function CombatManager.DarEscudo(c: Combatiente, cantidad: number, duracion: number)

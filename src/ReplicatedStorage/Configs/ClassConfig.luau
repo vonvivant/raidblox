@@ -22,6 +22,7 @@ local ArqueroConfig = require(script.Parent.ArqueroConfig)
 local SummonerConfig = require(script.Parent.SummonerConfig)
 local BardoBufonConfig = require(script.Parent.BardoBufonConfig)
 local MagoElementalConfig = require(script.Parent.MagoElementalConfig)
+local PaladinConfig = require(script.Parent.PaladinConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -549,6 +550,22 @@ Clases.MagoElemental = {
 	Habilidades = MagoElementalConfig.Habilidades,
 }
 
+-- Decimotercera clase: el Paladín (PaladinConfig). 30 habilidades de
+-- protección, sin daño ofensivo; recurso común (maná) más Cargas de Fe 0..5
+-- que administra PaladinManager.
+Clases.Paladin = {
+	Nombre = "Paladín",
+	Rol = "El Protector Absoluto",
+	Descripcion = "Protege a su Party con escudos, mitigación, redirección, curas, purificación y resurrecciones. No hace daño.",
+	Base = stats(150, 120, 4, 9, 10, 18, 0.05),
+	PorNivel = stats(17, 8, 0.25, 1.2, 1.4, 2.3, 0),
+	MultiplicadorAmenaza = 1.5,
+	Recurso = "Maná",
+	Barras = 4,
+	Categorias = PaladinConfig.Categorias,
+	Habilidades = PaladinConfig.Habilidades,
+}
+
 local ClassConfig = {
 	Clases = Clases,
 	-- Orden de presentación en el selector.
@@ -565,6 +582,7 @@ local ClassConfig = {
 		"Summoner",
 		"BardoBufon",
 		"MagoElemental",
+		"Paladin",
 	},
 	-- Cooldowns desde este valor (segundos) sobreviven a morir y a desconectarse.
 	CooldownLargo = 60,

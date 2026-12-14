@@ -347,6 +347,24 @@ if e.revisar_mago_elemental({"src/StarterPlayer/X.client.luau": 'local e = jugad
     fallas.append("mago: el cliente sí puede leer ElementoActivo para dibujar")
 if not e.revisar_mago_elemental({"src/ReplicatedStorage/Modules/NetworkBridge.luau": "\tCambiarElemento = { Tipo = \"Event\" },"}):
     fallas.append("mago: un remote para cambiar el elemento tendría que fallar")
+# Regla 21: Paladín.
+PCFG = '{ Id = "PALADIN_001", Handler = "PA_Guardia" },'
+PMGR = 'R("PA_Guardia", {})'
+PB = {"src/ReplicatedStorage/Configs/PaladinConfig.luau": PCFG, "src/ServerScriptService/Systems/Combate/PaladinManager.luau": PMGR}
+if e.revisar_paladin(PB):
+    fallas.append("paladín: manejador registrado tendría que pasar")
+if not e.revisar_paladin({**PB, "src/ServerScriptService/Systems/Combate/PaladinManager.luau": 'R("PA_Otro", {})'}):
+    fallas.append("paladín: manejador sin registrar tendría que fallar")
+if not e.revisar_paladin({**PB, "src/ReplicatedStorage/Configs/PaladinConfig.luau": PCFG + '\nEfectos = { { Tipo = "Danio", Base = 10 } }'}):
+    fallas.append("paladín: un efecto de daño tendría que fallar")
+if not e.revisar_paladin({**PB, "src/ServerScriptService/Otro.luau": 'if player:GetAttribute("FeCargas") >= 2 then end'}):
+    fallas.append("paladín: el servidor decidiendo con FeCargas tendría que fallar")
+if not e.revisar_paladin({**PB, "src/ServerScriptService/Otro.luau": 'player:SetAttribute("FeCargas", 5)'}):
+    fallas.append("paladín: otro publicando FeCargas tendría que fallar")
+if e.revisar_paladin({**PB, "src/StarterPlayer/P.client.luau": 'local n = jugador:GetAttribute("FeCargas")'}):
+    fallas.append("paladín: el cliente sí puede leer FeCargas para dibujar")
+if not e.revisar_paladin({**PB, "src/ReplicatedStorage/Modules/NetworkBridge.luau": "\tFijarFe = { Tipo = \"Event\" },"}):
+    fallas.append("paladín: un remote de Fe tendría que fallar")
 if e.revisar_composicion_bardo({"src/BardoBufonManager.luau": "-- antes había AfinidadClase\nlocal a = 1"}):
     fallas.append("composición: un comentario no es código")
 if not e.revisar_composicion_bardo({"src/BardoBufonConfig.luau": "local AfinidadClase = {}"}):

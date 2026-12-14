@@ -54,6 +54,19 @@ local CUERO = Color3.fromRGB(90, 60, 35)
 local ACERO = Color3.fromRGB(165, 170, 180)
 
 local Modelos: { [string]: Modelo } = {
+	-- Escudo de mano secundaria (Paladín): placeholder procedural.
+	Escudo = {
+		Anclaje = "ManoIzquierda",
+		Piezas = {
+			{ Tam = Vector3.new(0.25, 2.4, 1.9), Pos = Vector3.new(-0.35, 0, 0), Tinte = true, Efecto = true },
+			{
+				Tam = Vector3.new(0.3, 0.6, 0.6),
+				Pos = Vector3.new(-0.5, 0, 0),
+				Material = Enum.Material.Metal,
+				Color = ACERO,
+			},
+		},
+	},
 	Espada = {
 		Anclaje = "ManoDerecha",
 		Empunadura = true,
@@ -173,6 +186,7 @@ local Modelos: { [string]: Modelo } = {
 
 local Items: { [string]: VisualItem } = {
 	EspadaHierro = { Modelo = "Espada", Color = ACERO, Material = Enum.Material.Metal },
+	EscudoRoble = { Modelo = "Escudo", Color = MADERA, Material = Enum.Material.WoodPlanks },
 	ColmilloReina = { Modelo = "Daga", Color = Color3.fromRGB(150, 220, 120), Material = Enum.Material.Glass },
 	BaculoRoble = { Modelo = "Baculo", Color = Color3.fromRGB(110, 190, 255), Material = Enum.Material.Neon },
 	CascoHierro = { Modelo = "Casco", Color = ACERO, Material = Enum.Material.Metal },

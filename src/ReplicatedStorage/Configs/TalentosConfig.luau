@@ -292,6 +292,31 @@ Config.Arbol = {
 		},
 		{ Id = "RepertorioAmplio", Nombre = "Repertorio amplio", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
 	} :: { Talento },
+	-- Paladín (13/12): solo costo y alcance (los modificadores que el motor
+	-- aplica a toda habilidad). Ninguno toca recargas ni potencia escudos,
+	-- redirecciones o Fe.
+	Paladin = {
+		{
+			Id = "GuardiaFirme",
+			Nombre = "Guardia firme",
+			Habilidad = "PALADIN_001",
+			Nivel = 1,
+			Por = { Costo = -0.05 },
+		},
+		{ Id = "FeSencilla", Nombre = "Fe sencilla", Habilidad = "PALADIN_002", Nivel = 1, Por = { Costo = -0.05 } },
+		{ Id = "PasoLargo", Nombre = "Paso largo", Habilidad = "PALADIN_003", Nivel = 1, Por = { Rango = 0.05 } },
+		{ Id = "ManoAbierta", Nombre = "Mano abierta", Habilidad = "PALADIN_005", Nivel = 1, Por = { Rango = 0.05 } },
+		{ Id = "VozFirme", Nombre = "Voz firme", Habilidad = "PALADIN_008", Nivel = 2, Por = { Rango = 0.05 } },
+		{ Id = "LuzLimpia", Nombre = "Luz limpia", Habilidad = "PALADIN_007", Nivel = 2, Por = { Costo = -0.05 } },
+		{
+			Id = "VinculoLargo",
+			Nombre = "Vínculo largo",
+			Habilidad = "PALADIN_011",
+			Nivel = 2,
+			Por = { Rango = 0.05 },
+		},
+		{ Id = "DevocionHumilde", Nombre = "Devoción humilde", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
+	} :: { Talento },
 	-- Mago Elemental (13/12): talentos sobre las básicas (Cat I) de cada
 	-- elemento; ninguno toca recargas (las de Cat II–IV son exactas). Solo
 	-- valen para el elemento que se use: un talento de Fuego no autoriza nada.

@@ -18,6 +18,7 @@ export type Clase =
 	| "Summoner"
 	| "BardoBufon"
 	| "MagoElemental"
+	| "Paladin"
 
 export type SkinEstructura = "Ninguna" | "Gotica" | "Hielo" | "Jade"
 

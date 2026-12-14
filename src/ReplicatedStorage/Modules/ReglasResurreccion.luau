@@ -1,0 +1,146 @@
+--!strict
+-- ReglasResurreccion: las reglas puras de las caídas y las resurrecciones
+-- (Systems/Combate/Resurrecciones, docs/paladin.md §7). Las usan el Paladín
+-- (PALADIN_013, PALADIN_026) y el desfibrilador del Chatarrero.
+--
+-- Una caída tiene un DeathId único (lo genera el servidor al morir) y pasa por
+-- Caido → Reservado → Reviviendo → Consumida, o Invalida (reapareció solo,
+-- salió, volvió a morir, venció). Solo una reserva vigente por caída, con
+-- token y vencimiento: dos reanimadores nunca reviven la misma muerte.
+
+local ReglasResurreccion = {}
+
+export type EstadoCaida = "Caido" | "Reservado" | "Reviviendo" | "Consumida" | "Invalida"
+
+export type Caida = {
+	DeathId: string,
+	Jugador: any,
+	Posicion: Vector3,
+	Hora: number,
+	Instancia: string?,
+	Estado: EstadoCaida,
+	Token: string?,
+	ReservaHasta: number,
+	Ejecutor: any?,
+	-- Segundos extra de ventana (Guardia de los Caídos).
+	VentanaExtra: number,
+}
+
+-- Lo que el servidor sabe del caído y del reanimador en este momento.
+export type Contexto = {
+	Conectado: boolean,
+	Vivo: boolean, -- el caído ya tiene un personaje vivo
+	MismaInstancia: boolean,
+	Distancia: number, -- del reanimador (o del centro) a donde cayó
+	Radio: number,
+	Permitido: boolean, -- Party, bando/PvP, reglas del encuentro
+}
+
+function ReglasResurreccion.Nueva(
+	deathId: string,
+	jugador: any,
+	posicion: Vector3,
+	hora: number,
+	instancia: string?
+): Caida
+	return {
+		DeathId = deathId,
+		Jugador = jugador,
+		Posicion = posicion,
+		Hora = hora,
+		Instancia = instancia,
+		Estado = "Caido",
+		Token = nil,
+		ReservaHasta = 0,
+		Ejecutor = nil,
+		VentanaExtra = 0,
+	}
+end
+
+local function reservaVigente(c: Caida, ahora: number): boolean
+	return (c.Estado == "Reservado" and c.ReservaHasta > ahora) or c.Estado == "Reviviendo"
+end
+
+-- nil = se puede resucitar; si no, el motivo para el jugador.
+function ReglasResurreccion.Elegible(c: Caida, ahora: number, ventana: number, ctx: Contexto): string?
+	if c.Estado == "Consumida" or c.Estado == "Invalida" then
+		return "Ya no hay nadie caído ahí."
+	end
+	if reservaVigente(c, ahora) then
+		return "Otro ya lo está resucitando."
+	end
+	if not ctx.Conectado then
+		return "Se desconectó."
+	end
+	if ctx.Vivo then
+		return "Ya está vivo."
+	end
+	if ahora - c.Hora > ventana + math.max(0, c.VentanaExtra) then
+		return "Pasó demasiado tiempo desde que cayó."
+	end
+	if not ctx.MismaInstancia then
+		return "Cayó en otra instancia."
+	end
+	if ctx.Distancia ~= ctx.Distancia or ctx.Distancia > ctx.Radio then
+		return "Está demasiado lejos."
+	end
+	if not ctx.Permitido then
+		return "No lo podés resucitar."
+	end
+	return nil
+end
+
+-- Reserva la caída para un reanimador. Una reserva vencida se puede pisar.
+function ReglasResurreccion.Reservar(c: Caida, token: string, ejecutor: any, ahora: number, ttl: number): boolean
+	if #token < 8 then
+		return false
+	end
+	if c.Estado == "Reservado" and c.ReservaHasta <= ahora then
+		c.Estado = "Caido"
+	end
+	if c.Estado ~= "Caido" then
+		return false
+	end
+	c.Estado = "Reservado"
+	c.Token = token
+	c.Ejecutor = ejecutor
+	c.ReservaHasta = ahora + math.max(0.5, ttl)
+	return true
+end
+
+-- Suelta una reserva (cancelación): solo con su token.
+function ReglasResurreccion.Liberar(c: Caida, token: string?)
+	if c.Estado == "Reservado" and token ~= nil and c.Token == token then
+		c.Estado = "Caido"
+		c.Token = nil
+		c.Ejecutor = nil
+		c.ReservaHasta = 0
+	end
+end
+
+-- Pasa a Reviviendo: solo quien tiene la reserva vigente. Una vez.
+function ReglasResurreccion.Iniciar(c: Caida, token: string, ahora: number): boolean
+	if c.Estado ~= "Reservado" or c.Token ~= token or c.ReservaHasta <= ahora then
+		return false
+	end
+	c.Estado = "Reviviendo"
+	return true
+end
+
+function ReglasResurreccion.Consumir(c: Caida)
+	c.Estado = "Consumida"
+	c.Token = nil
+end
+
+function ReglasResurreccion.Invalidar(c: Caida)
+	c.Estado = "Invalida"
+	c.Token = nil
+end
+
+-- Fracción de vida con que vuelve: base + por carga de Fe, con tope.
+function ReglasResurreccion.VidaAlVolver(base: number, porFe: number, fe: number, maximo: number): number
+	local f = if fe == fe then math.max(0, math.floor(fe)) else 0
+	return math.clamp(base + porFe * f, 0.05, math.clamp(maximo, 0.05, 1))
+end
+
+return ReglasResurreccion

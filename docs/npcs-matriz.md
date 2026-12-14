@@ -45,7 +45,7 @@ Hoy: **40** implementados sin verificar, **0** en desarrollo y **0** pendientes 
 
 | ID | NPC (clave) | Versiones | Funciona hoy | Falta | Estado |
 |---|---|---|---|---|---|
-| NPC-007 | Herrero General (`HerreroGeneral`) | Rojo, Azul, Neutral | vende 3 ítems, fabrica en Yunque | Línea de acero | Implementado sin verificar |
+| NPC-007 | Herrero General (`HerreroGeneral`) | Rojo, Azul, Neutral | vende 4 ítems, fabrica en Yunque | Línea de acero | Implementado sin verificar |
 | NPC-008 | Afilador de Armas (`AfiladorArmas`) | Rojo, Azul, Neutral | Afilar el arma | Precisión; Penetración de armadura; Pago con piedras de afilar | Implementado sin verificar |
 | NPC-009 | Reparador de Armaduras (`ReparadorArmaduras`) | Rojo, Azul, Neutral | Reparar lo equipado, Reparar todo | Tarifa de emergencia dentro de mazmorras (x3) | Implementado sin verificar |
 | NPC-010 | Maestro Encantador (`MaestroEncantador`) | Rojo, Azul, Neutral | Engarzar gema, Sacar gema | Runas con brillo | Implementado sin verificar |

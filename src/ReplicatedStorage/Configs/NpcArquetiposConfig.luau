@@ -297,6 +297,7 @@ local Arquetipos: { [string]: Arquetipo } = {
 		Color = GRIS,
 		Vende = {
 			{ ItemId = "EspadaHierro", Precio = 75 },
+			{ ItemId = "EscudoRoble", Precio = 45 },
 			{ ItemId = "CascoHierro", Precio = 60 },
 			{ ItemId = "Hierro", Precio = 12 },
 		},

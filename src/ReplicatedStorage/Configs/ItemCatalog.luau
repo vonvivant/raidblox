@@ -12,7 +12,8 @@ export type TipoHerramienta = "Pico" | "Hoz" | "Cana"
 -- Tipo de un arma. Lo miran las habilidades que piden un arma concreta
 -- (Habilidad.RequiereArma): las del Asesino piden Daga o DagaDoble. Un arma
 -- sin tipo sirve para las habilidades que no piden ninguno.
-export type TipoArma = "Daga" | "DagaDoble" | "Espada" | "Baculo" | "Arco" | "Ballesta"
+-- "Escudo" va en la mano secundaria (ArmaSecundaria): el bloqueo del Paladín.
+export type TipoArma = "Daga" | "DagaDoble" | "Espada" | "Baculo" | "Arco" | "Ballesta" | "Escudo"
 
 export type DefinicionItem = {
 	Nombre: string,
@@ -340,6 +341,19 @@ local ItemCatalog: { [string]: DefinicionItem } = {
 		SlotEquipo = "Accesorio1",
 		PrecioVenta = 45,
 		Atributos = { Fuerza = 2, Inteligencia = 3 },
+	},
+	-- Escudo físico de mano secundaria: el que pide la Guardia Devota del
+	-- Paladín para bloquear (PaladinManager se lo da a quien no tiene ninguno;
+	-- también lo vende el Herrero General).
+	EscudoRoble = {
+		Nombre = "Escudo de Roble",
+		Tipo = "Equipo",
+		Apilable = false,
+		SlotEquipo = "ArmaSecundaria",
+		TipoArma = "Escudo",
+		PrecioVenta = 15,
+		Atributos = { Fuerza = 2 },
+		Descripcion = "Escudo de madera reforzada. Permite bloquear golpes físicos.",
 	},
 	EspadaHierro = {
 		Nombre = "Espada de Hierro",

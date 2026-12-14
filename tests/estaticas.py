@@ -958,6 +958,54 @@ def regla_mago_elemental() -> list[str]:
 
 
 # ----------------------------------------------------------------------
+# Regla 21: Paladín
+# ----------------------------------------------------------------------
+#
+#   * Todo manejador PA_x del catálogo está registrado en PaladinManager.
+#   * PaladinConfig no declara ningún efecto de daño (la clase no ataca).
+#   * Solo PaladinManager publica el atributo `FeCargas`, y ningún script del
+#     servidor lo lee para decidir (la Fe vive en la memoria del servidor).
+#   * No hay remote que fije o pida Fe.
+
+MANEJADOR_PA_DECLARADO = re.compile(r'Handler\s*=\s*"(PA_[A-Za-z]+)"')
+MANEJADOR_PA_REGISTRADO = re.compile(r'\bR\(\s*"(PA_[A-Za-z]+)"')
+REMOTE_FE = re.compile(r"^\s*(\w*(?:Fe|Fe[A-Z]\w*|Faith\w*))\s*=\s*\{", re.M)
+
+
+def revisar_paladin(archivos: dict[str, str]) -> list[str]:
+    fallas: list[str] = []
+    config = next((t for r, t in archivos.items() if r.endswith("Configs/PaladinConfig.luau")), "")
+    manager = next((t for r, t in archivos.items() if r.endswith("PaladinManager.luau")), "")
+    if not config or not manager:
+        return ["Paladín: falta PaladinConfig o PaladinManager"]
+    for falta in sorted(set(MANEJADOR_PA_DECLARADO.findall(config)) - set(MANEJADOR_PA_REGISTRADO.findall(manager))):
+        fallas.append(f"PaladinConfig: el manejador {falta} no está registrado en PaladinManager")
+    for n, linea in enumerate(config.splitlines(), 1):
+        codigo = linea.split("--", 1)[0]
+        if re.search(r'Tipo\s*=\s*"Danio(?:Tiempo)?"', codigo):
+            fallas.append(f"PaladinConfig:{n}: el Paladín no hace daño")
+    for ruta, texto in archivos.items():
+        servidor = "ServerScriptService" in ruta
+        for n, linea in enumerate(texto.splitlines(), 1):
+            codigo = linea.split("--", 1)[0]
+            if 'SetAttribute("FeCargas"' in codigo and not ruta.endswith("PaladinManager.luau"):
+                fallas.append(f"{ruta}:{n}: solo PaladinManager publica FeCargas")
+            if servidor and 'GetAttribute("FeCargas"' in codigo:
+                fallas.append(f"{ruta}:{n}: el servidor no decide con el atributo FeCargas")
+        if ruta.endswith("NetworkBridge.luau"):
+            for m in REMOTE_FE.finditer(texto):
+                fallas.append(f"{ruta}: remote {m.group(1)}: la Fe no viaja del cliente al servidor")
+    return fallas
+
+
+def regla_paladin() -> list[str]:
+    archivos = {
+        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+    }
+    return revisar_paladin(archivos)
+
+
+# ----------------------------------------------------------------------
 # Regla 12: contratos de seguridad de mecanismos y supremas del Asesino
 # ----------------------------------------------------------------------
 #
@@ -988,6 +1036,28 @@ def cuerpo_funcion(texto: str, nombre: str) -> str | None:
 
 # (archivo, función, qué tiene que contener [en orden], qué no puede contener, por qué)
 CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
+    ("Combate/CombatManager.luau", "aplicarDanio",
+     ["objetivo.Modelo:GetAttribute(\"Invulnerable\") == true", "redirigir and origen == nil and fuente and fuente ~= objetivo", "pcall(redirigir, fuente, objetivo, cantidad, escuela)", "local parte = math.min(porcion, cantidad)", "cantidad -= parte", "aplicarDanio(fuente, guardian, parte, escuela, false, false, nil, imp.Id)", "CombatManager.ImpactoResuelto:Fire(imp)"],
+     ["aplicarDanio(fuente, guardian, cantidad", "aplicarDanio(fuente, guardian, porcion"],
+     "la redirección reparte el golpe (no lo clona), nunca se vuelve a redirigir una porción redirigida y cada golpe emite su resultado"),
+    ("Combate/Resurrecciones.luau", "Resurrecciones.Revivir",
+     ["ReglasResurreccion.Iniciar(caida, token, ahora())", "player.Parent ~= Players or vivo(player)", "player:LoadCharacterAsync()", "AntiCheat.Gracia(player", "ReglasResurreccion.Consumir(caida)"],
+     ["Humanoid.Health = co.Humanoid.MaxHealth\n", "caida.Humanoid.Health"],
+     "una caída se revive una sola vez, nunca a alguien vivo ni subiendo la vida de un Humanoid muerto"),
+    ("Combate/PaladinManager.luau", "revivir",
+     ["reservas[c] = nil", "pagarFe(c, hab)", "permitido(player)", "caida.Instancia == instancia", "Resurrecciones.Revivir(caida, x.Token", "Resurrecciones.Liberar(caida, x.Token)", "if revividos == 0 then", "devolverFe(c, f.Fe + extra)", "CombatManager.Reembolsar(c, hab)"],
+     [],
+     "revive con la reserva tomada en el casteo, revalida Party e instancia, y si no revive a nadie no gasta Fe, maná ni recarga"),
+    ("Combate/CombatManager.luau", "cobrar",
+     ["titular.Cooldowns[hab.Id] = t + recarga", "hab.Cooldown >= ClassConfig.CooldownLargo", "largos[hab.Id] = t + recarga", "DataManager.SetCooldownLargo(duenio, hab.Id, t + recarga)"],
+     [],
+     "las recargas de 120/600/1200 s se guardan por SkillId y sobreviven a morir, reconectar y cambiar de clase"),
+    ("Combate/PaladinManager.luau", "pagarFe",
+     ["ReglasPaladin.ConsumirFe(feDe(p), f.Fe, f.FeAmp)"], ["task.wait", "task.spawn"],
+     "la Fe se cobra una sola vez y sin ceder el hilo (dos casts no gastan las mismas cargas)"),
+    ("Combate/ChatarreroManager.luau", "caidoCerca",
+     ["Resurrecciones.Candidatas("], ["Murio:Connect"],
+     "el Chatarrero usa el coordinador compartido de resurrecciones (una caída no se revive dos veces entre clases)"),
     ("Mecanismos/TrampasManager.luau", "TrampasManager.RegistrarMazmorra", [], ["Instance.new", ".Parent ="],
      "una trampa de mazmorra oculta no tiene pieza en el Workspace"),
     ("Mecanismos/TrampasManager.luau", "enviarA", ["Mecanismos.LaVe"], [],
@@ -1816,6 +1886,7 @@ def main() -> int:
         ("sin posturas del Bardo", regla_sin_posturas),
         ("Bardo sin restricciones de composición", regla_composicion_bardo),
         ("Mago Elemental: elemento del perfil y manejadores registrados", regla_mago_elemental),
+        ("Paladín: manejadores registrados, sin daño y Fe solo del servidor", regla_paladin),
         ("contratos de mecanismos y supremas", regla_contratos),
         ("acciones de clase del mando registradas", regla_acciones_gamepad),
         ("fuente de las auras del Summoner coherente", regla_fuente_auras_summoner),

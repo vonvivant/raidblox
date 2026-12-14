@@ -278,4 +278,28 @@ for _, h in MagoElementalConfig.Habilidades do
 	VisualConfig[h.Id] = v
 end
 
+-- Paladín (30): visual dorado provisional por tipo de objetivo. Ninguna lleva
+-- proyectil ofensivo. No es arte final.
+local PaladinConfig = require(script.Parent.PaladinConfig)
+local DORADO_PALADIN = Color3.fromRGB(255, 210, 90)
+for _, h in PaladinConfig.Habilidades do
+	local v: Visual = {
+		AnimCasteo = if h.TiempoCasteo > 0 then "Rezo" else nil,
+		Casteo = if h.TiempoCasteo > 0 then DORADO_PALADIN else nil,
+	}
+	if h.Objetivo == "Aliado" then
+		v.Anim = "Bendecir"
+		v.Haz = DORADO_PALADIN
+		v.Impacto = { Estilo = "Escudo", Color = DORADO_PALADIN }
+	elseif h.Objetivo == "Enemigo" then
+		v.Anim = "Grito"
+	elseif h.Objetivo == "AreaAliados" then
+		v.Anim = "Bendecir"
+	else
+		v.Anim = "Guardia"
+		v.Area = { Estilo = "Aura", Color = DORADO_PALADIN }
+	end
+	VisualConfig[h.Id] = v
+end
+
 return VisualConfig

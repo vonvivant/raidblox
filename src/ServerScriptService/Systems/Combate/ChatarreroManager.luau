@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Types = require(ReplicatedStorage.Shared.Types)
+local ReglasResurreccion = require(ReplicatedStorage.Modules.ReglasResurreccion)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local CFG = require(ReplicatedStorage.Configs.ChatarreroConfig)
 local ForjaConfig = require(ReplicatedStorage.Configs.ForjaConfig)
@@ -38,6 +39,7 @@ local BandoManager = require(script.Parent.Parent.BandoManager)
 local EquipoVisible = require(script.Parent.Parent.EquipoVisible)
 local CraftingManager = require(script.Parent.Parent.Economia.CraftingManager)
 local CombatManager = require(script.Parent.CombatManager)
+local Resurrecciones = require(script.Parent.Resurrecciones)
 local TrampasManager = require(script.Parent.Parent.Mecanismos.TrampasManager)
 local EnemyManager = require(script.Parent.EnemyManager)
 local LootManager = require(script.Parent.LootManager)
@@ -56,7 +58,6 @@ type Restos = {
 	Jefe: boolean, -- jefe de mazmorra o RaidBlox
 	Vence: number,
 }
-type Caida = { Posicion: Vector3, Hora: number }
 
 local ChatarreroManager = {}
 
@@ -67,7 +68,6 @@ local marcados: { [Combatiente]: Marcado } = {}
 local restos: { Restos } = {}
 local sobreaceleracion: { [Player]: number } = {}
 local granBotin: { [Player]: number } = {}
-local caidas: { [Player]: Caida } = {}
 local ultimoPedido: { [Player]: number } = {}
 local azar = Random.new()
 local iniciado = false
@@ -747,38 +747,25 @@ local function registrar()
 		end,
 	})
 
-	-- Aliado caído cerca: cualquiera que siga caído y no sea rival.
-	local function caidoCerca(c: Combatiente): Player?
+	-- Aliado caído cerca: cualquiera que siga caído y no sea rival. El registro
+	-- de caídas y la resurrección son los compartidos (Resurrecciones): DeathId,
+	-- reserva y nunca a alguien vivo (antes un griefer del grupo devolvía a un
+	-- compañero VIVO a la sala del jefe; la regla sigue).
+	local function caidoCerca(c: Combatiente): ReglasResurreccion.Caida?
 		local player = c.Player
 		if not player then
 			return nil
 		end
-		local t = ahora()
-		local mejor: Player? = nil
-		local menor = CFG.Revivir.Radio
-		for otro, caida in caidas do
-			if otro == player or otro.Parent ~= Players or t - caida.Hora > CFG.Revivir.Ventana then
-				continue
+		local lista = Resurrecciones.Candidatas(
+			c,
+			c.Raiz.Position,
+			CFG.Revivir.Radio,
+			CFG.Revivir.Ventana,
+			function(otro: Player): boolean
+				return not BandoManager.SonRivales(player, otro)
 			end
-			local co = CombatManager.DeJugador(otro)
-			-- Reviven solo los que siguen caídos. Antes alcanzaba con ser del
-			-- mismo grupo, así que se podía "revivir" a un compañero **vivo**:
-			-- lo arrancaba de donde estuviera y lo dejaba en el lugar donde
-			-- había muerto hasta dos minutos antes. Un griefer en tu grupo te
-			-- devolvía a la sala del jefe desde la ciudad.
-			if co ~= nil and CombatManager.EstaVivo(co) then
-				caidas[otro] = nil -- ya reapareció: la caída no sirve más
-				continue
-			end
-			if BandoManager.SonRivales(player, otro) then
-				continue
-			end
-			local d = (caida.Posicion - c.Raiz.Position).Magnitude
-			if d <= menor then
-				mejor, menor = otro, d
-			end
-		end
-		return mejor
+		)
+		return lista[1]
 	end
 
 	R("Revivir", {
@@ -788,37 +775,18 @@ local function registrar()
 				else "No hay ningún aliado caído cerca (hasta 2 minutos después de caer)."
 		end,
 		Hacer = function(c)
-			local otro = caidoCerca(c)
-			local caida = otro and caidas[otro]
-			if not otro or not caida then
+			local caida = caidoCerca(c)
+			if not caida then
 				return
 			end
-			caidas[otro] = nil
-			task.spawn(function()
-				local co = CombatManager.DeJugador(otro)
-				if not co or not CombatManager.EstaVivo(co) then
-					local ok = pcall(function()
-						otro:LoadCharacterAsync()
-					end)
-					if not ok then
-						return
-					end
-				end
-				-- Espera a que el combate registre el personaje nuevo.
-				local limite = os.clock() + 8
-				repeat
-					task.wait(0.2)
-					co = CombatManager.DeJugador(otro)
-				until (co and CombatManager.EstaVivo(co) and co.Modelo == otro.Character) or os.clock() > limite
-				if not co or otro.Parent ~= Players then
-					return
-				end
-				AntiCheat.Gracia(otro, 3)
-				co.Modelo:PivotTo(CFrame.new(caida.Posicion + Vector3.new(0, 3, 0)))
-				co.Humanoid.Health = co.Humanoid.MaxHealth
-				CombatManager.Anunciar(co, "¡Revivido!")
-				avisar(otro, `{c.Nombre} te revivió con el desfibrilador.`, "Oro")
-			end)
+			local token = Resurrecciones.Reservar(caida, c, 2)
+			if not token then
+				return
+			end
+			Resurrecciones.Revivir(caida, token, {
+				Vida = 1, -- el desfibrilador devuelve la vida completa, como antes
+				Aviso = `{c.Nombre} te revivió con el desfibrilador.`,
+			})
 		end,
 	})
 
@@ -994,14 +962,6 @@ function ChatarreroManager.Init()
 	EnemyManager.NpcMurio:Connect(alMorirNpc)
 	CraftingManager.SetDuplicador(duplica)
 
-	-- Dónde cayó cada jugador (para el desfibrilador) y limpieza de marcas.
-	CombatManager.Murio:Connect(function(c: Combatiente)
-		local player = c.Player
-		if player then
-			caidas[player] = { Posicion = c.Raiz.Position, Hora = ahora() }
-		end
-	end)
-
 	local function conEspera(player: Player, segundos: number): boolean
 		local t = os.clock()
 		if t - (ultimoPedido[player] or 0) < segundos then
@@ -1025,7 +985,6 @@ function ChatarreroManager.Init()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		sobreaceleracion[player] = nil
 		granBotin[player] = nil
-		caidas[player] = nil
 		ultimoPedido[player] = nil
 		for _, m in marcados do
 			m.Duenos[player] = nil
