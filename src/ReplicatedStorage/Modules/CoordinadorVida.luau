@@ -111,6 +111,9 @@ export type Invocacion = {
 	Cancelada: boolean, -- su operación venció o quedó obsoleta
 	Personaje: any,
 	Avisada: boolean, -- ya se pidió recuperar la sesión
+	-- Pedidos rechazados mientras estaba pendiente (el evento se registra
+	-- solo con el primero: un cliente insistente no llena el registro).
+	Rechazos: number,
 }
 
 -- Definiciones exactas en docs/combate.md, «Métricas del coordinador».
@@ -316,6 +319,7 @@ local function soltarFisica(self: Coordinador, jugador: any, inv: Invocacion, ok
 		Ok = ok,
 		Duracion = dur,
 		Cancelada = inv.Cancelada,
+		Rechazos = inv.Rechazos,
 	}, jugador)
 end
 
@@ -415,6 +419,7 @@ local function correr(self: Coordinador, jugador: any, v: Vida, op: Operacion, o
 		Cancelada = false,
 		Personaje = nil,
 		Avisada = false,
+		Rechazos = 0,
 	}
 	local m = self.Metricas
 	if self:FisicaPendiente(jugador) then
@@ -532,7 +537,13 @@ function CoordinadorVida.Cargar(
 	-- terminado.
 	if self:FisicaPendiente(jugador) or self.Reconciliando[jugador] then
 		self.Metricas.CargasRechazadas += 1
-		registrar(self, "CargaRechazada", { Tipo = tipo, Motivo = "Ocupado" }, jugador)
+		local f = self.Fisicas[jugador]
+		if f then
+			f.Rechazos += 1
+			if f.Rechazos == 1 then
+				registrar(self, "CargaRechazada", { Tipo = tipo, Motivo = "Ocupado", Invocacion = f.Id }, jugador)
+			end
+		end
 		return false, "Ocupado"
 	end
 	-- Una operación lógica vencida que todavía no cerró el pulso se cierra

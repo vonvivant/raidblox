@@ -400,3 +400,17 @@ prueba("reserva: crear y completar son autorizaciones distintas", function()
 	exigir(not RV.Resucitable(v, c, e.T), "Resucitable se amplió")
 	exigir(RV.Motivo(v, "Revivir", e.T, CFG, TOKEN) == nil, "completar dentro de la espera")
 end)
+
+prueba("reserva: Confirmar sola rechaza una resurrección cuya caída ya no está Reviviendo", function()
+	local e = entorno()
+	e.entrar("A")
+	local c = e.matar("A")
+	local v = e.c:De("A")
+	e.T = 10
+	exigir(RV.Reservar(v, c, TOKEN, "P", e.T, 5, 3), "reserva")
+	local op = RV.TomarCarga(v, "Revivir", e.T, CFG, TOKEN)
+	exigir(op ~= nil and c.Estado == "Reviviendo", "tomar carga")
+	RR.Invalidar(c) -- otra cosa la invalidó en el medio
+	exigir(not RV.Confirmar(v, op), "confirmó una resurrección de una caída invalidada")
+	exigir(v.Estado ~= "Vivo", "quedó vivo")
+end)

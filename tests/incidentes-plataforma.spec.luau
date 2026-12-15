@@ -258,3 +258,23 @@ prueba("incidente: un pedido con la física pendiente se rechaza y queda registr
 	exigir(e.c.Metricas.CargasRechazadas == 1 and e.contar("CargaRechazada") == 1, "rechazo sin registrar")
 	exigir(e.maxPorJugador == 1, "superposición")
 end)
+
+prueba("incidente: un cliente que insiste con la física pendiente no llena el registro", function()
+	local e = entorno()
+	e.entrar("A")
+	e.colgar({ "A" })
+	local antes = e.contar("CargaRechazada")
+	for _ = 1, 50 do
+		e.c:Voluntaria("A")
+	end
+	exigir(e.c.Metricas.CargasRechazadas == 50, "la métrica no cuenta cada rechazo")
+	exigir(e.contar("CargaRechazada") - antes == 1, `eventos de rechazo: {e.contar("CargaRechazada") - antes}`)
+	e.volver(true, "A")
+	local ultimo = nil
+	for _, x in e.lista do
+		if x.Evento == "CargaFisicaFinalizada" then
+			ultimo = x
+		end
+	end
+	exigir(ultimo and ultimo.Datos.Rechazos == 50, "el total de rechazos no quedó en el fin de la invocación")
+end)

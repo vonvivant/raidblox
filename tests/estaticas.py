@@ -1106,6 +1106,26 @@ def revisar_reaparicion(archivos: dict[str, str]) -> list[str]:
                 fallas.append(f"SimuladorCargas: no puede usar «{prohibido}» (lógica pura, sin remotes ni cargas propias)")
     if "EsStudio = function(): boolean\n\t\treturn RunService:IsStudio()" not in res:
         fallas.append("Resurrecciones: el simulador de cargas tiene que mirar RunService:IsStudio()")
+    # Desfibrilador del Chatarrero: cada camino de fallo devuelve la recarga
+    # (20 min) exactamente una vez; nunca dos devoluciones por intento.
+    chat = next((t for r, t in archivos.items() if r.endswith("Combate/ChatarreroManager.luau")), "")
+    i, j = chat.find('R("Revivir", {'), chat.find('R("Reingenieria"')
+    if chat and (i < 0 or j < i):
+        fallas.append("ChatarreroManager: falta el manejador Revivir")
+    elif chat:
+        bloque = "\n".join(l.split("--", 1)[0] for l in chat[i:j].splitlines())
+        pos = 0
+        for tok in ["local caida = caidoCerca(c)", "if not caida then", "CombatManager.Reembolsar(c, hab)",
+                    "local token = Resurrecciones.Reservar(caida, c, 2)", "if not token then", "CombatManager.Reembolsar(c, hab)",
+                    "AlTerminar = function(ok: boolean)", "if not ok then", "CombatManager.Reembolsar(c, hab)",
+                    "if not arranco then", "Resurrecciones.Liberar(caida, token)", "CombatManager.Reembolsar(c, hab)"]:
+            k = bloque.find(tok, pos)
+            if k < 0:
+                fallas.append(f"ChatarreroManager Revivir: falta o está fuera de orden «{tok}» (la recarga larga se devuelve en cada fallo)")
+                break
+            pos = k + len(tok)
+        if bloque.count("Reembolsar(") != 4:
+            fallas.append("ChatarreroManager Revivir: una devolución por camino de fallo (ni más ni menos)")
     # Crear una reserva solo con la ventana abierta: nadie llama a la regla de
     # la caída por fuera de ReglasVida.Reservar.
     for ruta, texto in archivos.items():

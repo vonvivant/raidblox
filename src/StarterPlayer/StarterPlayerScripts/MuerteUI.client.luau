@@ -346,7 +346,12 @@ local function refrescar()
 		local vence = info.Vence or t
 		local resta = math.max(0, math.ceil(vence - t))
 		local revivible = info.Revivible
-		reloj.Text = if revivible then `Pueden resucitarte durante {resta} s` else `Reaparecés en {resta} s`
+		-- Una resurrección reservada antes del vencimiento puede terminar
+		-- durante la espera acotada (el servidor decide; esto solo lo muestra).
+		reloj.Text = if e == "Reservado" and resta == 0
+			then "Terminando la resurrección…"
+			elseif revivible then `Pueden resucitarte durante {resta} s`
+			else `Reaparecés en {resta} s`
 	end
 	local quien = info.Rescate
 	rescate.Text = if e == "Reservado" and quien ~= nil

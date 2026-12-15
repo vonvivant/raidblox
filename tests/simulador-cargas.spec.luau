@@ -318,3 +318,19 @@ prueba("simulador: Apagar libera la colgada en curso y deja de observar", functi
 	e.c:Forzar("A")
 	exigir(#(e.sim.Registro.A or {}) == antes, "siguió observando")
 end)
+
+prueba("simulador: su contador independiente detecta una superposición si la hubiera", function()
+	-- Sin coordinador: dos llamadas envueltas a la vez sobre el mismo jugador.
+	local e = entorno()
+	local envuelta = e.sim:Envolver(function()
+		return true, {}
+	end)
+	e.sim:Programar("A", "Retraso", 5, 2)
+	for _ = 1, 2 do
+		local co = coroutine.create(envuelta)
+		assert(coroutine.resume(co, "A"))
+	end
+	exigir(e.sim.MaxSimultaneas == 2 and e.sim:Informe("A").MaxSimultaneas == 2, "no vio dos cargas a la vez")
+	e.tick(6)
+	exigir((e.sim.EnVuelo.A or 0) == 0, "quedaron en vuelo")
+end)
