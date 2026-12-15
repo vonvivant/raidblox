@@ -410,6 +410,17 @@ _casos = [
     ("MazmorraManager.luau", "and not Resurrecciones.Reviviendo(player)", "", "la mazmorra mueve a un revivido"),
     ("MuerteUI.client.luau", "personaje:WaitForChild(\"Humanoid\", 10)\n\trestaurarCamara()", "personaje:WaitForChild(\"Humanoid\", 10)", "no restaurar la cámara"),
     ("Combate/ChatarreroManager.luau", "Resurrecciones.Candidatas(", "GrupoManager.MiembrosDe(c.Player) or Resurrecciones.Candidatas(", "el Chatarrero exige Party"),
+    # Orden del 15/12 18:31: reservas, incidentes y simulador.
+    ("Modules/ReglasVida.luau", "\tif not ReglasVida.PuedeReservar(v, caida, ahora) then\n\t\treturn false\n\tend\n", "", "reservar después del vencimiento"),
+    ("Modules/ReglasVida.luau", "v.Vence + math.max(0, cfg.EsperaReservaMax))", "v.Vence + 999)", "completar fuera del margen"),
+    ("Modules/ReglasVida.luau", "and v.Revivible and v.Caida == caida and v.Carga == nil and ahora < v.Vence", "and v.Revivible and v.Caida == caida and v.Carga == nil and ahora < v.Vence + cfg.EsperaReservaMax", "ampliar Resucitable con la espera"),
+    ("Combate/Resurrecciones.luau", "ReglasVida.Reservar(v, caida, token, ejecutor, ahora(), ttl, CFG.MaxReservas)", "ReglasResurreccion.Reservar(caida, token, ejecutor, ahora(), ttl, CFG.MaxReservas)", "reservar sin la regla de la ventana"),
+    ("Modules/CoordinadorVida.luau", "if not incidente.Afectadas[f.Id] then", "if true then", "contar la invocación en cada pulso"),
+    ("Modules/CoordinadorVida.luau", "\t\tself.Incidente = nil\n", "\n", "no cerrar el incidente"),
+    ("Pruebas/SimuladorCargas.luau", "\t\tif not self.Ctx.EsStudio() then\n\t\t\treturn real(jugador)\n\t\tend\n", "", "simular fuera de Studio"),
+    ("Pruebas/SimuladorCargas.luau", "\tif not self.Ctx.EsStudio() then\n\t\treturn false, \"SoloStudio\"\n\tend\n", "", "programar fuera de Studio"),
+    ("Combate/Resurrecciones.luau", "\t\treturn RunService:IsStudio()\n\tend,\n\tAhora = ahora,", "\t\treturn true\n\tend,\n\tAhora = ahora,", "el simulador sin mirar Studio"),
+    ("Systems/DebugStudio.luau", "\tif not RunService:IsStudio() then\n\t\treturn\n\tend\n\tlocal bindable", "\tlocal bindable", "comandos de prueba fuera de Studio"),
 ]
 for _ruta, _viejo, _nuevo, _que in _casos:
     if not e.revisar_reaparicion(_quitar(_ruta, _viejo, _nuevo)):
@@ -418,6 +429,17 @@ _pub = dict(_REAL)
 _pub["src/ServerScriptService/Systems/Otro.luau"] = 'player:SetAttribute("VidaEstado", "Caido")'
 if not e.revisar_reaparicion(_pub):
     fallas.append("reaparición: estado de muerte en atributos públicos tendría que fallar")
+_cli = dict(_REAL)
+_cli["src/StarterPlayer/StarterPlayerScripts/X.client.luau"] = "local SimuladorCargas = nil"
+if not e.revisar_reaparicion(_cli):
+    fallas.append("reaparición: el simulador usado fuera de Resurrecciones/DebugStudio tendría que fallar")
+_res = dict(_REAL)
+_res["src/ServerScriptService/Systems/Otro.luau"] = "ReglasResurreccion.Reservar(c, t, e, 0, 5, 3)"
+if not e.revisar_reaparicion(_res):
+    fallas.append("reaparición: una reserva por fuera de ReglasVida.Reservar tendría que fallar")
+_rem = _quitar("Pruebas/SimuladorCargas.luau", "local SimuladorCargas = {}", "local SimuladorCargas = {}\nlocal r = Instance.new(\"RemoteEvent\")")
+if not e.revisar_reaparicion(_rem):
+    fallas.append("reaparición: un remote en el simulador tendría que fallar")
 _tiempo = dict(_REAL)
 _k = next(r for r in _tiempo if r.endswith("Modules/CoordinadorVida.luau"))
 _tiempo[_k] += "\nlocal techo = Cfg.TimeoutCarga * 2"

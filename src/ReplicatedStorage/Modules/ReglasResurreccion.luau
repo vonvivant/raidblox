@@ -21,6 +21,10 @@ export type Caida = {
 	Estado: EstadoCaida,
 	Token: string?,
 	ReservaHasta: number,
+	-- Cuándo se tomó la reserva vigente: solo una reserva tomada con la
+	-- ventana abierta puede terminar durante la espera acotada posterior
+	-- (ReglasVida.LimiteReserva).
+	ReservadaEn: number,
 	Ejecutor: any?,
 	-- Segundos extra de ventana (Guardia de los Caídos).
 	VentanaExtra: number,
@@ -59,6 +63,7 @@ function ReglasResurreccion.Nueva(
 		Estado = "Caido",
 		Token = nil,
 		ReservaHasta = 0,
+		ReservadaEn = 0,
 		Ejecutor = nil,
 		VentanaExtra = 0,
 		Reservas = 0,
@@ -127,6 +132,7 @@ function ReglasResurreccion.Reservar(
 	c.Token = token
 	c.Ejecutor = ejecutor
 	c.ReservaHasta = ahora + math.max(0.5, ttl)
+	c.ReservadaEn = ahora
 	return true
 end
 
@@ -137,6 +143,7 @@ function ReglasResurreccion.Liberar(c: Caida, token: string?)
 		c.Token = nil
 		c.Ejecutor = nil
 		c.ReservaHasta = 0
+		c.ReservadaEn = 0
 	end
 end
 

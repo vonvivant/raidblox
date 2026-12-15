@@ -76,6 +76,29 @@ export type Config = ReglasVida.Config & {
 	-- Con más cargas colgadas a la vez que esto (en todo el servidor), es la
 	-- plataforma la que está caída: no se expulsa a nadie, solo se registra.
 	MaxColgadasParaExpulsar: number,
+	-- Cada cuánto se registra que un incidente de plataforma sigue abierto.
+	DiagnosticoIncidente: number,
+}
+
+-- Un episodio de plataforma caída (docs/combate.md, «Incidentes de
+-- plataforma»): empieza cuando hay más de `MaxColgadasParaExpulsar` cargas
+-- colgadas a la vez y termina cuando vuelven a ser esas o menos. Guarda los
+-- Id de las invocaciones afectadas (números: ninguna referencia a jugadores).
+export type Incidente = {
+	Id: number,
+	Inicio: number,
+	UltimoDiagnostico: number,
+	Afectadas: { [number]: boolean },
+	Afectados: number,
+	MaxColgadas: number,
+}
+
+export type ResumenIncidente = {
+	Id: number,
+	Inicio: number,
+	Fin: number,
+	Afectados: number,
+	MaxColgadas: number,
 }
 
 -- Una llamada real a LoadCharacterAsync.
@@ -90,25 +113,31 @@ export type Invocacion = {
 	Avisada: boolean, -- ya se pidió recuperar la sesión
 }
 
+-- Definiciones exactas en docs/combate.md, «Métricas del coordinador».
 export type Metricas = {
-	CargasIniciadas: number,
-	CargasTerminadas: number,
-	CargasFallidas: number,
+	CargasIniciadas: number, -- invocaciones físicas lanzadas
+	CargasTerminadas: number, -- invocaciones físicas que volvieron (bien o mal)
+	CargasFallidas: number, -- de las que volvieron, las que fallaron o lanzaron error
 	Pendientes: number, -- invocaciones físicas pendientes ahora (todos los jugadores)
 	MaxSimultaneasPorJugador: number, -- debe ser 1
 	ViolacionesInvariante: number, -- debe ser 0
-	Vencidas: number,
-	Obsoletas: number,
-	DuracionTotal: number,
-	DuracionMax: number,
+	Vencidas: number, -- operaciones lógicas vencidas por TimeoutCarga
+	Obsoletas: number, -- operaciones cerradas como obsoletas
+	DuracionTotal: number, -- suma de duraciones de las invocaciones que volvieron
+	DuracionMax: number, -- la invocación más larga que volvió
+	DuracionMaxColgada: number, -- la mayor antigüedad vista de una invocación todavía pendiente
 	Reintentos: number,
 	ResurreccionesOk: number,
 	ResurreccionesFallidas: number,
 	AparicionesExternas: number,
 	Reconciliadas: number,
 	RecuperacionesFallidas: number,
-	SesionesIrrecuperables: number,
-	ExpulsionesEvitadas: number, -- caída de plataforma: no se expulsó
+	ExpulsionesSolicitadas: number, -- llamadas efectivas a SesionIrrecuperable (una por invocación)
+	ExpulsionesEvitadas: number, -- invocaciones no expulsadas por un incidente: una por (episodio, invocación)
+	IncidentesIniciados: number, -- episodios de plataforma abiertos
+	IncidentesResueltos: number, -- episodios cerrados (volvió a haber pocas colgadas)
+	JugadoresAfectados: number, -- invocaciones colgadas dentro de un episodio: una por (episodio, invocación)
+	CargasRechazadas: number, -- pedidos rechazados por Ocupado (física pendiente o reconciliando)
 	ErroresPulso: number,
 	ErroresCarga: number,
 }
@@ -131,6 +160,10 @@ export type Coordinador = typeof(setmetatable(
 		SiguienteInvocacion: number,
 		Metricas: Metricas,
 		Cargas: number, -- cargas confirmadas
+		-- El incidente de plataforma abierto (o nil) y el último cerrado.
+		Incidente: Incidente?,
+		UltimoIncidente: ResumenIncidente?,
+		SiguienteIncidente: number,
 	},
 	CoordinadorVida
 ))
@@ -147,14 +180,19 @@ local function metricasNuevas(): Metricas
 		Obsoletas = 0,
 		DuracionTotal = 0,
 		DuracionMax = 0,
+		DuracionMaxColgada = 0,
 		Reintentos = 0,
 		ResurreccionesOk = 0,
 		ResurreccionesFallidas = 0,
 		AparicionesExternas = 0,
 		Reconciliadas = 0,
 		RecuperacionesFallidas = 0,
-		SesionesIrrecuperables = 0,
+		ExpulsionesSolicitadas = 0,
 		ExpulsionesEvitadas = 0,
+		IncidentesIniciados = 0,
+		IncidentesResueltos = 0,
+		JugadoresAfectados = 0,
+		CargasRechazadas = 0,
 		ErroresPulso = 0,
 		ErroresCarga = 0,
 	}
@@ -172,6 +210,9 @@ function CoordinadorVida.Nuevo(deps: Deps, cfg: Config): Coordinador
 		SiguienteInvocacion = 0,
 		Metricas = metricasNuevas(),
 		Cargas = 0,
+		Incidente = nil,
+		UltimoIncidente = nil,
+		SiguienteIncidente = 0,
 	}, CoordinadorVida)
 end
 
@@ -275,7 +316,7 @@ local function soltarFisica(self: Coordinador, jugador: any, inv: Invocacion, ok
 		Ok = ok,
 		Duracion = dur,
 		Cancelada = inv.Cancelada,
-	})
+	}, jugador)
 end
 
 -- Una invocación volvió después de que su operación quedó obsoleta (venció,
@@ -490,6 +531,8 @@ function CoordinadorVida.Cargar(
 	-- que la operación haya vencido no significa que la llamada a Roblox haya
 	-- terminado.
 	if self:FisicaPendiente(jugador) or self.Reconciliando[jugador] then
+		self.Metricas.CargasRechazadas += 1
+		registrar(self, "CargaRechazada", { Tipo = tipo, Motivo = "Ocupado" }, jugador)
 		return false, "Ocupado"
 	end
 	-- Una operación lógica vencida que todavía no cerró el pulso se cierra
@@ -503,6 +546,7 @@ function CoordinadorVida.Cargar(
 	if not op then
 		return false, motivo
 	end
+	registrar(self, "OperacionLogicaIniciada", { Operacion = op.Id, Tipo = tipo, Hasta = op.Hasta }, jugador)
 	publicar(self, jugador, v)
 	correr(self, jugador, v, op, opciones)
 	return true, nil
@@ -596,21 +640,88 @@ function CoordinadorVida.AparicionExterna(self: Coordinador, jugador: any, vivo:
 	return ok
 end
 
+-- Estado del registro de incidentes: "Normal" o "IncidenteActivo".
+function CoordinadorVida.EstadoIncidente(self: Coordinador): string
+	return if self.Incidente then "IncidenteActivo" else "Normal"
+end
+
+-- Abre, sigue o cierra el episodio de plataforma caída según cuántas cargas
+-- hay colgadas ahora. El inicio y el fin se registran una sola vez; mientras
+-- sigue, un diagnóstico cada `DiagnosticoIncidente` s. Devuelve el episodio
+-- abierto (o nil).
+local function actualizarIncidente(self: Coordinador, colgadas: number, t: number): Incidente?
+	local m = self.Metricas
+	local inc = self.Incidente
+	if colgadas > self.Cfg.MaxColgadasParaExpulsar then
+		if not inc then
+			self.SiguienteIncidente += 1
+			local nuevo: Incidente = {
+				Id = self.SiguienteIncidente,
+				Inicio = t,
+				UltimoDiagnostico = t,
+				Afectadas = {},
+				Afectados = 0,
+				MaxColgadas = colgadas,
+			}
+			self.Incidente = nuevo
+			m.IncidentesIniciados += 1
+			registrar(self, "IncidentePlataformaIniciado", { Incidente = nuevo.Id, Colgadas = colgadas })
+			return nuevo
+		end
+		inc.MaxColgadas = math.max(inc.MaxColgadas, colgadas)
+		if t - inc.UltimoDiagnostico >= self.Cfg.DiagnosticoIncidente then
+			inc.UltimoDiagnostico = t
+			registrar(self, "IncidentePlataformaPersiste", {
+				Incidente = inc.Id,
+				Colgadas = colgadas,
+				Duracion = t - inc.Inicio,
+				Afectados = inc.Afectados,
+			})
+		end
+		return inc
+	end
+	if inc then
+		self.Incidente = nil
+		m.IncidentesResueltos += 1
+		self.UltimoIncidente = {
+			Id = inc.Id,
+			Inicio = inc.Inicio,
+			Fin = t,
+			Afectados = inc.Afectados,
+			MaxColgadas = inc.MaxColgadas,
+		}
+		registrar(self, "IncidentePlataformaResuelto", {
+			Incidente = inc.Id,
+			Colgadas = colgadas,
+			Duracion = t - inc.Inicio,
+			Afectados = inc.Afectados,
+			MaxColgadas = inc.MaxColgadas,
+		})
+	end
+	return nil
+end
+
 -- Pulso del servidor: vencimientos lógicos, cargas físicas colgadas,
 -- vencimientos de la ventana y reintentos de la primera aparición. Cada
 -- jugador por separado y protegido: un error con uno no deja a los demás sin
 -- pulso.
 function CoordinadorVida.Pulso(self: Coordinador)
 	local t = self.Deps.Ahora()
+	local m = self.Metricas
 	-- Cargas colgadas en todo el servidor: si son muchas a la vez, la que
-	-- falla es la plataforma y no se expulsa a nadie (solo se registra).
-	local colgadas = 0
+	-- falla es la plataforma y no se expulsa a nadie (un solo episodio).
+	local colgadas, masVieja = 0, 0
 	for _, f in self.Fisicas do
-		if f.Pendiente and t - f.Inicio >= self.Cfg.CargaIrrecuperable then
-			colgadas += 1
+		if f.Pendiente then
+			local edad = t - f.Inicio
+			masVieja = math.max(masVieja, edad)
+			if edad >= self.Cfg.CargaIrrecuperable then
+				colgadas += 1
+			end
 		end
 	end
-	local plataformaCaida = colgadas > self.Cfg.MaxColgadasParaExpulsar
+	m.DuracionMaxColgada = math.max(m.DuracionMaxColgada, masVieja)
+	local incidente = actualizarIncidente(self, colgadas, t)
 	for jugador, v in self.Vidas do
 		local err: any = nil
 		local ok = xpcall(function()
@@ -623,18 +734,30 @@ function CoordinadorVida.Pulso(self: Coordinador)
 				-- Una llamada que no vuelve: después de `CargaIrrecuperable` se
 				-- pide recuperar la sesión, una sola vez. Mientras tanto, nada
 				-- de cargas nuevas (eso es lo que no se negocia).
-				if not f.Avisada and t - f.Inicio >= self.Cfg.CargaIrrecuperable then
-					if plataformaCaida then
-						self.Metricas.ExpulsionesEvitadas += 1
-						registrar(self, "PlataformaCaida", { Colgadas = colgadas }, jugador)
-					else
-						f.Avisada = true
-						self.Metricas.SesionesIrrecuperables += 1
-						registrar(self, "SesionIrrecuperable", { Invocacion = f.Id, Duracion = t - f.Inicio }, jugador)
-						local fn = self.Deps.SesionIrrecuperable
-						if fn then
-							pcall(fn, jugador, { Invocacion = f.Id, Duracion = t - f.Inicio })
+				local colgada = t - f.Inicio >= self.Cfg.CargaIrrecuperable
+				if colgada and incidente then
+					-- Dentro de un episodio: se anota una sola vez por invocación
+					-- y no se expulsa (el bloqueo físico sigue).
+					if not incidente.Afectadas[f.Id] then
+						incidente.Afectadas[f.Id] = true
+						incidente.Afectados += 1
+						m.JugadoresAfectados += 1
+						if not f.Avisada then
+							m.ExpulsionesEvitadas += 1
 						end
+						registrar(self, "IncidenteAfectado", {
+							Incidente = incidente.Id,
+							Invocacion = f.Id,
+							Duracion = t - f.Inicio,
+						}, jugador)
+					end
+				elseif colgada and not f.Avisada then
+					f.Avisada = true
+					m.ExpulsionesSolicitadas += 1
+					registrar(self, "SesionIrrecuperable", { Invocacion = f.Id, Duracion = t - f.Inicio }, jugador)
+					local fn = self.Deps.SesionIrrecuperable
+					if fn then
+						pcall(fn, jugador, { Invocacion = f.Id, Duracion = t - f.Inicio })
 					end
 				end
 				return

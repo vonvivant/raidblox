@@ -184,7 +184,7 @@ prueba("física 4: una carga que no vuelve nunca no habilita otra; se recupera l
 	e.avanzar(400)
 	exigir(e.llamadas == 2 and #e.pendientes == 1, "empezó otra carga")
 	exigir(e.irrecuperables == 1, `{e.irrecuperables} pedidos de recuperar la sesión`)
-	exigir(e.c.Metricas.SesionesIrrecuperables == 1, "métrica")
+	exigir(e.c.Metricas.ExpulsionesSolicitadas == 1, "métrica")
 	-- La recuperación oficial (expulsar para que vuelva a entrar).
 	e.c:Olvidar("C")
 	e.volver(true) -- ni siquiera si vuelve después

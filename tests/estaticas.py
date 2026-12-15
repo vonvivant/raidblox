@@ -1089,6 +1089,31 @@ def revisar_reaparicion(archivos: dict[str, str]) -> list[str]:
         for tok in prohibidos:
             if tok in codigo:
                 fallas.append(f"{archivo}:{funcion}: no puede tener «{tok}» ({porque})")
+    # Simulador de cargas: aislado de producción. Solo lo tocan Resurrecciones
+    # (envoltura, con RunService:IsStudio()) y DebugStudio (barra de comandos
+    # de Studio); ningún script de cliente ni remote.
+    for ruta, texto in archivos.items():
+        if "SimuladorCargas" not in texto or ruta.endswith(("Pruebas/SimuladorCargas.luau", "Combate/Resurrecciones.luau", "Systems/DebugStudio.luau")):
+            continue
+        fallas.append(f"{ruta}: el simulador de cargas solo se usa desde Resurrecciones y DebugStudio (herramienta de Studio)")
+    sim = next((t for r, t in archivos.items() if r.endswith("Pruebas/SimuladorCargas.luau")), None)
+    if sim is None:
+        fallas.append("falta Systems/Pruebas/SimuladorCargas.luau (herramienta de cargas lentas)")
+    else:
+        codigo_sim = "\n".join(l.split("--", 1)[0] for l in sim.splitlines())
+        for prohibido in ("RemoteEvent", "RemoteFunction", "NetworkBridge", "OnServerEvent", "OnServerInvoke", "LoadCharacter", "game:GetService"):
+            if prohibido in codigo_sim:
+                fallas.append(f"SimuladorCargas: no puede usar «{prohibido}» (lógica pura, sin remotes ni cargas propias)")
+    if "EsStudio = function(): boolean\n\t\treturn RunService:IsStudio()" not in res:
+        fallas.append("Resurrecciones: el simulador de cargas tiene que mirar RunService:IsStudio()")
+    # Crear una reserva solo con la ventana abierta: nadie llama a la regla de
+    # la caída por fuera de ReglasVida.Reservar.
+    for ruta, texto in archivos.items():
+        if ruta.endswith(("Modules/ReglasVida.luau", "Modules/ReglasResurreccion.luau")):
+            continue
+        for n, linea in enumerate(texto.splitlines(), 1):
+            if "ReglasResurreccion.Reservar(" in linea.split("--", 1)[0]:
+                fallas.append(f"{ruta}:{n}: las reservas se crean con ReglasVida.Reservar (exige la ventana abierta)")
     for archivo, presentes, porque in PRESENCIAS_VIDA:
         texto = next((t for r, t in archivos.items() if r.endswith(archivo)), None)
         if texto is None:
@@ -1121,9 +1146,45 @@ CONTRATOS_VIDA: list[tuple[str, str, list[str], list[str], str]] = [
      ["Fisicas[jugador] = nil", "Pendiente = false"],
      "el vencimiento lógico avisa una vez y no suelta la física"),
     ("Modules/CoordinadorVida.luau", "CoordinadorVida.Pulso",
-     ["vencer(self, jugador, v, carga, t)", "if f and f.Pendiente then", "if plataformaCaida then", "return", "if self.Reconciliando[jugador] then"],
-     ["Fisicas[jugador] = nil"],
-     "con una física pendiente o reconciliando no arranca nada; sin expulsiones en masa"),
+     ["local incidente = actualizarIncidente(self, colgadas, t)", "vencer(self, jugador, v, carga, t)", "if f and f.Pendiente then", "if colgada and incidente then", "if not incidente.Afectadas[f.Id] then", "incidente.Afectadas[f.Id] = true", "m.ExpulsionesEvitadas += 1", "elseif colgada and not f.Avisada then", "f.Avisada = true", "return", "if self.Reconciliando[jugador] then"],
+     ["Fisicas[jugador] = nil", "Pendiente = false"],
+     "con una física pendiente o reconciliando no arranca nada; sin expulsiones en masa; cada invocación cuenta una vez por episodio"),
+    ("Modules/CoordinadorVida.luau", "actualizarIncidente",
+     ["if colgadas > self.Cfg.MaxColgadasParaExpulsar then", "if not inc then", "m.IncidentesIniciados += 1", "\"IncidentePlataformaIniciado\"", "t - inc.UltimoDiagnostico >= self.Cfg.DiagnosticoIncidente", "inc.UltimoDiagnostico = t", "if inc then", "self.Incidente = nil", "m.IncidentesResueltos += 1", "\"IncidentePlataformaResuelto\""],
+     ["Jugador =", "jugador"],
+     "un incidente de plataforma se registra una vez al empezar y una al terminar, sin referencias a jugadores"),
+    ("Modules/ReglasVida.luau", "ReglasVida.LimiteReserva",
+     ["if c.ReservadaEn >= v.Vence then", "math.min(c.ReservaHasta, v.Vence)", "math.min(c.ReservaHasta, v.Vence + math.max(0, cfg.EsperaReservaMax))"],
+     [],
+     "una reserva termina como mucho en min(ReservaHasta, Vence + EsperaReservaMax) y solo si se tomó con la ventana abierta"),
+    ("Modules/ReglasVida.luau", "ReglasVida.Reservar",
+     ["if not ReglasVida.PuedeReservar(v, caida, ahora) then", "return false", "ReglasResurreccion.Reservar("],
+     [],
+     "no se crean reservas después del vencimiento"),
+    ("Modules/ReglasVida.luau", "ReglasVida.Resucitable",
+     ["ahora < v.Vence"],
+     ["EsperaReservaMax", "ReservaHasta"],
+     "crear una reserva no se amplía con la espera: esa es solo para completar"),
+    ("Pruebas/SimuladorCargas.luau", "SimuladorCargas.Envolver",
+     ["if not self.Ctx.EsStudio() then", "return real(jugador)", "local esc = tomar(self, jugador)", "aplicar(self, jugador, esc)"],
+     [],
+     "fuera de Studio el simulador es la llamada real, sin esperas ni fallas"),
+    ("Pruebas/SimuladorCargas.luau", "SimuladorCargas.Programar",
+     ["if not self.Ctx.EsStudio() then", "return false, \"SoloStudio\""],
+     [],
+     "el simulador solo se arma en Studio"),
+    ("Combate/Resurrecciones.luau", "Resurrecciones.SimuladorCargas",
+     ["if not RunService:IsStudio() then", "return nil"],
+     [],
+     "el simulador no se entrega fuera de Studio"),
+    ("DebugStudio.luau", "DebugStudio.Init",
+     ["if not RunService:IsStudio() then", "return", "Instance.new(\"BindableFunction\")", "bindable.Parent = ServerStorage"],
+     ["RemoteEvent", "RemoteFunction", "ReplicatedStorage"],
+     "los comandos de prueba existen solo en Studio y solo del lado del servidor"),
+    ("Combate/Resurrecciones.luau", "Resurrecciones.Reservar",
+     ["ReglasVida.Reservar(v, caida, token, ejecutor, ahora(), ttl, CFG.MaxReservas)"],
+     ["ReglasResurreccion.Reservar("],
+     "las reservas pasan por la regla de la ventana (ReglasVida.Reservar)"),
     ("Modules/CoordinadorVida.luau", "reconciliar",
      ["self.Reconciliando[jugador] = true", "local version = v.Version", "v.Version ~= version", "if not ch.Conectado or not ch.PersonajeEsperado then"],
      [],

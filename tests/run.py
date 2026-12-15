@@ -22,7 +22,13 @@ SRC = os.path.join(RAIZ, "src")
 # (ValidadorModelo, por ejemplo). Los módulos se envuelven en una función y solo
 # se ejecutan cuando una prueba los requiere, así que incluir los que tocan
 # servicios de Roblox no cuesta nada mientras nadie los pida.
-CARPETAS = ["ReplicatedStorage/Configs", "ReplicatedStorage/Shared", "ReplicatedStorage/Modules"]
+# Systems/Pruebas: herramientas de Studio con lógica pura (SimuladorCargas).
+CARPETAS = [
+    "ReplicatedStorage/Configs",
+    "ReplicatedStorage/Shared",
+    "ReplicatedStorage/Modules",
+    "ServerScriptService/Systems/Pruebas",
+]
 
 PRELUDIO = r"""
 local MODULOS = {}

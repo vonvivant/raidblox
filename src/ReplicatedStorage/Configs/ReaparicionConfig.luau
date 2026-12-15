@@ -27,6 +27,9 @@ ReaparicionConfig.CargaIrrecuperable = 90
 -- falla es la plataforma (servicio de avatares de Roblox): no se expulsa a
 -- nadie, se registra y se sigue esperando sin superponer cargas.
 ReaparicionConfig.MaxColgadasParaExpulsar = 3
+-- Mientras dura un incidente de plataforma, cada cuánto se deja un
+-- diagnóstico de que sigue (el inicio y el fin se registran una sola vez).
+ReaparicionConfig.DiagnosticoIncidente = 30
 -- Espera del combatiente nuevo después de cargar el personaje.
 ReaparicionConfig.TimeoutRegistro = 8
 -- Tras una carga fallida, en cuánto se reintenta (nunca queda muerto ni sin

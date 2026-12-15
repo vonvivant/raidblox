@@ -16,6 +16,21 @@
 --   game.ServerStorage.RaidBloxDebug:Invoke("Ir", -30, 0, 32)   -- te lleva a esa posición
 -- Cualquier función de DataManager que reciba (player, ...) sirve. Se aplica al
 -- primer jugador; para otro: Invoke("@NombreDeUsuario", "AddGold", 500).
+--
+-- Simulador de cargas lentas (docs/combate.md, «Simulador de cargas lentas»):
+--   Invoke("Carga", "26")                -- la próxima carga tarda 26 s (10, 26, 49, 51, 80, 95)
+--   Invoke("Carga", "Tardia")            -- vuelve después del timeout lógico (30 s)
+--   Invoke("Carga", "Colgada")           -- no vuelve hasta Invoke("Carga", "Liberar")
+--   Invoke("Carga", "Excepcion")         -- la carga lanza un error controlado
+--   Invoke("Carga", "Falla")             -- la carga falla sin llamar a Roblox
+--   Invoke("Carga", "Retraso", 12, 2)    -- a mano: segundos y cuántas cargas
+--   Invoke("Carga", "Forzar")            -- pide una reaparición forzada (dispara la carga)
+--   Invoke("Carga", "Concurrentes")      -- dos pedidos a la vez: el segundo tiene que dar Ocupado
+--   Invoke("Carga", "ColgarTodos")       -- Colgada para todos los jugadores (incidente de plataforma)
+--   Invoke("Carga", "LiberarTodos")
+--   Invoke("Carga", "Informe")           -- registro, máximo simultáneo y estado final
+--   Invoke("Carga", "Diagnostico")       -- métricas e incidente del coordinador
+--   Invoke("Carga", "Apagar")
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -25,6 +40,8 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local AntiCheat = require(script.Parent.AntiCheat)
 local DataManager = require(script.Parent.DataManager)
+local Resurrecciones = require(script.Parent.Combate.Resurrecciones)
+local SimuladorCargas = require(script.Parent.Pruebas.SimuladorCargas)
 
 local DebugStudio = {}
 
@@ -94,6 +111,71 @@ local function ir(player: Player, a: unknown, b: unknown, c: unknown): boolean
 	return AntiCheat.Mover(player, CFrame.new((destino :: Vector3) + Vector3.new(0, 3, 0)))
 end
 
+-- Comandos del simulador de cargas (solo Studio: el simulador es nil fuera).
+local function carga(player: Player, accion: unknown, a: unknown, b: unknown): any
+	local sim = Resurrecciones.SimuladorCargas()
+	if not sim or not RunService:IsStudio() then
+		warn("[Debug] El simulador de cargas solo existe en Studio")
+		return nil
+	end
+	local preajuste = if typeof(accion) == "string" then (SimuladorCargas.Preajustes :: any)[accion] else nil
+	if preajuste then
+		local ok, motivo = sim:Programar(player, preajuste.Modo, preajuste.Segundos, a or 1)
+		print(`[Carga] {player.Name}: {accion} ->`, ok, motivo or "")
+		return ok
+	elseif typeof(accion) == "string" and SimuladorCargas.Modos[accion] then
+		local ok, motivo = sim:Programar(player, accion, a, b)
+		print(`[Carga] {player.Name}: {accion} {tostring(a)} s x{tostring(b or 1)} ->`, ok, motivo or "")
+		return ok
+	elseif accion == "Liberar" then
+		return sim:Liberar(player)
+	elseif accion == "Forzar" then
+		local ok = Resurrecciones.Forzar(player)
+		print(`[Carga] {player.Name}: Forzar ->`, ok)
+		return ok
+	elseif accion == "Concurrentes" then
+		-- Dos pedidos seguidos sobre el mismo jugador mientras la primera carga
+		-- está en vuelo: el segundo (y la voluntaria) tienen que dar Ocupado.
+		sim:Programar(player, "Retraso", 10, 1)
+		local coord = Resurrecciones.Coordinador()
+		local ok1, m1 = coord:Forzar(player)
+		local ok2, m2 = coord:Forzar(player)
+		local ok3, m3 = coord:Voluntaria(player)
+		print(`[Carga] Concurrentes: 1º {ok1} {m1 or ""} · 2º {ok2} {m2 or ""} · voluntaria {ok3} {m3 or ""}`)
+		return { Primera = ok1, Segunda = ok2, SegundaMotivo = m2, Voluntaria = ok3, VoluntariaMotivo = m3 }
+	elseif accion == "ColgarTodos" or accion == "LiberarTodos" then
+		for _, p in Players:GetPlayers() do
+			if accion == "ColgarTodos" then
+				sim:Programar(p, "Colgada", 0, 1)
+				Resurrecciones.Forzar(p)
+			else
+				sim:Liberar(p)
+			end
+		end
+		return true
+	elseif accion == "Informe" then
+		local informe = sim:Informe(player)
+		print(`[Carga] Informe de {player.Name}:`)
+		for _, linea in informe.Lineas do
+			print("  " .. linea)
+		end
+		return informe.MaxSimultaneas
+	elseif accion == "Diagnostico" then
+		local d = Resurrecciones.Diagnostico()
+		print("[Carga] Estado:", d.Estado, "· Incidente:", d.Incidente)
+		print("[Carga] Métricas:", HttpService:JSONEncode(d.Metricas))
+		if d.UltimoIncidente then
+			print("[Carga] Último incidente:", HttpService:JSONEncode(d.UltimoIncidente))
+		end
+		return d
+	elseif accion == "Apagar" then
+		sim:Apagar(nil)
+		return true
+	end
+	warn('[Debug] Carga: usá "26", "Colgada", "Liberar", "Concurrentes", "Informe"... (docs/combate.md)')
+	return nil
+end
+
 local function ejecutar(primero: unknown, ...: any): any
 	local args = table.pack(...)
 	local player = Players:GetPlayers()[1]
@@ -113,6 +195,9 @@ local function ejecutar(primero: unknown, ...: any): any
 	end
 	if metodo == "Ir" then
 		return ir(player, args[1], args[2], args[3])
+	end
+	if metodo == "Carga" then
+		return carga(player, args[1], args[2], args[3])
 	end
 	if metodo == "Ver" then
 		local datos = DataManager.GetData(player)

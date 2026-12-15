@@ -20,6 +20,7 @@ local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
@@ -34,6 +35,7 @@ local CombatManager = require(script.Parent.CombatManager)
 local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local DataManager = require(script.Parent.Parent.DataManager)
 local GrupoManager = require(script.Parent.Parent.GrupoManager)
+local SimuladorCargas = require(script.Parent.Parent.Pruebas.SimuladorCargas)
 
 type Combatiente = CombatManager.Combatiente
 type Caida = ReglasResurreccion.Caida
@@ -324,6 +326,29 @@ end
 -- Diagnóstico (eventos estructurados, sin datos del perfil)
 ------------------------------------------------------------------------
 
+-- Simulador de cargas lentas (docs/combate.md, «Simulador de cargas
+-- lentas»): SOLO Studio. Fuera de Studio la envoltura es la llamada real.
+local simulador = SimuladorCargas.Nuevo({
+	EsStudio = function(): boolean
+		return RunService:IsStudio()
+	end,
+	Ahora = ahora,
+	Esperar = function(segundos: number)
+		task.wait(segundos)
+	end,
+	Conectado = function(player: any): boolean
+		return typeof(player) == "Instance" and player.Parent == Players
+	end,
+	-- (Se llaman recién durante una carga, con el coordinador ya creado.)
+	FisicaPendiente = function(player: any): boolean
+		return coord:FisicaPendiente(player)
+	end,
+	EstadoDe = function(player: any): string
+		local v = coord:De(player)
+		return if v then `{v.Estado} (generación {v.Generacion})` else "sin registro"
+	end,
+})
+
 local MAX_EVENTOS = 200
 local eventos: { { T: number, Evento: string, Jugador: number?, Datos: { [string]: any } } } = {}
 local CRITICOS: { [string]: boolean } = {
@@ -332,6 +357,10 @@ local CRITICOS: { [string]: boolean } = {
 	InvarianteRota = true,
 	ReconciliacionFallida = true,
 	Degradado = true,
+	-- Una vez por episodio (y cada DiagnosticoIncidente s mientras sigue).
+	IncidentePlataformaIniciado = true,
+	IncidentePlataformaPersiste = true,
+	IncidentePlataformaResuelto = true,
 }
 local function registrarEvento(evento: string, datos: { [string]: any })
 	-- El coordinador pasa el jugador en `datos.Jugador`: se guarda solo su
@@ -350,6 +379,8 @@ local function registrarEvento(evento: string, datos: { [string]: any })
 		end
 		warn(`[Resurrecciones] {evento} {if j then j.UserId else "-"} {table.concat(partes, " ")}`)
 	end
+	-- Herramienta de Studio: copia los eventos de los jugadores que observa.
+	simulador:Observar(evento, datos, j)
 end
 
 coord = CoordinadorVida.Nuevo({
@@ -357,7 +388,9 @@ coord = CoordinadorVida.Nuevo({
 	Lanzar = function(fn: () -> ())
 		task.spawn(fn)
 	end,
-	CargarPersonaje = function(player: Player): (boolean, any)
+	-- La llamada real, envuelta por el simulador de Studio (fuera de Studio
+	-- la envoltura llama directo a esta función).
+	CargarPersonaje = simulador:Envolver(function(player: Player): (boolean, any)
 		if player.Parent ~= Players then
 			return false, nil
 		end
@@ -365,7 +398,7 @@ coord = CoordinadorVida.Nuevo({
 			player:LoadCharacterAsync()
 		end)
 		return ok, if ok then player.Character else nil
-	end,
+	end),
 	Comprobar = comprobar,
 	Publicar = publicar,
 	Politica = politicaDe,
@@ -384,6 +417,14 @@ coord = CoordinadorVida.Nuevo({
 -- Para diagnóstico y pruebas de Studio.
 function Resurrecciones.Coordinador(): CoordinadorVida.Coordinador
 	return coord
+end
+
+-- El simulador de cargas (solo en Studio; en un servidor publicado, nil).
+function Resurrecciones.SimuladorCargas(): SimuladorCargas.Simulador?
+	if not RunService:IsStudio() then
+		return nil
+	end
+	return simulador
 end
 
 ------------------------------------------------------------------------
@@ -446,15 +487,17 @@ function Resurrecciones.Candidatas(
 	return salida, motivo
 end
 
--- Reserva una caída (devuelve el token o nil).
+-- Reserva una caída (devuelve el token o nil). Solo con la ventana abierta:
+-- después de `Vence` no se crean reservas (ReglasVida.Reservar); una tomada
+-- antes puede terminar durante la espera acotada (ReglasVida.LimiteReserva).
 function Resurrecciones.Reservar(caida: Caida, ejecutor: Combatiente, ttl: number): string?
 	local player = caida.Jugador :: Player
 	local v = coord:De(player)
-	if not v or not ReglasVida.Resucitable(v, caida, ahora()) then
+	if not v then
 		return nil
 	end
 	local token = HttpService:GenerateGUID(false)
-	if ReglasResurreccion.Reservar(caida, token, ejecutor, ahora(), ttl, CFG.MaxReservas) then
+	if ReglasVida.Reservar(v, caida, token, ejecutor, ahora(), ttl, CFG.MaxReservas) then
 		publicar(player, v)
 		return token
 	end
@@ -713,7 +756,17 @@ function Resurrecciones.Estado(): string
 end
 
 function Resurrecciones.Diagnostico(): { [string]: any }
-	return { Estado = Resurrecciones.Estado(), Metricas = table.clone(coord.Metricas), Eventos = table.clone(eventos) }
+	local inc = coord.Incidente
+	return {
+		Estado = Resurrecciones.Estado(),
+		Metricas = table.clone(coord.Metricas),
+		Eventos = table.clone(eventos),
+		Incidente = coord:EstadoIncidente(),
+		IncidenteAbierto = if inc
+			then { Id = inc.Id, Inicio = inc.Inicio, Afectados = inc.Afectados, MaxColgadas = inc.MaxColgadas }
+			else nil,
+		UltimoIncidente = coord.UltimoIncidente,
+	}
 end
 
 -- Si este módulo no pudo arrancar, nadie cargaría personajes nunca (con
@@ -841,6 +894,7 @@ function Resurrecciones.Init()
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		coord:Olvidar(player)
+		simulador:Olvidar(player)
 		ventanasExtra[player] = nil
 		rescatePublicado[player] = nil
 		entrados[player] = nil

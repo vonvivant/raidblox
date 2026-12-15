@@ -177,9 +177,64 @@ function ReglasVida.EstadoVisible(v: Vida, ahora: number): string
 	return v.Estado
 end
 
--- ¿Puede el jugador revivir con esta caída? (la ventana la impone `Vence`).
+-- Dos autorizaciones distintas (docs/combate.md, «Reservas y vencimiento»):
+--
+--   * CREAR una reserva nueva: solo con la ventana abierta, `ahora < Vence`
+--     (en el segundo exacto del vencimiento ya no). Es `Resucitable`.
+--   * COMPLETAR una reserva ya tomada: vale hasta
+--         limite = min(ReservaHasta, Vence + EsperaReservaMax)
+--     siempre que la reserva se haya tomado antes de `Vence`
+--     (`ReservadaEn < Vence`); `ahora < limite`, estricto, igual que el
+--     vencimiento del token (`ReservaHasta <= ahora` ya venció). Así un
+--     casteo empezado en el segundo 119 termina en el 121, pero nunca después
+--     de `Vence + EsperaReservaMax`, aunque el token dure más.
+--
+-- Ninguna de las dos alarga la ventana de nadie que no tenga una reserva.
+
+-- ¿Se puede CREAR una reserva nueva para esta caída? (la ventana la impone
+-- `Vence`).
 function ReglasVida.Resucitable(v: Vida, caida: Caida, ahora: number): boolean
 	return v.Estado == "Caido" and v.Revivible and v.Caida == caida and v.Carga == nil and ahora < v.Vence
+end
+ReglasVida.PuedeReservar = ReglasVida.Resucitable
+
+-- Hasta cuándo (exclusivo) se puede COMPLETAR la reserva vigente de `c`.
+-- Una reserva tomada con la ventana ya cerrada no se extiende nunca.
+function ReglasVida.LimiteReserva(v: Vida, c: Caida, cfg: Config): number
+	if c.ReservadaEn >= v.Vence then
+		return math.min(c.ReservaHasta, v.Vence)
+	end
+	return math.min(c.ReservaHasta, v.Vence + math.max(0, cfg.EsperaReservaMax))
+end
+
+-- Toma una reserva nueva: solo con la ventana abierta (Resucitable) y con
+-- las reglas de la caída (una a la vez, tope de reservas, token largo).
+function ReglasVida.Reservar(
+	v: Vida,
+	caida: Caida,
+	token: string,
+	ejecutor: any,
+	ahora: number,
+	ttl: number,
+	maximo: number?
+): boolean
+	if not ReglasVida.PuedeReservar(v, caida, ahora) then
+		return false
+	end
+	return ReglasResurreccion.Reservar(caida, token, ejecutor, ahora, ttl, maximo)
+end
+
+-- ¿Hay una resurrección que todavía puede terminar? (posterga el
+-- vencimiento, como mucho `EsperaReservaMax`).
+local function enEspera(v: Vida, ahora: number, cfg: Config): boolean
+	local c = v.Caida
+	if not c or not v.Revivible then
+		return false -- Arena, Guerra, mazmorra caída: nada posterga la reaparición
+	end
+	if c.Estado == "Reviviendo" then
+		return ahora < v.Vence + math.max(0, cfg.EsperaReservaMax)
+	end
+	return c.Estado == "Reservado" and ahora < ReglasVida.LimiteReserva(v, c, cfg)
 end
 
 -- nil = el vencimiento ya puede reaparecer al jugador.
@@ -187,7 +242,7 @@ function ReglasVida.Vencida(v: Vida, ahora: number, cfg: Config): boolean
 	if v.Estado ~= "Caido" or v.Carga ~= nil or ahora < v.Vence then
 		return false
 	end
-	if reservada(v.Caida, ahora) and ahora < v.Vence + cfg.EsperaReservaMax then
+	if enEspera(v, ahora, cfg) then
 		return false -- una resurrección en curso, con espera acotada
 	end
 	return true
@@ -206,11 +261,14 @@ function ReglasVida.Motivo(v: Vida, tipo: TipoCarga, ahora: number, cfg: Config,
 		if v.Estado ~= "Caido" or not c or not v.Revivible then
 			return "NoCaido"
 		end
-		if ahora >= v.Vence then
-			return "Vencida"
+		-- Completar una reserva: el token es el de la reserva vigente y la
+		-- hora está antes de su límite (LimiteReserva). Sin reserva no hay
+		-- resurrección, ni antes ni después de `Vence`.
+		if c.Estado ~= "Reservado" or token == nil or c.Token ~= token then
+			return if ahora >= v.Vence then "Vencida" else "SinReserva"
 		end
-		if c.Estado ~= "Reservado" or token == nil or c.Token ~= token or c.ReservaHasta <= ahora then
-			return "SinReserva"
+		if ahora >= ReglasVida.LimiteReserva(v, c, cfg) then
+			return if ahora >= v.Vence then "Vencida" else "SinReserva"
 		end
 		return nil
 	elseif tipo == "Voluntaria" then

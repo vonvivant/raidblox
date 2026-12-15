@@ -581,7 +581,8 @@ y 15 escenarios en `coordinador-fisica.spec.luau` lo comprueban, con cargas de 2
    una `LoadCharacterAsync` en curso, así que la única recuperación que no rompe la exclusión
    es una sesión nueva (ProfileStore suelta el perfil al salir). Si a la vez hay más de 3
    cargas colgadas en el servidor (`MaxColgadasParaExpulsar`), la que falla es la plataforma:
-   no se expulsa a nadie, se registra `PlataformaCaida` y se sigue esperando sin superponer.
+   no se expulsa a nadie, se abre un único incidente de plataforma (ver «Incidentes de
+   plataforma») y se sigue esperando sin superponer.
 5. Si una operación vencida todavía no la cerró el pulso y alguien pide otra carga, `Cargar` la
    cierra primero con su resultado (nunca queda sin avisar).
 
