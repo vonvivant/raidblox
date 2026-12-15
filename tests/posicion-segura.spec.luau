@@ -16,6 +16,8 @@ local function sondeo(t)
 		SinEspacio = false,
 		ZonaProhibida = false,
 		Peligros = {},
+		Visible = true,
+		Desnivel = 0,
 	}
 	for k, v in t or {} do
 		if k == "Suelo" and v ~= false then
@@ -50,6 +52,8 @@ prueba("posición: los 12 casos de la orden", function()
 		{ "suelo marcado SinReaparicion", { Suelo = { Etiquetado = true } }, "SueloProhibido" },
 		{ "instancia privada ajena", { MismaInstancia = false }, "OtraInstancia" },
 		{ "altura NaN", { Altura = 0 / 0 }, "Vacio" },
+		{ "alternativo del otro lado de una puerta", { Visible = false }, "SinLineaDeVision" },
+		{ "alternativo en el piso de abajo", { Desnivel = 30 }, "Desnivel" },
 	}
 	for _, c in casos do
 		exigir(RP.Motivo(sondeo(c[2]), CFG) == c[3], `{c[1]}: {RP.Motivo(sondeo(c[2]), CFG)}`)

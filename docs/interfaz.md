@@ -355,7 +355,11 @@ activá **Permitir solicitudes HTTP** en Configuración del juego → Seguridad.
   oportunidad de ser resucitado en el lugar donde caíste.») y manda `Reaparecer` sin
   argumentos. El resultado se ve por el cambio de estado.
 - **Espectar Party:** pide `EspectarLista` (compañeros vivos de la Party, misma instancia,
-  sin sigilo) y mueve solo la cámara. ◀ ▶, Q/E o cruceta ←/→ cambian de compañero mientras
+  sin sigilo) y mueve solo la cámara. Con `StreamingEnabled` pide además `EspectarObjetivo`
+  para que el servidor lleve su foco de replicación al compañero; si el personaje todavía no
+  llegó, muestra «Compañero fuera del alcance de visualización», deja la cámara en el
+  personaje propio y prueba con otro (una vuelta como mucho, sin bucles). Las reglas están en
+  `Modules/SeleccionEspectador.luau` y probadas en `tests/espectador.spec.luau`. ◀ ▶, Q/E o cruceta ←/→ cambian de compañero mientras
   se espectea (acción de prioridad alta, se suelta al terminar). Si no hay nadie, lo dice.
   Si el observado muere o se va, pasa al siguiente. Al aparecer el personaje propio, la
   cámara vuelve a él.

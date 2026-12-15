@@ -397,7 +397,7 @@ def _quitar(ruta_fin, viejo, nuevo=""):
     return copia
 
 _casos = [
-    ("Modules/CoordinadorVida.luau", "if self:FisicaPendiente(jugador) then", "if false then", "carga física encima de otra"),
+    ("Modules/CoordinadorVida.luau", "if self:FisicaPendiente(jugador) or self.Reconciliando[jugador] then", "if false then", "carga física encima de otra"),
     ("Modules/CoordinadorVida.luau", "if self.Fisicas[jugador] == inv then", "if true then", "soltar la física ajena"),
     ("Modules/CoordinadorVida.luau", "if f and f.Pendiente then", "if false then", "arrancar con la física pendiente"),
     ("Modules/ReglasVida.luau", "if not ch.HumanoidVivo then", "if false then", "confirmar con el Humanoid muerto"),

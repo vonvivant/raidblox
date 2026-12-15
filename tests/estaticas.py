@@ -1057,9 +1057,17 @@ def revisar_reaparicion(archivos: dict[str, str]) -> list[str]:
     # dueña y nunca el tiempo.
     coord = next((t for r, t in archivos.items() if r.endswith("Modules/CoordinadorVida.luau")), "")
     if coord:
+        # Solo dos lugares sueltan la marca: la invocación dueña al volver
+        # (soltarFisica) y la salida del jugador (Olvidar). Nunca el tiempo.
         sueltas = [l for l in coord.splitlines() if "Fisicas[jugador] = nil" in l.split("--", 1)[0]]
-        if len(sueltas) != 1 or "if self.Fisicas[jugador] == inv then\n\t\tself.Fisicas[jugador] = nil" not in coord:
-            fallas.append("CoordinadorVida: la marca física solo la suelta la invocación dueña, al volver")
+        cuerpo_soltar = cuerpo_funcion(coord, "soltarFisica") or ""
+        cuerpo_olvidar = cuerpo_funcion(coord, "CoordinadorVida.Olvidar") or ""
+        if (
+            len(sueltas) != 2
+            or "if self.Fisicas[jugador] == inv then\n\t\tself.Fisicas[jugador] = nil" not in cuerpo_soltar
+            or "self.Fisicas[jugador] = nil" not in cuerpo_olvidar
+        ):
+            fallas.append("CoordinadorVida: la marca física solo la suelta la invocación dueña al volver (o la salida del jugador)")
         if re.search(r"TimeoutCarga\s*\*", coord):
             fallas.append("CoordinadorVida: el tiempo no autoriza otra LoadCharacterAsync (nada de techos por tiempo)")
     for archivo, funcion, tokens, prohibidos, porque in CONTRATOS_VIDA:
@@ -1097,8 +1105,8 @@ ESTADO_PUBLICO = re.compile(r'SetAttribute\(\s*"(VidaEstado|MuerteVence|MuerteVo
 # Contratos de la orden del 15/12 (§13) sobre cualquier archivo de src.
 CONTRATOS_VIDA: list[tuple[str, str, list[str], list[str], str]] = [
     ("Modules/CoordinadorVida.luau", "CoordinadorVida.Cargar",
-     ["if self:FisicaPendiente(jugador) then", "return false, \"Ocupado\"", "ReglasVida.TomarCarga("],
-     ["Ahora() -"],
+     ["if self:FisicaPendiente(jugador) or self.Reconciliando[jugador] then", "return false, \"Ocupado\"", "ReglasVida.TomarCarga("],
+     ["TimeoutCarga *", "f.Inicio <", "Inicio + "],
      "nunca dos LoadCharacterAsync pendientes por jugador, sin excepciones por tiempo"),
     ("Modules/CoordinadorVida.luau", "soltarFisica",
      ["if not inv.Pendiente then", "inv.Pendiente = false", "if self.Fisicas[jugador] == inv then"],
@@ -1108,10 +1116,18 @@ CONTRATOS_VIDA: list[tuple[str, str, list[str], list[str], str]] = [
      ["self.Fisicas[jugador] = inv", "self.Deps.CargarPersonaje(jugador)", "soltarFisica(self, jugador, inv, ok, personaje)", "if not ReglasVida.Vigente(v, op) then", "reconciliar(", "ReglasVida.Validar(v, op, ch)", "ReglasVida.Confirmar(v, op)"],
      [],
      "un resultado obsoleto no confirma: se reconcilia el personaje que haya creado Roblox"),
+    ("Modules/CoordinadorVida.luau", "vencer",
+     ["ReglasVida.Fallar(v, carga, t, self.Cfg)", "fin(false, \"Tiempo\")"],
+     ["Fisicas[jugador] = nil", "Pendiente = false"],
+     "el vencimiento lógico avisa una vez y no suelta la física"),
     ("Modules/CoordinadorVida.luau", "CoordinadorVida.Pulso",
-     ["ReglasVida.Fallar(v, carga, t, self.Cfg)", "fin(false, \"Tiempo\")", "if f and f.Pendiente then", "continue"],
+     ["vencer(self, jugador, v, carga, t)", "if f and f.Pendiente then", "if plataformaCaida then", "return", "if self.Reconciliando[jugador] then"],
      ["Fisicas[jugador] = nil"],
-     "el vencimiento lógico avisa y no suelta la física; con una física pendiente no arranca nada"),
+     "con una física pendiente o reconciliando no arranca nada; sin expulsiones en masa"),
+    ("Modules/CoordinadorVida.luau", "reconciliar",
+     ["self.Reconciliando[jugador] = true", "local version = v.Version", "v.Version ~= version", "if not ch.Conectado or not ch.PersonajeEsperado then"],
+     [],
+     "una reconciliación tardía nunca pisa un estado más nuevo"),
     ("Modules/ReglasVida.luau", "ReglasVida.Validar",
      ["if not ch.HumanoidVivo then", "c.DeathId ~= op.DeathId", "c.Generacion ~= op.GeneracionMuerte"],
      [],
@@ -1125,7 +1141,7 @@ CONTRATOS_VIDA: list[tuple[str, str, list[str], list[str], str]] = [
      [],
      "el modo degradado nunca convive con un coordinador activo ni con cargas propias pendientes"),
     ("Combate/Resurrecciones.luau", "Resurrecciones.Init",
-     ["OnInvoke(\"Reaparecer\"", "OnInvoke(\"EspectarObjetivo\"", "activo = true", "alEntrar(player)"],
+     ["OnInvoke(\"Reaparecer\"", "OnInvoke(\"EspectarObjetivo\"", "activo = true", "xpcall(alEntrar"],
      [],
      "ninguna carga empieza antes del último paso de Init (si algo falla antes, la emergencia es segura)"),
     ("Combate/Resurrecciones.luau", "espectar",
@@ -1212,7 +1228,7 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      ["LoadCharacterAsync", "caida.Humanoid.Health", "Humanoid.Health = co.Humanoid.MaxHealth\n"],
      "la resurrección pasa por el coordinador (exclusión mutua, validación final) y nunca sube la vida de un Humanoid muerto"),
     ("Combate/Resurrecciones.luau", "comprobar",
-     ["PersonajeEsperado = player.Character == personaje", "Humanoid = h ~= nil and h.Parent == personaje", "HumanoidVivo = h ~= nil and h.Health > 0", "DelPersonaje = co ~= nil and co.Modelo == personaje"],
+     ["PersonajeEsperado = player.Character == personaje", "Humanoid = h ~= nil and h.Parent == personaje", "HumanoidVivo = h ~= nil and h.Health > 0", "DelPersonaje = co ~= nil and co.Modelo == personaje", "== CombatManager.InstanciaDe(co)", "and not vetado(player)"],
      [],
      "la validación final mira el personaje cargado, su combatiente y que esté vivo; no alcanza con que exista un combatiente"),
     ("Combate/Resurrecciones.luau", "alMorir",

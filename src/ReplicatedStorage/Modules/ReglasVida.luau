@@ -48,6 +48,9 @@ export type Vida = {
 	Vence: number, -- reaparición automática
 	Voluntaria: number, -- desde cuándo puede «Reaparecer ahora»
 	Reintento: number, -- SinPersonaje: próxima primera aparición
+	-- Sube con cada cambio de estado o de muerte: quien leyó el estado y cedió
+	-- el hilo sabe si otro lo cambió mientras tanto.
+	Version: number,
 }
 
 export type Politica = {
@@ -101,6 +104,7 @@ local function cambiar(v: Vida, hacia: EstadoVida): boolean
 		return false
 	end
 	v.Estado = hacia
+	v.Version += 1
 	return true
 end
 
@@ -120,6 +124,7 @@ function ReglasVida.Nueva(jugador: any): Vida
 		Vence = 0,
 		Voluntaria = 0,
 		Reintento = 0,
+		Version = 0,
 	}
 end
 

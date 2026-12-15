@@ -29,11 +29,16 @@ export type Sondeo = {
 	SinEspacio: boolean, -- algo sólido ocupando el lugar del cuerpo
 	ZonaProhibida: boolean, -- dentro de un volumen SinReaparicion
 	Peligros: { string }, -- motivos de los sistemas de peligro (trampas)
+	-- Solo para los lugares alternativos: que se llegue desde la caída sin
+	-- atravesar nada (puertas, rejas, paredes) y en el mismo piso.
+	Visible: boolean,
+	Desnivel: number,
 }
 
 export type Config = {
 	MaterialesMortales: { string },
 	VelocidadSueloMax: number,
+	DesnivelMax: number,
 	RadiosAlternativos: { number },
 	DireccionesAlternativas: number,
 }
@@ -45,6 +50,12 @@ function ReglasPosicion.Motivo(s: Sondeo, cfg: Config): string?
 	end
 	if not s.MismaInstancia then
 		return "OtraInstancia"
+	end
+	if not s.Visible then
+		return "SinLineaDeVision"
+	end
+	if s.Desnivel ~= s.Desnivel or s.Desnivel > cfg.DesnivelMax then
+		return "Desnivel"
 	end
 	local suelo = s.Suelo
 	if not suelo then

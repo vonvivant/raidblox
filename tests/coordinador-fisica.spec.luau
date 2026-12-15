@@ -24,6 +24,9 @@ local function entorno()
 		irrecuperables = 0,
 		fallaComprobar = false,
 		vivoAlComprobar = true,
+		comprobarEspera = false,
+		comprobaciones = {},
+		publicarFalla = {},
 	}
 	env.deps = {
 		Ahora = function()
@@ -55,6 +58,10 @@ local function entorno()
 			if env.fallaComprobar then
 				error("falla durante la comprobación")
 			end
+			if env.comprobarEspera then
+				table.insert(env.comprobaciones, coroutine.running())
+				coroutine.yield()
+			end
 			return {
 				Conectado = true,
 				PersonajeEsperado = env.personaje[j] == personaje,
@@ -65,7 +72,11 @@ local function entorno()
 				InstanciaCorrecta = true,
 			}
 		end,
-		Publicar = function() end,
+		Publicar = function(j)
+			if env.publicarFalla[j] then
+				error("falla al publicar")
+			end
+		end,
 		Politica = function()
 			return nil
 		end,
@@ -382,4 +393,140 @@ prueba("física: cinco muertos con resurrección masiva, una llamada por jugador
 	exigir(ok == 3 and rs.D.ok == false, "fallo parcial mal contado")
 	exigir(caidas.E.Estado == "Reservado", "el quinto no tenía que tocarse")
 	e.invariante()
+end)
+
+-- Revisión independiente del 15/12 sobre 05bb704.
+prueba("revisión A (alta): la reconciliación tardía no pisa un estado más nuevo", function()
+	local e = entorno()
+	e.entrar("C")
+	e.matar("C")
+	e.T = 5
+	e.c:Voluntaria("C")
+	e.avanzar(5 + CFG.TimeoutCarga + 1) -- venció
+	e.comprobarEspera = true
+	e.volver(true) -- vuelve a los ~31 s y empieza a reconciliar (espera al combatiente)
+	exigir(#e.comprobaciones == 1, "no empezó a reconciliar")
+	-- Mientras reconcilia, nada nuevo arranca: ni el vencimiento ni el botón.
+	e.avanzar(e.T + CFG.Recuperacion + 5)
+	exigir(select(2, e.c:Voluntaria("C")) == "Ocupado", "reapareció encima de la reconciliación")
+	exigir(select(2, e.c:Forzar("C")) == "Ocupado", "admin encima de la reconciliación")
+	exigir(e.llamadas == 2, "otra carga durante la reconciliación")
+	exigir(not e.c:AparicionExterna("C", true), "una aparición ajena se coló")
+	e.comprobarEspera = false
+	assert(coroutine.resume(table.remove(e.comprobaciones, 1)))
+	exigir(e.c:De("C").Estado == "Vivo", "no incorporó el personaje")
+	e.invariante()
+end)
+
+prueba("revisión A (alta): un personaje que ya no es el suyo no cambia el estado", function()
+	local e = entorno()
+	e.entrar("C")
+	e.matar("C")
+	e.T = 5
+	e.c:Voluntaria("C")
+	e.avanzar(5 + CFG.TimeoutCarga + 1)
+	local v = e.c:De("C")
+	local version = v.Version
+	e.comprobarEspera = true
+	local p = e.volver(true)
+	e.personaje.C = { Id = "otro" } -- Roblox ya lo reemplazó
+	e.comprobarEspera = false
+	assert(coroutine.resume(table.remove(e.comprobaciones, 1)))
+	exigir(v.Version == version and v.Estado == "Caido", "un personaje viejo cambió el estado")
+	exigir(p ~= nil, "pendiente")
+	e.avanzar(e.T + CFG.Recuperacion + 1)
+	e.volver(true)
+	exigir(v.Estado == "Vivo", "no se recuperó")
+	e.invariante()
+end)
+
+prueba("revisión B: un error al restaurar no deja la operación colgada", function()
+	local e = entorno()
+	e.entrar("C")
+	local c = e.matar("C")
+	RR.Reservar(c, "token-paladin1", "P", 0, 5)
+	local r = { fin = 0 }
+	e.c:Revivir("C", c, "token-paladin1", {
+		Restaurar = function()
+			error("falla al restaurar")
+		end,
+		AlTerminar = function(ok, motivo)
+			r.fin += 1
+			r.ok, r.motivo = ok, motivo
+		end,
+	})
+	e.volver(true)
+	exigir(r.fin == 1 and r.ok == false and r.motivo == "Error", `resultado {r.motivo}`)
+	exigir(e.c:De("C").Carga == nil and e.c.Metricas.ErroresCarga == 1, "operación colgada")
+	e.invariante()
+end)
+
+prueba("revisión B: una operación vencida que se reemplaza antes del pulso avisa su resultado", function()
+	local e = entorno()
+	e.entrar("C")
+	e.matar("C")
+	e.T = 5
+	local opts, r = e.op()
+	e.c:Cargar("C", "Voluntaria", opts)
+	e.comprobarEspera = true
+	e.volver(true) -- la física vuelve; queda esperando al combatiente
+	e.T += CFG.TimeoutCarga + 1 -- la lógica vence, sin pulso todavía
+	e.comprobarEspera = false
+	exigir(e.c:Forzar("C"), "el admin no pudo cargar")
+	exigir(r.fin == 1 and r.motivo == "Tiempo", `la vencida no avisó: {r.motivo}`)
+	assert(coroutine.resume(table.remove(e.comprobaciones, 1))) -- vuelve la espera vieja
+	exigir(r.fin == 1, "dos resultados")
+	e.volver(true)
+	exigir(e.c:De("C").Estado == "Vivo", "la forzada no terminó")
+	e.invariante()
+end)
+
+prueba("revisión C: caída de la plataforma (muchas cargas colgadas) no expulsa a nadie", function()
+	local e = entorno()
+	local js = { "A", "B", "C", "D", "E" }
+	for _, j in js do
+		e.entrar(j)
+		e.matar(j)
+	end
+	e.T = 5
+	for _, j in js do
+		e.c:Voluntaria(j)
+	end
+	e.pendientes = {} -- ninguna vuelve
+	e.avanzar(5 + CFG.CargaIrrecuperable + 5)
+	exigir(e.irrecuperables == 0, `{e.irrecuperables} expulsados en una caída de la plataforma`)
+	exigir(e.c.Metricas.ExpulsionesEvitadas > 0, "no se registró")
+	exigir(e.llamadas == 10, "cargas superpuestas mientras tanto")
+	-- Se recuperan cuatro (salen): queda una colgada y esa sí se recupera.
+	for _, j in { "A", "B", "C", "D" } do
+		e.c:Olvidar(j)
+	end
+	e.avanzar(e.T + 1)
+	exigir(e.irrecuperables == 1, "la colgada sola no se recuperó")
+	e.invariante()
+end)
+
+prueba("revisión F: salir con una física pendiente no retiene nada", function()
+	local e = entorno()
+	e.entrar("C")
+	e.matar("C")
+	e.T = 5
+	e.c:Voluntaria("C")
+	e.c:Olvidar("C")
+	exigir(e.c.Fisicas.C == nil and e.c.Metricas.Pendientes == 0, "marca retenida")
+	e.volver(true)
+	exigir(e.c.Metricas.Pendientes == 0, "métrica negativa o doble")
+	e.invariante()
+end)
+
+prueba("revisión G: un error con un jugador no deja a los demás sin pulso", function()
+	local e = entorno()
+	for _, j in { "A", "B" } do
+		e.entrar(j)
+		e.matar(j)
+	end
+	e.publicarFalla.A = true
+	e.avanzar(CFG.Ventana + 1)
+	exigir(#e.pendientes >= 1, "B no venció por culpa de A")
+	exigir(e.c.Metricas.ErroresPulso > 0, "el error no quedó registrado")
 end)

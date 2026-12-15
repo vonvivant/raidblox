@@ -535,60 +535,183 @@ código del juego que llama a `LoadCharacterAsync` (regla estática 22). Los tie
 | Forzada sin perfil cargado | Rechazada: el personaje llega con la primera aparición |
 | El coordinador no arranca | `Main` llama a `Resurrecciones.Emergencia()`: vuelve la reaparición automática de Roblox |
 
-### Estados y transiciones
+### Estados y transiciones (`ReglasVida.Transiciones`)
 
-`SinPersonaje → Apareciendo → Vivo → Caido → (Reviviendo | Reapareciendo) → Vivo`.
+Todo cambio de estado pasa por una sola función que rechaza lo que no está en la tabla:
+
+| Desde | Hacia |
+|---|---|
+| SinPersonaje | Apareciendo (primera), Reapareciendo (forzada con perfil), Vivo / Caido (aparición externa) |
+| Apareciendo | Vivo, SinPersonaje (falló: reintenta) |
+| Vivo | Caido (muerte), Reapareciendo (forzada), Vivo (idempotente) |
+| Caido | Reviviendo, Reapareciendo (voluntaria, vencimiento, forzada), Vivo / Caido (aparición externa) |
+| Reviviendo | Vivo, Caido (falló) |
+| Reapareciendo | Vivo, Caido (falló) |
+
 `Reservado` se deriva de la caída (Caido con reserva vigente). Las caídas terminan en
-`Consumida` (resucitada) o `Invalida` (reapareció, salió, venció, falló, modo sin resurrección).
-Forzada (admin, anticheat, inicio de partida) sale de Vivo, Caido o SinPersonaje.
+`Consumida` (resucitada) o `Invalida` (reapareció, salió, venció, falló, modo sin
+resurrección); las dos son terminales: nada las saca de ahí. Cada muerte tiene un DeathId del
+servidor atado a la generación y al personaje que murió; una operación de resurrección lleva
+ese DeathId y esa generación, y se comprueban al reservar, al iniciar, al validar y al
+confirmar. Una muerte vieja nunca reemplaza a una nueva.
 
-### Exclusión mutua
+### Modelo de concurrencia: operación lógica e invocación física
 
-Cada jugador tiene un solo permiso de carga (`Carga`) y una `Generacion` que sube en cada
-operación. Además, nunca hay dos `LoadCharacterAsync` en vuelo para el mismo jugador: una
-carga nueva espera a que vuelva la anterior, aunque esta haya perdido el turno (con un techo
-de 50 s para una llamada que no vuelve nunca). Solo la operación vigente confirma o falla: el resultado de una vieja (otra la
-reemplazó tras `TimeoutCarga` = 25 s, el jugador salió) se descarta. Revivir toma el permiso
-y pasa la caída a Reviviendo en el mismo paso; cualquier otra carga invalida la caída, así
-que después de reaparecer no se puede resucitar esa muerte. El permiso se suelta en éxito,
-error, tiempo agotado y salida.
+- **Operación lógica** (`Vida.Carga`, `ReglasVida`): qué se pidió (primera, revivir,
+  voluntaria, vencimiento, forzada), con su generación, plazo (`TimeoutCarga` = 25 s) y
+  resultado. Puede vencer, fallar o quedar obsoleta.
+- **Invocación física** (`CoordinadorVida.Fisicas[jugador]`): la llamada real a
+  `LoadCharacterAsync`, con id, operación, inicio, pendiente/finalizada, cancelada y personaje
+  obtenido. Queda pendiente hasta que Roblox devuelve.
+
+**Garantía (single-flight):** nunca hay más de una invocación física pendiente por jugador.
+Ninguna carga nueva (revivir, reaparecer, vencimiento, admin, anticheat, primera aparición)
+empieza mientras haya una pendiente, sin excepciones por tiempo. La marca la suelta solo la
+invocación dueña, y solo cuando vuelve (también si lanza un error). Contratos de la regla 22
+y 15 escenarios en `coordinador-fisica.spec.luau` lo comprueban, con cargas de 26, 49, 51 y
+80 s y una que no vuelve nunca: en todos, como mucho una llamada por jugador.
+
+### Timeout de una carga
+
+1. La operación lógica falla (`Tiempo`) y quien la pidió se entera una sola vez (reembolsos).
+2. La invocación física sigue identificada como pendiente y cancelada; no se suelta.
+3. El jugador queda caído y nada nuevo arranca hasta que la física vuelva.
+4. Si la física no vuelve en `CargaIrrecuperable` (90 s), se pide recuperar la sesión una sola
+   vez: en Roblox, `Player:Kick` con un aviso para volver a entrar. Roblox no permite cancelar
+   una `LoadCharacterAsync` en curso, así que la única recuperación que no rompe la exclusión
+   es una sesión nueva (ProfileStore suelta el perfil al salir). Si a la vez hay más de 3
+   cargas colgadas en el servidor (`MaxColgadasParaExpulsar`), la que falla es la plataforma:
+   no se expulsa a nadie, se registra `PlataformaCaida` y se sigue esperando sin superponer.
+5. Si una operación vencida todavía no la cerró el pulso y alguien pide otra carga, `Cargar` la
+   cierra primero con su resultado (nunca queda sin avisar).
+
+**Límite real de la plataforma:** en la misma sesión no se puede garantizar a la vez la
+recuperación y que nunca haya dos cargas superpuestas. Se eligió la exclusión: un jugador cuya
+carga no vuelve no recibe otra encima; en el peor caso se lo expulsa con aviso a los 90 s.
+
+### Respuesta tardía y reconciliación
+
+Cuando una invocación vuelve después de que su operación quedó obsoleta: suelta su marca,
+su operación ya no confirma, ni consume la muerte, ni restaura vida o recurso, ni reembolsa
+otra vez. Como Roblox pudo haber creado un personaje igual, se reconcilia lo que hay en
+`player.Character`: si es ese personaje, con su combatiente y vivo, se incorpora como vivo
+(una reaparición más, sin bonus); si no, queda caído y reaparece en `Recuperacion`. Si la
+reconciliación misma falla, queda caído con recuperación (sin otra física encima). Mientras una
+física está pendiente **o se está reconciliando su resultado**, el jugador está ocupado: ninguna
+carga nueva arranca, el pulso no lo toca y un `JugadorListo` suelto no decide nada. La
+reconciliación anota la `Version` del estado antes de esperar al combatiente y descarta su
+resultado si algo cambió mientras tanto; si el personaje ya no es el del jugador, no informa
+nada. Todo lo que sigue a la vuelta de la física corre protegido: un error falla la operación
+(`Error`) con su resultado, nunca la deja colgada.
 
 ### Secuencia de una carga
 
-TomarCarga → `LoadCharacterAsync` → ¿sigue vigente? → esperar al combatiente (≤ 8 s) →
-validación final (conectado, personaje esperado, combatiente de ese personaje, Humanoid
-presente y vivo, misma operación, mismo DeathId) → restaurar (vida, recurso, lugar) sin ceder
-el hilo → confirmar. El resultado llega exactamente una vez (`AlTerminar`).
+TomarCarga → invocación física → la física vuelve (y se suelta) → ¿sigue vigente? (si no,
+reconciliación) → esperar al combatiente (≤ 8 s) → validación final (conectado, personaje
+esperado, combatiente de ese personaje, Humanoid presente y vivo, instancia correcta en una
+resurrección, misma operación, mismo DeathId y generación, sin otra física) → restaurar
+(vida, recurso, lugar) sin ceder el hilo → confirmar. El resultado llega exactamente una vez.
 
 ### Fallos
 
-- `LoadCharacterAsync` falla, el combatiente no aparece, aparece muerto o es otro personaje:
-  la operación falla, la muerte deja de ser resucitable y reaparece en 3 s (`Recuperacion`).
-- Primera aparición fallida: reintenta a los 3 s.
-- Carga colgada más de 25 s: pierde el turno en el siguiente pulso y quien la pidió recibe
-  el fallo en ese momento (reembolsos); su resultado tardío se descarta.
+- `LoadCharacterAsync` falla o lanza un error, el combatiente no aparece, aparece muerto, es
+  otro personaje o está en otra instancia: la operación falla, la muerte deja de ser
+  resucitable y reaparece en 3 s (`Recuperacion`).
+- Primera aparición fallida: reintenta a los 3 s, de a una (serializado por la física).
 - Registro tardío de un personaje sin carga en curso: cuenta como vivo si está vivo; si
-  llegó muerto, queda caído y reaparece en 3 s (nunca «vivo» con el cuerpo muerto).
+  llegó muerto, queda caído y se recupera.
 - El pulso del servidor corre protegido: un error no deja a nadie muerto para siempre.
 
-### Lugar de regreso
+### Recuperación de emergencia (modo degradado)
 
-Solo la posición anotada por el servidor al morir. Vuelve ahí si está por encima del límite
-del mapa, hay suelo sólido (no agua ni etiqueta `SinReaparicion`), hay 6 studs libres arriba y
-es la misma instancia; si no, queda en el punto de reaparición del mundo.
+`Resurrecciones.Init` tiene dos fases: primero prepara todo lo que puede fallar (conexiones,
+remotes, enganches) sin cargar a nadie; recién su último paso enciende el coordinador y
+registra a los jugadores de a uno, protegido (un error con uno no deja a los demás sin
+personaje; el pulso reintenta con quien haya quedado afuera). Si algo
+falla antes, `Main` llama a `Resurrecciones.Emergencia()`, que solo se activa si el
+coordinador no está activo y no tiene ninguna operación ni invocación propia en curso: entonces
+vuelve la reaparición automática de Roblox (sin ventana de resurrección, sin «Reaparecer
+ahora», sin revives) y lo avisa fuerte. Si hubiera cargas propias en curso, no se activa (se
+registra y hay que reiniciar el servidor). El autodiagnóstico informa el estado del sistema de
+personajes (`Activo`, `Degradado`, `SinIniciar`) y cualquier violación de la invariante.
 
-### Resultados (14/12)
+### Lugar de regreso (`PosicionSeguraParaReaparecer`)
 
-`vida-reglas.spec.luau` (11 pruebas) y `coordinador-vida.spec.luau` (20, con un
-planificador falso que reproduce las carreras) cubren los casos 1–26 y 29–30 de la orden.
-El 24 (recargas largas) lo garantizan el contrato de `cobrar` y la regla 22 (el coordinador
-no toca recargas); el 25 (cambio de clase) depende de `LibroCobros`, que no devuelve a otra
-clase. El 27 (cámara) y el 28 (espectador sin compañeros) son de cliente y quedan para
-Studio. Regla 22 y contratos de `Revivir`, `comprobar`, `alMorir` y `revivir` del Paladín.
-22 mutaciones detectadas, entre ellas: guarda del DeathId, exclusión mutua, una sola
-`LoadCharacterAsync` en vuelo, éxito con el combatiente muerto, doble devolución, reaparecer
-estando vivo, pérdida de la extensión, resucitar después de reaparecer y dos cargas sobre
-una misma muerte.
+Solo posiciones del servidor: la caída se anota con la última posición validada por el
+AntiCheat. La regla pura `ReglasPosicion` decide con lo que mide el servidor:
+
+| Comprobación | Fuente real |
+|---|---|
+| Por encima del vacío | `Workspace.FallenPartsDestroyHeight` + 20 |
+| Misma instancia | `CombatManager.InstanciaDe` contra la de la caída |
+| Suelo real, firme e inmóvil | raycast; `Anchored` o terreno; velocidad ≤ 0,5 |
+| Sin material mortal | `ReaparicionConfig.MaterialesMortales` (`CrackedLava`, `Water`) |
+| Sin suelo ni volumen prohibido | etiqueta `SinReaparicion` en la parte, un ancestro o un volumen cercano |
+| Espacio para el cuerpo y techo | caja del cuerpo libre; 6 studs libres arriba |
+| Sin trampa armada | `TrampasManager.PeligroEn` (registrado con `Resurrecciones.RegistrarPeligro`) |
+
+Prueba el lugar de la caída y anillos de 4, 8 y 12 studs; un lugar alternativo tiene que verse
+desde la caída (sin atravesar puertas, rejas ni paredes) y estar en el mismo piso (desnivel ≤ 4
+studs). Si ninguno sirve, el punto de
+control de su mazmorra (`RegistrarUbicador`) o el spawn legítimo donde lo dejó la carga. Nunca
+otro mapa, nunca una coordenada del cliente. No existe en el juego un sistema de lava ni de daño
+por zona además de estos: una parte peligrosa nueva tiene que llevar la etiqueta.
+
+### Espectador y StreamingEnabled
+
+El servidor decide a quién se puede mirar (Party, vivo, misma instancia, sin sigilo,
+conectado) y, cuando el cliente elige a alguien, mueve su `Player.ReplicationFocus` a ese
+compañero y pide una vez `Player:RequestStreamAroundAsync` (remote `EspectarObjetivo`,
+validado y con un cambio por segundo). El foco se suelta al dejar de espectar, al revivir o
+reaparecer, y si el compañero muere, se va, cambia de instancia o entra en sigilo. Si aun así el
+personaje no llegó al cliente, se muestra «Compañero fuera del alcance de visualización», la
+cámara queda en el personaje propio, se prueba con otro (una vuelta como mucho) y los controles
+siguen andando. No se apaga `StreamingEnabled`.
+
+### Resultados (15/12)
+
+Ejecutados en esta sesión: `tools/verificar.sh` APROBADO, 22 reglas estáticas, 857 pruebas puras
+en 70 archivos.
+
+| Grupo | Archivo / contrato | Casos |
+|---|---|---|
+| Carga física | `coordinador-fisica.spec.luau` | 1–15 de la orden (26/49/51 s y más, nunca vuelve, tardía, encima, revive y reaparición, admin, desconexión, error, aparición real, duplicado, reintento, sesión nueva, falla al reconciliar), masiva con 5 |
+| Máquina de estados | `vida-reglas.spec.luau` | transiciones, generación del DeathId, instancia y competidora, idempotencia, terminales, cancelación doble, motivo |
+| Streaming y espectador | `espectador.spec.luau` | autorizado, enemigo, otra instancia, tipos, cargado, lejano, entra y sale, sin compañeros, sin bucles, cámara |
+| Posiciones peligrosas | `posicion-segura.spec.luau` | lava, junto a lava, agua, vacío, móvil, techo bajo, pared, trampa, restringida, marcada, otra instancia, sin suelo, alternativo, sin alternativo |
+| Primera aparición y fallback | `vida-arranque.spec.luau` + contratos de `Init` y `Emergencia` | sin perfil, duplicado, ya cargado, inicio lento, DataStore caído, desconexión, errores serializados |
+| Paladín y Chatarrero | `coordinador-*.spec.luau` + contratos de `revivir` y `caidoCerca` | masiva 4 de 5, parcial, dos Paladines, Paladín y Chatarrero, reembolso una vez, Chatarrero sin Party |
+| Arena, Guerra, mazmorras | contratos de política y ubicador + pruebas de política rápida y acortar | 5 s sin resurrección, mazmorra caída, no mover al revivido, teleport |
+| Seguridad de remotes | `vida-arranque.spec.luau`, `espectador.spec.luau` | vivo, spam, repetido, DeathId ajeno, token falso, enemigo, otra instancia, tipos, física pendiente, callback viejo |
+
+**Mutaciones (15/12):** 39 aplicadas y revertidas, 39 detectadas; ninguna quedó en la rama. Las
+20 de la orden: carga física tras el timeout (y un techo por tiempo), sin generación, callback
+viejo que confirma, soltar el mutex ajeno, ignorar el DeathId, Humanoid muerto, dos
+resurrecciones de una muerte, doble reembolso, revivir a un vivo (reglas y servidor), reaparecer
+antes de 5 s, perder la extensión, revivir después de reaparecer, espectar a otra Party, cámara
+sin restaurar (reglas y cliente), superficie mortal, doble autoridad en el fallback, recargas
+borradas, forzar sin perfil, mover a un revivido en mazmorra, revive en Arena (política y reglas).
+Más: una consumida que pasa a inválida, el vencimiento que suelta la física, arrancar con la física
+pendiente, otra instancia aceptada, trampa ignorada, alternativo a través de una pared, mazmorra
+derrotada que admite revivir, y las de la revisión (reconciliar sin exclusión, sin versión o con
+un personaje ajeno; error sin proteger; vencida sin cerrar; expulsiones en masa; física retenida
+al salir; pulso sin aislar). Dos no se detectaban al principio: revivir a un vivo en `Motivo` (la
+tapaba la tabla de transiciones) y la mazmorra derrotada (código de servidor); se agregaron una
+prueba directa y un contrato.
+
+### Revisión de seguridad independiente (15/12)
+
+Sobre `05bb704`: la exclusión física aguanta. Un hallazgo alto, corregido: una reconciliación
+tardía podía pisar un estado más nuevo (una reaparición que la reemplazaba mientras esperaba al
+combatiente dejaba al jugador vivo marcado como caído). Medios, corregidos: error en el hilo de
+carga sin resultado; expulsiones en masa si la plataforma se cae; alternativos a través de
+puertas o con desnivel; error en la fase 2 de `Init` que dejaba jugadores sin registrar. Bajos,
+corregidos: marca física retenida al salir; un error de un jugador cortaba el pulso de todos;
+mazmorra derrotada sin destino (ahora veto de revive); diagnóstico sin jugador y fácil de
+llenar; foco de espectador que tardaba hasta 0,5 s en soltarse; configuración sin tipar.
+Evaluado y aceptado: reembolso por vencimiento seguido de reconciliación (no hay doble
+beneficio: vuelve como una reaparición). Pruebas nuevas de cada uno en
+`coordinador-fisica.spec.luau` («revisión A…G»).
 
 ### Revisión de seguridad independiente (14/12)
 
@@ -604,25 +727,46 @@ AntiCheat rechazada en silencio; interfaz (sigilo, foco del mando, «Has muerto�
 forzado); conexiones `Died` de personajes viejos. Queda abierto: espectar con
 `StreamingEnabled` (ver deuda técnica).
 
-### Guion de Roblox Studio (PENDIENTE, no ejecutado)
+### Guion de Roblox Studio (PENDIENTE: nada se ejecutó)
 
-Con Test → Clients and Servers, 3 jugadores (A Paladín, B Chatarrero, C el que muere) y otra
-corrida con una Party de 5:
+Con Test → Clients and Servers: A Paladín, B Chatarrero, C el que muere, D y E en la Party. Con
+`StreamingEnabled` encendido en el place. Para cada caso, anotar resultado, error, corrección y
+nuevo resultado. Todos están **PENDIENTES**.
 
-1. Entrar: ninguno queda en negro; F9 sin errores de `Resurrecciones`.
-2. C muere por un enemigo: pantalla «Has muerto», temporizador 120, «Reaparecer ahora» con
-   cuenta de 5.
-3. C muere por caída al vacío y por reset: misma pantalla, una sola muerte.
-4. A castea `PALADIN_013` sobre C: «A (Paladín) está intentando resucitarte», «Reaparecer
-   ahora» bloqueado; C vuelve con 40 % de vida y maná, en el lugar de la caída.
-5. A y B a la vez sobre C: solo uno lo revive; al otro se le devuelve el costo.
-6. C pulsa «Reaparecer ahora» mientras A castea: rechazado; al cancelar A, habilitado.
-7. C deja vencer los 120 s: reaparece solo en el spawn.
-8. Guardia de los Caídos sobre C y C muere: temporizador 150.
-9. Party de 5, cuatro caídos: `PALADIN_026` revive a los 4; con uno desconectado, revive 3.
-10. «Espectar Party»: cambia entre compañeros vivos con ◀ ▶ / Q E / cruceta; sin compañeros,
-    el botón lo dice; al revivir, la cámara vuelve al propio personaje.
-11. Arena y Guerra: reaparece a los 5 s como antes; mazmorra con el grupo caído: reaparecen
-    en la entrada.
-12. Recargas largas del revivido y del Paladín intactas tras revivir y reconectar.
-13. Mouse, táctil y mando; resoluciones y `UIScale`.
+| # | Caso | Qué mirar |
+|---|---|---|
+| 1 | Entrar con personaje nuevo | Aparece una vez; nada de negro; `[Autodiagnostico]` sin el sistema de personajes |
+| 2 | Entrar con perfil existente | Ídem; recargas largas intactas |
+| 3 | C muere por combate | Pantalla de muerte, 120 s, «Reaparecer ahora (5)» |
+| 4 | C muere por caída | Ídem; una sola muerte |
+| 5 | C se resetea | Ídem; no esquiva los 5 s |
+| 6 | Pantalla de muerte | Texto, temporizador, botones, en distintas resoluciones y `UIScale` |
+| 7 | Reaparecer antes de 5 s | Bloqueado con cuenta regresiva |
+| 8 | Reaparecer después de 5 s | Confirmación con el aviso; vuelve al spawn |
+| 9 | Esperar el vencimiento | A los 120 s reaparece solo |
+| 10 | A revive a C (`PALADIN_013`) | «A (Paladín) está intentando resucitarte»; vuelve con 40 % en el lugar |
+| 11 | B revive a C (desfibrilador) | Aun sin estar en su Party; no rival |
+| 12 | A y B a la vez | Uno solo; al otro se le devuelve el costo |
+| 13 | Masiva con C, D y E caídos | Los tres vuelven; con uno desconectado, dos |
+| 14 | Guardia de los Caídos | Temporizador 150 |
+| 15 | Morir durante una carga | Una sola muerte, sin carga doble |
+| 16 | C se desconecta mientras A castea | A recupera Fe, maná y recarga |
+| 17 | Espectar compañero cercano | Cámara en él; ◀ ▶, Q/E, cruceta |
+| 18 | Espectar compañero lejano | Llega por streaming o «Compañero fuera del alcance de visualización»; la cámara nunca en el vacío |
+| 19 | Espectar sin compañeros | El botón lo dice; nada se rompe |
+| 20 | Revivir mientras espectea | La cámara vuelve al propio personaje |
+| 21 | Morir sobre lava (`CrackedLava`) | Revivido en un lugar seguro cercano o en el spawn |
+| 22 | Morir en el vacío | Ídem |
+| 23 | Morir en una trampa armada | No vuelve encima de la trampa |
+| 24 | Sin lugar seguro cerca | Spawn legítimo; en mazmorra, su punto de control |
+| 25 | Morir en la Arena | 5 s, sin resurrección, sin cambios de puntaje |
+| 26 | Morir en la Guerra | 5 s en la base del equipo |
+| 27 | Mazmorra: cae todo el grupo | Reaparecen a los 5 s en la entrada de la sala |
+| 28 | Teleport a otro place caído | La muerte se pierde; en el destino aparece de cero |
+| 29 | Admin «Revivir» | Por el coordinador; no pisa una resurrección en curso |
+| 30 | Carga lenta o fallida | Requiere una herramienta de prueba que todavía no existe (forzar una `LoadCharacterAsync` lenta): sin ella, solo lo cubren las pruebas automáticas |
+| 31 | Personajes duplicados | Nunca dos para el mismo jugador (F9: `Resurrecciones.Diagnostico()`) |
+| 32 | Recargas largas | Siguen tras morir, revivir y reconectar |
+| 33 | Teclado y mouse | Todo lo anterior |
+| 34 | Táctil | Botones y espectador |
+| 35 | Mando | Foco en «Espectar Party», «Esperar» en la confirmación, cruceta |

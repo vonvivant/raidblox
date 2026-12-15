@@ -23,6 +23,10 @@ ReaparicionConfig.TimeoutCarga = 25
 -- vuelva a entrar (sesión nueva). Nunca se lanza otra carga encima: Roblox no
 -- permite cancelar la que está colgada.
 ReaparicionConfig.CargaIrrecuperable = 90
+-- Si a la vez hay más cargas colgadas que esto en todo el servidor, la que
+-- falla es la plataforma (servicio de avatares de Roblox): no se expulsa a
+-- nadie, se registra y se sigue esperando sin superponer cargas.
+ReaparicionConfig.MaxColgadasParaExpulsar = 3
 -- Espera del combatiente nuevo después de cargar el personaje.
 ReaparicionConfig.TimeoutRegistro = 8
 -- Tras una carga fallida, en cuánto se reintenta (nunca queda muerto ni sin
@@ -46,6 +50,9 @@ ReaparicionConfig.DesvioPosicionMax = 12
 -- cerca de la caída antes de usar el punto de reaparición legítimo.
 ReaparicionConfig.MaterialesMortales = { "CrackedLava", "Water" }
 ReaparicionConfig.VelocidadSueloMax = 0.5
+-- Un lugar alternativo tiene que estar en el mismo piso que la caída (como
+-- mucho esta diferencia de altura del suelo) y a la vista desde ella.
+ReaparicionConfig.DesnivelMax = 4
 ReaparicionConfig.RadiosAlternativos = { 4, 8, 12 }
 ReaparicionConfig.DireccionesAlternativas = 8
 

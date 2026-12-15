@@ -40,6 +40,11 @@ type Caida = ReglasResurreccion.Caida
 
 local Resurrecciones = {}
 
+-- Espectador (definidas más abajo; publicar ya las usa).
+local dejarDeEspectar: (Player) -> ()
+local espectar: (Player, unknown) -> boolean
+local revisarFocos: () -> ()
+
 local iniciado = false
 local activo = false -- Init terminó: hay quien cargue personajes
 local degradado = false -- Emergencia: Roblox volvió a cargar solo
@@ -110,6 +115,9 @@ local function publicar(player: Player, v: ReglasVida.Vida)
 		return
 	end
 	local caido = v.Estado == "Caido"
+	if not caido then
+		dejarDeEspectar(player) -- revive o reaparece: el foco vuelve a él
+	end
 	local rescate = rescateDe(v)
 	rescatePublicado[player] = rescate
 	NetworkBridge.Server.FireClient("EstadoVida", player, {
@@ -144,6 +152,22 @@ function Resurrecciones.RegistrarPeligro(fn: (Vector3, string?) -> string?)
 	table.insert(peligros, fn)
 end
 
+-- Vetos de resurrección del lugar (MazmorraManager: una mazmorra derrotada
+-- ya no admite revivir adentro). Se consultan en la validación final.
+local vetos: { (Player) -> boolean } = {}
+function Resurrecciones.RegistrarVeto(fn: (Player) -> boolean)
+	table.insert(vetos, fn)
+end
+local function vetado(player: Player): boolean
+	for _, fn in vetos do
+		local ok, si = pcall(fn, player)
+		if ok and si then
+			return true
+		end
+	end
+	return false
+end
+
 -- Punto legítimo de la instancia (MazmorraManager: el punto de control),
 -- para cuando no hay lugar seguro cerca de la caída.
 local ubicadores: { (Player) -> boolean } = {}
@@ -163,7 +187,13 @@ local function etiquetada(parte: Instance): boolean
 end
 
 -- Los hechos del mundo en `pos` (los decide ReglasPosicion).
-local function sondear(pos: Vector3, co: Combatiente, instancia: string?): ReglasPosicion.Sondeo
+local function sondear(
+	pos: Vector3,
+	co: Combatiente,
+	instancia: string?,
+	origen: Vector3,
+	pieOrigen: number
+): ReglasPosicion.Sondeo
 	local excluir: { Instance } = { co.Modelo }
 	paramsSuelo.FilterDescendantsInstances = excluir
 	paramsCuerpo.FilterDescendantsInstances = excluir
@@ -177,11 +207,20 @@ local function sondear(pos: Vector3, co: Combatiente, instancia: string?): Regla
 		SinEspacio = false,
 		ZonaProhibida = false,
 		Peligros = {},
+		Visible = true,
+		Desnivel = 0,
 	}
+	-- Un lugar alternativo: a la vista desde la caída (sin atravesar puertas,
+	-- rejas ni paredes).
+	if (pos - origen).Magnitude > 0.01 then
+		local alto = Vector3.new(0, 3, 0)
+		s.Visible = Workspace:Raycast(origen + alto, (pos - origen), paramsSuelo) == nil
+	end
 	local hit = Workspace:Raycast(pos + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), paramsSuelo)
 	if not hit then
 		return s
 	end
+	s.Desnivel = math.abs(hit.Position.Y - pieOrigen)
 	local parte = hit.Instance
 	local terreno = parte:IsA("Terrain")
 	s.Suelo = {
@@ -222,10 +261,12 @@ function Resurrecciones.PosicionSeguraParaReaparecer(
 	co: Combatiente,
 	instancia: string?
 ): (CFrame?, string?)
-	local cfgPos = CFG :: any
-	local elegido, motivo = ReglasPosicion.Elegir(ReglasPosicion.Candidatos(pos, cfgPos), function(p: Vector3)
-		return sondear(p, co, instancia)
-	end, cfgPos)
+	paramsSuelo.FilterDescendantsInstances = { co.Modelo }
+	local suelo = Workspace:Raycast(pos + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), paramsSuelo)
+	local pieOrigen = if suelo then suelo.Position.Y else pos.Y - 3
+	local elegido, motivo = ReglasPosicion.Elegir(ReglasPosicion.Candidatos(pos, CFG), function(p: Vector3)
+		return sondear(p, co, instancia, pos, pieOrigen)
+	end, CFG)
 	if not elegido then
 		return nil, motivo
 	end
@@ -270,7 +311,12 @@ local function comprobar(
 		-- haber terminado o el jugador salido de ella mientras tanto).
 		InstanciaCorrecta = op == nil
 			or op.Tipo ~= "Revivir"
-			or (co ~= nil and op.Caida ~= nil and (op.Caida :: Caida).Instancia == CombatManager.InstanciaDe(co)),
+			or (
+				co ~= nil
+				and op.Caida ~= nil
+				and (op.Caida :: Caida).Instancia == CombatManager.InstanciaDe(co)
+				and not vetado(player)
+			),
 	}
 end
 
@@ -287,10 +333,12 @@ local CRITICOS: { [string]: boolean } = {
 	ReconciliacionFallida = true,
 	Degradado = true,
 }
-local jugadorDelEvento: Player? = nil -- quién está en curso (para correlacionar)
-
 local function registrarEvento(evento: string, datos: { [string]: any })
-	local j = jugadorDelEvento
+	-- El coordinador pasa el jugador en `datos.Jugador`: se guarda solo su
+	-- UserId (nada del perfil).
+	local quien = datos.Jugador
+	datos.Jugador = nil
+	local j: Player? = if typeof(quien) == "Instance" and quien:IsA("Player") then quien else nil
 	table.insert(eventos, { T = ahora(), Evento = evento, Jugador = if j then j.UserId else nil, Datos = datos })
 	if #eventos > MAX_EVENTOS then
 		table.remove(eventos, 1)
@@ -331,7 +379,7 @@ coord = CoordinadorVida.Nuevo({
 			player:Kick("Tu personaje no pudo cargarse. Volvé a entrar para seguir jugando.")
 		end
 	end,
-}, CFG :: any)
+}, CFG)
 
 -- Para diagnóstico y pruebas de Studio.
 function Resurrecciones.Coordinador(): CoordinadorVida.Coordinador
@@ -549,10 +597,6 @@ end
 ------------------------------------------------------------------------
 -- Remotes
 ------------------------------------------------------------------------
-
-local dejarDeEspectar: (Player) -> ()
-local espectar: (Player, unknown) -> boolean
-local revisarFocos: () -> ()
 
 local MOTIVOS: { [string]: string } = {
 	Pronto = "Todavía no podés reaparecer.",
@@ -857,6 +901,12 @@ function Resurrecciones.Init()
 					end
 				end
 				revisarFocos()
+				-- Conectados que quedaron sin registrar (un error al entrar).
+				for _, player in Players:GetPlayers() do
+					if not entrados[player] then
+						pcall(alEntrar, player)
+					end
+				end
 			end)
 			if not ok then
 				warn(`[Resurrecciones] pulso: {err}`)
@@ -864,10 +914,18 @@ function Resurrecciones.Init()
 		end
 	end)
 
-	-- FASE 2: recién ahora el coordinador opera y empiezan las cargas.
+	-- FASE 2: recién ahora el coordinador opera y empiezan las cargas. Cada
+	-- jugador protegido: un error con uno no deja a los demás sin personaje
+	-- (y el pulso vuelve a intentar con quien haya quedado afuera).
 	activo = true
 	for _, player in Players:GetPlayers() do
-		alEntrar(player)
+		local err: any = nil
+		local ok = xpcall(alEntrar, function(e: any)
+			err = e
+		end, player)
+		if not ok then
+			registrarEvento("ErrorAlEntrar", { Jugador = player, Error = tostring(err) })
+		end
 	end
 	registrarEvento("Activo", { Jugadores = #Players:GetPlayers() })
 end

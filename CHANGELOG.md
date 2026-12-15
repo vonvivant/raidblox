@@ -11,6 +11,26 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-15 · Cierre técnico del ciclo de vida: single-flight físico de LoadCharacterAsync
+
+- Separación de la operación lógica y la invocación física: nunca dos `LoadCharacterAsync`
+  pendientes por jugador, sin techos de tiempo; el vencimiento avisa una vez y no suelta la
+  física; una carga que no vuelve termina en una expulsión con aviso a los 90 s (no si es la
+  plataforma la que está caída).
+- Reconciliación explícita y exclusiva del personaje que crea una carga obsoleta (no pisa
+  estados más nuevos); hilo de carga protegido; métricas y eventos estructurados.
+- Transiciones explícitas; muerte atada a su generación; validación final con instancia y sin
+  física competidora; Consumida e Invalida terminales.
+- Arranque en dos fases y modo degradado explícito (solo sin coordinador activo ni cargas
+  propias); el autodiagnóstico informa el sistema de personajes.
+- Lugar de regreso seguro: suelo firme, espacio, techo, materiales mortales, `SinReaparicion`,
+  trampas armadas, línea de vista y desnivel; anillos cercanos, punto de la mazmorra o spawn.
+- Espectador con `StreamingEnabled` (`ReplicationFocus`, `RequestStreamAroundAsync`, remote
+  `EspectarObjetivo`) y degradación «Compañero fuera del alcance de visualización».
+- Pruebas: 857 en 70 archivos (41 nuevas); 22 reglas; 39 mutaciones detectadas. Revisión de
+  seguridad independiente: 1 alto, 4 medios y 6 bajos corregidos (otro bajo, evaluado y aceptado).
+- Roblox Studio: NO PROBADO (guion de 35 pasos en `docs/combate.md`). Producción: NO-GO.
+
 ### 2026-12-14 · Muerte, resurrección y reaparición centralizadas
 
 - `CharacterAutoLoads` apagado; `Resurrecciones` es la única autoridad que carga

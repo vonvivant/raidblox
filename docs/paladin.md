@@ -106,6 +106,8 @@ prevención del Paladín lo evita (escudos y reducciones sí aplican).
   Chatarrero no pueden revivir la misma muerte. Si su revive no llega a completarse, ahora
   se le devuelve la recarga. Su filtro de quién puede revivir (cualquiera que no sea rival,
   sin exigir Party) es el de antes y no se cambió.
+- **15/12:** la carga del revivido usa el single-flight físico; si vence, el Paladín recibe el
+  fallo (y el reembolso) enseguida y la carga vieja nunca confirma después.
 - **Resuelto el 14/12:** `CharacterAutoLoads` está apagado y la muerte espera 120 s (150 con
   la Guardia de los Caídos) antes de reaparecer sola. Toda carga de personaje pasa por un
   coordinador con exclusión mutua (`docs/combate.md`, «Muerte, resurrección y

@@ -257,3 +257,10 @@ flowchart TD
   reja).
 - Solo `Resurrecciones` carga personajes; `CharacterAutoLoads` queda apagado. Un reset no
   esquiva la espera ni las reglas de PvP: es una muerte más.
+
+- `EspectarObjetivo` (15/12): un UserId o nada. El servidor lo acepta solo si el que pide
+  está caído y el compañero está en su lista autorizada; mueve su `ReplicationFocus` y pide
+  `RequestStreamAroundAsync` una vez, con un cambio por segundo como mucho. Ni enemigos, ni
+  otra instancia, ni ocultos; tipos, NaN, negativos, fracciones y tablas se rechazan.
+- Una carga de personaje que no vuelve en 90 s termina en una expulsión con aviso (sesión
+  nueva): es la única recuperación que no permite dos cargas superpuestas.

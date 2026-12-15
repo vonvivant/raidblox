@@ -861,7 +861,19 @@ ProximityPrompt, render, física, replicación). Eso es exactamente la primera d
 - **Una carga colgada más de 25 s** pierde el turno; si esa `LoadCharacterAsync` vuelve
   después, Roblox ya reemplazó al personaje y su resultado se descarta (nunca confirma).
 - **Lugar de regreso:** no detecta lava ni partes dañinas sin la etiqueta `SinReaparicion`.
-- **Espectar con `StreamingEnabled`:** si el place transmite por zonas, un compañero lejano
-  puede no existir en el cliente del caído; falta mover `ReplicationFocus` en el servidor.
+- **Espectar con `StreamingEnabled`:** resuelto el 15/12 con `ReplicationFocus` y
+  `RequestStreamAroundAsync`; el alcance de lo que se transmite lo decide Roblox y no se puede
+  ampliar. Si no llega, la interfaz degrada (sin probar en Studio).
+- **Carga que no vuelve:** Roblox no permite cancelar una `LoadCharacterAsync`. A los 90 s se
+  expulsa con aviso (sesión nueva) en vez de lanzar otra encima.
+- **Personaje reconciliado:** si una carga vencida termina creando el personaje, se lo
+  incorpora como una reaparición (vida completa, en el spawn), sin el regreso del revive.
+- **Peligros del lugar de regreso:** materiales del terreno, la etiqueta `SinReaparicion` y
+  las trampas armadas. No hay en el juego otro sistema de lava o daño por zona; uno nuevo tiene
+  que registrarse con `Resurrecciones.RegistrarPeligro` o llevar la etiqueta.
+- **Costo del lugar de regreso:** hasta 25 lugares × (2 raycasts + 2 consultas de volumen) por
+  resurrección; solo al revivir.
+- **Sin herramienta para simular cargas lentas en Studio:** el caso 30 del guion depende de
+  ella.
 - **Filtro de Party del Chatarrero:** sigue reviviendo a cualquiera que no sea rival (decisión
   vigente; la orden del 14/12 pidió conservarla).
