@@ -11,6 +11,23 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-15 · Resurrecciones reservadas antes del vencimiento, incidentes de plataforma y simulador de cargas
+
+- **Reservas:** crear una reserva exige la ventana abierta (`ahora < Vence`); completarla vale
+  hasta `min(ReservaHasta, Vence + EsperaReservaMax)` si se tomó antes de `Vence`
+  (`ReglasVida.Reservar`, `ReglasVida.LimiteReserva`, `Caida.ReservadaEn`). Un casteo empezado
+  en el 119 termina en el 121; nada posterga la reaparición en modos sin resurrección. La
+  pantalla de muerte muestra «Terminando la resurrección…» durante esa espera.
+- **Incidentes de plataforma:** un episodio con inicio, diagnóstico cada 30 s y cierre; cada
+  invocación cuenta una vez por episodio. Métricas nuevas y definidas en `docs/combate.md`;
+  `SesionesIrrecuperables` pasa a llamarse `ExpulsionesSolicitadas`. Un cliente insistente
+  ya no llena el registro de eventos.
+- **Simulador de cargas lentas (solo Studio):** `Systems/Pruebas/SimuladorCargas.luau` y
+  `Invoke("Carga", ...)` en `ServerStorage.RaidBloxDebug`; sin remotes, apagado fuera de Studio.
+- Guion de Studio con 11 casos nuevos (46 en total, todos PENDIENTES).
+- Pruebas: 899 en 73 archivos (42 nuevas); 22 reglas con contratos nuevos; 35 mutaciones
+  detectadas. **Sin probar en Studio. Producción: NO-GO.**
+
 ### 2026-12-15 · Cierre técnico del ciclo de vida: single-flight físico de LoadCharacterAsync
 
 - Separación de la operación lógica y la invocación física: nunca dos `LoadCharacterAsync`

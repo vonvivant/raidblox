@@ -102,6 +102,12 @@ prevención del Paladín lo evita (escudos y reducciones sí aplican).
   a los demás. Si al final no vuelve nadie (también si la recarga del personaje falla
   después), se devuelven Fe, maná y recarga, una sola vez. La reserva dura el casteo más
   2 s, se suelta al reintentar, al morir, al cambiar de clase y al salir.
+- **Casteo que termina después del vencimiento (15/12):** una reserva tomada antes de que
+  venza la ventana del caído (120 s, o 150 con `PALADIN_023`) se puede completar hasta
+  `min(fin de la reserva, vencimiento + 10 s)`. Empezar en el 119 y terminar en el 121
+  revive; empezar en el 120 ya no reserva; terminar en el 130 o después no revive y se
+  devuelve todo como siempre. Nada de esto cambia costos, Fe, recargas ni la ventana sin
+  reserva (`docs/combate.md`, «Reservas y vencimiento»).
 - El Chatarrero usa el mismo coordinador (sin registro propio): un Paladín y un
   Chatarrero no pueden revivir la misma muerte. Si su revive no llega a completarse, ahora
   se le devuelve la recarga. Su filtro de quién puede revivir (cualquiera que no sea rival,

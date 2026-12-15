@@ -525,7 +525,7 @@ código del juego que llama a `LoadCharacterAsync` (regla estática 22). Los tie
 | Ventana de resurrección | 120 s (`Ventana`) |
 | Guardia de los Caídos | Hasta +30 s (`ExtraMax`): 150 s |
 | «Reaparecer ahora» | Desde los 5 s (`VoluntariaTras`); no con una resurrección reservada o en curso |
-| Vencimiento | Reaparece solo; si hay una reserva vigente espera como mucho 10 s más (`EsperaReservaMax`) |
+| Vencimiento | Reaparece solo; si hay una reserva tomada **antes** del vencimiento que todavía se puede completar, espera como mucho 10 s más (`EsperaReservaMax`); ver «Reservas y vencimiento» |
 | Arena (en partida) y Guerra (con equipo) | 5 s (`Rapida`), sin resurrección, como antes |
 | Mazmorra con el grupo entero caído | Reaparece a los 5 s en la entrada de la sala, como antes |
 | Reset del personaje | Es una muerte más: misma ventana, mismos 5 s; no esquiva nada |
@@ -554,6 +554,38 @@ resurrección); las dos son terminales: nada las saca de ahí. Cada muerte tiene
 servidor atado a la generación y al personaje que murió; una operación de resurrección lleva
 ese DeathId y esa generación, y se comprueban al reservar, al iniciar, al validar y al
 confirmar. Una muerte vieja nunca reemplaza a una nueva.
+
+### Reservas y vencimiento (orden del 15/12, 18:31)
+
+Antes, `ReglasVida.Motivo` rechazaba toda resurrección con `ahora >= Vence`: un Paladín que
+empezaba el casteo en el segundo 119 y terminaba en el 121 perdía la resurrección (y el
+vencimiento esperaba esa reserva para nada). Ahora hay **dos autorizaciones distintas**:
+
+| Autorización | Regla | Dónde |
+|---|---|---|
+| **Crear** una reserva nueva | `ahora < Vence` (en el segundo exacto de `Vence` ya no) | `ReglasVida.Resucitable` / `PuedeReservar`, `ReglasVida.Reservar` |
+| **Completar** una reserva existente | `ahora < limite`, con `limite = min(ReservaHasta, Vence + EsperaReservaMax)`, solo si `ReservadaEn < Vence` | `ReglasVida.LimiteReserva`, `ReglasVida.Motivo("Revivir")` |
+
+- La reserva guarda cuándo se tomó (`Caida.ReservadaEn`). Una reserva con `ReservadaEn >= Vence`
+  (la API no la crea) nunca se extiende: su límite es `min(ReservaHasta, Vence)`.
+- Todos los bordes son estrictos y coinciden con el vencimiento del token
+  (`ReservaHasta <= ahora` = vencido): con `Vence` = 120 y espera 10, se completa en 129,5 y
+  no en 130, aunque el token dure más.
+- **Token vencido:** se rechaza antes y después de `Vence` (`SinReserva` antes, `Vencida`
+  después); la caída no se consume y el pulso reaparece al jugador en el mismo instante.
+- El vencimiento solo espera mientras exista una reserva **completable** (o una resurrección ya
+  cargando), como mucho `EsperaReservaMax`. En modos sin resurrección (Arena, Guerra, mazmorra
+  caída) nada posterga la reaparición.
+- Nada más se alarga: sin reserva, el jugador reaparece justo en `Vence`. No se crean reservas
+  nuevas durante la espera, así que nadie encadena reservas para retener a otro.
+- Siguen igual: el token del servidor, el DeathId y la generación, la instancia, la distancia
+  y el destinatario que revalida el Paladín al terminar el casteo, el tope de 3 reservas, y los
+  reembolsos del Paladín (una vez) y del Chatarrero (recarga de 20 min si no vuelve nadie).
+- La Guardia de los Caídos (`PALADIN_023`) lleva la ventana a 150 s: reservar en el 149 y
+  terminar en el 151 vale; reservar en el 150 no; terminar en el 160 o después no.
+
+Cuando la ventana ya venció y la resurrección todavía está terminando, la pantalla de muerte
+muestra «Terminando la resurrección…» en lugar de «0 s».
 
 ### Modelo de concurrencia: operación lógica e invocación física
 
@@ -585,6 +617,55 @@ y 15 escenarios en `coordinador-fisica.spec.luau` lo comprueban, con cargas de 2
    plataforma») y se sigue esperando sin superponer.
 5. Si una operación vencida todavía no la cerró el pulso y alguien pide otra carga, `Cargar` la
    cierra primero con su resultado (nunca queda sin avisar).
+
+### Incidentes de plataforma
+
+Antes, con más de 3 cargas colgadas, cada pulso (0,5 s) registraba `PlataformaCaida` y sumaba
+`ExpulsionesEvitadas` por cada jugador: cientos de eventos y una métrica inflada por episodio.
+Ahora el coordinador lleva un registro de incidentes con estado:
+
+| Estado | Cuándo | Qué se registra |
+|---|---|---|
+| `Normal` | `MaxColgadasParaExpulsar` (3) cargas colgadas o menos | Nada |
+| Inicio (pasa a `IncidenteActivo`) | Más de 3 colgadas a la vez | `IncidentePlataformaIniciado`, una vez |
+| `IncidenteActivo` | Mientras sigan siendo más de 3 | `IncidenteAfectado` una vez por invocación; `IncidentePlataformaPersiste` cada `DiagnosticoIncidente` (30 s) |
+| Recuperado (vuelve a `Normal`) | 3 o menos | `IncidentePlataformaResuelto` una vez, con duración, afectados y máximo; queda en `UltimoIncidente` |
+
+- Durante el incidente no se expulsa a nadie y cada jugador conserva su bloqueo físico.
+- Un incidente nuevo, después de uno resuelto, es otro episodio con su propio número.
+- El episodio guarda solo números de invocación (ninguna referencia a jugadores); quien sale se
+  libera como siempre (`Olvidar`) y eso puede cerrar el episodio.
+- Al cerrarse, las cargas que sigan colgadas (como mucho 3) vuelven a la regla normal: se pide
+  recuperar cada sesión una vez.
+- Los inicios, los diagnósticos periódicos y los cierres salen por `warn` en el servidor.
+- No cambiaron los tiempos (`CargaIrrecuperable` 90 s, `TimeoutCarga` 25 s) ni la exclusión.
+- Un cliente que insiste con «Reaparecer ahora» (5 por segundo) mientras su carga está
+  pendiente suma en `CargasRechazadas`, pero `CargaRechazada` se registra una vez por invocación
+  (el total va en `CargaFisicaFinalizada.Rechazos`): no puede llenar el registro de 200 eventos.
+
+### Métricas del coordinador
+
+`Resurrecciones.Diagnostico()` devuelve `Metricas`, el estado del `Incidente` (`Normal` o
+`IncidenteActivo`), `IncidenteAbierto`, `UltimoIncidente` y los últimos 200 eventos.
+
+| Métrica | Definición exacta |
+|---|---|
+| `CargasIniciadas` | Invocaciones físicas lanzadas (llamadas a `LoadCharacterAsync`, envueltas o no) |
+| `CargasTerminadas` | Invocaciones físicas que volvieron, bien o mal |
+| `CargasFallidas` | De las que volvieron, las que fallaron o lanzaron un error |
+| `Pendientes` | Invocaciones físicas pendientes ahora, en todo el servidor |
+| `MaxSimultaneasPorJugador` | El máximo visto de invocaciones físicas pendientes de un mismo jugador (debe ser 1) |
+| `ViolacionesInvariante` | Veces que se lanzó una física con otra pendiente (debe ser 0) |
+| `Vencidas` | Operaciones lógicas cerradas por `TimeoutCarga` |
+| `Obsoletas` | Operaciones cerradas como obsoletas (reemplazadas, desconexión) |
+| `DuracionTotal` / `DuracionMax` | Suma y máximo de duración de las invocaciones que volvieron |
+| `DuracionMaxColgada` | La mayor antigüedad vista de una invocación **todavía pendiente** |
+| `ExpulsionesSolicitadas` | Llamadas efectivas a `SesionIrrecuperable` (`Player:Kick`): una por invocación (antes `SesionesIrrecuperables`) |
+| `ExpulsionesEvitadas` | Invocaciones colgadas que no se expulsaron por estar en un incidente: una por (episodio, invocación) |
+| `IncidentesIniciados` / `IncidentesResueltos` | Episodios de plataforma abiertos y cerrados |
+| `JugadoresAfectados` | Invocaciones colgadas dentro de un episodio: una por (episodio, invocación), aunque ya se hubiera pedido su expulsión |
+| `CargasRechazadas` | Pedidos de carga rechazados por `Ocupado` (física pendiente o reconciliando) |
+| `Reintentos`, `ResurreccionesOk`, `ResurreccionesFallidas`, `AparicionesExternas`, `Reconciliadas`, `RecuperacionesFallidas`, `ErroresPulso`, `ErroresCarga` | Sin cambios |
 
 **Límite real de la plataforma:** en la misma sesión no se puede garantizar a la vez la
 recuperación y que nunca haya dos cargas superpuestas. Se eligió la exclusión: un jugador cuya
@@ -658,6 +739,50 @@ control de su mazmorra (`RegistrarUbicador`) o el spawn legítimo donde lo dejó
 otro mapa, nunca una coordenada del cliente. No existe en el juego un sistema de lava ni de daño
 por zona además de estos: una parte peligrosa nueva tiene que llevar la etiqueta.
 
+### Simulador de cargas lentas (solo Studio)
+
+`Systems/Pruebas/SimuladorCargas.luau` envuelve la función que llama a `LoadCharacterAsync`
+(la llamada sigue estando solo en `Resurrecciones`). Con un escenario programado para un
+jugador, **antes** de la llamada real espera (`Retraso`), no vuelve hasta que se lo libera
+(`Colgada`), lanza un error (`Excepcion`) o falla sin llamar a Roblox (`Falla`). Para el
+coordinador es una invocación física lenta: su marca cubre toda la llamada envuelta.
+
+**Qué no prueba:** la latencia simulada está alrededor de la llamada, no adentro. No reproduce
+un bloqueo interno del servicio de avatares de Roblox; sirve para probar el coordinador
+(exclusión, timeout lógico, reconciliación, incidentes, interfaz). Un bloqueo real de Roblox
+solo se observa si ocurre.
+
+**Aislamiento de producción:** vive en `ServerScriptService` (nunca se replica); no tiene
+remotes; se arma solo desde la barra de comandos de Studio por `ServerStorage.RaidBloxDebug`,
+que `DebugStudio.Init` crea únicamente con `RunService:IsStudio()`. La envoltura mira
+`IsStudio()` en cada llamada: en un servidor publicado llama directo a la función real, sin
+esperar ni anotar. `Resurrecciones.SimuladorCargas()` devuelve nil fuera de Studio. Lo
+comprueban la regla 22 y `simulador-cargas.spec.luau`.
+
+**Uso** (barra de comandos, vista **Servidor**, durante Test → Clients and Servers; se aplica
+al primer jugador, o a otro con `"@Usuario"` delante):
+
+| Comando | Efecto |
+|---|---|
+| `Invoke("Carga", "10")` · `"26"` · `"49"` · `"51"` · `"80"` · `"95"` | La próxima carga tarda esos segundos (95 supera `CargaIrrecuperable`) |
+| `Invoke("Carga", "Tardia")` | Vuelve a los 30 s, después del timeout lógico (25 s) |
+| `Invoke("Carga", "Colgada")` / `Invoke("Carga", "Liberar")` | No vuelve hasta liberarla (o hasta que el jugador sale) |
+| `Invoke("Carga", "Excepcion")` · `"Falla"` | Error controlado · carga fallida sin llamar a Roblox |
+| `Invoke("Carga", "Retraso", 12, 2)` | A mano: segundos y cuántas cargas |
+| `Invoke("Carga", "Forzar")` | Pide una reaparición forzada (dispara la carga programada) |
+| `Invoke("Carga", "Concurrentes")` | Retraso de 10 s y dos forzadas y una voluntaria seguidas: la 2.ª y la voluntaria dan `Ocupado` |
+| `Invoke("Carga", "ColgarTodos")` / `"LiberarTodos"` | Colgada y forzada para todos (con 5 jugadores, incidente de plataforma) |
+| `Invoke("Carga", "Informe")` | Registro del jugador con tiempos relativos, máximo de cargas simultáneas y estado final |
+| `Invoke("Carga", "Diagnostico")` | Métricas, incidente abierto y último incidente |
+| `Invoke("Carga", "Apagar")` | Deja de simular y libera las colgadas |
+
+El informe muestra, en orden: escenario programado, `OperacionLogicaIniciada`,
+`CargaFisicaIniciada`, inicio de la invocación, `BloqueoFisicoVigente` (cada 5 s, con
+`Pendiente=true`), `TimeoutLogico`, `CargaRechazada`, fin de la invocación,
+`CargaFisicaFinalizada`, `Reconciliada` o `CargaConfirmada`, y al final «Máximo de cargas físicas
+simultáneas: 1», la física pendiente y el estado. El máximo lo cuenta el simulador por su
+cuenta, aparte del coordinador.
+
 ### Espectador y StreamingEnabled
 
 El servidor decide a quién se puede mirar (Party, vivo, misma instancia, sin sigilo,
@@ -685,7 +810,46 @@ en 70 archivos.
 | Arena, Guerra, mazmorras | contratos de política y ubicador + pruebas de política rápida y acortar | 5 s sin resurrección, mazmorra caída, no mover al revivido, teleport |
 | Seguridad de remotes | `vida-arranque.spec.luau`, `espectador.spec.luau` | vivo, spam, repetido, DeathId ajeno, token falso, enemigo, otra instancia, tipos, física pendiente, callback viejo |
 
-**Mutaciones (15/12):** 39 aplicadas y revertidas, 39 detectadas; ninguna quedó en la rama. Las
+### Resultados (15/12, orden de las 18:31)
+
+Ejecutados en esta sesión: `tools/verificar.sh` APROBADO (formato, tipos estrictos, lint, 22
+reglas estáticas y sus autopruebas, 899 pruebas puras en 73 archivos).
+
+| Grupo | Archivo | Casos |
+|---|---|---|
+| Reservas y vencimiento | `reserva-vencimiento.spec.luau` (22) | 119→121, reservar en 121, bordes 120 y 119,99, token vencido (antes y después de `Vence`), dentro y fuera del margen (129,5 / 130 / 131), pulso en el límite, espera solo mientras se puede completar, sin reserva no se alarga, reserva tardía, token falso, DeathId viejo, reaparecido, desconectado, dos a la vez, Arena/Guerra, cancelada durante el casteo, Guardia 150 s, tope de la ventana, crear ≠ completar, `Confirmar` sola |
+| Incidentes | `incidentes-plataforma.spec.luau` (8) | 5 colgadas 3 min = 1 episodio (≤ 22 eventos en 360 pulsos), cierre y segundo episodio, salida sin referencias, umbral sin episodio, frecuencia del diagnóstico, invocación tardía, rechazo registrado, cliente insistente |
+| Simulador | `simulador-cargas.spec.luau` (12) | fuera de Studio, validación, 10/26/49/51/80 s, orden del registro, 95 s, colgada, excepción y falla, concurrentes, veces, desconexión, Apagar, contador independiente |
+
+**Mutaciones (orden de las 18:31):** 35 aplicadas y revertidas, **35 detectadas**; el código quedó
+igual que antes. Las 15 de la orden (rechazar la reserva válida después del 120, reservar después
+del vencimiento, completar fuera del margen, ignorar el vencimiento del token, sin DeathId,
+revivir después de reaparecer, consumir dos veces, métricas en cada pulso, incidente sin cerrar,
+dos físicas a la vez, soltar la física por timeout, simulador fuera de Studio, doble reembolso de
+maná y Fe, perder la recarga larga, revivir en un modo que lo prohíbe) más 20 variantes y bordes:
+`Resucitable` ampliado, `Iniciar` con token vencido, DeathId al confirmar, `Confirmar` sin
+`Reviviendo`, diagnóstico en cada pulso, simulador programable y armado sin `IsStudio`, doble
+reembolso del desfibrilador, recargas borradas al reaparecer, espera en modos sin resurrección,
+reserva tardía extendida, `<` contra `<=` en los dos bordes, expulsar durante un incidente,
+`Apagar` sin liberar, contador del simulador, reservar sin la regla de la ventana,
+`CargaFisicaFinalizada` sin jugador, incidente con referencias a jugadores y registrar cada
+rechazo. Al principio escaparon dos (`Confirmar` sin `Reviviendo`, contador del simulador): se
+agregó una prueba directa para cada una.
+
+### Revisión de seguridad (15/12, orden de las 18:31)
+
+Revisión propia de esta sesión (no independiente): autorizaciones, DeathId, tokens,
+concurrencia y aislamiento de la herramienta.
+- Corregido (bajo): un cliente podía llenar el registro de eventos con «Reaparecer ahora»
+  mientras su carga estaba pendiente.
+- Corregido (bajo): `CargaFisicaFinalizada` se registraba sin jugador y no se podía atribuir.
+- Corregido (bajo): el simulador retenía al jugador que salía con una carga colgada.
+- Corregido (defensa): una reserva no posterga la reaparición en modos sin resurrección.
+- Verificado sin cambios: el token y `ReservadaEn` no llegan al cliente (`EstadoVida` lleva
+  estado, vencimiento y nombre del reanimador); después de `Vence` no se crean reservas, así que
+  la espera no se puede encadenar; la herramienta no tiene remotes ni se replica.
+
+**Mutaciones (15/12, primera orden):** 39 aplicadas y revertidas, 39 detectadas; ninguna quedó en la rama. Las
 20 de la orden: carga física tras el timeout (y un techo por tiempo), sin generación, callback
 viejo que confirma, soltar el mutex ajeno, ignorar el DeathId, Humanoid muerto, dos
 resurrecciones de una muerte, doble reembolso, revivir a un vivo (reglas y servidor), reaparecer
@@ -730,9 +894,16 @@ forzado); conexiones `Died` de personajes viejos. Queda abierto: espectar con
 
 ### Guion de Roblox Studio (PENDIENTE: nada se ejecutó)
 
-Con Test → Clients and Servers: A Paladín, B Chatarrero, C el que muere, D y E en la Party. Con
-`StreamingEnabled` encendido en el place. Para cada caso, anotar resultado, error, corrección y
-nuevo resultado. Todos están **PENDIENTES**.
+**Cómo ejecutarlo:**
+1. Abrir el place con `StreamingEnabled` encendido (Workspace).
+2. Pestaña Test → Clients and Servers, con 5 jugadores: A Paladín, B Chatarrero, C el que muere, D
+   y E en la Party de A. Para los casos de incidente hacen falta los 5.
+3. En la ventana del servidor, abrir la barra de comandos (View → Command Bar) y la Output.
+4. Para cada caso: preparar con los comandos de la columna, mirar lo indicado, y anotar resultado,
+   error, corrección y nuevo resultado. `Invoke` es `game.ServerStorage.RaidBloxDebug:Invoke`.
+5. Al terminar cada caso con carga simulada: `Invoke("@C", "Carga", "Informe")` y guardar la salida.
+
+Todos los casos están **PENDIENTES**: en esta sesión no hubo Roblox Studio.
 
 | # | Caso | Qué mirar |
 |---|---|---|
@@ -765,9 +936,20 @@ nuevo resultado. Todos están **PENDIENTES**.
 | 27 | Mazmorra: cae todo el grupo | Reaparecen a los 5 s en la entrada de la sala |
 | 28 | Teleport a otro place caído | La muerte se pierde; en el destino aparece de cero |
 | 29 | Admin «Revivir» | Por el coordinador; no pisa una resurrección en curso |
-| 30 | Carga lenta o fallida | Requiere una herramienta de prueba que todavía no existe (forzar una `LoadCharacterAsync` lenta): sin ella, solo lo cubren las pruebas automáticas |
+| 30 | Carga lenta o fallida | `Invoke("@C", "Carga", "26")` y `Invoke("@C", "Carga", "Forzar")`; repetir con 10, 49, 51, 80, `Excepcion`, `Falla`. Informe: máximo 1, `TimeoutLogico` solo desde 26 s, sin pantalla negra |
 | 31 | Personajes duplicados | Nunca dos para el mismo jugador (F9: `Resurrecciones.Diagnostico()`) |
 | 32 | Recargas largas | Siguen tras morir, revivir y reconectar |
 | 33 | Teclado y mouse | Todo lo anterior |
 | 34 | Táctil | Botones y espectador |
 | 35 | Mando | Foco en «Espectar Party», «Esperar» en la confirmación, cruceta |
+| 36 | A empieza a revivir a C en el segundo 119 y termina en el 121 | C vuelve; la pantalla pasa a «Terminando la resurrección…» a los 120 s |
+| 37 | La reserva vence durante el casteo (cortarlo y retomarlo tarde, o un casteo largo) | No vuelve; reaparece en el spawn al vencer la reserva; A recupera Fe, maná y recarga |
+| 38 | Resurrección que supera el margen de 10 s | Reaparece a los 130 s exactos; un revive posterior se rechaza |
+| 39 | Carga colgada de más de 90 s | `Invoke("@C", "Carga", "95")` + `Forzar`: expulsión con aviso a los 90 s; nunca otra carga encima |
+| 40 | Recuperación de una carga tardía | `Invoke("@C", "Carga", "Tardia")` + `Forzar`: `TimeoutLogico` a los 25 s, vuelve a los 30 como vivo, `Reconciliada` |
+| 41 | Dos pedidos concurrentes | `Invoke("@C", "Carga", "Concurrentes")`: el segundo y la voluntaria dan `Ocupado`; informe con máximo 1 |
+| 42 | Cinco cargas colgadas a la vez | `Invoke("Carga", "ColgarTodos")`, esperar 2 min: un solo `IncidentePlataformaIniciado`, nadie expulsado, `ExpulsionesEvitadas` = 5 (`Invoke("Carga", "Diagnostico")`) |
+| 43 | Recuperación del incidente | `Invoke("Carga", "LiberarTodos")`: `IncidentePlataformaResuelto` una vez; todos con personaje |
+| 44 | A (Paladín) y B (Chatarrero) a la vez sobre C | Uno solo consume la muerte; al otro se le devuelve el costo o la recarga |
+| 45 | Espectar con `StreamingEnabled` y restaurar la cámara | Igual que 17, 18 y 20, con la ventana del cliente lejos del compañero |
+| 46 | Reaparición en spawn seguro | Morir en lava o en el vacío y esperar el vencimiento: spawn legítimo, nunca sobre el peligro |

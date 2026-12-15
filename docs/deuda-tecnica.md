@@ -873,7 +873,16 @@ ProximityPrompt, render, física, replicación). Eso es exactamente la primera d
   que registrarse con `Resurrecciones.RegistrarPeligro` o llevar la etiqueta.
 - **Costo del lugar de regreso:** hasta 25 lugares × (2 raycasts + 2 consultas de volumen) por
   resurrección; solo al revivir.
-- **Sin herramienta para simular cargas lentas en Studio:** el caso 30 del guion depende de
-  ella.
+- **Simulador de cargas lentas (15/12):** existe (`Systems/Pruebas/SimuladorCargas.luau`,
+  solo Studio). Simula latencia **alrededor** de `LoadCharacterAsync`, no un bloqueo interno de
+  Roblox: un cuelgue real del servicio de avatares solo se observa si ocurre.
+- **Cierre de un incidente de plataforma:** el episodio termina cuando las colgadas bajan a 3 o
+  menos; las que sigan colgadas pasan a la regla normal y se expulsan con aviso. No hay
+  histéresis: si el número oscila alrededor del umbral, se registran episodios separados
+  (correcto, pero puede haber varios seguidos).
+- **Espera después del vencimiento y mazmorra caída entera:** `Acortar` adelanta la
+  reaparición, pero una reserva tomada antes puede esperar hasta 10 s más; el veto de la
+  mazmorra derrotada impide que esa resurrección se complete adentro.
+- **Guion de Studio:** 46 casos (35 + 11 de la orden del 15/12, 18:31), todos PENDIENTES.
 - **Filtro de Party del Chatarrero:** sigue reviviendo a cualquiera que no sea rival (decisión
   vigente; la orden del 14/12 pidió conservarla).

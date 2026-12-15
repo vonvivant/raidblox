@@ -264,3 +264,12 @@ flowchart TD
   otra instancia, ni ocultos; tipos, NaN, negativos, fracciones y tablas se rechazan.
 - Una carga de personaje que no vuelve en 90 s termina en una expulsión con aviso (sesión
   nueva): es la única recuperación que no permite dos cargas superpuestas.
+- Reservas (15/12): el cliente nunca recibe el token ni la hora de la reserva. Una reserva
+  nueva exige la ventana abierta; una tomada antes del vencimiento se completa como mucho 10 s
+  después, con el mismo token, DeathId, generación e instancia. Después del vencimiento no se
+  crean reservas: nadie encadena reservas para retener a otro.
+- «Reaparecer ahora» insistente con una carga pendiente: se cuenta cada rechazo, pero el
+  evento se registra una vez por invocación (no llena el registro de diagnóstico).
+- **Simulador de cargas (Studio):** sin remotes; vive en `ServerScriptService`; se arma solo
+  por `ServerStorage.RaidBloxDebug`, que existe solo con `RunService:IsStudio()`; fuera de
+  Studio la envoltura es la llamada real. Regla estática 22 y `simulador-cargas.spec.luau`.

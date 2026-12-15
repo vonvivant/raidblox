@@ -349,7 +349,9 @@ activá **Permitir solicitudes HTTP** en Configuración del juego → Seguridad.
 
 - Panel arriba al centro mientras el jugador está caído: «Has muerto», temporizador
   («Pueden resucitarte durante N s» o «Reaparecés en N s» en modos rápidos), estado de
-  rescate («Nombre (Clase) está intentando resucitarte») y dos botones.
+  rescate («Nombre (Clase) está intentando resucitarte») y dos botones. Si la ventana venció
+  con una resurrección reservada que todavía puede terminar (hasta 10 s más), el temporizador
+  dice «Terminando la resurrección…» en vez de «0 s» (15/12).
 - **Reaparecer ahora:** bloqueado con cuenta regresiva los primeros 5 s y mientras hay una
   resurrección reservada o en curso; pide confirmación («Si reaparecés ahora, perderás la
   oportunidad de ser resucitado en el lugar donde caíste.») y manda `Reaparecer` sin
