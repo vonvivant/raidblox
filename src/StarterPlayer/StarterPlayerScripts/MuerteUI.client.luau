@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
+local SeleccionEspectador = require(ReplicatedStorage.Modules.SeleccionEspectador)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 
 local jugador = Players.LocalPlayer
@@ -99,37 +100,82 @@ end
 ------------------------------------------------------------------------
 
 local lista: { number } = {}
-local indice = 0
-local espectando = false
+local actual: number? = nil -- el compañero que la cámara sigue (cargado acá)
+local pendiente: number? = nil -- pedido al servidor, todavía sin cargar acá
+local pendienteDesde = 0
+local intentos = 0
+local espectando = false -- modo espectador encendido (controles activos)
+local ultimoPedidoFoco = -math.huge
 local ACCION_CAMBIAR = "MuerteCambiarObservado"
+local ESPERA_STREAMING = 4 -- s que se espera a que llegue un compañero lejano
 
 local function camara(): Camera?
 	return Workspace.CurrentCamera
 end
 
-local function restaurarCamara()
-	espectando = false
-	indice = 0
-	observado.Text = ""
-	ContextActionService:UnbindAction(ACCION_CAMBIAR)
-	local cam = camara()
-	local h = jugador.Character and jugador.Character:FindFirstChildOfClass("Humanoid")
-	if cam then
-		cam.CameraType = Enum.CameraType.Custom
-		if h then
-			cam.CameraSubject = h
-		end
+-- Vivo, visible y CARGADO en este cliente (con StreamingEnabled un compañero
+-- lejano puede no existir acá aunque el servidor lo autorice).
+local function humanoidDe(userId: number?): Humanoid?
+	if userId == nil then
+		return nil
 	end
-end
-
--- Vivo y visible (un compañero que entra en sigilo deja de ser espectable).
-local function humanoidDe(userId: number): Humanoid?
 	local p = Players:GetPlayerByUserId(userId)
 	if not p or p:GetAttribute("Sigilo") ~= nil then
 		return nil
 	end
 	local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-	return if h and h.Health > 0 then h else nil
+	return if h and h.Health > 0 and h:IsDescendantOf(Workspace) then h else nil
+end
+
+local function disponible(id: number): boolean
+	return humanoidDe(id) ~= nil
+end
+
+-- Pide al servidor mover el foco de replicación (nil = soltarlo). Con
+-- frecuencia limitada: nunca más de un pedido por segundo.
+local function pedirFoco(id: number?)
+	local t = os.clock()
+	if id ~= nil and t - ultimoPedidoFoco < 1.1 then
+		return
+	end
+	ultimoPedidoFoco = t
+	task.spawn(function()
+		NetworkBridge.Client.Invoke("EspectarObjetivo", id)
+	end)
+end
+
+-- La cámara va donde dicen las reglas: al compañero solo si sigue caído, está
+-- espectando y ese compañero está cargado; si no, al personaje propio.
+local function aplicarCamara()
+	local cam = camara()
+	if not cam then
+		return
+	end
+	local h = humanoidDe(actual)
+	if SeleccionEspectador.Camara(estado(), actual, h ~= nil) == "Companero" and h then
+		cam.CameraType = Enum.CameraType.Custom
+		cam.CameraSubject = h
+		return
+	end
+	local propio = jugador.Character and jugador.Character:FindFirstChildOfClass("Humanoid")
+	cam.CameraType = Enum.CameraType.Custom
+	if propio then
+		cam.CameraSubject = propio
+	end
+end
+
+local function restaurarCamara()
+	local habia = espectando or actual ~= nil or pendiente ~= nil
+	espectando = false
+	actual = nil
+	pendiente = nil
+	intentos = 0
+	observado.Text = ""
+	ContextActionService:UnbindAction(ACCION_CAMBIAR)
+	if habia then
+		pedirFoco(nil)
+	end
+	aplicarCamara()
 end
 
 local function pedirLista(): { number }
@@ -137,7 +183,7 @@ local function pedirLista(): { number }
 	local salida: { number } = {}
 	if r.Success and typeof(r.Data) == "table" then
 		for _, id in r.Data :: { any } do
-			if typeof(id) == "number" and humanoidDe(id) then
+			if typeof(id) == "number" then
 				table.insert(salida, id)
 			end
 		end
@@ -145,27 +191,42 @@ local function pedirLista(): { number }
 	return salida
 end
 
+local function textoObservado()
+	local id = actual
+	if id then
+		local p = Players:GetPlayerByUserId(id)
+		local pos = table.find(lista, id) or 0
+		observado.Text = `Mirando a {if p then p.DisplayName else "?"}  ({pos}/{#lista})  ◀ ▶`
+	elseif pendiente then
+		observado.Text = `{SeleccionEspectador.TEXTO_FUERA_DE_ALCANCE}  ◀ ▶`
+	end
+end
+
+-- Elige el siguiente compañero (la lista la decide el servidor).
 local function mirar(paso: number)
 	lista = pedirLista()
-	if #lista == 0 then
+	local id, res, pedir = SeleccionEspectador.Siguiente(lista, actual or pendiente, paso, disponible)
+	if res == "SinCompaneros" then
 		restaurarCamara()
-		espectar.Text = "Espectar Party (sin compañeros)"
-		return
-	end
-	indice = ((indice - 1 + paso) % #lista) + 1
-	local id = lista[indice]
-	local h = humanoidDe(id)
-	local cam = camara()
-	if not h or not cam then
-		restaurarCamara()
+		espectar.Text = `Espectar Party ({SeleccionEspectador.TEXTO_SIN_COMPANEROS})`
 		return
 	end
 	espectando = true
-	cam.CameraType = Enum.CameraType.Custom
-	cam.CameraSubject = h
-	local p = Players:GetPlayerByUserId(id)
-	observado.Text = `Mirando a {if p then p.DisplayName else "?"}  ({indice}/{#lista})  ◀ ▶`
 	espectar.Text = "Siguiente compañero"
+	if res == "Ok" and id then
+		actual, pendiente, intentos = id, nil, 0
+		pedirFoco(id) -- que su zona siga llegando mientras se lo mira
+	else
+		-- Nadie cargado acá: se pide el foco del siguiente y se espera; la
+		-- cámara queda en el personaje propio (nunca en uno inexistente).
+		actual = nil
+		pendiente = pedir
+		pendienteDesde = os.clock()
+		intentos += 1
+		pedirFoco(pedir)
+	end
+	textoObservado()
+	aplicarCamara()
 end
 
 local function cambiar(_nombre: string, estadoInput: Enum.UserInputState, objeto: InputObject): Enum.ContextActionResult
@@ -175,6 +236,7 @@ local function cambiar(_nombre: string, estadoInput: Enum.UserInputState, objeto
 	local izquierda = objeto.KeyCode == Enum.KeyCode.Left
 		or objeto.KeyCode == Enum.KeyCode.DPadLeft
 		or objeto.KeyCode == Enum.KeyCode.Q
+	intentos = 0
 	mirar(if izquierda then -1 else 1)
 	return Enum.ContextActionResult.Sink
 end
@@ -183,6 +245,7 @@ espectar.Activated:Connect(function()
 	if not caido() then
 		return
 	end
+	intentos = 0
 	mirar(1)
 	if espectando then
 		ContextActionService:BindActionAtPriority(
@@ -306,15 +369,33 @@ local function refrescar()
 	end
 	-- El observado murió, salió o dejó de ser válido: al siguiente.
 	if espectando and not buscando then
-		local id = lista[indice]
-		if not id or not humanoidDe(id) then
+		local llego = pendiente ~= nil and humanoidDe(pendiente) ~= nil
+		if llego then
+			-- El compañero lejano ya llegó por streaming.
+			actual, pendiente, intentos = pendiente, nil, 0
+			textoObservado()
+		elseif actual ~= nil and humanoidDe(actual) == nil then
+			-- El observado murió, se fue, salió del streaming o entró en sigilo.
 			buscando = true
 			task.spawn(function()
 				mirar(1)
 				buscando = false
 			end)
+		elseif pendiente ~= nil and os.clock() - pendienteDesde > ESPERA_STREAMING then
+			-- No llegó: se prueba con otro, una vuelta como mucho (sin bucles).
+			if intentos < math.max(1, #lista) then
+				buscando = true
+				task.spawn(function()
+					mirar(1)
+					buscando = false
+				end)
+			else
+				pendiente = nil
+				observado.Text = SeleccionEspectador.TEXTO_FUERA_DE_ALCANCE
+			end
 		end
 	end
+	aplicarCamara()
 end
 
 NetworkBridge.Client.OnEvent("EstadoVida", function(datos: any)

@@ -33,6 +33,7 @@ local BandoManager = require(script.Parent.Parent.BandoManager)
 local CombatManager = require(script.Parent.Parent.Combate.CombatManager)
 local MecanismosComun = require(script.Parent.MecanismosComun)
 local DesafiosGanzua = require(script.Parent.DesafiosGanzua)
+local Resurrecciones = require(script.Parent.Parent.Combate.Resurrecciones)
 
 type Combatiente = CombatManager.Combatiente
 
@@ -459,12 +460,32 @@ local function revisarOcultas(t: number)
 	end
 end
 
+-- ¿Hay una trampa armada que alcanzaría a alguien parado acá? La consulta
+-- Resurrecciones antes de devolver a un revivido (no se aparece encima de una
+-- trampa activa). nil = no.
+function TrampasManager.PeligroEn(posicion: Vector3): string?
+	for _, e in entradas do
+		local d = e.Datos
+		if
+			(d.Estado == "Armada" or d.Estado == "Desarmandose")
+			and (posicion - e.Posicion).Magnitude <= e.Radio + MecanismosConfig.Distancias.Activar + 2
+		then
+			return "TrampaArmada"
+		end
+	end
+	return nil
+end
+
 function TrampasManager.Estado(id: string): Mecanismos.EstadoTrampa?
 	local e = entradas[id]
 	return if e then e.Datos.Estado else nil
 end
 
 function TrampasManager.Init()
+	-- Peligro autoritativo para el lugar de regreso de las resurrecciones.
+	Resurrecciones.RegistrarPeligro(function(posicion: Vector3): string?
+		return TrampasManager.PeligroEn(posicion)
+	end)
 	assert(not iniciado, "TrampasManager.Init() se llamó dos veces")
 	iniciado = true
 

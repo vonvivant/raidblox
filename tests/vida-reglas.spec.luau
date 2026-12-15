@@ -185,3 +185,94 @@ prueba("vida: una operación vieja no confirma aunque llegue después", function
 	exigir(v.Estado == "Reapareciendo" and v.Carga == nueva, "la vieja pisó a la nueva")
 	exigir(not RV.Fallar(v, vieja, 99, CFG) and v.Carga == nueva, "la vieja soltó el permiso de la nueva")
 end)
+
+-- Orden del 15/12, §5: transiciones explícitas y muerte atada a su vida.
+prueba("vida: tabla de transiciones — solo las permitidas", function()
+	local T = RV.Transiciones
+	local estados = { "SinPersonaje", "Apareciendo", "Vivo", "Caido", "Reviviendo", "Reapareciendo" }
+	local imposibles = {
+		{ "SinPersonaje", "Reviviendo" },
+		{ "Apareciendo", "Caido" },
+		{ "Apareciendo", "Reviviendo" },
+		{ "Vivo", "Reviviendo" },
+		{ "Vivo", "Apareciendo" },
+		{ "Reviviendo", "Reapareciendo" },
+		{ "Reapareciendo", "Reviviendo" },
+		{ "Caido", "Apareciendo" },
+	}
+	for _, par in imposibles do
+		exigir(not RV.TransicionValida(par[1], par[2]), `{par[1]} → {par[2]} permitida`)
+	end
+	for _, e in estados do
+		exigir(T[e] ~= nil, `{e} sin transiciones`)
+	end
+	exigir(not RV.TransicionValida("Inventado", "Vivo"), "estado inventado")
+	-- Un revive desde un vivo es imposible aunque haya token.
+	local v = vivo()
+	exigir(RV.TomarCarga(v, "Revivir", 0, CFG, TOKEN) == nil, "revivió a un vivo")
+end)
+
+prueba("vida: la muerte queda atada a la generación de la vida que murió", function()
+	local v = vivo()
+	local c = caida()
+	RV.Morir(v, c, 0, RV.PoliticaNormal(CFG), CFG)
+	exigir(c.Generacion == v.Generacion, "generación de la muerte")
+	RR.Reservar(c, TOKEN, "P", 6, 3)
+	local op = RV.TomarCarga(v, "Revivir", 6, CFG, TOKEN)
+	exigir(op.GeneracionMuerte == c.Generacion and op.DeathId == c.DeathId, "operación sin la muerte")
+	c.Generacion += 1 -- otra vida
+	exigir(RV.Validar(v, op, chequeo()) == "OtraMuerte", "otra generación aceptada")
+end)
+
+prueba("vida: validación final rechaza otra instancia y una física competidora", function()
+	for _, caso in { { { InstanciaCorrecta = false }, "OtraInstancia" }, { { SinCompetidora = false }, "Competidora" } } do
+		local v = vivo()
+		local c = caida()
+		RV.Morir(v, c, 0, RV.PoliticaNormal(CFG), CFG)
+		RR.Reservar(c, TOKEN, "P", 6, 3)
+		local op = RV.TomarCarga(v, "Revivir", 6, CFG, TOKEN)
+		exigir(RV.Validar(v, op, chequeo(caso[1])) == caso[2], `esperaba {caso[2]}`)
+	end
+	-- La instancia solo importa para revivir: una reaparición vuelve al spawn.
+	local v = vivo()
+	RV.Morir(v, caida(), 0, RV.PoliticaNormal(CFG), CFG)
+	local op = RV.TomarCarga(v, "Voluntaria", 6, CFG)
+	exigir(RV.Validar(v, op, chequeo({ InstanciaCorrecta = false })) == nil, "reaparición atada a la instancia")
+end)
+
+prueba("vida: idempotencia — confirmar, fallar y consumir dos veces no duplican", function()
+	local v = vivo()
+	local c = caida()
+	RV.Morir(v, c, 0, RV.PoliticaNormal(CFG), CFG)
+	RR.Reservar(c, TOKEN, "P", 6, 3)
+	local op = RV.TomarCarga(v, "Revivir", 6, CFG, TOKEN)
+	exigir(RV.Confirmar(v, op), "confirmar")
+	exigir(not RV.Confirmar(v, op), "confirmó dos veces")
+	exigir(not RV.Fallar(v, op, 7, CFG) and v.Estado == "Vivo", "falló algo confirmado")
+	exigir(c.Estado == "Consumida" and not RR.Reservar(c, TOKEN, "P", 8, 3), "una caída consumida volvió")
+	RR.Invalidar(c)
+	exigir(c.Estado == "Consumida", "una consumida pasó a inválida")
+	-- Una muerte vieja no reemplaza a una nueva.
+	local nueva = caida("D2", 9)
+	RV.Morir(v, nueva, 9, RV.PoliticaNormal(CFG), CFG)
+	exigir(not RV.Morir(v, c, 10, RV.PoliticaNormal(CFG), CFG) and v.Caida == nueva, "la muerte vieja pisó a la nueva")
+end)
+
+prueba("vida: cancelar una reserva dos veces no cambia nada", function()
+	local v = vivo()
+	local c = caida()
+	RV.Morir(v, c, 0, RV.PoliticaNormal(CFG), CFG)
+	RR.Reservar(c, TOKEN, "P", 6, 3)
+	RR.Liberar(c, TOKEN)
+	RR.Liberar(c, TOKEN)
+	exigir(c.Estado == "Caido" and c.Reservas == 1, "liberar dos veces")
+end)
+
+prueba("vida: el motivo de revivir rechaza a un vivo (capa propia, además de las transiciones)", function()
+	local v = vivo()
+	local c = caida()
+	v.Caida = c -- aun con una caída vieja colgada
+	v.Revivible = true
+	RR.Reservar(c, TOKEN, "P", 0, 5)
+	exigir(RV.Motivo(v, "Revivir", 1, CFG, TOKEN) == "NoCaido", "el motivo aceptó revivir a un vivo")
+end)

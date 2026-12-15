@@ -1048,7 +1048,121 @@ def revisar_reaparicion(archivos: dict[str, str]) -> list[str]:
     for remote in ("Reaparecer", "EspectarLista"):
         if f'OnInvoke("{remote}", function(player: Player): any' not in res:
             fallas.append(f"Resurrecciones: el remote {remote} no puede tomar argumentos del cliente")
+    # El estado de muerte es privado del dueño: nunca en atributos públicos.
+    for ruta, texto in archivos.items():
+        for n, linea in enumerate(texto.splitlines(), 1):
+            if ESTADO_PUBLICO.search(linea.split("--", 1)[0]):
+                fallas.append(f"{ruta}:{n}: el estado de muerte va por EstadoVida (solo al dueño), no en atributos")
+    # Single-flight físico: la marca de LoadCharacterAsync la suelta solo su
+    # dueña y nunca el tiempo.
+    coord = next((t for r, t in archivos.items() if r.endswith("Modules/CoordinadorVida.luau")), "")
+    if coord:
+        sueltas = [l for l in coord.splitlines() if "Fisicas[jugador] = nil" in l.split("--", 1)[0]]
+        if len(sueltas) != 1 or "if self.Fisicas[jugador] == inv then\n\t\tself.Fisicas[jugador] = nil" not in coord:
+            fallas.append("CoordinadorVida: la marca física solo la suelta la invocación dueña, al volver")
+        if re.search(r"TimeoutCarga\s*\*", coord):
+            fallas.append("CoordinadorVida: el tiempo no autoriza otra LoadCharacterAsync (nada de techos por tiempo)")
+    for archivo, funcion, tokens, prohibidos, porque in CONTRATOS_VIDA:
+        texto = next((t for r, t in archivos.items() if r.endswith(archivo)), None)
+        if texto is None:
+            continue
+        cuerpo = cuerpo_funcion(texto, funcion)
+        if cuerpo is None:
+            fallas.append(f"{archivo}: falta {funcion} ({porque})")
+            continue
+        pos = 0
+        for tok in tokens:
+            i = cuerpo.find(tok, pos)
+            if i < 0:
+                fallas.append(f"{archivo}:{funcion}: falta o está fuera de orden «{tok}» ({porque})")
+                break
+            pos = i + len(tok)
+        codigo = "\n".join(l.split("--", 1)[0] for l in cuerpo.splitlines())
+        for tok in prohibidos:
+            if tok in codigo:
+                fallas.append(f"{archivo}:{funcion}: no puede tener «{tok}» ({porque})")
+    for archivo, presentes, porque in PRESENCIAS_VIDA:
+        texto = next((t for r, t in archivos.items() if r.endswith(archivo)), None)
+        if texto is None:
+            continue
+        codigo = "\n".join(l.split("--", 1)[0] for l in texto.splitlines())
+        for tok, veces in presentes:
+            if codigo.count(tok) < veces:
+                fallas.append(f"{archivo}: falta «{tok}» ({porque})")
     return fallas
+
+
+ESTADO_PUBLICO = re.compile(r'SetAttribute\(\s*"(VidaEstado|MuerteVence|MuerteVoluntaria|MuerteRevivible|Rescate)"')
+
+# Contratos de la orden del 15/12 (§13) sobre cualquier archivo de src.
+CONTRATOS_VIDA: list[tuple[str, str, list[str], list[str], str]] = [
+    ("Modules/CoordinadorVida.luau", "CoordinadorVida.Cargar",
+     ["if self:FisicaPendiente(jugador) then", "return false, \"Ocupado\"", "ReglasVida.TomarCarga("],
+     ["Ahora() -"],
+     "nunca dos LoadCharacterAsync pendientes por jugador, sin excepciones por tiempo"),
+    ("Modules/CoordinadorVida.luau", "soltarFisica",
+     ["if not inv.Pendiente then", "inv.Pendiente = false", "if self.Fisicas[jugador] == inv then"],
+     [],
+     "la invocación física la suelta solo su dueña, una vez, al volver"),
+    ("Modules/CoordinadorVida.luau", "correr",
+     ["self.Fisicas[jugador] = inv", "self.Deps.CargarPersonaje(jugador)", "soltarFisica(self, jugador, inv, ok, personaje)", "if not ReglasVida.Vigente(v, op) then", "reconciliar(", "ReglasVida.Validar(v, op, ch)", "ReglasVida.Confirmar(v, op)"],
+     [],
+     "un resultado obsoleto no confirma: se reconcilia el personaje que haya creado Roblox"),
+    ("Modules/CoordinadorVida.luau", "CoordinadorVida.Pulso",
+     ["ReglasVida.Fallar(v, carga, t, self.Cfg)", "fin(false, \"Tiempo\")", "if f and f.Pendiente then", "continue"],
+     ["Fisicas[jugador] = nil"],
+     "el vencimiento lógico avisa y no suelta la física; con una física pendiente no arranca nada"),
+    ("Modules/ReglasVida.luau", "ReglasVida.Validar",
+     ["if not ch.HumanoidVivo then", "c.DeathId ~= op.DeathId", "c.Generacion ~= op.GeneracionMuerte"],
+     [],
+     "nunca confirmar con el Humanoid muerto ni con otra muerte"),
+    ("Modules/ReglasResurreccion.luau", "ReglasResurreccion.Invalidar",
+     ["if c.Estado == \"Consumida\" then"],
+     [],
+     "una caída consumida jamás vuelve a estar disponible ni cambia"),
+    ("Combate/Resurrecciones.luau", "Resurrecciones.Emergencia",
+     ["if activo or degradado then", "coord:FisicaPendiente(player)", "degradado = true", "Players.CharacterAutoLoads = true"],
+     [],
+     "el modo degradado nunca convive con un coordinador activo ni con cargas propias pendientes"),
+    ("Combate/Resurrecciones.luau", "Resurrecciones.Init",
+     ["OnInvoke(\"Reaparecer\"", "OnInvoke(\"EspectarObjetivo\"", "activo = true", "alEntrar(player)"],
+     [],
+     "ninguna carga empieza antes del último paso de Init (si algo falla antes, la emergencia es segura)"),
+    ("Combate/Resurrecciones.luau", "espectar",
+     ["v.Estado ~= \"Caido\"", "SeleccionEspectador.ValidarObjetivo(objetivo, espectables(player))", "player.ReplicationFocus = co.Raiz"],
+     [],
+     "solo se espectea a compañeros autorizados por el servidor"),
+    ("Combate/Resurrecciones.luau", "espectables",
+     ["GrupoManager.MiembrosDe(player)", "GetAttribute(\"Sigilo\")", "CombatManager.EstaVivo(c)", "CombatManager.MismaInstancia(c, yo)"],
+     [],
+     "Party, vivos, sin sigilo y en la misma instancia: ni enemigos ni ocultos"),
+    ("Combate/Resurrecciones.luau", "lugarDeVuelta",
+     ["Resurrecciones.PosicionSeguraParaReaparecer(caida.Posicion, co, caida.Instancia)"],
+     [],
+     "no se devuelve a nadie sobre superficies o zonas conocidas como peligrosas"),
+    ("Modules/ReglasPosicion.luau", "ReglasPosicion.Motivo",
+     ["s.Altura < s.LimiteInferior", "if not s.MismaInstancia then", "if not suelo then", "cfg.MaterialesMortales", "if suelo.Etiquetado then", "not suelo.Anclado", "if s.TechoBajo then", "if s.SinEspacio then", "if s.ZonaProhibida then", "#s.Peligros > 0"],
+     [],
+     "todas las validaciones del lugar de regreso"),
+    ("Combate/ChatarreroManager.luau", "caidoCerca",
+     ["Resurrecciones.Candidatas(", "SonRivales"],
+     ["MiembrosDe", "EnParty", "enParty"],
+     "el Chatarrero revive a quien no sea rival aunque no esté en su Party (regla aprobada)"),
+]
+
+# Lo que tiene que seguir existiendo en un archivo (cantidad mínima).
+PRESENCIAS_VIDA: list[tuple[str, list[tuple[str, int]], str]] = [
+    ("MazmorraManager.luau", [("not Resurrecciones.Reviviendo(player)", 2)],
+     "la mazmorra no reubica a un revivido"),
+    ("Guerra/ArenaManager.luau", [("if partidaDe[player] then Resurrecciones.PoliticaRapida() else nil", 1)],
+     "la Arena reaparece a los 5 s y sin resurrección"),
+    ("Guerra/ArchitectWarManager.luau", [("if equipoDe(player) then Resurrecciones.PoliticaRapida() else nil", 1)],
+     "la Guerra reaparece a los 5 s y sin resurrección"),
+    ("Configs/ReaparicionConfig.luau", [("\"CrackedLava\"", 1), ("\"Water\"", 1)],
+     "materiales mortales conocidos del terreno"),
+    ("MuerteUI.client.luau", [("jugador.CharacterAdded:Connect(function(personaje: Model)\n\tpersonaje:WaitForChild(\"Humanoid\", 10)\n\trestaurarCamara()", 1)],
+     "al aparecer el personaje propio, la cámara vuelve a él"),
+]
 
 
 def regla_reaparicion() -> list[str]:

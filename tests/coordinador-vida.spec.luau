@@ -376,45 +376,6 @@ prueba("coordinador 29-30: cinco pedidos de reaparición y repetir uno consumido
 	exigir(e.llamadas == 2, "cargas de más")
 end)
 
-prueba("coordinador: carga colgada pierde el turno, avisa una vez y no se pisa", function()
-	local e = entorno()
-	e.entrar("C")
-	local c = e.matar("C")
-	RR.Reservar(c, TA, "P", 0, 5)
-	local opts, r = e.op("colgada")
-	e.c:Revivir("C", c, TA, opts)
-	local colgada = e.pendientes[1]
-	e.pendientes = {}
-	e.T = CFG.TimeoutCarga + 1
-	e.c:Pulso() -- falla la colgada: quien la pidió se entera ya (reembolso)
-	exigir(r.fin == 1 and r.ok == false and r.motivo == "Tiempo", `resultado {r.motivo}`)
-	exigir(e.c:De("C").Estado == "Caido", "quedó colgado")
-	e.T += CFG.Recuperacion
-	e.c:Pulso()
-	exigir(#e.pendientes == 0, "otra LoadCharacterAsync con la anterior todavía en vuelo")
-	coroutine.resume(colgada.co, true) -- vuelve tarde la vieja
-	exigir(r.fin == 1 and r.restaurado == 0, "la vieja actuó al volver")
-	exigir(e.c:De("C").Estado == "Caido", "la vieja confirmó tarde")
-	e.c:Pulso()
-	e.resolver(true)
-	exigir(e.c:De("C").Estado == "Vivo" and e.maxEnVuelo == 1, "no se recuperó")
-end)
-
-prueba("coordinador: una carga que no vuelve nunca no deja atrapado al jugador", function()
-	local e = entorno()
-	e.entrar("C")
-	e.matar("C")
-	e.T = 5
-	e.c:Voluntaria("C")
-	e.pendientes = {} -- nunca vuelve
-	e.T = 5 + CFG.TimeoutCarga * 2 + 0.1
-	e.c:Pulso() -- falla por tiempo
-	e.T += CFG.Recuperacion
-	e.c:Pulso() -- pasado el techo, se permite otra carga
-	e.resolver(true)
-	exigir(e.c:De("C").Estado == "Vivo", "quedó atrapado")
-end)
-
 prueba("coordinador: forzar sin perfil cargado no da personaje", function()
 	local e = entorno()
 	e.c:Registrar("C")

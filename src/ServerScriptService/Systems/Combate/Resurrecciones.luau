@@ -24,7 +24,9 @@ local Workspace = game:GetService("Workspace")
 
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local ReglasResurreccion = require(ReplicatedStorage.Modules.ReglasResurreccion)
+local ReglasPosicion = require(ReplicatedStorage.Modules.ReglasPosicion)
 local ReglasVida = require(ReplicatedStorage.Modules.ReglasVida)
+local SeleccionEspectador = require(ReplicatedStorage.Modules.SeleccionEspectador)
 local CoordinadorVida = require(ReplicatedStorage.Modules.CoordinadorVida)
 local CFG = require(ReplicatedStorage.Configs.ReaparicionConfig)
 local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
@@ -40,6 +42,7 @@ local Resurrecciones = {}
 
 local iniciado = false
 local activo = false -- Init terminó: hay quien cargue personajes
+local degradado = false -- Emergencia: Roblox volvió a cargar solo
 
 local function ahora(): number
 	return CombatManager.Ahora()
@@ -122,41 +125,119 @@ end
 -- Lugar de regreso
 ------------------------------------------------------------------------
 
--- Partes marcadas para que nadie aparezca encima (agua mortal, lava, bordes).
+-- Partes y volúmenes marcados para que nadie aparezca encima ni adentro
+-- (agua mortal, lava, bordes, zonas restringidas).
 local TAG_SIN_REAPARICION = "SinReaparicion"
 
 local paramsSuelo = RaycastParams.new()
 paramsSuelo.FilterType = Enum.RaycastFilterType.Exclude
 paramsSuelo.RespectCanCollide = true
+local paramsCuerpo = OverlapParams.new()
+paramsCuerpo.FilterType = Enum.RaycastFilterType.Exclude
+paramsCuerpo.RespectCanCollide = true
+local paramsZona = OverlapParams.new()
+paramsZona.FilterType = Enum.RaycastFilterType.Exclude
 
--- Vuelve cerca de donde cayó solo si el lugar es seguro: por encima del
--- límite del mapa, con suelo sólido debajo (no agua ni zona marcada), con
--- lugar para el cuerpo y en la misma instancia. Si no, queda en el punto de
--- reaparición del mundo donde lo puso LoadCharacterAsync. Nunca una
--- coordenada del cliente: la posición es la que anotó el servidor al morir.
-local function lugarDeVuelta(caida: Caida, co: Combatiente): CFrame?
-	local pos = caida.Posicion
-	if pos.Y < Workspace.FallenPartsDestroyHeight + 20 or pos.Y ~= pos.Y then
-		return nil
+-- Peligros que registran otros sistemas (TrampasManager: trampas armadas).
+local peligros: { (Vector3, string?) -> string? } = {}
+function Resurrecciones.RegistrarPeligro(fn: (Vector3, string?) -> string?)
+	table.insert(peligros, fn)
+end
+
+-- Punto legítimo de la instancia (MazmorraManager: el punto de control),
+-- para cuando no hay lugar seguro cerca de la caída.
+local ubicadores: { (Player) -> boolean } = {}
+function Resurrecciones.RegistrarUbicador(fn: (Player) -> boolean)
+	table.insert(ubicadores, fn)
+end
+
+local function etiquetada(parte: Instance): boolean
+	local x: Instance? = parte
+	while x and x ~= Workspace do
+		if CollectionService:HasTag(x, TAG_SIN_REAPARICION) then
+			return true
+		end
+		x = x.Parent
 	end
-	if caida.Instancia ~= CombatManager.InstanciaDe(co) then
-		return nil
+	return false
+end
+
+-- Los hechos del mundo en `pos` (los decide ReglasPosicion).
+local function sondear(pos: Vector3, co: Combatiente, instancia: string?): ReglasPosicion.Sondeo
+	local excluir: { Instance } = { co.Modelo }
+	paramsSuelo.FilterDescendantsInstances = excluir
+	paramsCuerpo.FilterDescendantsInstances = excluir
+	paramsZona.FilterDescendantsInstances = excluir
+	local s: ReglasPosicion.Sondeo = {
+		Altura = pos.Y,
+		LimiteInferior = Workspace.FallenPartsDestroyHeight + 20,
+		MismaInstancia = instancia == CombatManager.InstanciaDe(co),
+		Suelo = nil,
+		TechoBajo = false,
+		SinEspacio = false,
+		ZonaProhibida = false,
+		Peligros = {},
+	}
+	local hit = Workspace:Raycast(pos + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), paramsSuelo)
+	if not hit then
+		return s
+	end
+	local parte = hit.Instance
+	local terreno = parte:IsA("Terrain")
+	s.Suelo = {
+		Material = hit.Material.Name,
+		Etiquetado = etiquetada(parte),
+		Anclado = terreno or (parte:IsA("BasePart") and parte.Anchored),
+		Velocidad = if parte:IsA("BasePart") and not terreno then parte.AssemblyLinearVelocity.Magnitude else 0,
+	}
+	local pie = hit.Position
+	s.TechoBajo = Workspace:Raycast(pie + Vector3.new(0, 0.5, 0), Vector3.new(0, 6, 0), paramsSuelo) ~= nil
+	s.SinEspacio = #Workspace:GetPartBoundsInBox(
+		CFrame.new(pie + Vector3.new(0, 3, 0)),
+		Vector3.new(2.5, 4.5, 1.5),
+		paramsCuerpo
+	) > 0
+	for _, p in Workspace:GetPartBoundsInRadius(pie, 3, paramsZona) do
+		if etiquetada(p) then
+			s.ZonaProhibida = true
+			break
+		end
+	end
+	for _, fn in peligros do
+		local ok, motivo = pcall(fn, pie, instancia)
+		if ok and motivo then
+			table.insert(s.Peligros, motivo)
+		end
+	end
+	return s
+end
+
+-- ¿Dónde vuelve un revivido? Solo posiciones del servidor (la caída anotada
+-- con la posición validada por el AntiCheat; nunca una del cliente). Prueba
+-- el lugar de la caída y anillos cercanos (ReglasPosicion.Candidatos); si
+-- ninguno es seguro, nil: el que llama usa el punto legítimo de la instancia
+-- o el spawn donde lo puso LoadCharacterAsync. Nunca otro mapa.
+function Resurrecciones.PosicionSeguraParaReaparecer(
+	pos: Vector3,
+	co: Combatiente,
+	instancia: string?
+): (CFrame?, string?)
+	local cfgPos = CFG :: any
+	local elegido, motivo = ReglasPosicion.Elegir(ReglasPosicion.Candidatos(pos, cfgPos), function(p: Vector3)
+		return sondear(p, co, instancia)
+	end, cfgPos)
+	if not elegido then
+		return nil, motivo
 	end
 	paramsSuelo.FilterDescendantsInstances = { co.Modelo }
-	local suelo = Workspace:Raycast(pos + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), paramsSuelo)
-	if not suelo or suelo.Material == Enum.Material.Water then
-		return nil
-	end
-	if CollectionService:HasTag(suelo.Instance, TAG_SIN_REAPARICION) then
-		return nil
-	end
-	local pie = suelo.Position
-	-- Lugar para el cuerpo: nada sólido en 6 studs hacia arriba.
-	local techo = Workspace:Raycast(pie + Vector3.new(0, 0.5, 0), Vector3.new(0, 6, 0), paramsSuelo)
-	if techo then
-		return nil
-	end
-	return CFrame.new(pie + Vector3.new(0, 3, 0))
+	local hit = Workspace:Raycast(elegido + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), paramsSuelo)
+	local pie = if hit then hit.Position else elegido
+	return CFrame.new(pie + Vector3.new(0, 3, 0)), motivo
+end
+
+local function lugarDeVuelta(caida: Caida, co: Combatiente): CFrame?
+	local destino = Resurrecciones.PosicionSeguraParaReaparecer(caida.Posicion, co, caida.Instancia)
+	return destino
 end
 
 ------------------------------------------------------------------------
@@ -165,7 +246,12 @@ end
 
 local coord: CoordinadorVida.Coordinador
 
-local function comprobar(player: Player, personaje: Model, limite: number): ReglasVida.Chequeo
+local function comprobar(
+	player: Player,
+	personaje: Model,
+	limite: number,
+	op: ReglasVida.Operacion?
+): ReglasVida.Chequeo
 	local fin = os.clock() + limite
 	local co = CombatManager.DeJugador(player)
 	while (not co or co.Modelo ~= personaje) and os.clock() < fin and player.Parent == Players do
@@ -180,7 +266,42 @@ local function comprobar(player: Player, personaje: Model, limite: number): Regl
 		Humanoid = h ~= nil and h.Parent == personaje,
 		HumanoidVivo = h ~= nil and h.Health > 0 and co ~= nil and CombatManager.EstaVivo(co),
 		DelPersonaje = co ~= nil and co.Modelo == personaje,
+		-- Una resurrección vuelve a la instancia donde cayó (la mazmorra pudo
+		-- haber terminado o el jugador salido de ella mientras tanto).
+		InstanciaCorrecta = op == nil
+			or op.Tipo ~= "Revivir"
+			or (co ~= nil and op.Caida ~= nil and (op.Caida :: Caida).Instancia == CombatManager.InstanciaDe(co)),
 	}
+end
+
+------------------------------------------------------------------------
+-- Diagnóstico (eventos estructurados, sin datos del perfil)
+------------------------------------------------------------------------
+
+local MAX_EVENTOS = 200
+local eventos: { { T: number, Evento: string, Jugador: number?, Datos: { [string]: any } } } = {}
+local CRITICOS: { [string]: boolean } = {
+	TimeoutLogico = true,
+	SesionIrrecuperable = true,
+	InvarianteRota = true,
+	ReconciliacionFallida = true,
+	Degradado = true,
+}
+local jugadorDelEvento: Player? = nil -- quién está en curso (para correlacionar)
+
+local function registrarEvento(evento: string, datos: { [string]: any })
+	local j = jugadorDelEvento
+	table.insert(eventos, { T = ahora(), Evento = evento, Jugador = if j then j.UserId else nil, Datos = datos })
+	if #eventos > MAX_EVENTOS then
+		table.remove(eventos, 1)
+	end
+	if CRITICOS[evento] then
+		local partes = {}
+		for k, v in datos do
+			table.insert(partes, `{k}={v}`)
+		end
+		warn(`[Resurrecciones] {evento} {if j then j.UserId else "-"} {table.concat(partes, " ")}`)
+	end
 end
 
 coord = CoordinadorVida.Nuevo({
@@ -200,6 +321,16 @@ coord = CoordinadorVida.Nuevo({
 	Comprobar = comprobar,
 	Publicar = publicar,
 	Politica = politicaDe,
+	Registrar = registrarEvento,
+	-- Una LoadCharacterAsync que no vuelve en `CargaIrrecuperable` s: Roblox no
+	-- deja cancelarla y lanzar otra encima rompería la exclusión. La vía
+	-- oficial es una sesión nueva: se expulsa con un aviso para que vuelva a
+	-- entrar (ProfileStore suelta el perfil al salir).
+	SesionIrrecuperable = function(player: Player)
+		if player.Parent == Players then
+			player:Kick("Tu personaje no pudo cargarse. Volvé a entrar para seguir jugando.")
+		end
+	end,
 }, CFG :: any)
 
 -- Para diagnóstico y pruebas de Studio.
@@ -321,6 +452,15 @@ function Resurrecciones.Revivir(caida: Caida, token: string, op: Opciones): bool
 			local destino = lugarDeVuelta(caida, co)
 			if destino then
 				personaje:PivotTo(destino)
+			else
+				-- Sin lugar seguro cerca: el punto legítimo de su instancia
+				-- (mazmorra) o, si no hay, el spawn donde lo dejó la carga.
+				for _, fn in ubicadores do
+					local ok, ubicado = pcall(fn, player)
+					if ok and ubicado then
+						break
+					end
+				end
 			end
 			co.Humanoid.Health = math.max(1, co.Humanoid.MaxHealth * math.clamp(op.Vida, 0.05, 1))
 			local rec = op.Recurso
@@ -410,6 +550,10 @@ end
 -- Remotes
 ------------------------------------------------------------------------
 
+local dejarDeEspectar: (Player) -> ()
+local espectar: (Player, unknown) -> boolean
+local revisarFocos: () -> ()
+
 local MOTIVOS: { [string]: string } = {
 	Pronto = "Todavía no podés reaparecer.",
 	Rescate = "Te están resucitando: esperá a que termine.",
@@ -441,6 +585,76 @@ local function espectables(player: Player): { number }
 end
 Resurrecciones.Espectables = espectables
 
+-- Foco de replicación del espectador (StreamingEnabled): el servidor mueve
+-- Player.ReplicationFocus al compañero autorizado para que su zona se
+-- transmita, y pide una vez RequestStreamAroundAsync al elegirlo. Se suelta al
+-- dejar de espectar, al revivir o reaparecer, y si el compañero deja de ser
+-- válido. Con frecuencia limitada: un cambio por segundo.
+local focos: { [Player]: Player? } = {}
+local ultimoFoco: { [Player]: number } = {}
+
+dejarDeEspectar = function(player: Player)
+	if focos[player] == nil then
+		return
+	end
+	focos[player] = nil
+	if player.Parent == Players then
+		player.ReplicationFocus = nil
+	end
+end
+
+espectar = function(player: Player, objetivo: unknown): boolean
+	local v = coord:De(player)
+	if not v or v.Estado ~= "Caido" then
+		dejarDeEspectar(player)
+		return false
+	end
+	local t = ahora()
+	if t - (ultimoFoco[player] or -math.huge) < 1 then
+		return false
+	end
+	local ok, id = SeleccionEspectador.ValidarObjetivo(objetivo, espectables(player))
+	if not ok then
+		return false
+	end
+	ultimoFoco[player] = t
+	if id == nil then
+		dejarDeEspectar(player)
+		return true
+	end
+	local otro = Players:GetPlayerByUserId(id)
+	local co = if otro then CombatManager.DeJugador(otro) else nil
+	if not otro or not co then
+		return false
+	end
+	focos[player] = otro
+	player.ReplicationFocus = co.Raiz
+	local pos = co.Raiz.Position
+	task.spawn(function()
+		pcall(function()
+			player:RequestStreamAroundAsync(pos, 3)
+		end)
+	end)
+	return true
+end
+
+-- Revalida cada pulso: un compañero que murió, se fue de la Party o de la
+-- instancia, o entró en sigilo deja de ser foco; un espectador que volvió a
+-- la vida deja de espectar.
+revisarFocos = function()
+	for espectador, objetivo in focos do
+		local v = coord:De(espectador)
+		if
+			not v
+			or v.Estado ~= "Caido"
+			or not objetivo
+			or not table.find(espectables(espectador), (objetivo :: Player).UserId)
+		then
+			dejarDeEspectar(espectador)
+		end
+	end
+end
+
 ------------------------------------------------------------------------
 -- Init
 ------------------------------------------------------------------------
@@ -449,15 +663,42 @@ function Resurrecciones.Activo(): boolean
 	return activo
 end
 
+-- "Activo", "Degradado" (reaparición automática de Roblox) o "SinIniciar".
+function Resurrecciones.Estado(): string
+	return if activo then "Activo" elseif degradado then "Degradado" else "SinIniciar"
+end
+
+function Resurrecciones.Diagnostico(): { [string]: any }
+	return { Estado = Resurrecciones.Estado(), Metricas = table.clone(coord.Metricas), Eventos = table.clone(eventos) }
+end
+
 -- Si este módulo no pudo arrancar, nadie cargaría personajes nunca (con
--- CharacterAutoLoads apagado). Main llama a esto en ese caso: vuelve al
--- comportamiento de Roblox (aparición y reaparición automáticas, sin
--- ventana de resurrección) y carga a los que ya están sin personaje.
-function Resurrecciones.Emergencia()
-	if activo then
-		return
+-- CharacterAutoLoads apagado). Main llama a esto en ese caso: MODO DEGRADADO
+-- explícito, nunca una segunda autoridad. Solo se activa si el coordinador no
+-- operó nunca: Init arranca cargas recién en su último paso, así que si falló
+-- antes no hay ninguna operación ni invocación física suya en curso. Si las
+-- hubiera, no se activa (mezclar la recarga de Roblox con cargas propias
+-- rompería la exclusión) y queda registrado para recuperar a mano.
+function Resurrecciones.Emergencia(): boolean
+	if activo or degradado then
+		return false
 	end
-	warn("[Resurrecciones] NO ARRANCÓ: se vuelve a la reaparición automática de Roblox")
+	for player, v in coord.Vidas do
+		if v.Carga ~= nil or coord:FisicaPendiente(player) then
+			registrarEvento("Degradado", { Activado = false, Motivo = "CargaEnCurso" })
+			warn(
+				"[Resurrecciones] NO ARRANCÓ y hay cargas propias en curso: no se activa la reaparición automática."
+					.. " Reiniciá el servidor (docs/combate.md, «Recuperación de emergencia»)."
+			)
+			return false
+		end
+	end
+	degradado = true
+	registrarEvento("Degradado", { Activado = true })
+	warn(
+		"[Resurrecciones] NO ARRANCÓ: MODO DEGRADADO. Roblox vuelve a cargar los personajes solo"
+			.. " (sin ventana de resurrección, sin «Reaparecer ahora», sin revive del Paladín ni del Chatarrero)."
+	)
 	Players.CharacterAutoLoads = true
 	for _, player in Players:GetPlayers() do
 		if not player.Character then
@@ -468,6 +709,7 @@ function Resurrecciones.Emergencia()
 			end)
 		end
 	end
+	return true
 end
 
 function Resurrecciones.Init()
@@ -475,11 +717,17 @@ function Resurrecciones.Init()
 	iniciado = true
 	-- Main ya lo apagó antes que nada; acá también por si se inicia suelto.
 	Players.CharacterAutoLoads = false
-	AntiCheat.SetReaparecer(function(player: Player): boolean
-		return Resurrecciones.Forzar(player)
-	end)
 
+	-- FASE 1: preparar todo lo que puede fallar (conexiones, remotes,
+	-- enganches). Ningún handler carga personajes mientras `activo` sea
+	-- false: si algo de acá falla, no hay ninguna carga propia en curso y el
+	-- modo degradado (Emergencia) es seguro.
+	local seguidos: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 	local function seguirPersonaje(player: Player, personaje: Model)
+		if seguidos[personaje] then
+			return -- CharacterAdded duplicado o el personaje ya seguido
+		end
+		seguidos[personaje] = true
 		local h = personaje:WaitForChild("Humanoid", 10)
 		if not h or not h:IsA("Humanoid") then
 			return
@@ -488,6 +736,9 @@ function Resurrecciones.Init()
 		-- registre al combatiente). Murio y esto no anotan dos: la primera
 		-- gana y un evento de un personaje anterior se descarta.
 		local conexion = h.Died:Connect(function()
+			if not activo then
+				return
+			end
 			local raiz = personaje:FindFirstChild("HumanoidRootPart")
 			local pos = if raiz and raiz:IsA("BasePart") then raiz.Position else personaje:GetPivot().Position
 			alMorir(player, personaje, pos)
@@ -501,7 +752,12 @@ function Resurrecciones.Init()
 		end)
 	end
 
+	local entrados: { [Player]: boolean } = {}
 	local function alEntrar(player: Player)
+		if not activo or entrados[player] or player.Parent ~= Players then
+			return
+		end
+		entrados[player] = true
 		coord:Registrar(player)
 		player.CharacterAdded:Connect(function(personaje: Model)
 			seguirPersonaje(player, personaje)
@@ -511,35 +767,46 @@ function Resurrecciones.Init()
 			-- Ya tenía personaje (arranque en Studio): cuenta como aparición.
 			task.spawn(seguirPersonaje, player, personaje)
 		end
+		-- Perfil ya cargado antes de engancharse: primera aparición ya.
 		if DataManager.GetData(player) then
 			coord:PerfilListo(player)
 		end
 	end
-	for _, player in Players:GetPlayers() do
-		alEntrar(player)
-	end
 	Players.PlayerAdded:Connect(alEntrar)
 	-- Primera aparición: con el perfil cargado (nunca antes; si el perfil no
-	-- carga, DataManager expulsa y no hay nada que cargar).
+	-- carga, DataManager expulsa y no hay nada que cargar). Un PerfilCargado
+	-- repetido no hace dos (el coordinador solo acepta SinPersonaje).
 	DataManager.PerfilCargado:Connect(function(player: Player)
-		coord:PerfilListo(player)
+		if activo then
+			coord:PerfilListo(player)
+		end
 	end)
 
 	CombatManager.Murio:Connect(function(c: Combatiente)
 		local player = c.Player
-		if player and not c.Duenio then
+		if activo and player and not c.Duenio then
 			alMorir(player, c.Modelo, c.Raiz.Position)
 		end
 	end)
 	-- Un personaje registrado sin carga del coordinador (no debería pasar)
-	-- cuenta como vivo; con una carga en curso, confirma la carga.
+	-- cuenta como vivo; con una carga en curso, decide la carga.
 	CombatManager.JugadorListo:Connect(function(player: Player, c: Combatiente)
-		coord:AparicionExterna(player, CombatManager.EstaVivo(c) and c.Humanoid.Health > 0)
+		if activo then
+			coord:AparicionExterna(player, CombatManager.EstaVivo(c) and c.Humanoid.Health > 0)
+		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		coord:Olvidar(player)
 		ventanasExtra[player] = nil
 		rescatePublicado[player] = nil
+		entrados[player] = nil
+		dejarDeEspectar(player)
+		ultimoFoco[player] = nil
+		for espectador, objetivo in focos do
+			if objetivo == player then
+				dejarDeEspectar(espectador)
+			end
+		end
 	end)
 
 	NetworkBridge.Server.OnInvoke("Reaparecer", function(player: Player): any
@@ -561,10 +828,20 @@ function Resurrecciones.Init()
 		end
 		return NetworkBridge.Ok(espectables(player))
 	end)
+	NetworkBridge.Server.OnInvoke("EspectarObjetivo", function(player: Player, objetivo: unknown): any
+		return NetworkBridge.Ok({ Ok = espectar(player, objetivo) })
+	end)
+
+	AntiCheat.SetReaparecer(function(player: Player): boolean
+		return Resurrecciones.Forzar(player)
+	end)
 
 	task.spawn(function()
 		while true do
 			task.wait(CFG.Pulso)
+			if not activo then
+				continue
+			end
 			-- Protegido: un error acá no puede dejar a nadie muerto para siempre.
 			local ok, err = pcall(function()
 				coord:Pulso()
@@ -579,13 +856,20 @@ function Resurrecciones.Init()
 						publicar(player, v)
 					end
 				end
+				revisarFocos()
 			end)
 			if not ok then
 				warn(`[Resurrecciones] pulso: {err}`)
 			end
 		end
 	end)
+
+	-- FASE 2: recién ahora el coordinador opera y empiezan las cargas.
 	activo = true
+	for _, player in Players:GetPlayers() do
+		alEntrar(player)
+	end
+	registrarEvento("Activo", { Jugadores = #Players:GetPlayers() })
 end
 
 return Resurrecciones

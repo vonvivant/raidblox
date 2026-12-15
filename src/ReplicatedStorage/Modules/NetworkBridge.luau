@@ -89,6 +89,7 @@ local DEFINICIONES: { [string]: Definicion } = {
 	Reaparecer = { Tipo = "Function", Critico = false }, -- () -> { Ok, Motivo }
 	EstadoVida = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- ({ Estado, Vence, Voluntaria, Revivible, Rescate }) solo al dueño
 	EspectarLista = { Tipo = "Function", Critico = false }, -- () -> { UserId }
+	EspectarObjetivo = { Tipo = "Function", Critico = false }, -- (UserId?) mueve el foco de replicación
 	-- Mago Elemental: consagración en el altar de un templo. El servidor
 	-- ofrece (tras el ProximityPrompt validado) y el cliente solo confirma o
 	-- rechaza esa oferta con su token de un solo uso. No hay remote para

@@ -18,6 +18,11 @@ ReaparicionConfig.EsperaReservaMax = 10
 -- tarde más que esto pierde el turno: otra operación puede tomarlo y la vieja
 -- queda obsoleta (su resultado se descarta).
 ReaparicionConfig.TimeoutCarga = 25
+-- Una LoadCharacterAsync que no vuelve en todo este tiempo se da por
+-- irrecuperable en esta sesión: se avisa y se expulsa con un mensaje para que
+-- vuelva a entrar (sesión nueva). Nunca se lanza otra carga encima: Roblox no
+-- permite cancelar la que está colgada.
+ReaparicionConfig.CargaIrrecuperable = 90
 -- Espera del combatiente nuevo después de cargar el personaje.
 ReaparicionConfig.TimeoutRegistro = 8
 -- Tras una carga fallida, en cuánto se reintenta (nunca queda muerto ni sin
@@ -36,5 +41,12 @@ ReaparicionConfig.MaxReservas = 3
 -- AntiCheat; si la que informa el personaje se aleja más que esto, se usa la
 -- validada (el cliente es dueño de la física de su personaje).
 ReaparicionConfig.DesvioPosicionMax = 12
+-- Lugar de regreso (ReglasPosicion): materiales del terreno sobre los que
+-- nadie vuelve, suelo que se mueve, y dónde buscar un lugar alternativo
+-- cerca de la caída antes de usar el punto de reaparición legítimo.
+ReaparicionConfig.MaterialesMortales = { "CrackedLava", "Water" }
+ReaparicionConfig.VelocidadSueloMax = 0.5
+ReaparicionConfig.RadiosAlternativos = { 4, 8, 12 }
+ReaparicionConfig.DireccionesAlternativas = 8
 
 return ReaparicionConfig

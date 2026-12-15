@@ -34,6 +34,7 @@ export type Operacion = {
 	Hasta: number, -- después de esto pierde el turno
 	Caida: Caida?, -- solo Revivir: la muerte que se resucita
 	DeathId: string?,
+	GeneracionMuerte: number?, -- solo Revivir: la vida que murió
 }
 
 export type Vida = {
@@ -72,7 +73,36 @@ export type Chequeo = {
 	Humanoid: boolean,
 	HumanoidVivo: boolean,
 	DelPersonaje: boolean, -- el combatiente es de ese personaje
+	-- Resurrección: el combatiente nuevo está en la instancia de la caída.
+	InstanciaCorrecta: boolean?,
+	-- Ninguna otra invocación física pendiente (lo agrega el coordinador).
+	SinCompetidora: boolean?,
 }
+
+-- Transiciones permitidas (docs/combate.md, «Estados y transiciones»). Todo
+-- cambio de estado pasa por `cambiar`, que rechaza las imposibles.
+local TRANSICIONES: { [EstadoVida]: { [EstadoVida]: boolean } } = {
+	SinPersonaje = { Apareciendo = true, Reapareciendo = true, Vivo = true, Caido = true },
+	Apareciendo = { Vivo = true, SinPersonaje = true },
+	Vivo = { Caido = true, Reapareciendo = true, Vivo = true },
+	Caido = { Reviviendo = true, Reapareciendo = true, Vivo = true, Caido = true },
+	Reviviendo = { Vivo = true, Caido = true },
+	Reapareciendo = { Vivo = true, Caido = true },
+}
+ReglasVida.Transiciones = TRANSICIONES
+
+function ReglasVida.TransicionValida(desde: EstadoVida, hacia: EstadoVida): boolean
+	local t = TRANSICIONES[desde]
+	return t ~= nil and t[hacia] == true
+end
+
+local function cambiar(v: Vida, hacia: EstadoVida): boolean
+	if not ReglasVida.TransicionValida(v.Estado, hacia) then
+		return false
+	end
+	v.Estado = hacia
+	return true
+end
 
 local function finito(x: number): boolean
 	return x == x and x > -math.huge and x < math.huge
@@ -112,7 +142,11 @@ function ReglasVida.Morir(v: Vida, caida: Caida, ahora: number, pol: Politica, c
 	if anterior and anterior ~= caida then
 		ReglasResurreccion.Invalidar(anterior)
 	end
-	v.Estado = "Caido"
+	if not cambiar(v, "Caido") then
+		return false
+	end
+	-- La muerte queda atada a la vida que murió.
+	caida.Generacion = v.Generacion
 	v.Caida = caida
 	v.Muerte = ahora
 	v.Revivible = pol.Revivible
@@ -218,6 +252,13 @@ function ReglasVida.TomarCarga(
 		return nil, motivo
 	end
 	local caida = v.Caida
+	local hacia: EstadoVida = if tipo == "Primera"
+		then "Apareciendo"
+		elseif tipo == "Revivir" then "Reviviendo"
+		else "Reapareciendo"
+	if not ReglasVida.TransicionValida(v.Estado, hacia) then
+		return nil, "Transicion"
+	end
 	if tipo == "Revivir" then
 		if not caida or not ReglasResurreccion.Iniciar(caida, token :: string, ahora) then
 			return nil, "SinReserva"
@@ -233,9 +274,10 @@ function ReglasVida.TomarCarga(
 		Hasta = ahora + cfg.TimeoutCarga,
 		Caida = if tipo == "Revivir" then caida else nil,
 		DeathId = if tipo == "Revivir" and caida then caida.DeathId else nil,
+		GeneracionMuerte = if tipo == "Revivir" and caida then caida.Generacion else nil,
 	}
 	v.Carga = op
-	v.Estado = if tipo == "Primera" then "Apareciendo" elseif tipo == "Revivir" then "Reviviendo" else "Reapareciendo"
+	cambiar(v, hacia)
 	return op, nil
 end
 
@@ -264,10 +306,22 @@ function ReglasVida.Validar(v: Vida, op: Operacion, ch: Chequeo): string?
 	if not ch.HumanoidVivo then
 		return "Muerto"
 	end
+	if ch.SinCompetidora == false then
+		return "Competidora"
+	end
 	if op.Tipo == "Revivir" then
 		local c = op.Caida
-		if not c or v.Caida ~= c or c.Estado ~= "Reviviendo" or c.DeathId ~= op.DeathId then
+		if
+			not c
+			or v.Caida ~= c
+			or c.Estado ~= "Reviviendo"
+			or c.DeathId ~= op.DeathId
+			or c.Generacion ~= op.GeneracionMuerte
+		then
 			return "OtraMuerte"
+		end
+		if ch.InstanciaCorrecta == false then
+			return "OtraInstancia"
 		end
 	end
 	return nil
@@ -278,14 +332,17 @@ function ReglasVida.Confirmar(v: Vida, op: Operacion): boolean
 		return false
 	end
 	local c = op.Caida
+	if not ReglasVida.TransicionValida(v.Estado, "Vivo") then
+		return false
+	end
 	if op.Tipo == "Revivir" then
-		if not c or v.Caida ~= c or c.Estado ~= "Reviviendo" then
+		if not c or v.Caida ~= c or c.Estado ~= "Reviviendo" or c.DeathId ~= op.DeathId then
 			return false
 		end
 		ReglasResurreccion.Consumir(c)
 	end
+	cambiar(v, "Vivo")
 	v.Carga = nil
-	v.Estado = "Vivo"
 	v.Caida = nil
 	v.Revivible = false
 	return true
@@ -304,11 +361,11 @@ function ReglasVida.Fallar(v: Vida, op: Operacion, ahora: number, cfg: Config): 
 		ReglasResurreccion.Invalidar(c)
 	end
 	if op.Tipo == "Primera" then
-		v.Estado = "SinPersonaje"
+		cambiar(v, "SinPersonaje")
 		v.Reintento = ahora + cfg.Recuperacion
 		return true
 	end
-	v.Estado = "Caido"
+	cambiar(v, "Caido")
 	v.Revivible = false
 	local caida = v.Caida
 	if caida and caida.Estado ~= "Invalida" and caida.Estado ~= "Consumida" then
@@ -335,9 +392,9 @@ function ReglasVida.AparicionExterna(v: Vida, vivo: boolean, ahora: number, cfg:
 	v.Caida = nil
 	v.Revivible = false
 	if vivo then
-		v.Estado = "Vivo"
+		cambiar(v, "Vivo")
 	elseif v.Estado ~= "Caido" then
-		v.Estado = "Caido"
+		cambiar(v, "Caido")
 		v.Muerte = ahora
 		v.Vence = ahora + cfg.Recuperacion
 		v.Voluntaria = ahora

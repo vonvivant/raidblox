@@ -347,28 +347,83 @@ if e.revisar_mago_elemental({"src/StarterPlayer/X.client.luau": 'local e = jugad
     fallas.append("mago: el cliente sí puede leer ElementoActivo para dibujar")
 if not e.revisar_mago_elemental({"src/ReplicatedStorage/Modules/NetworkBridge.luau": "\tCambiarElemento = { Tipo = \"Event\" },"}):
     fallas.append("mago: un remote para cambiar el elemento tendría que fallar")
-# Regla 22: una sola autoridad de carga.
-RMAIN = 'local Players = game:GetService("Players")\nPlayers.CharacterAutoLoads = false\nlocal X = require(Systems.X)\nResurrecciones.Emergencia()'
-RRES = 'OnInvoke("Reaparecer", function(player: Player): any\nOnInvoke("EspectarLista", function(player: Player): any\nplayer:LoadCharacterAsync()'
-RB = {"src/ServerScriptService/Main.server.luau": RMAIN, "src/ServerScriptService/Systems/Combate/Resurrecciones.luau": RRES}
-if e.revisar_reaparicion(RB):
-    fallas.append("reaparición: el coordinador solo tendría que pasar")
-if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Otro.luau": "task.spawn(player.LoadCharacterAsync, player)"}):
+# Regla 22: una sola autoridad de carga (sobre el código real + una mutación).
+_BASE = {str(a.relative_to(e.RAIZ)): a.read_text(encoding="utf-8") for a in (e.RAIZ / "src").rglob("*.luau")}
+def _con(extra=None, **reemplazos):
+    copia = dict(_BASE)
+    for fin, (viejo, nuevo) in reemplazos.items():
+        clave = next(r for r in copia if r.endswith(fin.replace("__", "/").replace("_dot_", ".")))
+        assert viejo in copia[clave], (fin, viejo)
+        copia[clave] = copia[clave].replace(viejo, nuevo, 1)
+    for r, txt in (extra or {}).items():
+        copia[r] = txt
+    return copia
+if e.revisar_reaparicion(_BASE):
+    fallas.append("reaparición: el código real solo tendría que pasar")
+if not e.revisar_reaparicion(_con({"src/ServerScriptService/Systems/Otro.luau": "task.spawn(player.LoadCharacterAsync, player)"})):
     fallas.append("reaparición: otro sistema cargando personajes tendría que fallar")
-if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Otro.luau": "p:LoadCharacter()"}):
+if not e.revisar_reaparicion(_con({"src/ServerScriptService/Systems/Otro.luau": "p:LoadCharacter()"})):
     fallas.append("reaparición: LoadCharacter suelto tendría que fallar")
-if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Otro.luau": "Players.CharacterAutoLoads = true"}):
+if not e.revisar_reaparicion(_con({"src/ServerScriptService/Systems/Otro.luau": "Players.CharacterAutoLoads = true"})):
     fallas.append("reaparición: prender CharacterAutoLoads tendría que fallar")
-if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Main.server.luau": RMAIN.replace("Resurrecciones.Emergencia()", "")}):
+if not e.revisar_reaparicion(_con(**{"Main_dot_server_dot_luau": ("Resurrecciones.Emergencia()", "")})):
     fallas.append("reaparición: Main sin emergencia tendría que fallar")
-if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Main.server.luau": 'local X = require(Systems.X)\nPlayers.CharacterAutoLoads = false\nResurrecciones.Emergencia()'}):
+_main = next(r for r in _BASE if r.endswith("Main.server.luau"))
+_tarde = dict(_BASE)
+_tarde[_main] = _BASE[_main].replace("Players.CharacterAutoLoads = false", "", 1) + "\nPlayers.CharacterAutoLoads = false\n"
+if not e.revisar_reaparicion(_tarde):
     fallas.append("reaparición: apagarlo tarde tendría que fallar")
-if not e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Combate/Resurrecciones.luau": RRES.replace("function(player: Player): any\nOnInvoke(\"EspectarLista\"", "function(player: Player, x: unknown): any\nOnInvoke(\"EspectarLista\"")}):
+if not e.revisar_reaparicion(_con(**{"Combate__Resurrecciones_dot_luau": ('OnInvoke("Reaparecer", function(player: Player): any', 'OnInvoke("Reaparecer", function(player: Player, x: unknown): any')})):
     fallas.append("reaparición: Reaparecer con argumentos tendría que fallar")
-if not e.revisar_reaparicion({**RB, "src/ReplicatedStorage/Modules/CoordinadorVida.luau": "c.Cooldowns = {}"}):
+_cd = dict(_BASE)
+_k = next(r for r in _cd if r.endswith("Modules/CoordinadorVida.luau"))
+_cd[_k] += "\nlocal x = c.Cooldowns"
+if not e.revisar_reaparicion(_cd):
     fallas.append("reaparición: el coordinador tocando recargas tendría que fallar")
-if e.revisar_reaparicion({**RB, "src/ServerScriptService/Systems/Otro.luau": "-- antes: player:LoadCharacterAsync()"}):
+if e.revisar_reaparicion(_con({"src/ServerScriptService/Systems/Otro.luau": "-- antes: player:LoadCharacterAsync()"})):
     fallas.append("reaparición: un comentario no cuenta")
+
+# Regla 22 (orden del 15/12): contratos del ciclo de vida sobre los archivos reales.
+import pathlib as _pl
+_REAL = {str(a.relative_to(e.RAIZ)): a.read_text(encoding="utf-8") for a in (e.RAIZ / "src").rglob("*.luau")}
+if e.revisar_reaparicion(_REAL):
+    fallas.append("reaparición: el código real tendría que pasar")
+
+def _quitar(ruta_fin, viejo, nuevo=""):
+    copia = dict(_REAL)
+    clave = next(r for r in copia if r.endswith(ruta_fin))
+    assert viejo in copia[clave], (ruta_fin, viejo)
+    copia[clave] = copia[clave].replace(viejo, nuevo, 1)
+    return copia
+
+_casos = [
+    ("Modules/CoordinadorVida.luau", "if self:FisicaPendiente(jugador) then", "if false then", "carga física encima de otra"),
+    ("Modules/CoordinadorVida.luau", "if self.Fisicas[jugador] == inv then", "if true then", "soltar la física ajena"),
+    ("Modules/CoordinadorVida.luau", "if f and f.Pendiente then", "if false then", "arrancar con la física pendiente"),
+    ("Modules/ReglasVida.luau", "if not ch.HumanoidVivo then", "if false then", "confirmar con el Humanoid muerto"),
+    ("Modules/ReglasVida.luau", "or c.DeathId ~= op.DeathId", "", "ignorar el DeathId"),
+    ("Modules/ReglasResurreccion.luau", "\tif c.Estado == \"Consumida\" then\n\t\treturn\n\tend\n\tc.Estado = \"Invalida\"", "\tc.Estado = \"Invalida\"", "invalidar una consumida"),
+    ("Combate/Resurrecciones.luau", "if activo or degradado then", "if degradado then", "emergencia con el coordinador activo"),
+    ("Combate/Resurrecciones.luau", "SeleccionEspectador.ValidarObjetivo(objetivo, espectables(player))", "SeleccionEspectador.ValidarObjetivo(objetivo, {objetivo :: any})", "espectar a cualquiera"),
+    ("Combate/Resurrecciones.luau", "Resurrecciones.PosicionSeguraParaReaparecer(caida.Posicion, co, caida.Instancia)", "CFrame.new(caida.Posicion)", "volver sin validar el lugar"),
+    ("Modules/ReglasPosicion.luau", "cfg.MaterialesMortales", "{}", "ignorar materiales mortales"),
+    ("MazmorraManager.luau", "and not Resurrecciones.Reviviendo(player)", "", "la mazmorra mueve a un revivido"),
+    ("MuerteUI.client.luau", "personaje:WaitForChild(\"Humanoid\", 10)\n\trestaurarCamara()", "personaje:WaitForChild(\"Humanoid\", 10)", "no restaurar la cámara"),
+    ("Combate/ChatarreroManager.luau", "Resurrecciones.Candidatas(", "GrupoManager.MiembrosDe(c.Player) or Resurrecciones.Candidatas(", "el Chatarrero exige Party"),
+]
+for _ruta, _viejo, _nuevo, _que in _casos:
+    if not e.revisar_reaparicion(_quitar(_ruta, _viejo, _nuevo)):
+        fallas.append(f"reaparición: {_que} tendría que fallar")
+_pub = dict(_REAL)
+_pub["src/ServerScriptService/Systems/Otro.luau"] = 'player:SetAttribute("VidaEstado", "Caido")'
+if not e.revisar_reaparicion(_pub):
+    fallas.append("reaparición: estado de muerte en atributos públicos tendría que fallar")
+_tiempo = dict(_REAL)
+_k = next(r for r in _tiempo if r.endswith("Modules/CoordinadorVida.luau"))
+_tiempo[_k] += "\nlocal techo = Cfg.TimeoutCarga * 2"
+if not e.revisar_reaparicion(_tiempo):
+    fallas.append("reaparición: un techo por tiempo tendría que fallar")
+
 # Regla 21: Paladín.
 PCFG = '{ Id = "PALADIN_001", Handler = "PA_Guardia" },'
 PMGR = 'R("PA_Guardia", {})'

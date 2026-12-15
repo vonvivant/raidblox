@@ -1072,6 +1072,16 @@ function MazmorraManager.EnMazmorra(player: Player): boolean
 end
 
 function MazmorraManager.Init(zona: string?)
+	-- Un revivido sin lugar seguro cerca de donde cayó vuelve al punto de
+	-- control de SU mazmorra (nunca al mundo abierto ni a otra instancia).
+	Resurrecciones.RegistrarUbicador(function(player: Player): boolean
+		local inst = instanciaDe[player]
+		if inst and inst.Estado ~= "Derrota" then
+			ubicar(inst, player)
+			return true
+		end
+		return false
+	end)
 	assert(not iniciado, "MazmorraManager.Init() se llamó dos veces")
 	iniciado = true
 

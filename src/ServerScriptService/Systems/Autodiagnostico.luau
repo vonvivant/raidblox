@@ -151,6 +151,28 @@ local function revisarEtiquetas(): { Problema }
 	return problemas
 end
 
+-- El sistema de personajes: sin coordinador operativo nadie aparece (o se
+-- volvió a la reaparición automática de Roblox, modo degradado).
+local function revisarPersonajes(): { Problema }
+	local problemas: { Problema } = {}
+	local Resurrecciones = require(script.Parent.Combate.Resurrecciones) :: any
+	local estado = Resurrecciones.Estado()
+	if estado ~= "Activo" then
+		table.insert(problemas, {
+			Que = `el sistema de personajes está en estado {estado}: sin ventana de resurrección ni coordinador`,
+			Donde = "Resurrecciones no arrancó (mirá su error más arriba); ver docs/combate.md, «Recuperación de emergencia»",
+		})
+	end
+	local m = Resurrecciones.Coordinador().Metricas
+	if m.ViolacionesInvariante > 0 then
+		table.insert(problemas, {
+			Que = `se registraron {m.ViolacionesInvariante} cargas de personaje superpuestas`,
+			Donde = "Resurrecciones.Diagnostico() tiene los eventos",
+		})
+	end
+	return problemas
+end
+
 local function revisarRemotes(): { Problema }
 	local problemas: { Problema } = {}
 	for _, nombre in NetworkBridge.Server.SinAtender() do
@@ -167,7 +189,7 @@ end
 -- cuando el mapa real todavía no está puesto.
 function Autodiagnostico.Correr(conMundo: boolean)
 	local problemas: { Problema } = {}
-	local revisiones = { revisarRemotes, revisarNpcs }
+	local revisiones = { revisarRemotes, revisarNpcs, revisarPersonajes }
 	if conMundo then
 		table.insert(revisiones, revisarNodos)
 		table.insert(revisiones, revisarEtiquetas)

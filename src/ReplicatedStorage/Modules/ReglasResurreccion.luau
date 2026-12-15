@@ -27,6 +27,10 @@ export type Caida = {
 	-- Reservas tomadas sobre esta muerte (tope: nadie la retiene para siempre
 	-- empezando y cortando casteos).
 	Reservas: number,
+	-- La vida que murió: su generación y su personaje (una operación de otra
+	-- vida no puede tocar esta muerte).
+	Generacion: number,
+	Personaje: any,
 }
 
 -- Lo que el servidor sabe del caído y del reanimador en este momento.
@@ -58,6 +62,8 @@ function ReglasResurreccion.Nueva(
 		Ejecutor = nil,
 		VentanaExtra = 0,
 		Reservas = 0,
+		Generacion = 0,
+		Personaje = nil,
 	}
 end
 
@@ -143,12 +149,20 @@ function ReglasResurreccion.Iniciar(c: Caida, token: string, ahora: number): boo
 	return true
 end
 
+-- Consumida e Invalida son terminales: nada las saca de ahí (una caída
+-- resucitada jamás vuelve a estar disponible ni cambia de resultado).
 function ReglasResurreccion.Consumir(c: Caida)
+	if c.Estado == "Invalida" or c.Estado == "Consumida" then
+		return
+	end
 	c.Estado = "Consumida"
 	c.Token = nil
 end
 
 function ReglasResurreccion.Invalidar(c: Caida)
+	if c.Estado == "Consumida" then
+		return
+	end
 	c.Estado = "Invalida"
 	c.Token = nil
 end
