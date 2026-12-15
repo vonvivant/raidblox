@@ -29,7 +29,6 @@ local Workspace = game:GetService("Workspace")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 local MazmorrasConfig = require(ReplicatedStorage.Configs.MazmorrasConfig)
-local ReaparicionConfig = require(ReplicatedStorage.Configs.ReaparicionConfig)
 local EnemigosConfig = require(ReplicatedStorage.Configs.EnemigosConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
@@ -740,6 +739,14 @@ victoria = function(inst: Instancia)
 	terminar(inst, "Victoria", CFG.SegundosParaSalirTrasGanar)
 end
 
+local function jugadoresDe(inst: Instancia): { Player }
+	local lista: { Player } = {}
+	for player in inst.Jugadores do
+		table.insert(lista, player)
+	end
+	return lista
+end
+
 local function derrota(inst: Instancia, motivo: string)
 	if inst.Estado ~= "Jugando" then
 		return
@@ -747,6 +754,10 @@ local function derrota(inst: Instancia, motivo: string)
 	quitarEnemigos(inst)
 	avisarTodos(inst, motivo, "Error")
 	terminar(inst, "Derrota", CFG.SegundosParaSalirTrasPerder)
+	-- Derrota definitiva: ninguna muerte de esta instancia se resucita (se
+	-- cancelan reservas y se avisa a los reanimadores); los caídos reaparecen
+	-- a los 5 s fuera de ella. Solo esta instancia.
+	Resurrecciones.DerrotaDeInstancia(jugadoresDe(inst), claveMecanismos(inst))
 end
 
 local function revisarCaida(inst: Instancia)
@@ -769,16 +780,17 @@ local function revisarCaida(inst: Instancia)
 	end
 	inst.Caido = true
 	-- Cayó el grupo entero: nadie queda para resucitarlos, así que reaparecen
-	-- (en la entrada de la sala, o afuera si no quedan intentos) a los 5 s,
+	-- a los 5 s (en la entrada de la sala, o afuera si no quedan intentos),
 	-- como antes de que la reaparición pasara a esperar resurrecciones.
-	for player in inst.Jugadores do
-		Resurrecciones.Acortar(player, ReaparicionConfig.Rapida)
-	end
 	inst.Intentos -= 1
 	if inst.Intentos <= 0 then
+		-- Sin intentos: derrota (anula las resurrecciones de la instancia).
 		derrota(inst, "El grupo cayó y no quedan intentos. La mazmorra los expulsa.")
 		return
 	end
+	-- Con intentos: reaparición rápida; solo se cancelan las reservas que ya
+	-- no se pueden completar.
+	Resurrecciones.CaidaTotal(jugadoresDe(inst))
 	-- Los enemigos de la sala se recuperan; el grupo reaparece en la entrada de la sala.
 	for npc in inst.Vivos do
 		if not npc.Muerto then

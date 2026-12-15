@@ -465,6 +465,57 @@ function ReglasVida.AparicionExterna(v: Vida, vivo: boolean, ahora: number, cfg:
 	return true
 end
 
+-- Lo que se anuló de una caída (para avisar a quien la estaba resucitando).
+export type Anulacion = {
+	DeathId: string,
+	Token: string?, -- la reserva que tenía (nil = no había)
+	Ejecutor: any?,
+	EnCurso: boolean, -- ya había una resurrección cargando el personaje
+}
+
+-- Cancela la reserva de la caída vigente (el reanimador ya no puede
+-- terminarla). La muerte sigue siendo resucitable por otro. nil si no había.
+function ReglasVida.CancelarReserva(v: Vida): Anulacion?
+	local c = v.Caida
+	if v.Estado ~= "Caido" or not c then
+		return nil
+	end
+	local token, ejecutor = ReglasResurreccion.Cancelar(c)
+	if token == nil then
+		return nil
+	end
+	v.Version += 1
+	return { DeathId = c.DeathId, Token = token, Ejecutor = ejecutor, EnCurso = false }
+end
+
+-- La instancia donde cayó quedó derrotada: esa muerte deja de ser
+-- resucitable (Invalida, mismo DeathId), se cancela su reserva y reaparece
+-- en `segundos`. Solo si la caída es de `instancia`; nunca toca una caída
+-- consumida ni una de otra instancia. Si ya había una resurrección cargando
+-- el personaje, NO se lanza otra carga: queda invalidada lógicamente y su
+-- validación final la rechaza (OtraMuerte); la carga física sigue su curso
+-- con el single-flight de siempre.
+function ReglasVida.AnularResurreccion(v: Vida, instancia: string, ahora: number, segundos: number): Anulacion?
+	local c = v.Caida
+	if not c or c.Instancia ~= instancia or c.Estado == "Consumida" then
+		return nil
+	end
+	if v.Estado ~= "Caido" and v.Estado ~= "Reviviendo" then
+		return nil
+	end
+	local anulacion: Anulacion = {
+		DeathId = c.DeathId,
+		Token = c.Token,
+		Ejecutor = c.Ejecutor,
+		EnCurso = c.Estado == "Reviviendo",
+	}
+	ReglasResurreccion.Invalidar(c)
+	v.Revivible = false
+	v.Version += 1
+	ReglasVida.Acortar(v, ahora, segundos)
+	return anulacion
+end
+
 -- Adelanta la reaparición automática (mazmorra caída entera, etc.).
 function ReglasVida.Acortar(v: Vida, ahora: number, segundos: number)
 	if v.Estado ~= "Caido" or not finito(segundos) then

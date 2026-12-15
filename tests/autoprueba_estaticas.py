@@ -417,10 +417,17 @@ _casos = [
     ("Combate/Resurrecciones.luau", "ReglasVida.Reservar(v, caida, token, ejecutor, ahora(), ttl, CFG.MaxReservas)", "ReglasResurreccion.Reservar(caida, token, ejecutor, ahora(), ttl, CFG.MaxReservas)", "reservar sin la regla de la ventana"),
     ("Modules/CoordinadorVida.luau", "if not incidente.Afectadas[f.Id] then", "if true then", "contar la invocación en cada pulso"),
     ("Modules/CoordinadorVida.luau", "\t\tself.Incidente = nil\n", "\n", "no cerrar el incidente"),
+    ("Modules/CoordinadorVida.luau", "if calma == nil or t - calma < self.Cfg.EstabilidadIncidente then", "if calma == nil then", "cerrar el incidente sin estabilidad"),
+    ("Modules/CoordinadorVida.luau", "and (incidente.CalmaDesde == nil or incidente.Afectadas[f.Id] == true)", "and true", "proteger en la observación a cargas ajenas al episodio"),
     ("Pruebas/SimuladorCargas.luau", "\t\tif not self.Ctx.EsStudio() then\n\t\t\treturn real(jugador)\n\t\tend\n", "", "simular fuera de Studio"),
     ("Pruebas/SimuladorCargas.luau", "\tif not self.Ctx.EsStudio() then\n\t\treturn false, \"SoloStudio\"\n\tend\n", "", "programar fuera de Studio"),
     ("Combate/Resurrecciones.luau", "\t\treturn RunService:IsStudio()\n\tend,\n\tAhora = ahora,", "\t\treturn true\n\tend,\n\tAhora = ahora,", "el simulador sin mirar Studio"),
     ("Systems/DebugStudio.luau", "\tif not RunService:IsStudio() then\n\t\treturn\n\tend\n\tlocal bindable", "\tlocal bindable", "comandos de prueba fuera de Studio"),
+    # Orden del 15/12 19:37: mazmorras.
+    ("MazmorraManager.luau", "\tResurrecciones.DerrotaDeInstancia(jugadoresDe(inst), claveMecanismos(inst))\n", "\n", "derrota sin anular las resurrecciones"),
+    ("MazmorraManager.luau", "\tResurrecciones.CaidaTotal(jugadoresDe(inst))", "\tfor _, p in jugadoresDe(inst) do\n\t\tResurrecciones.Acortar(p, 5)\n\tend", "caída total sin cancelar reservas imposibles"),
+    ("Combate/Resurrecciones.luau", "\t\tand CombatManager.InstanciaDe(co) == caida.Instancia\n", "\n", "reanimador fuera de la instancia como si pudiera terminar"),
+    ("Combate/Resurrecciones.luau", "\t\tlocal a = coord:AnularResurreccion(player, instancia, CFG.Rapida)\n", "\t\tlocal a = coord:AnularResurreccion(player, instancia, CFG.Rapida)\n\t\tcoord:Forzar(player)\n", "derrota que lanza otra carga"),
 ]
 for _ruta, _viejo, _nuevo, _que in _casos:
     if not e.revisar_reaparicion(_quitar(_ruta, _viejo, _nuevo)):

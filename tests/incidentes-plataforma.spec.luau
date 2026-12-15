@@ -163,7 +163,12 @@ prueba("incidente: se cierra al recuperarse la plataforma, y uno nuevo es otro e
 	while #e.pendientes > 0 do
 		e.volver(true)
 	end
-	e.avanzar(e.T + 1)
+	e.avanzar(e.T + CFG.EstabilidadIncidente - 1)
+	exigir(
+		e.c:EstadoIncidente() == "Estabilizando" and e.c.Metricas.IncidentesResueltos == 0,
+		"cerró antes de la estabilidad"
+	)
+	e.avanzar(e.T + 1.5)
 	local m = e.c.Metricas
 	exigir(m.IncidentesResueltos == 1 and e.contar("IncidentePlataformaResuelto") == 1, "no se cerró")
 	exigir(e.c:EstadoIncidente() == "Normal" and e.c.Incidente == nil, "sigue abierto")
@@ -191,8 +196,13 @@ prueba("incidente: salir del servidor no deja referencias y puede cerrar el epis
 	end
 	e.c:Olvidar("A")
 	e.c:Olvidar("B")
-	e.avanzar(e.T + 1)
-	exigir(e.c.Incidente == nil and e.c.Metricas.IncidentesResueltos == 1, "el episodio no se cerró al bajar a tres")
+	e.avanzar(e.T + CFG.EstabilidadIncidente - 1)
+	exigir(expulsiones(e) == 0, "expulsó a protegidos durante la observación")
+	e.avanzar(e.T + 1.5)
+	exigir(
+		e.c.Incidente == nil and e.c.Metricas.IncidentesResueltos == 1,
+		"el episodio no se cerró tras la estabilidad"
+	)
 	-- Las tres que quedan colgadas, ya sin incidente, se recuperan una vez cada una.
 	e.avanzar(e.T + 30)
 	exigir(expulsiones(e) == 3 and e.c.Metricas.ExpulsionesSolicitadas == 3, `expulsiones: {expulsiones(e)}`)
@@ -278,3 +288,161 @@ prueba("incidente: un cliente que insiste con la física pendiente no llena el r
 	end
 	exigir(ultimo and ultimo.Datos.Rechazos == 50, "el total de rechazos no quedó en el fin de la invocación")
 end)
+
+-- Estabilidad del incidente (orden del 15/12, 19:37).
+
+-- A..D colgadas desde t0; E colgada 15 s después (llega a 90 s más tarde).
+local function oscilacion()
+	local e = entorno()
+	for _, j in { "A", "B", "C", "D", "E" } do
+		e.entrar(j)
+	end
+	e.colgar({ "A", "B", "C", "D" })
+	local t0 = e.T
+	e.avanzar(t0 + 10)
+	e.colgar({ "E" }) -- E arrancó en t0 + 15
+	e.avanzar(t0 + CFG.CargaIrrecuperable + 1) -- 4 colgadas: incidente
+	exigir(e.c:EstadoIncidente() == "IncidenteActivo", "no abrió con 4")
+	return e, t0
+end
+
+prueba("estabilidad: oscilación 4 → 3 → 4 → 3 es un solo episodio, con una apertura y un cierre", function()
+	local e, t0 = oscilacion()
+	e.volver(true, "D") -- 3 colgadas: observación
+	e.avanzar(e.T + 1)
+	exigir(e.c:EstadoIncidente() == "Estabilizando", "no pasó a observación con 3")
+	e.avanzar(t0 + 15 + CFG.CargaIrrecuperable + 1) -- E llega a 90 s: otra vez 4
+	exigir(
+		e.c:EstadoIncidente() == "IncidenteActivo" and e.c.Incidente.Reactivaciones == 1,
+		"no siguió el mismo episodio"
+	)
+	e.volver(true, "E") -- 3 otra vez
+	e.avanzar(e.T + CFG.EstabilidadIncidente + 1)
+	local m = e.c.Metricas
+	exigir(
+		m.IncidentesIniciados == 1 and m.IncidentesResueltos == 1,
+		`episodios {m.IncidentesIniciados}/{m.IncidentesResueltos}`
+	)
+	exigir(
+		e.contar("IncidentePlataformaIniciado") == 1 and e.contar("IncidentePlataformaResuelto") == 1,
+		"aperturas o cierres repetidos"
+	)
+	exigir(
+		m.JugadoresAfectados == 5 and m.ExpulsionesEvitadas == 5,
+		`afectados {m.JugadoresAfectados}, evitadas {m.ExpulsionesEvitadas}`
+	)
+	-- Cerrado: las tres que siguen colgadas pasan a la política normal, una vez cada una.
+	e.avanzar(e.T + 30)
+	exigir(expulsiones(e) == 3 and m.ExpulsionesSolicitadas == 3, `expulsiones: {expulsiones(e)}`)
+	for _, j in { "A", "B", "C" } do
+		exigir(
+			e.expulsados[j] == 1 and e.c:FisicaPendiente(j),
+			`{j}: expulsado {e.expulsados[j]} veces o bloqueo suelto`
+		)
+	end
+	exigir(e.maxPorJugador == 1, "dos cargas físicas")
+end)
+
+prueba("estabilidad: recuperación interrumpida reinicia la observación", function()
+	local e, t0 = oscilacion()
+	e.volver(true, "D")
+	local calma1 = e.T
+	e.avanzar(t0 + 15 + CFG.CargaIrrecuperable + 1) -- vuelve a 4 antes de los 20 s
+	e.volver(true, "E")
+	local calma2 = e.T
+	-- Pasaron más de 20 s desde la primera calma, pero no desde la segunda.
+	e.avanzar(math.max(calma1 + CFG.EstabilidadIncidente + 1, calma2 + CFG.EstabilidadIncidente - 1))
+	exigir(e.c.Incidente ~= nil, "contó la calma interrumpida")
+	exigir(expulsiones(e) == 0, "expulsó a protegidos durante la observación")
+	e.avanzar(calma2 + CFG.EstabilidadIncidente + 0.5)
+	exigir(e.c.Incidente == nil and e.c.Metricas.IncidentesResueltos == 1, "no cerró tras 20 s seguidos")
+end)
+
+prueba("estabilidad: el cierre ocurre a los 20 s exactos de calma, no antes", function()
+	local e = entorno()
+	for _, j in CINCO do
+		e.entrar(j)
+	end
+	e.colgar(CINCO)
+	e.avanzar(e.T + CFG.CargaIrrecuperable + 1)
+	e.volver(true, "D")
+	e.volver(true, "E")
+	e.c:Pulso() -- primer pulso con 3: empieza la calma
+	local calma = e.T
+	e.avanzar(calma + CFG.EstabilidadIncidente - CFG.Pulso)
+	exigir(e.c.Incidente ~= nil, "cerró antes de los 20 s")
+	e.avanzar(calma + CFG.EstabilidadIncidente)
+	exigir(e.c.Incidente == nil, "no cerró a los 20 s")
+	exigir(e.c.UltimoIncidente.Fin == calma + CFG.EstabilidadIncidente, "hora del cierre")
+end)
+
+prueba("estabilidad: una carga protegida que termina tarde durante la observación no se expulsa nunca", function()
+	local e = entorno()
+	for _, j in CINCO do
+		e.entrar(j)
+	end
+	e.colgar(CINCO)
+	e.avanzar(e.T + CFG.CargaIrrecuperable + 1)
+	e.volver(true, "D")
+	e.volver(true, "E") -- 3: observación
+	e.avanzar(e.T + 5)
+	e.volver(true, "C") -- termina tarde, protegida: reconciliada
+	exigir(e.c:De("C").Estado == "Vivo", "la carga tardía no se reconcilió")
+	e.avanzar(e.T + CFG.EstabilidadIncidente + 30)
+	exigir(e.expulsados.C == nil, "expulsó a quien ya volvió")
+	exigir(expulsiones(e) == 2 and e.expulsados.A == 1 and e.expulsados.B == 1, `expulsiones: {expulsiones(e)}`)
+	exigir(not e.c:FisicaPendiente("C") and e.maxPorJugador == 1, "física")
+	-- Las dos expulsadas terminan después: sin otra expulsión ni otra carga.
+	e.volver(true, "A")
+	e.avanzar(e.T + 10)
+	exigir(e.expulsados.A == 1 and e.c.Metricas.ExpulsionesSolicitadas == 2, "expulsión duplicada")
+end)
+
+prueba(
+	"estabilidad: una colgada nueva durante la observación no es del episodio (política normal, una vez)",
+	function()
+		local e = entorno()
+		local js = { "A", "B", "C", "D", "F" }
+		for _, j in js do
+			e.entrar(j)
+		end
+		e.colgar({ "A", "B", "C", "D" })
+		local t0 = e.T
+		e.avanzar(t0 + CFG.CargaIrrecuperable + 1) -- 4: incidente
+		e.volver(true, "C")
+		e.volver(true, "D") -- 2: observación
+		e.avanzar(e.T + 1)
+		e.colgar({ "F" })
+		local tF = e.T
+		-- F llega a 90 s mucho después de cerrado el episodio de A y B.
+		e.avanzar(tF + CFG.CargaIrrecuperable + 1)
+		exigir(e.c.Metricas.IncidentesResueltos == 1, "no cerró")
+		exigir(e.expulsados.F == 1 and e.c.Metricas.JugadoresAfectados == 4, "F contado en el episodio o no recuperado")
+		e.avanzar(e.T + 20)
+		exigir(e.expulsados.F == 1 and e.expulsados.A == 1 and e.expulsados.B == 1, "expulsiones repetidas")
+	end
+)
+
+prueba(
+	"estabilidad: con varias colgadas protegidas durante la observación, una no protegida se expulsa y las otras no",
+	function()
+		local e = entorno()
+		for _, j in { "A", "B", "C", "D", "E", "F" } do
+			e.entrar(j)
+		end
+		e.colgar({ "A", "B", "C", "D", "E" })
+		local t0 = e.T
+		e.avanzar(t0 + 10)
+		e.colgar({ "F" }) -- F empieza 15 s después: cumple 90 s durante la observación
+		e.avanzar(t0 + CFG.CargaIrrecuperable + 5) -- A..E pasan los 90: incidente con 5
+		e.volver(true, "C")
+		e.volver(true, "D")
+		e.volver(true, "E") -- 2 protegidas (A, B): observación
+		e.avanzar(e.T + 1)
+		local calma = e.T
+		-- F cumple 90 s durante la observación: 3 colgadas (sigue observando), F sin protección.
+		e.avanzar(calma + CFG.EstabilidadIncidente - 2)
+		exigir(e.c:EstadoIncidente() == "Estabilizando", "estado")
+		exigir(e.expulsados.F == 1 and e.expulsados.A == nil and e.expulsados.B == nil, "protección equivocada")
+	end
+)

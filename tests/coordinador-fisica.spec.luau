@@ -501,7 +501,10 @@ prueba("revisión C: caída de la plataforma (muchas cargas colgadas) no expulsa
 	for _, j in { "A", "B", "C", "D" } do
 		e.c:Olvidar(j)
 	end
-	e.avanzar(e.T + 1)
+	-- Con la estabilidad del incidente: protegida hasta que se cierra.
+	e.avanzar(e.T + CFG.EstabilidadIncidente - 1)
+	exigir(e.irrecuperables == 0, "se expulsó durante la observación del incidente")
+	e.avanzar(e.T + 2)
 	exigir(e.irrecuperables == 1, "la colgada sola no se recuperó")
 	e.invariante()
 end)

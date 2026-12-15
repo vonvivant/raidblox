@@ -594,6 +594,80 @@ function Resurrecciones.Acortar(player: Player, segundos: number)
 	coord:Acortar(player, segundos)
 end
 
+-- ¿Puede quien reservó esta caída terminar la resurrección? Vivo, conectado
+-- y en la misma instancia donde cayó (si no, su reserva solo demoraría la
+-- reaparición).
+local function reanimadorPuedeTerminar(caida: Caida): boolean
+	local e = caida.Ejecutor
+	if type(e) ~= "table" then
+		return false
+	end
+	local co = e :: Combatiente
+	local p = co.Player
+	return p ~= nil
+		and p.Parent == Players
+		and CombatManager.EstaVivo(co)
+		and CombatManager.InstanciaDe(co) == caida.Instancia
+end
+
+-- Avisa a cada reanimador una sola vez, con los nombres de los caídos.
+local function avisarReanimadores(porEjecutor: { [any]: { string } }, porque: string)
+	for ejecutor, nombres in porEjecutor do
+		local p = if type(ejecutor) == "table" then (ejecutor :: Combatiente).Player else nil
+		if p and p.Parent == Players then
+			NetworkBridge.Server.FireClient(
+				"Notificacion",
+				p,
+				`Se canceló la resurrección de {table.concat(nombres, ", ")}: {porque}`,
+				"Rojo"
+			)
+		end
+	end
+end
+
+-- Cayó el grupo entero de una mazmorra y todavía quedan intentos: reaparición
+-- rápida (`Rapida`, 5 s) y se cancelan SOLO las reservas que ya no se pueden
+-- completar (reanimador muerto, desconectado o fuera de la instancia), para
+-- que no posterguen la reaparición. La muerte sigue siendo la misma (DeathId)
+-- y la resurrección ya en curso, si la hay, sigue. El reembolso lo hace quien
+-- reservó, una vez, cuando su casteo termina sin reserva.
+function Resurrecciones.CaidaTotal(jugadores: { Player })
+	local porEjecutor: { [any]: { string } } = {}
+	for _, player in jugadores do
+		local v = coord:De(player)
+		local c = if v then v.Caida else nil
+		if c and c.Estado == "Reservado" and not reanimadorPuedeTerminar(c) then
+			local a = coord:CancelarReserva(player, "CaidaTotal")
+			if a and a.Ejecutor ~= nil then
+				local lista = porEjecutor[a.Ejecutor] or {}
+				table.insert(lista, player.Name)
+				porEjecutor[a.Ejecutor] = lista
+			end
+		end
+		coord:Acortar(player, CFG.Rapida)
+	end
+	avisarReanimadores(porEjecutor, "cayó todo el grupo.")
+end
+
+-- La instancia `instancia` pasó a Derrota: ninguna muerte de ella se puede
+-- resucitar (Invalida, mismo DeathId), se cancelan sus reservas, se avisa a
+-- los reanimadores y todos reaparecen en `Rapida` (5 s), fuera de la
+-- instancia. Una resurrección que ya cargaba el personaje no se cancela con
+-- otra carga: su validación final la rechaza y quien la pidió recibe su
+-- resultado (y su reembolso) una vez. Solo toca caídas de esa instancia.
+function Resurrecciones.DerrotaDeInstancia(jugadores: { Player }, instancia: string)
+	local porEjecutor: { [any]: { string } } = {}
+	for _, player in jugadores do
+		local a = coord:AnularResurreccion(player, instancia, CFG.Rapida)
+		if a and a.Ejecutor ~= nil and (a.Token ~= nil or a.EnCurso) then
+			local lista = porEjecutor[a.Ejecutor] or {}
+			table.insert(lista, player.Name)
+			porEjecutor[a.Ejecutor] = lista
+		end
+	end
+	avisarReanimadores(porEjecutor, "la mazmorra fue derrotada.")
+end
+
 -- Hay una resurrección cargando su personaje ahora mismo (los sistemas que
 -- reubican en CharacterAdded, como las mazmorras, no lo mueven: vuelve donde
 -- cayó).
@@ -763,7 +837,14 @@ function Resurrecciones.Diagnostico(): { [string]: any }
 		Eventos = table.clone(eventos),
 		Incidente = coord:EstadoIncidente(),
 		IncidenteAbierto = if inc
-			then { Id = inc.Id, Inicio = inc.Inicio, Afectados = inc.Afectados, MaxColgadas = inc.MaxColgadas }
+			then {
+				Id = inc.Id,
+				Inicio = inc.Inicio,
+				Afectados = inc.Afectados,
+				MaxColgadas = inc.MaxColgadas,
+				CalmaDesde = inc.CalmaDesde,
+				Reactivaciones = inc.Reactivaciones,
+			}
 			else nil,
 		UltimoIncidente = coord.UltimoIncidente,
 	}

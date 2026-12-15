@@ -78,12 +78,17 @@ export type Config = ReglasVida.Config & {
 	MaxColgadasParaExpulsar: number,
 	-- Cada cuánto se registra que un incidente de plataforma sigue abierto.
 	DiagnosticoIncidente: number,
+	-- Segundos seguidos con pocas colgadas que hacen falta para cerrarlo.
+	EstabilidadIncidente: number,
 }
 
 -- Un episodio de plataforma caída (docs/combate.md, «Incidentes de
 -- plataforma»): empieza cuando hay más de `MaxColgadasParaExpulsar` cargas
--- colgadas a la vez y termina cuando vuelven a ser esas o menos. Guarda los
--- Id de las invocaciones afectadas (números: ninguna referencia a jugadores).
+-- colgadas a la vez. Cuando vuelven a ser esas o menos empieza la
+-- observación (`CalmaDesde`); si se mantienen así `EstabilidadIncidente` s
+-- seguidos, termina; si vuelven a ser más, sigue el MISMO episodio. Guarda
+-- los Id de las invocaciones afectadas (números: ninguna referencia a
+-- jugadores).
 export type Incidente = {
 	Id: number,
 	Inicio: number,
@@ -91,6 +96,8 @@ export type Incidente = {
 	Afectadas: { [number]: boolean },
 	Afectados: number,
 	MaxColgadas: number,
+	CalmaDesde: number?, -- en observación desde (nil = activo)
+	Reactivaciones: number, -- veces que volvió a pasar el umbral en observación
 }
 
 export type ResumenIncidente = {
@@ -626,6 +633,49 @@ function CoordinadorVida.Forzar(self: Coordinador, jugador: any, opciones: Opcio
 	return self:Cargar(jugador, "Forzada", opciones)
 end
 
+-- Cancela la reserva de la caída vigente (su reanimador ya no puede
+-- terminarla). No toca la invocación física ni la operación en curso.
+function CoordinadorVida.CancelarReserva(self: Coordinador, jugador: any, motivo: string): ReglasVida.Anulacion?
+	local v = self.Vidas[jugador]
+	if not v then
+		return nil
+	end
+	local a = ReglasVida.CancelarReserva(v)
+	if a then
+		registrar(self, "ReservaCancelada", { DeathId = a.DeathId, Motivo = motivo }, jugador)
+		publicar(self, jugador, v)
+	end
+	return a
+end
+
+-- La instancia `instancia` quedó derrotada: su muerte deja de ser
+-- resucitable y reaparece en `segundos`. Una resurrección que ya cargaba el
+-- personaje no se cancela con otra carga: queda invalidada y su validación
+-- final la rechaza (resultado una vez, reembolso de quien la pidió).
+function CoordinadorVida.AnularResurreccion(
+	self: Coordinador,
+	jugador: any,
+	instancia: string,
+	segundos: number
+): ReglasVida.Anulacion?
+	local v = self.Vidas[jugador]
+	if not v then
+		return nil
+	end
+	local a = ReglasVida.AnularResurreccion(v, instancia, self.Deps.Ahora(), segundos)
+	if a then
+		registrar(self, "ResurreccionAnulada", {
+			DeathId = a.DeathId,
+			Instancia = instancia,
+			Reserva = a.Token ~= nil,
+			EnCurso = a.EnCurso,
+			FisicaPendiente = self:FisicaPendiente(jugador),
+		}, jugador)
+		publicar(self, jugador, v)
+	end
+	return a
+end
+
 function CoordinadorVida.Acortar(self: Coordinador, jugador: any, segundos: number)
 	local v = self.Vidas[jugador]
 	if v then
@@ -651,15 +701,20 @@ function CoordinadorVida.AparicionExterna(self: Coordinador, jugador: any, vivo:
 	return ok
 end
 
--- Estado del registro de incidentes: "Normal" o "IncidenteActivo".
+-- Estado del registro de incidentes: "Normal", "IncidenteActivo" o
+-- "Estabilizando" (pocas colgadas, observando antes de cerrar).
 function CoordinadorVida.EstadoIncidente(self: Coordinador): string
-	return if self.Incidente then "IncidenteActivo" else "Normal"
+	local inc = self.Incidente
+	if not inc then
+		return "Normal"
+	end
+	return if inc.CalmaDesde ~= nil then "Estabilizando" else "IncidenteActivo"
 end
 
--- Abre, sigue o cierra el episodio de plataforma caída según cuántas cargas
--- hay colgadas ahora. El inicio y el fin se registran una sola vez; mientras
--- sigue, un diagnóstico cada `DiagnosticoIncidente` s. Devuelve el episodio
--- abierto (o nil).
+-- Abre, sigue, observa o cierra el episodio de plataforma caída según
+-- cuántas cargas hay colgadas ahora. El inicio y el fin se registran una sola
+-- vez; mientras sigue (también en observación), un diagnóstico cada
+-- `DiagnosticoIncidente` s. Devuelve el episodio abierto (o nil).
 local function actualizarIncidente(self: Coordinador, colgadas: number, t: number): Incidente?
 	local m = self.Metricas
 	local inc = self.Incidente
@@ -673,6 +728,8 @@ local function actualizarIncidente(self: Coordinador, colgadas: number, t: numbe
 				Afectadas = {},
 				Afectados = 0,
 				MaxColgadas = colgadas,
+				CalmaDesde = nil,
+				Reactivaciones = 0,
 			}
 			self.Incidente = nuevo
 			m.IncidentesIniciados += 1
@@ -680,6 +737,22 @@ local function actualizarIncidente(self: Coordinador, colgadas: number, t: numbe
 			return nuevo
 		end
 		inc.MaxColgadas = math.max(inc.MaxColgadas, colgadas)
+		if inc.CalmaDesde ~= nil then
+			-- Volvió a pasar el umbral durante la observación: el mismo episodio
+			-- (sin otra apertura ni otro evento: solo se cuenta).
+			inc.CalmaDesde = nil
+			inc.Reactivaciones += 1
+		end
+	elseif inc then
+		if inc.CalmaDesde == nil then
+			inc.CalmaDesde = t
+		end
+	end
+	if not inc then
+		return nil
+	end
+	local calma = inc.CalmaDesde
+	if calma == nil or t - calma < self.Cfg.EstabilidadIncidente then
 		if t - inc.UltimoDiagnostico >= self.Cfg.DiagnosticoIncidente then
 			inc.UltimoDiagnostico = t
 			registrar(self, "IncidentePlataformaPersiste", {
@@ -687,11 +760,13 @@ local function actualizarIncidente(self: Coordinador, colgadas: number, t: numbe
 				Colgadas = colgadas,
 				Duracion = t - inc.Inicio,
 				Afectados = inc.Afectados,
+				Estabilizando = calma ~= nil,
 			})
 		end
 		return inc
 	end
-	if inc then
+	do
+		-- Pocas colgadas durante `EstabilidadIncidente` s seguidos: se cierra.
 		self.Incidente = nil
 		m.IncidentesResueltos += 1
 		self.UltimoIncidente = {
@@ -707,6 +782,7 @@ local function actualizarIncidente(self: Coordinador, colgadas: number, t: numbe
 			Duracion = t - inc.Inicio,
 			Afectados = inc.Afectados,
 			MaxColgadas = inc.MaxColgadas,
+			Reactivaciones = inc.Reactivaciones,
 		})
 	end
 	return nil
@@ -746,7 +822,11 @@ function CoordinadorVida.Pulso(self: Coordinador)
 				-- pide recuperar la sesión, una sola vez. Mientras tanto, nada
 				-- de cargas nuevas (eso es lo que no se negocia).
 				local colgada = t - f.Inicio >= self.Cfg.CargaIrrecuperable
-				if colgada and incidente then
+				-- Protegida: cualquier colgada con el episodio activo; en
+				-- observación, solo las que ya eran del episodio.
+				local protegida = incidente ~= nil
+					and (incidente.CalmaDesde == nil or incidente.Afectadas[f.Id] == true)
+				if colgada and incidente and protegida then
 					-- Dentro de un episodio: se anota una sola vez por invocación
 					-- y no se expulsa (el bloqueo físico sigue).
 					if not incidente.Afectadas[f.Id] then

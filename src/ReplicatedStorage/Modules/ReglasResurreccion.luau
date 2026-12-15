@@ -147,6 +147,24 @@ function ReglasResurreccion.Liberar(c: Caida, token: string?)
 	end
 end
 
+-- Cancela la reserva vigente sin token (lo decide el servidor: mazmorra
+-- derrotada, reanimador que ya no puede terminar). La caída sigue siendo la
+-- misma (mismo DeathId) y vuelve a Caido. Devuelve el token y el ejecutor
+-- que tenía, para avisarle; nil si no había reserva (una caída Reviviendo,
+-- Consumida o Invalida no se toca).
+function ReglasResurreccion.Cancelar(c: Caida): (string?, any?)
+	if c.Estado ~= "Reservado" then
+		return nil, nil
+	end
+	local token, ejecutor = c.Token, c.Ejecutor
+	c.Estado = "Caido"
+	c.Token = nil
+	c.Ejecutor = nil
+	c.ReservaHasta = 0
+	c.ReservadaEn = 0
+	return token, ejecutor
+end
+
 -- Pasa a Reviviendo: solo quien tiene la reserva vigente. Una vez.
 function ReglasResurreccion.Iniciar(c: Caida, token: string, ahora: number): boolean
 	if c.Estado ~= "Reservado" or c.Token ~= token or c.ReservaHasta <= ahora then

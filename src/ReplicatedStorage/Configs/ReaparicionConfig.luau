@@ -30,6 +30,10 @@ ReaparicionConfig.MaxColgadasParaExpulsar = 3
 -- Mientras dura un incidente de plataforma, cada cuánto se deja un
 -- diagnóstico de que sigue (el inicio y el fin se registran una sola vez).
 ReaparicionConfig.DiagnosticoIncidente = 30
+-- Un incidente no se cierra apenas las colgadas bajan a 3 o menos: tienen que
+-- quedarse así estos segundos seguidos (si vuelven a ser más, sigue el mismo
+-- episodio). Mientras tanto, sus cargas siguen protegidas de la expulsión.
+ReaparicionConfig.EstabilidadIncidente = 20
 -- Espera del combatiente nuevo después de cargar el personaje.
 ReaparicionConfig.TimeoutRegistro = 8
 -- Tras una carga fallida, en cuánto se reintenta (nunca queda muerto ni sin
