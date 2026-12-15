@@ -514,7 +514,7 @@ código del juego que llama a `LoadCharacterAsync` (regla estática 22). Los tie
 | `AdminManager` «Revivir» | `LoadCharacterAsync` suelto | `Resurrecciones.Forzar` |
 | `ArchitectWarManager` (inicio y entrada) | `LoadCharacterAsync` suelto | `Resurrecciones.Forzar` + política rápida |
 | `ArenaManager` | Dependía del reaparecer de 5 s | Política rápida en partida |
-| `MazmorraManager` (grupo caído) | Dependía del reaparecer de 5 s | `Resurrecciones.Acortar` a 5 s |
+| `MazmorraManager` (grupo caído) | Dependía del reaparecer de 5 s | `Resurrecciones.CaidaTotal` (5 s y reservas imposibles canceladas) o `Resurrecciones.DerrotaDeInstancia` (15/12) |
 | `CombatManager` (`Murio`, `JugadorListo`) | Señales; registro del combatiente | Sin cambios; el coordinador las escucha |
 
 ### Política
@@ -527,7 +527,8 @@ código del juego que llama a `LoadCharacterAsync` (regla estática 22). Los tie
 | «Reaparecer ahora» | Desde los 5 s (`VoluntariaTras`); no con una resurrección reservada o en curso |
 | Vencimiento | Reaparece solo; si hay una reserva tomada **antes** del vencimiento que todavía se puede completar, espera como mucho 10 s más (`EsperaReservaMax`); ver «Reservas y vencimiento» |
 | Arena (en partida) y Guerra (con equipo) | 5 s (`Rapida`), sin resurrección, como antes |
-| Mazmorra con el grupo entero caído | Reaparece a los 5 s en la entrada de la sala, como antes |
+| Mazmorra con el grupo entero caído | Reaparece a los 5 s en la entrada de la sala, como antes; se cancelan las reservas que ya no se pueden completar (ver «Mazmorras: caída total y derrota») |
+| Mazmorra derrotada (sin intentos o sin tiempo) | Ninguna muerte de esa instancia se resucita; reservas canceladas con aviso; reaparece a los 5 s fuera de ella |
 | Reset del personaje | Es una muerte más: misma ventana, mismos 5 s; no esquiva nada |
 | Desconexión o teleport a otro place | La caída se pierde (no se persiste); toda operación en curso queda obsoleta y quien la pidió recibe el fallo enseguida |
 | Reservas sobre una misma muerte | Como mucho 3 (`MaxReservas`): nadie retiene a otro empezando y cortando casteos |
@@ -626,27 +627,63 @@ Ahora el coordinador lleva un registro de incidentes con estado:
 
 | Estado | Cuándo | Qué se registra |
 |---|---|---|
-| `Normal` | `MaxColgadasParaExpulsar` (3) cargas colgadas o menos | Nada |
-| Inicio (pasa a `IncidenteActivo`) | Más de 3 colgadas a la vez | `IncidentePlataformaIniciado`, una vez |
-| `IncidenteActivo` | Mientras sigan siendo más de 3 | `IncidenteAfectado` una vez por invocación; `IncidentePlataformaPersiste` cada `DiagnosticoIncidente` (30 s) |
-| Recuperado (vuelve a `Normal`) | 3 o menos | `IncidentePlataformaResuelto` una vez, con duración, afectados y máximo; queda en `UltimoIncidente` |
+| `Normal` | `MaxColgadasParaExpulsar` (3) cargas colgadas o menos, sin episodio | Nada |
+| Inicio (pasa a `IncidenteActivo`) | 4 o más colgadas a la vez | `IncidentePlataformaIniciado`, una vez |
+| `IncidenteActivo` | Mientras sigan siendo 4 o más | `IncidenteAfectado` una vez por invocación; `IncidentePlataformaPersiste` cada `DiagnosticoIncidente` (30 s) |
+| `Estabilizando` (15/12, 19:37) | Bajaron a 3 o menos: observación de `EstabilidadIncidente` (20 s) | `IncidentePlataformaPersiste` cada 30 s (con `Estabilizando=true`); si vuelven a ser 4 o más, **sigue el mismo episodio** (`Reactivaciones` +1, sin otra apertura) y la calma se reinicia |
+| Recuperado (vuelve a `Normal`) | 3 o menos durante 20 s seguidos | `IncidentePlataformaResuelto` una vez, con duración, afectados, máximo y reactivaciones; queda en `UltimoIncidente` |
+
+Antes de la orden de las 19:37 el episodio se cerraba apenas bajaba a 3; si el número oscilaba
+alrededor del umbral, se abrían y cerraban episodios seguidos.
 
 - Durante el incidente no se expulsa a nadie y cada jugador conserva su bloqueo físico.
+- Durante la observación siguen protegidas las cargas que ya eran del episodio. Una carga que
+  cumple 90 s recién durante la observación (con 3 o menos colgadas) no es del episodio: recibe
+  la política normal (una expulsión con aviso).
+- Cerrar un incidente no suelta ningún bloqueo físico; ninguna métrica cuenta dos veces por la
+  observación o las reactivaciones.
 - Un incidente nuevo, después de uno resuelto, es otro episodio con su propio número.
 - El episodio guarda solo números de invocación (ninguna referencia a jugadores); quien sale se
   libera como siempre (`Olvidar`) y eso puede cerrar el episodio.
-- Al cerrarse, las cargas que sigan colgadas (como mucho 3) vuelven a la regla normal: se pide
-  recuperar cada sesión una vez.
+- Al cerrarse (tras los 20 s de calma), las cargas que sigan colgadas (como mucho 3) vuelven a
+  la regla normal: se pide recuperar cada sesión una vez, nunca dos (marca `Avisada`).
 - Los inicios, los diagnósticos periódicos y los cierres salen por `warn` en el servidor.
 - No cambiaron los tiempos (`CargaIrrecuperable` 90 s, `TimeoutCarga` 25 s) ni la exclusión.
+
+### Mazmorras: caída total y derrota (15/12, 19:37)
+
+Antes, `MazmorraManager` solo llamaba a `Acortar`: una reserva tomada antes podía demorar hasta 10
+s la reaparición rápida, y en una derrota la muerte seguía siendo resucitable hasta que el veto la
+rechazaba al validar.
+
+| Caso | Qué hace | Dónde |
+|---|---|---|
+| Queda alguien vivo | Nada cambia: las resurrecciones siguen como siempre | `revisarCaida` sale antes |
+| Cae el grupo entero y quedan intentos | Reaparición a los 5 s; se cancelan **solo** las reservas cuyo reanimador ya no puede terminar (muerto, desconectado o fuera de la instancia) y se le avisa. La muerte sigue siendo la misma (DeathId) | `Resurrecciones.CaidaTotal` |
+| Derrota definitiva (sin intentos o sin tiempo) | Las muertes de **esa** instancia pasan a `Invalida` (mismo DeathId), se cancelan sus reservas, se avisa una vez a cada reanimador con los nombres, y reaparecen a los 5 s fuera de la instancia | `Resurrecciones.DerrotaDeInstancia` |
+
+- **Resurrección ya cargando** cuando llega la derrota: no se cancela con otra carga. Queda
+  invalidada lógicamente; cuando la física vuelve, la validación final la rechaza (`OtraMuerte`),
+  quien la pidió recibe su resultado una vez (y su reembolso) y el jugador reaparece por la
+  recuperación, de a una carga. Si la física ya había vencido, se reconcilia sin consumir la
+  muerte. Nunca se restaura el lugar dentro de la instancia derrotada.
+- **Reembolsos:** los hace quien reservó, como siempre y una sola vez: el Paladín al terminar el
+  casteo sin poder revivir (`devolverTodo`), el Chatarrero en `AlTerminar(false)`. La derrota no
+  reembolsa por su cuenta ni toca recargas (contrato estático).
+- No toca caídas consumidas, caídas de otra instancia ni a los vivos; anular dos veces no avisa
+  ni mueve el vencimiento de nuevo.
+- Reglas puras: `ReglasResurreccion.Cancelar`, `ReglasVida.CancelarReserva`,
+  `ReglasVida.AnularResurreccion`; coordinador: `CancelarReserva`, `AnularResurreccion`
+  (eventos `ReservaCancelada` y `ResurreccionAnulada`).
 - Un cliente que insiste con «Reaparecer ahora» (5 por segundo) mientras su carga está
   pendiente suma en `CargasRechazadas`, pero `CargaRechazada` se registra una vez por invocación
   (el total va en `CargaFisicaFinalizada.Rechazos`): no puede llenar el registro de 200 eventos.
 
 ### Métricas del coordinador
 
-`Resurrecciones.Diagnostico()` devuelve `Metricas`, el estado del `Incidente` (`Normal` o
-`IncidenteActivo`), `IncidenteAbierto`, `UltimoIncidente` y los últimos 200 eventos.
+`Resurrecciones.Diagnostico()` devuelve `Metricas`, el estado del `Incidente` (`Normal`,
+`IncidenteActivo` o `Estabilizando`), `IncidenteAbierto` (con `CalmaDesde` y `Reactivaciones`),
+`UltimoIncidente` y los últimos 200 eventos.
 
 | Métrica | Definición exacta |
 |---|---|
@@ -812,7 +849,7 @@ en 70 archivos.
 
 ### Resultados (15/12, orden de las 18:31)
 
-Ejecutados en esta sesión: `tools/verificar.sh` APROBADO (formato, tipos estrictos, lint, 22
+Ejecutados en esa sesión: `tools/verificar.sh` APROBADO (formato, tipos estrictos, lint, 22
 reglas estáticas y sus autopruebas, 899 pruebas puras en 73 archivos).
 
 | Grupo | Archivo | Casos |
@@ -835,6 +872,29 @@ reserva tardía extendida, `<` contra `<=` en los dos bordes, expulsar durante u
 `CargaFisicaFinalizada` sin jugador, incidente con referencias a jugadores y registrar cada
 rechazo. Al principio escaparon dos (`Confirmar` sin `Reviviendo`, contador del simulador): se
 agregó una prueba directa para cada una.
+
+### Resultados (15/12, orden de las 19:37)
+
+`tools/verificar.sh` APROBADO: 22 reglas estáticas (con contratos nuevos de `derrota`,
+`revisarCaida`, `DerrotaDeInstancia`, `CaidaTotal` y el reanimador capaz), 916 pruebas puras en 74
+archivos (17 nuevas).
+
+| Grupo | Archivo | Casos |
+|---|---|---|
+| Estabilidad | `incidentes-plataforma.spec.luau` (+6) | oscilación 4 → 3 → 4 → 3, recuperación interrumpida, cierre a los 20 s exactos, carga protegida que termina tarde, colgada nueva durante la observación, protección mixta |
+| Mazmorras | `mazmorra-reservas.spec.luau` (11) | derrota con una y con varias reservas, otras instancias, consumidas y vivos, caída total con intentos, mazmorra activa, resurrección cargando, carga colgada tras el timeout, dos Paladines, Paladín y Chatarrero, idempotencia, `Cancelar` sobre estados terminales |
+
+Las pruebas previas que asumían el cierre inmediato del incidente se actualizaron: ahora exigen
+que **no** cierre antes de los 20 s y que cierre después.
+
+**Mutaciones:** 29 nuevas, **29 detectadas** (9 de estabilidad, 20 de mazmorras y exclusión), y
+las 35 de la orden anterior siguen detectadas. Una escapó al principio (tocar las reservas con
+alguien vivo en `revisarCaida`): se reforzó su contrato. El código quedó igual que antes de mutar.
+
+**Seguridad (revisión propia):** la anulación se acota a la clave de la instancia
+(`mazmorra:<id>`) guardada en la caída; los avisos van solo al jugador del reanimador; la derrota
+no lanza cargas, no reembolsa ni toca recargas; cancelar no cambia el DeathId ni toca una
+resurrección en curso. Sin hallazgos nuevos.
 
 ### Revisión de seguridad (15/12, orden de las 18:31)
 
@@ -953,3 +1013,8 @@ Todos los casos están **PENDIENTES**: en esta sesión no hubo Roblox Studio.
 | 44 | A (Paladín) y B (Chatarrero) a la vez sobre C | Uno solo consume la muerte; al otro se le devuelve el costo o la recarga |
 | 45 | Espectar con `StreamingEnabled` y restaurar la cámara | Igual que 17, 18 y 20, con la ventana del cliente lejos del compañero |
 | 46 | Reaparición en spawn seguro | Morir en lava o en el vacío y esperar el vencimiento: spawn legítimo, nunca sobre el peligro |
+| 47 | Oscilación del incidente | `ColgarTodos` con 5; `@D` y `@E` `Liberar`; antes de 20 s volver a colgar uno: un solo `IncidentePlataformaIniciado`, `Diagnostico` con `Reactivaciones` 1 |
+| 48 | Recuperación estable | Tras 47, liberar hasta 3 y esperar 20 s: un `IncidentePlataformaResuelto`; las 3 colgadas se expulsan una vez cada una |
+| 49 | Derrota con una reserva activa | A empieza a revivir a C y se acaba el tiempo de la mazmorra: aviso a A, devolución una vez, C reaparece a los 5 s fuera |
+| 50 | Grupo entero caído con intentos | A reserva a C y muere: C reaparece a los 5 s en la entrada de la sala, sin esperar la reserva |
+| 51 | Derrota con la resurrección cargando | `Invoke("@C", "Carga", "10")`, A revive a C y la mazmorra cae durante la carga: sin otra carga, C no aparece adentro, A recupera el costo una vez |

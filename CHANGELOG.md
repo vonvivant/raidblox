@@ -11,6 +11,20 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-15 · Estabilidad de incidentes y reservas de mazmorras derrotadas
+
+- **Incidentes:** se cierran tras 20 s seguidos con 3 o menos cargas colgadas
+  (`EstabilidadIncidente`); si vuelven a ser 4 o más, sigue el mismo episodio. Una apertura y un
+  cierre por episodio; protegidas las cargas del episodio durante la observación.
+- **Mazmorra derrotada:** las muertes de esa instancia dejan de ser resucitables (mismo DeathId),
+  se cancelan sus reservas con aviso a los reanimadores y reaparecen a los 5 s fuera de ella. Una
+  resurrección ya cargando no se cancela con otra carga: se rechaza al validar, con su resultado y
+  reembolso una vez.
+- **Grupo entero caído con intentos:** 5 s y se cancelan solo las reservas que ya no se pueden
+  completar.
+- Pruebas: 916 en 74 archivos (17 nuevas); 29 mutaciones nuevas detectadas. Guion de Studio con 51
+  casos, todos PENDIENTES. **Sin probar en Studio. Producción: NO-GO.**
+
 ### 2026-12-15 · Resurrecciones reservadas antes del vencimiento, incidentes de plataforma y simulador de cargas
 
 - **Reservas:** crear una reserva exige la ventana abierta (`ahora < Vence`); completarla vale

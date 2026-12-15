@@ -876,13 +876,15 @@ ProximityPrompt, render, física, replicación). Eso es exactamente la primera d
 - **Simulador de cargas lentas (15/12):** existe (`Systems/Pruebas/SimuladorCargas.luau`,
   solo Studio). Simula latencia **alrededor** de `LoadCharacterAsync`, no un bloqueo interno de
   Roblox: un cuelgue real del servicio de avatares solo se observa si ocurre.
-- **Cierre de un incidente de plataforma:** el episodio termina cuando las colgadas bajan a 3 o
-  menos; las que sigan colgadas pasan a la regla normal y se expulsan con aviso. No hay
-  histéresis: si el número oscila alrededor del umbral, se registran episodios separados
-  (correcto, pero puede haber varios seguidos).
-- **Espera después del vencimiento y mazmorra caída entera:** `Acortar` adelanta la
-  reaparición, pero una reserva tomada antes puede esperar hasta 10 s más; el veto de la
-  mazmorra derrotada impide que esa resurrección se complete adentro.
-- **Guion de Studio:** 46 casos (35 + 11 de la orden del 15/12, 18:31), todos PENDIENTES.
+- **Cierre de un incidente de plataforma:** resuelto el 15/12 (19:37) con
+  `EstabilidadIncidente` (20 s de calma seguidos; la oscilación sigue el mismo episodio). Queda:
+  las colgadas que sigan al cerrarse se expulsan con aviso (la única recuperación sin cargas
+  superpuestas).
+- **Reservas en mazmorras caídas:** resuelto el 15/12 (19:37): la derrota anula las
+  resurrecciones de la instancia y la caída total cancela las reservas que no se pueden
+  completar. Queda: una reserva de un reanimador **vivo** en la instancia (no debería existir con
+  el grupo entero caído) todavía puede esperar hasta 10 s, a propósito: esa resurrección es
+  legítima.
+- **Guion de Studio:** 51 casos (35 + 11 de las 18:31 + 5 de las 19:37), todos PENDIENTES.
 - **Filtro de Party del Chatarrero:** sigue reviviendo a cualquiera que no sea rival (decisión
   vigente; la orden del 14/12 pidió conservarla).

@@ -108,6 +108,11 @@ prevención del Paladín lo evita (escudos y reducciones sí aplican).
   revive; empezar en el 120 ya no reserva; terminar en el 130 o después no revive y se
   devuelve todo como siempre. Nada de esto cambia costos, Fe, recargas ni la ventana sin
   reserva (`docs/combate.md`, «Reservas y vencimiento»).
+- **Mazmorras (15/12, 19:37):** si la mazmorra queda derrotada mientras castea, la reserva se
+  cancela y el Paladín recibe el aviso «Se canceló la resurrección de …: la mazmorra fue
+  derrotada.»; al terminar el casteo no revive y se le devuelven Fe, maná y recarga una vez,
+  como cualquier revive que no arranca. Si muere todo el grupo (con intentos), su reserva se
+  cancela solo si él ya no puede terminarla. Sin cambios de balance.
 - El Chatarrero usa el mismo coordinador (sin registro propio): un Paladín y un
   Chatarrero no pueden revivir la misma muerte. Si su revive no llega a completarse, ahora
   se le devuelve la recarga. Su filtro de quién puede revivir (cualquiera que no sea rival,
