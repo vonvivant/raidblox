@@ -268,7 +268,8 @@ local function banco()
 		return p
 	end
 	local DS = {
-		LugarSeguro = function()
+		LugarSeguro = function(_c, desde, punto, mirar, opciones)
+			env.ultimoLugar = { Desde = desde, Punto = punto, Mirar = mirar, Opciones = opciones }
 			return env.lugarSeguro
 		end,
 		Mover = function()
@@ -362,9 +363,12 @@ local function banco()
 	function env.nuevo(nombre, op)
 		op = op or {}
 		local p = if op.npc then nil else env.jugador(nombre)
-		local modelo = { attrs = op.attrs or {} }
+		local modelo = { attrs = op.attrs or {}, tam = op.tam or Vector3.new(4, 5.5, 2.4) }
 		function modelo:GetAttribute(k)
 			return self.attrs[k]
+		end
+		function modelo:GetExtentsSize()
+			return self.tam
 		end
 		local c = {
 			Nombre = nombre,
@@ -886,6 +890,13 @@ caso("018 Alas de Custodia: se mueve seguro y escuda; sin camino no cobra", func
 	e.fe(c, 1)
 	exigir(e.usar(c, "PALADIN_018", ana), "lanzar")
 	exigir(e.absorber(ana, "Fisico", 1) == 1, "sin escudo")
+	-- Llega al lado del aliado sin meterse en su cuerpo, y el aliado no es
+	-- obstáculo (regresión de la QA de Studio del 19/12).
+	local l = e.ultimoLugar
+	local ign = l.Opciones and l.Opciones.Ignorar
+	exigir(ign and table.find(ign, ana.Modelo) ~= nil, "el aliado cuenta como obstáculo")
+	local sep = (l.Punto - ana.Raiz.Position).Magnitude
+	exigir(sep >= (4 + 4) / 2 and sep < 6, `separación {sep}`)
 	-- Mover falla: devuelve Fe y maná.
 	e.fe(c, 1)
 	e.moverOk = false

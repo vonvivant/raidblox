@@ -173,6 +173,24 @@ local function revisarPersonajes(): { Problema }
 	return problemas
 end
 
+-- Quien no tiene equipo (fuera de la Guerra, o con «Ignorar Guerra») reaparece
+-- en un SpawnLocation neutral. Sin ninguno, Roblox lo pone sobre el origen del
+-- mapa y, si ahí no hay suelo, cae al vacío y muere al reaparecer (lo encontró
+-- la QA de Studio del 19/12 en un place armado solo con Rojo).
+local function revisarAparicion(): { Problema }
+	for _, objeto in workspace:GetDescendants() do
+		if objeto:IsA("SpawnLocation") and objeto.Enabled and objeto.Neutral then
+			return {}
+		end
+	end
+	return {
+		{
+			Que = "no hay ningún SpawnLocation neutral habilitado: quien no está en un equipo reaparece sobre el origen del mapa",
+			Donde = "Workspace del place (poné un SpawnLocation con Neutral y Enabled en el punto de llegada)",
+		},
+	}
+end
+
 local function revisarRemotes(): { Problema }
 	local problemas: { Problema } = {}
 	for _, nombre in NetworkBridge.Server.SinAtender() do
@@ -194,6 +212,7 @@ function Autodiagnostico.Correr(conMundo: boolean)
 		table.insert(revisiones, revisarNodos)
 		table.insert(revisiones, revisarEtiquetas)
 		table.insert(revisiones, revisarNpcsColocados)
+		table.insert(revisiones, revisarAparicion)
 	end
 	for _, revision in revisiones do
 		-- Una revisión que falle no puede tapar a las demás: el autodiagnóstico

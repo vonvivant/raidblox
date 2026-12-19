@@ -1,0 +1,1007 @@
+--!nonstrict
+-- QA de Studio del Paladín (solo en el place que arma tools/qa-studio; nunca en
+-- default.project.json). Corre en modo Play lanzado por StudioTestService desde
+-- el plugin de QA: lee los argumentos con GetTestArgs y devuelve el informe
+-- con EndTest. En una partida normal de Studio (sin argumentos) no hace nada.
+--
+-- Usa el juego real: CombatManager, PaladinManager, DataManager y
+-- Resurrecciones tal como los arrancó Main.server. El cliente de QA
+-- (QAPaladinCliente) usa los remotes reales del jugador.
+--
+-- Cada línea del informe sale también por el log como
+--   [QA] CASO|<id>|<estado>|<detalle>
+-- para que el informe sobreviva aunque EndTest falle.
+
+local HttpService = game:GetService("HttpService")
+local LogService = game:GetService("LogService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Stats = game:GetService("Stats")
+local StudioTestService = game:GetService("StudioTestService")
+
+if not RunService:IsStudio() then
+	return
+end
+local okArgs, args = pcall(function()
+	return StudioTestService:GetTestArgs()
+end)
+if not okArgs or typeof(args) ~= "table" or args.Suite ~= "Paladin" then
+	return
+end
+
+local Systems = ServerScriptService:WaitForChild("Systems")
+local CombatManager = require(Systems.Combate.CombatManager)
+local DataManager = require(Systems.DataManager)
+local Resurrecciones = require(Systems.Combate.Resurrecciones)
+local Estadisticas = require(Systems.Combate.Estadisticas)
+local Configs = ReplicatedStorage:WaitForChild("Configs")
+local ClassConfig = require(Configs.ClassConfig)
+local PaladinConfig = require(Configs.PaladinConfig)
+
+local B = PaladinConfig.Balance
+local CLASE = PaladinConfig.ClaseId
+
+------------------------------------------------------------------------
+-- Informe
+------------------------------------------------------------------------
+
+local casos = {}
+local errores = {}
+local T0 = os.clock()
+
+local function caso(id: string, estado: string, detalle: string)
+	table.insert(casos, { Id = id, Estado = estado, Detalle = detalle })
+	print(`[QA] CASO|{id}|{estado}|{detalle}`)
+end
+
+local function comprobar(id: string, cond: boolean, detalle: string)
+	caso(id, if cond then "APROBADO" else "FALLA", detalle)
+	return cond
+end
+
+LogService.MessageOut:Connect(function(msg, tipo)
+	if tipo == Enum.MessageType.MessageError and #errores < 40 then
+		-- Los errores propios de la QA también cuentan: no se filtran.
+		table.insert(errores, string.sub(msg, 1, 300))
+	end
+end)
+
+------------------------------------------------------------------------
+-- Canal con el cliente de QA
+------------------------------------------------------------------------
+
+local orden = Instance.new("RemoteEvent")
+orden.Name = "QAOrden"
+orden.Parent = ReplicatedStorage
+local respuesta = Instance.new("RemoteEvent")
+respuesta.Name = "QARespuesta"
+respuesta.Parent = ReplicatedStorage
+
+local pendientes = {}
+local siguiente = 0
+respuesta.OnServerEvent:Connect(function(_p, id, datos)
+	if typeof(id) == "number" and pendientes[id] then
+		pendientes[id] = { Listo = true, Datos = datos }
+	end
+end)
+
+local jugador: Player
+
+local function cliente(accion: string, ...): any
+	siguiente += 1
+	local id = siguiente
+	pendientes[id] = { Listo = false }
+	orden:FireClient(jugador, id, accion, ...)
+	local t = os.clock()
+	while not pendientes[id].Listo and os.clock() - t < 15 do
+		task.wait(0.05)
+	end
+	local r = pendientes[id]
+	pendientes[id] = nil
+	if not r.Listo then
+		return { Error = "sin respuesta del cliente" }
+	end
+	return r.Datos
+end
+
+------------------------------------------------------------------------
+-- Utilidades
+------------------------------------------------------------------------
+
+local function c(): any
+	return CombatManager.DeJugador(jugador)
+end
+
+local function esperarCombatiente(segundos: number): any
+	local t = os.clock()
+	while os.clock() - t < segundos do
+		local x = c()
+		if x and CombatManager.EstaVivo(x) and x.Modelo == jugador.Character then
+			return x
+		end
+		task.wait(0.1)
+	end
+	return nil
+end
+
+local function fe(): number
+	local n = jugador:GetAttribute("FeCargas")
+	return if typeof(n) == "number" then n else -1
+end
+
+local function efectos(x: any): string
+	local e = x and x.Modelo:GetAttribute("Efectos")
+	return if typeof(e) == "string" then e else ""
+end
+
+local function nombresEfectos(x: any): { [string]: boolean }
+	local s = {}
+	for parte in string.gmatch(efectos(x), "[^;]+") do
+		local nombre = string.match(parte, "^([^|]+)")
+		if nombre then
+			s[nombre] = true
+		end
+	end
+	return s
+end
+
+local function listaEfectos(x: any): string
+	local l = {}
+	for n in nombresEfectos(x) do
+		table.insert(l, n)
+	end
+	table.sort(l)
+	return table.concat(l, ", ")
+end
+
+local function curarTodo(x: any)
+	if x and CombatManager.EstaVivo(x) then
+		x.Humanoid.Health = x.Humanoid.MaxHealth
+		CombatManager.FijarRecurso(x, 1)
+	end
+end
+
+local function listoParaLanzar(x: any)
+	x.BloqueoHasta = 0
+	CombatManager.ReiniciarCooldowns(x, function()
+		return true
+	end)
+	local t = os.clock()
+	while x.Casteo and os.clock() - t < 8 do
+		task.wait(0.1)
+	end
+end
+
+local indicePorId = {}
+local habPorId = {}
+for i, h in ClassConfig.Clases[CLASE].Habilidades do
+	indicePorId[h.Id] = i
+	habPorId[h.Id] = h
+end
+
+-- Otra clase cualquiera (no elemental) para los cambios de clase.
+local OTRA = nil
+for id, def in ClassConfig.Clases do
+	if id ~= CLASE and id ~= "SinClase" and not def.Elemental and not OTRA then
+		OTRA = id
+	end
+end
+
+------------------------------------------------------------------------
+-- Muñeco enemigo (combatiente real del motor, sin IA)
+------------------------------------------------------------------------
+
+local function crearMunieco(nombre: string, delante: number): any
+	local x = c()
+	local modelo = Instance.new("Model")
+	modelo.Name = nombre
+	local raiz = Instance.new("Part")
+	raiz.Name = "HumanoidRootPart"
+	raiz.Size = Vector3.new(2, 2, 1)
+	raiz.Anchored = true
+	raiz.CanCollide = false
+	raiz.CFrame = x.Raiz.CFrame * CFrame.new(0, 0, -delante)
+	raiz.Parent = modelo
+	local cabeza = Instance.new("Part")
+	cabeza.Name = "Head"
+	cabeza.Size = Vector3.new(1, 1, 1)
+	cabeza.Anchored = true
+	cabeza.CanCollide = false
+	cabeza.CFrame = raiz.CFrame * CFrame.new(0, 1.5, 0)
+	cabeza.Parent = modelo
+	local hum = Instance.new("Humanoid")
+	hum.Parent = modelo
+	modelo.PrimaryPart = raiz
+	modelo.Parent = workspace
+	return CombatManager.RegistrarNpc(modelo, nombre, 10, Estadisticas.DeEnemigo(1000000, 20, 0))
+end
+
+local munieco: any = nil
+local baseGolpe = 0
+
+-- Golpe de prueba: 100 de daño físico ya calculado desde el muñeco.
+-- Devuelve la vida que perdió el jugador (lo absorbido no cuenta).
+local function esperar(cond: () -> boolean, segundos: number): boolean
+	local t = os.clock()
+	while os.clock() - t < segundos do
+		if cond() then
+			return true
+		end
+		task.wait(0.1)
+	end
+	return cond()
+end
+
+local function golpe(cantidad: number, escuela: string?): number
+	local x = c()
+	if not x or not munieco or not CombatManager.EstaVivo(x) then
+		return -1
+	end
+	local antes = x.Humanoid.Health
+	CombatManager.DanioDirecto(munieco, x, cantidad, (escuela or "Fisico") :: any, false)
+	return antes - x.Humanoid.Health
+end
+
+-- Espera a que el personaje deje de moverse (recién aparecido cae unos
+-- studs: castear en el aire cancela por movimiento) y pone el muñeco
+-- delante, en la misma instancia y al alcance.
+local function asentar(x: any)
+	local t = os.clock()
+	local quieto: number? = nil
+	while os.clock() - t < 6 do
+		if x.Raiz.AssemblyLinearVelocity.Magnitude < 0.5 then
+			quieto = quieto or os.clock()
+			if os.clock() - (quieto :: number) > 0.4 then
+				break
+			end
+		else
+			quieto = nil
+		end
+		task.wait(0.05)
+	end
+	if munieco then
+		munieco.Modelo:PivotTo(x.Raiz.CFrame * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.pi, 0))
+	end
+end
+
+-- Motivos de rechazo que recibió el cliente (Notificacion de error).
+local function avisos(): string
+	local r = cliente("Avisos")
+	if typeof(r) == "table" and typeof(r.Lista) == "table" then
+		return table.concat(r.Lista, " / ")
+	end
+	return ""
+end
+
+-- Aislamiento entre habilidades: morir y reaparecer borra todo lo del
+-- Paladín (olvidar) y reinicia la Fe. Las recargas largas persisten.
+local function reiniciar(): boolean
+	local x = c()
+	if x and CombatManager.EstaVivo(x) then
+		x.Humanoid.Health = 0
+	end
+	esperar(function()
+		return Resurrecciones.EstaCaido(jugador)
+	end, 5)
+	local t = os.clock()
+	while os.clock() - t < 40 do
+		local y = c()
+		if
+			y
+			and CombatManager.EstaVivo(y)
+			and not Resurrecciones.EstaCaido(jugador)
+			and y.Modelo == jugador.Character
+		then
+			break
+		end
+		if Resurrecciones.EstaCaido(jugador) then
+			Resurrecciones.Coordinador():Voluntaria(jugador)
+		end
+		task.wait(0.5)
+	end
+	local y = esperarCombatiente(10)
+	if y then
+		local t0 = os.clock()
+		local hum = y.Humanoid
+		local con = hum.HealthChanged:Connect(function(v)
+			if v < hum.MaxHealth * 0.99 then
+				print(
+					`[QA] DIAG|vida {math.floor(v)} a los {string.format("%.2f", os.clock() - t0)} s del reinicio, posición {tostring(
+						y.Raiz.Position
+					)}, velocidad {math.floor(y.Raiz.AssemblyLinearVelocity.Magnitude)}`
+				)
+			end
+		end)
+		print(
+			`[QA] DIAG|reapareció en {tostring(y.Raiz.Position)}, vida {math.floor(hum.Health)}/{math.floor(
+				hum.MaxHealth
+			)}`
+		)
+		asentar(y)
+		print(
+			`[QA] DIAG|tras asentar ({string.format("%.2f", os.clock() - t0)} s): vivo {tostring(
+				CombatManager.EstaVivo(y)
+			)}, posición {tostring(y.Raiz.Position)}`
+		)
+		curarTodo(y)
+		avisos()
+		task.delay(8, function()
+			con:Disconnect()
+		end)
+	end
+	return y ~= nil and CombatManager.EstaVivo(y)
+end
+
+local function llenarFe(objetivo: number): number
+	local t = os.clock()
+	while fe() < objetivo and os.clock() - t < 20 do
+		golpe(5)
+		curarTodo(c())
+		task.wait(0.8)
+	end
+	if fe() < objetivo then
+		local x = c()
+		print(
+			`[QA] DIAG|Fe no sube: hostil {tostring(x and munieco and CombatManager.PuedeAtacarA(munieco, x))}, misma instancia {tostring(
+				x and munieco and CombatManager.MismaInstancia(munieco, x)
+			)}, instancias {tostring(x and CombatManager.InstanciaDe(x))}/{tostring(
+				munieco and CombatManager.InstanciaDe(munieco)
+			)}, distancia {x and munieco and math.floor((x.Raiz.Position - munieco.Raiz.Position).Magnitude)}`
+		)
+	end
+	return fe()
+end
+
+local function elegir(clase: string): any
+	local r = cliente("ElegirClase", clase)
+	esperar(function()
+		local d = DataManager.GetData(jugador)
+		return d ~= nil and d.Clase == clase and c() ~= nil
+	end, 5)
+	return r
+end
+
+------------------------------------------------------------------------
+-- Escenarios
+------------------------------------------------------------------------
+
+local function arranque()
+	comprobar(
+		"ARR-01",
+		not Players.CharacterAutoLoads,
+		"CharacterAutoLoads apagado (solo Resurrecciones carga personajes)"
+	)
+	comprobar("ARR-02", Resurrecciones.Activo(), `Resurrecciones activo, estado {Resurrecciones.Estado()}`)
+	local x = esperarCombatiente(30)
+	comprobar("ARR-03", x ~= nil, "Primera aparición: personaje cargado por el coordinador, con combatiente vivo")
+	comprobar(
+		"ARR-04",
+		#ClassConfig.Clases[CLASE].Habilidades == 30,
+		`Catálogo: {#ClassConfig.Clases[CLASE].Habilidades} habilidades`
+	)
+	local cats = { 0, 0, 0, 0 }
+	for _, h in ClassConfig.Clases[CLASE].Habilidades do
+		local cat = h.Categoria or 0
+		if cats[cat] then
+			cats[cat] += 1
+		end
+	end
+	comprobar(
+		"ARR-05",
+		cats[1] == 8 and cats[2] == 8 and cats[3] == 8 and cats[4] == 6,
+		`Reparto {cats[1]}/{cats[2]}/{cats[3]}/{cats[4]}`
+	)
+end
+
+local function claseYEscudo()
+	local d = DataManager.GetData(jugador)
+	local antes = d and d.Clase
+	local r = elegir(CLASE)
+	d = DataManager.GetData(jugador)
+	comprobar(
+		"CLS-01",
+		d ~= nil and d.Clase == CLASE,
+		`ElegirClase por el remote real: {tostring(antes)} → {d and d.Clase} (respuesta {HttpService:JSONEncode(r)})`
+	)
+	-- Regalo del Escudo de Roble, una vez por cuenta.
+	local function contar(): number
+		local n = 0
+		local dd = DataManager.GetData(jugador)
+		if dd then
+			for _, it in dd.Inventario.Slots do
+				if it.ItemId == B.EscudoInicial then
+					n += it.Cantidad
+				end
+			end
+			local s = dd.Equipamiento.ArmaSecundaria
+			if s and s.ItemId == B.EscudoInicial then
+				n += 1
+			end
+		end
+		return n
+	end
+	esperar(function()
+		return contar() > 0
+	end, 5)
+	local n1 = contar()
+	d = DataManager.GetData(jugador)
+	comprobar(
+		"ESC-01",
+		n1 == 1 and d ~= nil and d.RegalosClase ~= nil and d.RegalosClase[B.EscudoInicial] == true,
+		`Escudo de Roble regalado: {n1}, marca de regalo {tostring(
+			d and d.RegalosClase and d.RegalosClase[B.EscudoInicial]
+		)}`
+	)
+	local equipado = d and d.Equipamiento.ArmaSecundaria
+	comprobar(
+		"ESC-02",
+		equipado ~= nil and equipado.ItemId == B.EscudoInicial,
+		`Equipado en ArmaSecundaria: {equipado and equipado.ItemId or "nada"}`
+	)
+	-- Cambiar de clase y volver: no hay segundo regalo.
+	if OTRA then
+		elegir(OTRA)
+		elegir(CLASE)
+		task.wait(1)
+		comprobar("ESC-03", contar() == 1, `Volver a elegir Paladín no regala otro escudo (total {contar()})`)
+	end
+end
+
+local function pruebasFe()
+	local x = c()
+	curarTodo(x)
+	comprobar("FE-01", fe() == 0, `Fe inicial tras elegir la clase: {fe()}`)
+	-- Un golpe real del muñeco (lejos del golpe base: intervalo de 0,75 s).
+	task.wait(1)
+	local perdio = golpe(10)
+	task.wait(0.2)
+	comprobar("FE-02", fe() == 1, `Golpe hostil real (perdió {perdio} de vida) → Fe {fe()}`)
+	-- Dos golpes dentro de 0,75 s: solo cuenta uno.
+	golpe(10)
+	task.wait(0.2)
+	comprobar("FE-03", fe() == 1, `Segundo golpe a 0,2 s: Fe sigue en {fe()} (intervalo 0,75 s)`)
+	-- Ventana deslizante de 6 s: como mucho 4. Se arranca de 0 (el cambio de
+	-- clase vacía la Fe y la ventana) y se golpea cada 0,8 s durante 5,2 s.
+	if OTRA then
+		elegir(OTRA)
+		elegir(CLASE)
+		asentar(x)
+	end
+	task.wait(1)
+	local t = os.clock() - 0.8
+	while os.clock() - t < 5 do
+		task.wait(0.8)
+		golpe(5)
+		curarTodo(x)
+	end
+	local f6 = fe()
+	comprobar("FE-04", f6 == 4, `Desde 0, golpes cada 0,8 s durante 5,2 s: Fe {f6} (máximo 4 por ventana de 6 s)`)
+	-- Tope 5.
+	local fin = llenarFe(5)
+	for _ = 1, 4 do
+		task.wait(0.8)
+		golpe(5)
+		curarTodo(x)
+	end
+	comprobar("FE-05", fe() == 5 and fin == 5, `Tope absoluto: Fe {fe()} tras seguir recibiendo golpes`)
+	-- La UI del cliente: cinco segmentos, los encendidos igual al servidor.
+	task.wait(0.5)
+	local ui = cliente("UI")
+	comprobar(
+		"FE-06",
+		typeof(ui) == "table" and ui.Visible == true and ui.Segmentos == B.MaxFe and ui.Encendidos == fe(),
+		`UI: visible {tostring(ui.Visible)}, segmentos {tostring(ui.Segmentos)}, encendidos {tostring(ui.Encendidos)}, servidor {fe()}`
+	)
+	-- El cliente no puede fabricar Fe: el atributo que se cambie del lado del
+	-- cliente no replica.
+	local falso = cliente("FalsificarFe", 5)
+	task.wait(0.5)
+	comprobar(
+		"FE-07",
+		fe() == 5 and typeof(falso) == "table",
+		`El cliente puso FeCargas=99 en su copia; el servidor sigue en {fe()} (cliente leía {tostring(falso.Leido)})`
+	)
+end
+
+-- Una habilidad, aislada: reinicio (muerte y reaparición), rechazo sin Fe,
+-- rechazo sin maná, activación por el remote real, efecto medido, repetición
+-- en recarga y cambio de clase.
+local PERSISTEN = { ["Corazón de Mártir"] = true } -- lo recibido queda (diseño)
+local function persisteRecibido(nombre: string): boolean
+	return PERSISTEN[nombre] == true
+		or string.match(nombre, "^Escudo sagrado") ~= nil
+		or string.match(nombre, "^Protección") ~= nil
+end
+
+local function habilidad(id: string)
+	local hab = habPorId[id]
+	local ficha = B.Fichas[id]
+	local entrada = PaladinConfig.Entradas[id]
+	local indice = indicePorId[id]
+	if not reiniciar() then
+		caso(id .. "-A", "FALLA", "no se pudo reiniciar el personaje")
+		return
+	end
+	local x = c()
+	listoParaLanzar(x)
+
+	-- B1: Fe insuficiente (0 tras reaparecer).
+	if ficha.Fe > 0 then
+		local manaAntes = x.Mana
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.3 + (ficha.Casteo or 0))
+		local av = avisos()
+		comprobar(
+			id .. "-B-Fe",
+			fe() == 0 and not CombatManager.EnRecarga(jugador, id) and x.Mana >= manaAntes - 0.01,
+			`Fe 0 < {ficha.Fe}: rechazo sin recarga ni maná · aviso «{av}»`
+		)
+	end
+
+	-- B2: maná insuficiente.
+	listoParaLanzar(x)
+	llenarFe(ficha.Fe)
+	if (ficha.Mana or 0) > 0 then
+		CombatManager.FijarRecurso(x, 0)
+		local feAntes = fe()
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.3 + (ficha.Casteo or 0))
+		local av = avisos()
+		comprobar(
+			id .. "-B-Mana",
+			not CombatManager.EnRecarga(jugador, id) and fe() == feAntes,
+			`Maná 0 (cuesta {ficha.Mana}): rechazo sin recarga; Fe {feAntes}→{fe()} · aviso «{av}»`
+		)
+		CombatManager.FijarRecurso(x, 1)
+	end
+
+	-- Preparación específica.
+	if id == "PALADIN_007" then
+		table.insert(
+			x.Buffs,
+			{ Fuente = "QA_Debil", Stat = "Defensa", Porcentaje = -30, Hasta = CombatManager.Ahora() + 60 }
+		)
+		CombatManager.PublicarEfectos(x)
+	end
+
+	-- A: activación por el remote real del cliente, sin regeneración.
+	listoParaLanzar(x)
+	local feAntes = llenarFe(ficha.Fe)
+	curarTodo(x)
+	avisos()
+	local manaAntes = x.Mana
+	local manaMin = x.Mana
+	local vigia = RunService.Heartbeat:Connect(function()
+		local y = c()
+		if y == x and x.Mana < manaMin then
+			manaMin = x.Mana
+		end
+	end)
+	local vidaMaxAntes = x.Humanoid.MaxHealth
+	local efAntes = listaEfectos(x)
+	local objetivo = if hab.Objetivo == "Enemigo" and munieco then munieco.Modelo else nil
+	print(
+		`[QA] DIAG|{id} antes de usar: vivo {tostring(CombatManager.EstaVivo(x))}, mismo combatiente {tostring(c() == x)}, modelo actual {tostring(
+			x.Modelo == jugador.Character
+		)}, estado {tostring(x.Estado)}, caído {tostring(Resurrecciones.EstaCaido(jugador))}, maná {math.floor(
+			x.Mana
+		)}`
+	)
+	local r = cliente("Usar", indice, objetivo)
+	task.wait(0.4 + (ficha.Casteo or 0))
+	esperar(function()
+		return x.Casteo == nil
+	end, 6)
+	task.wait(0.2)
+	vigia:Disconnect()
+	local cobroMana = manaAntes - manaMin
+	local enRecarga = CombatManager.EnRecarga(jugador, id)
+	local feDespues = fe()
+	local efDespues = listaEfectos(x)
+	local cambioVida = x.Humanoid.MaxHealth - vidaMaxAntes
+	local av = avisos()
+	local detalle =
+		`{hab.Nombre} [{entrada.Handler}] maná −{math.floor(cobroMana + 0.5)} (ficha {ficha.Mana}), Fe {feAntes}→{feDespues} (ficha {ficha.Fe}), recarga {tostring(
+			enRecarga
+		)}, efectos [{efAntes}]→[{efDespues}], vida máx {if cambioVida >= 0 then "+" else ""}{math.floor(
+			cambioVida
+		)}`
+	if av ~= "" then
+		detalle ..= ` · aviso «{av}»`
+	end
+	if r and r.Error then
+		detalle ..= ` · cliente: {r.Error}`
+	end
+
+	if enRecarga and munieco then
+		local escuela = if ficha.Escudo and ficha.Escudo.Escuela then ficha.Escudo.Escuela else "Fisico"
+		curarTodo(x)
+		local perdio = golpe(100, escuela)
+		detalle ..= ` · golpe de 100 {escuela} → perdió {math.floor(perdio + 0.5)} (base {math.floor(
+			baseGolpe + 0.5
+		)})`
+		if hab.Objetivo == "Enemigo" then
+			detalle ..= ` · muñeco provocado por {if munieco.ProvocadoPor == x
+				then "el Paladín"
+				else tostring(munieco.ProvocadoPor and munieco.ProvocadoPor.Nombre)}, vida del muñeco {math.floor(
+				munieco.Humanoid.Health
+			)}/{math.floor(munieco.Humanoid.MaxHealth)}`
+		end
+		if id == "PALADIN_007" then
+			local queda = false
+			for _, b in x.Buffs do
+				if b.Fuente == "QA_Debil" then
+					queda = true
+				end
+			end
+			detalle ..= ` · debilitamiento de prueba {if queda then "SIGUE" else "quitado"}`
+		end
+	end
+
+	if enRecarga then
+		local cobroOk = math.abs(cobroMana - (ficha.Mana or 0)) <= 1 and (feAntes - feDespues) >= ficha.Fe
+		caso(id .. "-A", if cobroOk then "APROBADO" else "FALLA", detalle)
+	elseif math.abs(cobroMana) <= 1 and feDespues == feAntes and av ~= "" then
+		caso(id .. "-C", "APROBADO", `Rechazo con motivo y sin cobro. {detalle}`)
+		caso(id .. "-A", "PENDIENTE", "Necesita otro jugador u otro escenario (ver el motivo en el caso C)")
+	else
+		caso(id .. "-A", "FALLA", `No se lanzó o cobró sin efecto. {detalle}`)
+	end
+
+	-- Topes de escudo: segunda aplicación.
+	if enRecarga and entrada.Handler == "PA_Escudo" and ficha.Escudo then
+		listoParaLanzar(x)
+		llenarFe(ficha.Fe)
+		curarTodo(x)
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.5 + (ficha.Casteo or 0))
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.5 + (ficha.Casteo or 0))
+		local total = 0
+		for nombre in nombresEfectos(x) do
+			local n = string.match(nombre, "^Escudo sagrado (%d+)")
+			if n then
+				total = tonumber(n) or 0
+			end
+		end
+		comprobar(
+			id .. "-Tope",
+			total > 0 and total <= (ficha.Escudo.Max or math.huge),
+			`Renovar el escudo: {total} (tope {tostring(ficha.Escudo.Max)})`
+		)
+	end
+
+	-- Prevención letal (Corazón de Mártir sobre sí mismo).
+	if enRecarga and entrada.Handler == "PA_Prevencion" then
+		local vivo1 = golpe(1e6) >= 0 and CombatManager.EstaVivo(x)
+		local sigue = nombresEfectos(x)["Corazón de Mártir"] == true
+		comprobar(
+			id .. "-Letal",
+			vivo1 and not sigue,
+			`Golpe letal común: sobrevive {tostring(vivo1)}, protección consumida {tostring(not sigue)}`
+		)
+		golpe(1e6)
+		comprobar(
+			id .. "-Letal2",
+			not CombatManager.EstaVivo(x),
+			"Segundo golpe letal: la protección no se usa dos veces"
+		)
+		-- Daño inevitable: no lo para.
+		reiniciar()
+		local y = c()
+		listoParaLanzar(y)
+		llenarFe(ficha.Fe)
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.5)
+		munieco.Modelo:SetAttribute(B.AtributoInevitable, true)
+		golpe(1e6)
+		munieco.Modelo:SetAttribute(B.AtributoInevitable, nil)
+		comprobar(
+			id .. "-Inevitable",
+			not CombatManager.EstaVivo(y),
+			"DanioInevitable letal: la protección no lo evita"
+		)
+		return
+	end
+
+	-- D: repetición inmediata (recarga).
+	if enRecarga then
+		-- Con el mínimo observado: la regeneración sube el maná mientras se
+		-- espera y no es un cobro.
+		local m = x.Mana
+		local minimo = x.Mana
+		local vigia = RunService.Heartbeat:Connect(function()
+			if x.Mana < minimo then
+				minimo = x.Mana
+			end
+		end)
+		local f = fe()
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.3)
+		vigia:Disconnect()
+		comprobar(
+			id .. "-D-Rep",
+			minimo >= m - 1 and fe() == f and CombatManager.EnRecarga(jugador, id),
+			`Repetir en recarga: rechazo sin cobro (maná {math.floor(m)}, mínimo {math.floor(minimo)})`
+		)
+	end
+
+	-- D: cambio de clase. La Fe vuelve a 0; lo que el Paladín sostiene
+	-- (zonas, vínculos, cúpula, avatar, bloqueo) se corta; lo que quedó
+	-- aplicado como protección recibida dura su tiempo (diseño documentado).
+	if OTRA and enRecarga then
+		local antes = listaEfectos(x)
+		elegir(OTRA)
+		local feOtra = fe()
+		task.wait(0.3)
+		local y = c()
+		local noPermitidos, recibidos = {}, {}
+		for n in nombresEfectos(y) do
+			if persisteRecibido(n) then
+				table.insert(recibidos, n)
+			else
+				table.insert(noPermitidos, n)
+			end
+		end
+		elegir(CLASE)
+		comprobar(
+			id .. "-D-Clase",
+			feOtra == 0 and fe() == 0 and #noPermitidos == 0,
+			`Cambio de clase: Fe {feOtra}/{fe()}; antes [{antes}]; con la otra clase quedan recibidos [{table.concat(
+				recibidos,
+				", "
+			)}] y no permitidos [{table.concat(noPermitidos, ", ")}]`
+		)
+	end
+end
+
+local function muerteYReaparicion()
+	local x = c()
+	llenarFe(3)
+	local feAntes = fe()
+	local personajeAntes = jugador.Character
+	x.Humanoid.Health = 0
+	local caido = esperar(function()
+		return Resurrecciones.EstaCaido(jugador)
+	end, 5)
+	comprobar("VID-01", caido, "Muerte por daño: queda caído en el coordinador")
+	local vida = Resurrecciones.Coordinador():De(jugador)
+	local ventana = if vida then vida.Vence - vida.Muerte else -1
+	comprobar(
+		"VID-00",
+		vida ~= nil and vida.Revivible == true and math.abs(ventana - 120) < 1,
+		`Política fuera de la Guerra: revivible {tostring(vida and vida.Revivible)}, ventana {math.floor(ventana + 0.5)} s, reaparecer desde {vida and math.floor(
+			vida.Voluntaria - vida.Muerte + 0.5
+		)} s, equipo {tostring(jugador.Team)}`
+	)
+	comprobar("VID-02", fe() == 0, `La Fe se reinicia al morir ({feAntes} → {fe()})`)
+	local v0 = Resurrecciones.Coordinador():De(jugador)
+	local estado0 = v0 and `{v0.Estado}, muerte hace {string.format("%.1f", CombatManager.Ahora() - v0.Muerte)} s`
+		or "sin registro"
+	local antes5, motivo = Resurrecciones.Coordinador():Voluntaria(jugador)
+	comprobar("VID-03", not antes5, `Reaparecer enseguida: rechazado ({tostring(motivo)}); estado {estado0}`)
+	task.wait(5.5)
+	local ok, m2 = Resurrecciones.Coordinador():Voluntaria(jugador)
+	comprobar("VID-04", ok == true, `Reaparecer ahora a los 5,5 s: {tostring(ok)} {tostring(m2 or "")}`)
+	local y = esperarCombatiente(30)
+	comprobar(
+		"VID-05",
+		y ~= nil and jugador.Character ~= personajeAntes and not Resurrecciones.EstaCaido(jugador),
+		"Personaje nuevo, vivo, con combatiente; ya no figura caído"
+	)
+	local cuantos = 0
+	for _, m in workspace:GetChildren() do
+		if m:IsA("Model") and m.Name == jugador.Name then
+			cuantos += 1
+		end
+	end
+	comprobar("VID-06", cuantos == 1, `Un solo personaje del jugador en el mundo ({cuantos})`)
+	local otraVez, m3 = Resurrecciones.Coordinador():Voluntaria(jugador)
+	comprobar("VID-07", not otraVez, `Reaparecer estando vivo: rechazado ({tostring(m3)})`)
+end
+
+local function muerteEnCasteo()
+	-- Una habilidad con casteo: morir en el medio no cobra la Fe ni deja la
+	-- habilidad en recarga.
+	local id = "PALADIN_020"
+	reiniciar()
+	local x = c()
+	listoParaLanzar(x)
+	llenarFe(B.Fichas[id].Fe)
+	local f0 = fe()
+	CombatManager.IntentarPorId(jugador, id)
+	task.wait(0.2)
+	local casteando = x.Casteo ~= nil
+	x.Humanoid.Health = 0
+	task.wait(0.5)
+	comprobar(
+		"VID-08",
+		casteando and not CombatManager.EnRecarga(jugador, id),
+		`{id} con casteo {B.Fichas[id].Casteo} s: casteando {tostring(casteando)}, muere → recarga {tostring(
+			CombatManager.EnRecarga(jugador, id)
+		)}, Fe {f0}→{fe()}`
+	)
+	task.wait(5.5)
+	Resurrecciones.Coordinador():Voluntaria(jugador)
+	esperarCombatiente(30)
+end
+
+local function simulador()
+	local dbg = game:GetService("ServerStorage"):FindFirstChild("RaidBloxDebug")
+	if not dbg then
+		caso("SIM-00", "FALLA", "No existe ServerStorage.RaidBloxDebug")
+		return
+	end
+	local r = dbg:Invoke("Carga", "Concurrentes")
+	comprobar(
+		"SIM-01",
+		typeof(r) == "table" and r.Primera == true and r.Segunda == false and r.Voluntaria == false,
+		`Concurrentes: 1º {tostring(r and r.Primera)}, 2º {tostring(r and r.Segunda)} ({tostring(
+			r and r.SegundaMotivo
+		)}), voluntaria {tostring(r and r.Voluntaria)} ({tostring(r and r.VoluntariaMotivo)})`
+	)
+	local y = esperarCombatiente(40)
+	local maxSim = dbg:Invoke("Carga", "Informe")
+	comprobar(
+		"SIM-02",
+		y ~= nil and maxSim == 1,
+		`Tras la carga retrasada 10 s: vivo {tostring(y ~= nil)}, máximo de cargas físicas simultáneas {tostring(
+			maxSim
+		)}`
+	)
+	local d = dbg:Invoke("Carga", "Diagnostico")
+	caso(
+		"SIM-03",
+		"OBSERVADO",
+		`Diagnóstico: estado {tostring(d and d.Estado)}, incidente {tostring(d and d.Incidente)}, métricas {HttpService:JSONEncode(
+			d and d.Metricas or {}
+		)}`
+	)
+	dbg:Invoke("Carga", "Apagar")
+end
+
+local function estres()
+	local x = c()
+	local memAntes = Stats:GetTotalMemoryUsageMb()
+	local errAntes = #errores
+	local id = "PALADIN_001"
+	local lanzados = 0
+	avisos()
+	for _ = 1, 50 do
+		x = c()
+		if not x then
+			break
+		end
+		listoParaLanzar(x)
+		curarTodo(x)
+		CombatManager.IntentarPorId(jugador, id)
+		if CombatManager.EnRecarga(jugador, id) then
+			lanzados += 1
+		end
+		task.wait(0.05)
+	end
+	comprobar(
+		"RND-01",
+		lanzados == 50 and #errores == errAntes,
+		`50 usos seguidos de {id}: {lanzados} lanzados, errores nuevos {#errores - errAntes}`
+	)
+	local ciclos = 0
+	local rechazos = {}
+	for _ = 1, 20 do
+		if OTRA then
+			-- Con pausa: ElegirClase tiene límite de frecuencia (RATE_LIMITED es la
+			-- protección del puente, no una falla).
+			local r1 = elegir(OTRA)
+			task.wait(0.6)
+			local r2 = elegir(CLASE)
+			task.wait(0.6)
+			for _, r in { r1, r2 } do
+				if typeof(r) == "table" and r.Success == false then
+					table.insert(rechazos, tostring(r.Error or r.Codigo or HttpService:JSONEncode(r)))
+				end
+			end
+			if DataManager.GetData(jugador).Clase == CLASE then
+				ciclos += 1
+			end
+		end
+	end
+	x = c()
+	comprobar(
+		"RND-02",
+		ciclos == 20 and fe() == 0 and listaEfectos(x) == "" and #errores == errAntes,
+		`20 cambios de clase ida y vuelta: {ciclos}; Fe {fe()}; efectos [{listaEfectos(x)}]; errores nuevos {#errores - errAntes}; rechazos [{table.concat(
+			rechazos,
+			", "
+		)}]`
+	)
+	task.wait(2)
+	local memDespues = Stats:GetTotalMemoryUsageMb()
+	caso(
+		"RND-03",
+		"OBSERVADO",
+		`Memoria total del proceso de Studio {math.floor(memAntes)} → {math.floor(memDespues)} MB (Studio local, no vale como cifra de producción)`
+	)
+end
+
+------------------------------------------------------------------------
+-- Ejecución
+------------------------------------------------------------------------
+
+local ok, err = pcall(function()
+	jugador = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+	arranque()
+	-- En la zona de pruebas todos entran a un equipo de la Guerra, y ahí la
+	-- muerte es rápida (5 s, sin resurrección). La QA prueba la muerte común.
+	local ignorar = DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+	task.wait(1)
+	caso("ARR-09", "OBSERVADO", `Ignorar Guerra: {tostring(ignorar)}; equipo ahora {tostring(jugador.Team)}`)
+	-- Nivel máximo: las legendarias cuestan más maná del que tiene un nivel 1.
+	DataManager.AddExperience(jugador, 10 ^ 9)
+	task.wait(1)
+	if not c() then
+		error("el jugador no tiene combatiente")
+	end
+	-- El cliente de QA tiene que estar escuchando.
+	local listo = esperar(function()
+		local r = cliente("Hola")
+		return typeof(r) == "table" and r.Hola == true
+	end, 20)
+	comprobar("ARR-06", listo, "Cliente de QA conectado por remote")
+	claseYEscudo()
+	munieco = crearMunieco("QA_Munieco", 6)
+	comprobar("ARR-07", munieco ~= nil, "Muñeco enemigo registrado en el motor")
+	curarTodo(c())
+	baseGolpe = golpe(100)
+	caso(
+		"ARR-08",
+		"OBSERVADO",
+		`Golpe base de 100 físico sin protecciones: perdió {math.floor(baseGolpe + 0.5)} de vida`
+	)
+	-- La primera habilidad necesita la Fe en 0: cambio de clase.
+	if OTRA then
+		elegir(OTRA)
+		elegir(CLASE)
+	end
+	local manaMax = c() and c().Stats.ManaMax or 0
+	local d0 = DataManager.GetData(jugador)
+	caso(
+		"ARR-10",
+		if manaMax >= 200 then "APROBADO" else "FALLA",
+		`Nivel {d0 and d0.Nivel}, maná máximo {math.floor(manaMax)} (la más cara cuesta 200)`
+	)
+	pruebasFe()
+	local marca = game:GetService("ServerStorage"):FindFirstChild("RaidBloxQA_Auto")
+	local filtro = marca and marca:GetAttribute("Habilidades")
+	local soloIds = args.Habilidades
+		or (if typeof(filtro) == "string" and filtro ~= "" then string.split(filtro, ",") else nil)
+	for i = 1, 30 do
+		local id = string.format("PALADIN_%03d", i)
+		if not soloIds or table.find(soloIds, id) then
+			local okH, e = pcall(habilidad, id)
+			if not okH then
+				caso(id .. "-X", "FALLA", "Error en la prueba: " .. tostring(e))
+			end
+		end
+	end
+	reiniciar()
+	muerteYReaparicion()
+	muerteEnCasteo()
+	reiniciar()
+	estres()
+	simulador()
+end)
+if not ok then
+	caso("QA-ERROR", "FALLA", tostring(err))
+end
+
+local resumen = { APROBADO = 0, FALLA = 0, PENDIENTE = 0, OBSERVADO = 0, NO_APLICA = 0 }
+for _, k in casos do
+	resumen[k.Estado] = (resumen[k.Estado] or 0) + 1
+end
+print(`[QA] RESUMEN|{HttpService:JSONEncode(resumen)}|segundos {math.floor(os.clock() - T0)}`)
+for i, e in errores do
+	print(`[QA] ERROR|{i}|{e}`)
+end
+StudioTestService:EndTest({ Resumen = resumen, Errores = #errores, Segundos = os.clock() - T0 })

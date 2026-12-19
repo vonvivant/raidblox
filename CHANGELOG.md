@@ -11,6 +11,18 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-19 · Paladín en el motor de Roblox (CERRADO TÉCNICAMENTE — VALIDACIÓN FUNCIONAL PENDIENTE)
+
+- QA dentro de Roblox Studio, sin dobles (`tools/qa-studio`): una suite de un jugador (modo Play por
+  `StudioTestService`) y una de cinco jugadores (servidor local con 5 clientes). Las 30 habilidades activadas por
+  el remote real y aprobadas; Fe, defensas, redirección, prevención letal, resurrecciones, Chatarrero, muerte y
+  reaparición, estrés y simulador de cargas. Informe en `docs/qa-paladin-studio.md`.
+- Corregido (alta): Alas de Custodia (`PALADIN_018`) no se podía usar nunca: aterrizaba dentro del cuerpo del
+  aliado. Ahora se separa lo que miden los dos cuerpos y `Desplazamiento.LugarSeguro` acepta `Ignorar` (opcional).
+- Autodiagnóstico: avisa si el place no tiene ningún `SpawnLocation` neutral (sin él, quien no tiene equipo
+  reaparece sobre el origen del mapa).
+- Sin cambios de balance. **Interfaz, táctil, mando, VFX y persistencia real: pendientes. Producción: NO-GO.**
+
 ### 2026-12-15 · Cierre técnico del Paladín (CÓDIGO COMPLETO — STUDIO PENDIENTE)
 
 - Banco del servidor: el `PaladinManager` real ejecutado con dobles del motor (`tests/paladin-servidor.spec.luau`,

@@ -1,0 +1,139 @@
+{
+  "name": "RaidBlox-QA",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$path": "../../src/ReplicatedStorage",
+      "CustomizableItems": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "Armas": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true
+        },
+        "Armaduras": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true
+        }
+      }
+    },
+    "ServerScriptService": {
+      "$path": "../../src/ServerScriptService",
+      "QAStudio": {
+        "$path": "servidor"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$path": "../../src/StarterPlayer/StarterPlayerScripts",
+        "QAPaladinCliente": {
+          "$path": "cliente/QAPaladinCliente.client.luau"
+        }
+      },
+      "StarterCharacterScripts": {
+        "$path": "../../src/StarterPlayer/StarterCharacterScripts"
+      }
+    },
+    "ReplicatedFirst": {
+      "$path": "../../src/ReplicatedFirst"
+    },
+    "Teams": {
+      "$className": "Teams"
+    },
+    "VoiceChatService": {
+      "$className": "VoiceChatService",
+      "$properties": {
+        "EnableDefaultVoice": false,
+        "UseAudioApi": "Enabled"
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "RaidBloxQA_Auto": {
+        "$className": "Folder"
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$ignoreUnknownInstances": true,
+      "QA_Plataforma": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            120,
+            2,
+            120
+          ],
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                0,
+                98,
+                0
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "QA_Spawn": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Neutral": true,
+          "Enabled": true,
+          "Duration": 0,
+          "Size": [
+            8,
+            1,
+            8
+          ],
+          "CFrame": {
+            "CFrame": {
+              "position": [
+                0,
+                99.5,
+                0
+              ],
+              "orientation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -841,15 +841,24 @@ ProximityPrompt, render, física, replicación). Eso es exactamente la primera d
 - **Talento «Brote generoso»** usa el modificador de potencia (`Danio`), que
   el motor aplica también a curas.
 
-## Paladín (13–14/12; cierre técnico 15/12)
+## Paladín (13–14/12; cierre técnico 15/12; motor de Roblox 19/12)
 
-Estado: **CÓDIGO COMPLETO — STUDIO PENDIENTE** (matriz en `docs/paladin.md` §8 bis).
+Estado: **CERRADO TÉCNICAMENTE — VALIDACIÓN FUNCIONAL EN STUDIO PENDIENTE** (matriz en
+`docs/paladin.md` §8 bis; QA en el motor en `docs/qa-paladin-studio.md`).
 
 - **Sin estado Downed:** `PALADIN_023` es una variante defensiva (ver `docs/paladin.md` §7).
 - **Sin durabilidad de equipo:** la Guardia Devota solo exige el escudo equipado.
-- **Sin probar en Studio** ninguna de las 30. El banco del servidor
-  (`tests/paladin-servidor.spec.luau`) ejecuta el `PaladinManager` real con dobles del motor,
-  la red y Roblox: no reemplaza la prueba en Studio.
+- **Las 30 se ejecutaron en el motor** (19/12, sin fallas tras corregir Alas de Custodia);
+  **falta la parte con una persona**: interfaz, táctil, mando, resoluciones, VFX y persistencia
+  con DataStore en el place publicado.
+- **Cambio de clase:** las protecciones que el Paladín se dio a sí mismo (y la reducción del
+  Avatar) duran hasta vencer con la clase nueva. Es el diseño («lo recibido queda»), y hoy solo
+  cambian de clase los probadores. Decidir si cambia cuando se abra a todos.
+- **Texto del desfibrilador:** con la única caída ya reservada por otro, dice «No hay ningún
+  aliado caído cerca» en vez de «Otro ya lo está resucitando» (baja).
+- **`SpawnLocation` neutral:** sin uno, quien no tiene equipo reaparece sobre el origen (en el
+  place de QA, el vacío). El autodiagnóstico lo avisa desde el 19/12; falta revisar el place
+  publicado.
 - **Balance provisional** en `PaladinBalanceConfig` (incluidos los 40 %/75 % de revive). Hoy el
   tope de +50 % de vida máxima no se alcanza con el balance (solo la 004 y la 030 la suben).
 - **Filtro del desfibrilador del Chatarrero:** revive a cualquiera que no sea rival, sin
@@ -860,7 +869,8 @@ Estado: **CÓDIGO COMPLETO — STUDIO PENDIENTE** (matriz en `docs/paladin.md` �
   también está resuelto: `CharacterAutoLoads` apagado y ventana de 120/150 s.
 - **Decisiones a confirmar con balance real:** la Ciudadela de la Fe (021) renueva el escudo
   de cada aliado al máximo en cada pulso (como mucho 150 cada 2 s durante 12 s); dos Paladines
-  con Corazón de Mártir sobre la misma persona salvan dos veces (una por fuente); la
+  con Corazón de Mártir sobre la misma persona salvan dos veces (una por fuente; confirmado en
+el motor); la
   Provocación (008) respeta `Invulnerable` pero el proyecto no tiene un atributo de «jefe inmune
   a provocar».
 - **VFX, animaciones y sonidos:** procedurales y provisionales.

@@ -961,7 +961,7 @@ AntiCheat rechazada en silencio; interfaz (sigilo, foco del mando, «Has muerto�
 forzado); conexiones `Died` de personajes viejos. Queda abierto: espectar con
 `StreamingEnabled` (ver deuda técnica).
 
-### Guion de Roblox Studio (PENDIENTE: nada se ejecutó)
+### Guion de Roblox Studio (19/12: parte ejecutada en el motor; el resto PENDIENTE)
 
 **Cómo ejecutarlo:**
 1. Abrir el place con `StreamingEnabled` encendido (Workspace).
@@ -972,7 +972,22 @@ forzado); conexiones `Died` de personajes viejos. Queda abierto: espectar con
    error, corrección y nuevo resultado. `Invoke` es `game.ServerStorage.RaidBloxDebug:Invoke`.
 5. Al terminar cada caso con carga simulada: `Invoke("@C", "Carga", "Informe")` y guardar la salida.
 
-Todos los casos están **PENDIENTES**: en esta sesión no hubo Roblox Studio.
+**19/12, ejecutado en el motor de Roblox** por las suites de `tools/qa-studio` (servidor y
+remotes reales; nadie miró la pantalla), sin fallas: **1** (primera aparición por el
+coordinador), **3** (muerte por combate: revivible, ventana 120 s, «Reaparecer ahora» desde
+los 5 s), **7**, **8** (del lado del servidor), **9** (vencimiento: reaparece solo, una vez),
+**10**, **11** (desfibrilador fuera de la Party), **12** y **44** (Paladín y Chatarrero a la
+vez: un solo regreso), **13** (masiva con 2 caídos, y con uno desconectado vuelve el otro),
+**14** (ventana de 150 s con la Guardia), **31** (nunca dos personajes), **36** (reservada con
+la ventana abierta, terminada después), **38** (después del vencimiento no se reserva), **41**
+(`Concurrentes`: `Ocupado`, máximo 1). Además: «Reaparecer ahora» durante un rescate se
+rechaza (`Rescate`) y el rescate termina; una muerte vieja no se resucita ni cobra.
+Detalle y evidencia: `docs/qa-paladin-studio.md`.
+
+**Siguen PENDIENTES** los demás casos, y en todos los anteriores la parte visual (pantalla
+de muerte, cuenta regresiva, confirmación, avisos). Para probar resurrecciones en la zona de
+pruebas hay que activar «Ignorar Guerra»: ahí todos entran a un equipo de la Guerra, y en la
+Guerra la muerte es rápida.
 
 | # | Caso | Qué mirar |
 |---|---|---|

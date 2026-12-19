@@ -4,9 +4,11 @@ Clase `Paladin`, 30 habilidades `PALADIN_001` … `PALADIN_030`. Protege a su Pa
 depender de la composición: no ataca, no tiene proyectiles ofensivos y no se transforma
 en DPS. Todo está en la rama `fase-4-economia`, **sin fusionar y sin publicar**.
 
-> **CÓDIGO COMPLETO — STUDIO PENDIENTE (15/12).** **Roblox Studio: NO PROBADO. Producción: NO-GO.** Lo verificado es automático
-> (pruebas puras, reglas estáticas, contratos y mutaciones). Ninguna habilidad figura como
-> «probada en Studio»; el guion del §10 está sin ejecutar.
+> **CERRADO TÉCNICAMENTE (19/12) — VALIDACIÓN FUNCIONAL EN STUDIO: PENDIENTE. Producción: NO-GO.**
+> Las 30 habilidades se ejecutaron en el motor de Roblox (Studio, un jugador y cinco
+> jugadores, suites automáticas: `docs/qa-paladin-studio.md`). Falta lo que necesita una
+> persona: interfaz, táctil, mando, VFX, persistencia real y los modos que dependen del mapa.
+> Ninguna habilidad figura como `STUDIO_APROBADA`.
 
 ## 1. Archivos
 
@@ -180,42 +182,42 @@ sin daño, disponibilidad).
 Ninguna fila está «terminada»: la lógica está escrita y cubierta por reglas puras y
 contratos, pero ninguna se ejecutó contra personajes reales.
 
-## 8 bis. Matriz de QA (15/12, 19:59)
+## 8 bis. Matriz de QA (15/12; motor de Roblox 19/12)
 
-Estados: `IMPLEMENTADA` (manejador real con su mecánica), `AUTOMATIZADA_APROBADA` (casos de éxito, rechazo y bordes ejecutados por el banco del servidor y aprobados), `STUDIO_PENDIENTE` (sin ejecutar en Roblox). **Ninguna está `STUDIO_APROBADA` ni en `FALLA`.** Una prueba automática aprobada no es una validación en Studio.
+Estados: `IMPLEMENTADA` (manejador real con su mecánica), `AUTOMATIZADA_APROBADA` (casos de éxito, rechazo y bordes ejecutados por el banco del servidor y aprobados), `MOTOR_APROBADA` (19/12: rechazos, activación por el remote real, cobro, recarga, efecto medido, repetición y cambio de clase ejecutados **dentro de Roblox Studio** por `tools/qa-studio`, sin fallas; la columna dice en qué suite), `UI_PENDIENTE` (lo que se ve, se toca o se usa con mando sigue sin mirar). **Ninguna está `STUDIO_APROBADA` ni en `FALLA`.** La 018 estuvo en FALLA en el motor y se corrigió (QA-PAL-01).
 
-| SkillId | Nombre | Implementada | Automatizada | Studio | Casos del banco (`paladin-servidor.spec.luau`) |
+| SkillId | Nombre | Implementada | Automatizada | Motor de Roblox (19/12) | Casos del banco (`paladin-servidor.spec.luau`) |
 |---|---|---|---|---|---|
-| `PALADIN_001` | Guardia Devota | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | con/sin escudo, solo físico, desequipar corta, desequipar antes de aplicar no cobra, vence |
-| `PALADIN_002` | Escudo de Fe | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | absorción real, sin recuperarse, amplificación ≤ ×2, Fe una vez, muerto y otra instancia rechazados |
-| `PALADIN_003` | Interposición Rápida | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | reparto 40/60, zona segura, alcance, guardián atacante, otra instancia |
-| `PALADIN_004` | Bendición de Vitalidad | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | valor, tope +50 % (forzado), vencimiento |
-| `PALADIN_005` | Imposición de Manos Menor | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | cantidad, amplificación, muerto rechazado |
-| `PALADIN_006` | Postura del Bastión | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | valor, no apila consigo misma, tope 60 %, vence |
-| `PALADIN_007` | Purificación Sagrada Menor | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | quita uno, sin nada no cobra, otra instancia |
-| `PALADIN_008` | Provocación Protectora | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | efecto Provocar del motor, sin daño, enemigo, misma instancia (sin manejador propio) |
-| `PALADIN_009` | Barrera de los Justos | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | Fe obligatoria, Party en radio, fuera de radio, ajeno, otra instancia |
-| `PALADIN_010` | Manto de Gracia | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | reducción a la Party, vence |
-| `PALADIN_011` | Vínculo del Custodio | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | presupuesto exacto que se agota |
-| `PALADIN_012` | Consagración Protectora | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | pulso cura y reduce, se apaga al dejar la clase |
-| `PALADIN_013` | Resurrección Sagrada | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | una caída, la más cercana al apunte, vida/recurso, Party, instancia, reembolso |
-| `PALADIN_014` | Juramento de Guardia | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | solo golpe peligroso, un uso |
-| `PALADIN_015` | Égida de Luz | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | escuela del escudo |
-| `PALADIN_016` | Expiación Protectora | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | purifica a la Party, no a ajenos |
-| `PALADIN_017` | Bastión Inquebrantable | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | reducción e inmunidad al empuje |
-| `PALADIN_018` | Alas de Custodia | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | movimiento seguro y escudo, sin camino, lejos, inmóvil, Mover fallido devuelve |
-| `PALADIN_019` | Voto de Sacrificio | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | vínculo a cada compañero, no a sí mismo, sin nadie no cobra |
-| `PALADIN_020` | Llama de Redención | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | cura y purifica |
-| `PALADIN_021` | Ciudadela de la Fe | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | escudo y reducción por pulso, renovación sin sumar, fuera de la zona |
-| `PALADIN_022` | Corazón de Mártir | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | un uso, no contra daño inevitable, solo Party, dos Paladines = dos |
-| `PALADIN_023` | Guardia de los Caídos | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | reducción solo bajo 35 %, ventana +30, no cura, vence |
-| `PALADIN_024` | Égida Celestial | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | amplificación hasta 3 Fe con tope ×2 |
-| `PALADIN_025` | Avatar del Protector Absoluto | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | reducción, control, empuje, escudos amplificados, se apaga al morir |
-| `PALADIN_026` | Resurrección Masiva Sagrada | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | hasta 4, éxito parcial, nadie vuelve = un reembolso, salida de un objetivo, dos Paladines |
-| `PALADIN_027` | Cúpula de Salvación | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | una vez por persona, Party, Paladín muerto, MaxObjetivos, vence |
-| `PALADIN_028` | Juramento de Eternidad | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | grupal con tope por golpe |
-| `PALADIN_029` | Milagro de la Última Luz | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | cura, purifica y escuda a vivos; no revive |
-| `PALADIN_030` | El Legado del Primer Paladín | IMPLEMENTADA | AUTOMATIZADA_APROBADA | STUDIO_PENDIENTE | vida, reducción, amplificación de escudos recibidos sin propagarse |
+| `PALADIN_001` | Guardia Devota | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | con/sin escudo, solo físico, desequipar corta, desequipar antes de aplicar no cobra, vence |
+| `PALADIN_002` | Escudo de Fe | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 y 5 jugadores) · UI_PENDIENTE | absorción real, sin recuperarse, amplificación ≤ ×2, Fe una vez, muerto y otra instancia rechazados |
+| `PALADIN_003` | Interposición Rápida | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (5 jugadores) · UI_PENDIENTE | reparto 40/60, zona segura, alcance, guardián atacante, otra instancia |
+| `PALADIN_004` | Bendición de Vitalidad | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 y 5 jugadores) · UI_PENDIENTE | valor, tope +50 % (forzado), vencimiento |
+| `PALADIN_005` | Imposición de Manos Menor | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 y 5 jugadores) · UI_PENDIENTE | cantidad, amplificación, muerto rechazado |
+| `PALADIN_006` | Postura del Bastión | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | valor, no apila consigo misma, tope 60 %, vence |
+| `PALADIN_007` | Purificación Sagrada Menor | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 y 5 jugadores) · UI_PENDIENTE | quita uno, sin nada no cobra, otra instancia |
+| `PALADIN_008` | Provocación Protectora | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | efecto Provocar del motor, sin daño, enemigo, misma instancia (sin manejador propio) |
+| `PALADIN_009` | Barrera de los Justos | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | Fe obligatoria, Party en radio, fuera de radio, ajeno, otra instancia |
+| `PALADIN_010` | Manto de Gracia | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | reducción a la Party, vence |
+| `PALADIN_011` | Vínculo del Custodio | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (5 jugadores) · UI_PENDIENTE | presupuesto exacto que se agota |
+| `PALADIN_012` | Consagración Protectora | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | pulso cura y reduce, se apaga al dejar la clase |
+| `PALADIN_013` | Resurrección Sagrada | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (5 jugadores) · UI_PENDIENTE | una caída, la más cercana al apunte, vida/recurso, Party, instancia, reembolso |
+| `PALADIN_014` | Juramento de Guardia | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (5 jugadores) · UI_PENDIENTE | solo golpe peligroso, un uso |
+| `PALADIN_015` | Égida de Luz | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 y 5 jugadores) · UI_PENDIENTE | escuela del escudo |
+| `PALADIN_016` | Expiación Protectora | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | purifica a la Party, no a ajenos |
+| `PALADIN_017` | Bastión Inquebrantable | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | reducción e inmunidad al empuje |
+| `PALADIN_018` | Alas de Custodia | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (5 jugadores) · UI_PENDIENTE | movimiento seguro y escudo, sin camino, lejos, inmóvil, Mover fallido devuelve |
+| `PALADIN_019` | Voto de Sacrificio | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (5 jugadores) · UI_PENDIENTE | vínculo a cada compañero, no a sí mismo, sin nadie no cobra |
+| `PALADIN_020` | Llama de Redención | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | cura y purifica |
+| `PALADIN_021` | Ciudadela de la Fe | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | escudo y reducción por pulso, renovación sin sumar, fuera de la zona |
+| `PALADIN_022` | Corazón de Mártir | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 y 5 jugadores) · UI_PENDIENTE | un uso, no contra daño inevitable, solo Party, dos Paladines = dos |
+| `PALADIN_023` | Guardia de los Caídos | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (5 jugadores) · UI_PENDIENTE | reducción solo bajo 35 %, ventana +30, no cura, vence |
+| `PALADIN_024` | Égida Celestial | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 y 5 jugadores) · UI_PENDIENTE | amplificación hasta 3 Fe con tope ×2 |
+| `PALADIN_025` | Avatar del Protector Absoluto | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | reducción, control, empuje, escudos amplificados, se apaga al morir |
+| `PALADIN_026` | Resurrección Masiva Sagrada | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (5 jugadores) · UI_PENDIENTE | hasta 4, éxito parcial, nadie vuelve = un reembolso, salida de un objetivo, dos Paladines |
+| `PALADIN_027` | Cúpula de Salvación | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | una vez por persona, Party, Paladín muerto, MaxObjetivos, vence |
+| `PALADIN_028` | Juramento de Eternidad | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (5 jugadores) · UI_PENDIENTE | grupal con tope por golpe |
+| `PALADIN_029` | Milagro de la Última Luz | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | cura, purifica y escuda a vivos; no revive |
+| `PALADIN_030` | El Legado del Primer Paladín | IMPLEMENTADA | AUTOMATIZADA_APROBADA | MOTOR_APROBADA (1 jugador) · UI_PENDIENTE | vida, reducción, amplificación de escudos recibidos sin propagarse |
 
 Además, para todas: catálogo, índice, categoría, recarga exacta, costo y que ninguna hace daño (`paladin-catalogo.spec.luau`); manejador registrado (regla 21); y una regla estática que exige un caso por SkillId en el banco. El banco cubre también la Fe (ganancia, deduplicación, intervalo, ventana, tope, reinicio, cobro único), combinaciones de Avatar, Legado, Égida y Bastión con dos Paladines, el Escudo de Roble, la limpieza y el estrés (50 lanzamientos, 20 ciclos). **Simulado**: el motor de daño, la red, la física y Roblox son dobles.
 
@@ -263,10 +265,15 @@ podía quedar retenido (se borra al morir y salir, con poda de vínculos cada 5 
 sobre el vacío; el revive regalaba recurso a clases sin maná; trabajo extra por golpe en
 `factorRecibido`. Queda como decisión el filtro del Chatarrero (§6).
 
-## 10. Guion de Roblox Studio (NO EJECUTADO)
+## 10. Roblox Studio (19/12: motor ejecutado; interfaz pendiente)
 
-Pendiente, con evidencia por caso (caso, resultado, error, corrección, nuevo resultado):
-personaje R15; las 30 con jugadores y NPCs; solo y en Party; dos Paladines; latencia;
+Ejecutado en el motor (19/12), con evidencia en el log de Studio: personaje R15, las 30
+con jugador y muñeco enemigo, solo y en Party de 5, dos Paladines, Paladín y Chatarrero
+compitiendo, muerte y reaparición dentro y fuera de la ventana, `DanioInevitable`, 50
+lanzamientos y 20 cambios de clase. Resultados, defectos y observaciones en
+`docs/qa-paladin-studio.md`; cómo repetirlo en `tools/qa-studio/README.md`.
+
+Pendiente (necesita una persona): latencia real;
 Paladín y Chatarrero compitiendo por la misma caída; muerte/reaparición dentro y fuera de
 la ventana; jefe con `Invulnerable`/`DanioInevitable`; K, candado y 6×16 con pociones;
 mouse, táctil y mando; resoluciones y `UIScale`; 50 lanzamientos, 20 entradas/salidas y
@@ -274,12 +281,14 @@ cambios de clase sin fugas.
 
 ## 11. Pendientes
 
-Estado: **CÓDIGO COMPLETO — STUDIO PENDIENTE.** No es «Paladín validado» ni producción GO.
+Estado: **CERRADO TÉCNICAMENTE — VALIDACIÓN FUNCIONAL EN STUDIO PENDIENTE.** No es «Paladín validado» ni producción GO.
 
-- Guion de Studio (§10), con evidencia por caso.
+- La parte del §10 que necesita una persona (interfaz, táctil, mando, resoluciones, VFX) y la persistencia con DataStore en el place publicado.
+- Revisar que el place publicado tenga un `SpawnLocation` neutral (QA-ENT-01; el autodiagnóstico ahora lo avisa).
+- Decidir si las protecciones que el Paladín se dio a sí mismo sobreviven a un cambio de clase (hoy sí, hasta vencer).
 - Arte, animaciones y sonidos finales (los visuales son provisionales).
 - Balance real de las 30 fichas (y confirmar: renovación de escudos por pulso de la 021; dos
-  Corazones de Mártir de Paladines distintos salvan dos veces; inmunidad de jefes a provocar).
+  Corazones de Mártir de Paladines distintos salvan dos veces, confirmado en el motor; inmunidad de jefes a provocar).
 - Durabilidad del escudo físico: el proyecto no tiene durabilidad de equipo.
 - Resuelto y quitado de esta lista: el reaparecer automático de Roblox (14/12) y el lugar de
   regreso seguro (15/12).

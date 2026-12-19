@@ -941,6 +941,12 @@ end
 
 local destinosAlas = debil() :: { [Combatiente]: CFrame }
 
+-- Ancho horizontal de un cuerpo (lo mayor entre X y Z de su caja).
+local function anchoDe(m: Model): number
+	local t = m:GetExtentsSize()
+	return math.max(t.X, t.Z)
+end
+
 local function puedeAlas(c: Combatiente, hab: Habilidad, objetivo: Combatiente?): string?
 	local motivo = puedeAliado(c, hab, objetivo)
 	if motivo or not objetivo then
@@ -957,8 +963,20 @@ local function puedeAlas(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
 		return "Tu aliado está demasiado lejos."
 	end
 	local plano = Vector3.new(v.X, 0, v.Z)
-	local punto = if plano.Magnitude > 3 then hacia - plano.Unit * 3 else hacia
-	local cf = Desplazamiento.LugarSeguro(c, desde, punto, hacia, { Subida = 6, Caida = 10 })
+	-- Aterriza al lado del aliado, no dentro de él: la separación despeja los
+	-- dos cuerpos (QA de Studio del 19/12: a 3 studs del centro, la caja del
+	-- cuerpo del Paladín siempre tocaba el torso del aliado y la habilidad
+	-- decía «No hay un camino libre» con cualquier aliado de pie). El aliado
+	-- tampoco cuenta como obstáculo del camino.
+	local separacion = math.max(3, (anchoDe(c.Modelo) + anchoDe(objetivo.Modelo)) / 2 + 0.5)
+	local punto = if plano.Magnitude > separacion then hacia - plano.Unit * separacion else desde
+	local cf = Desplazamiento.LugarSeguro(
+		c,
+		desde,
+		punto,
+		hacia,
+		{ Subida = 6, Caida = 10, Ignorar = { objetivo.Modelo :: Instance } }
+	)
 	if not cf then
 		return "No hay un camino libre hasta tu aliado."
 	end

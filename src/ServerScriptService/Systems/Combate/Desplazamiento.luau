@@ -62,7 +62,9 @@ end
 --     ida y en vuelta.
 -- `opciones`: cuánto puede subir y bajar el destino respecto de `desde` (por
 -- defecto, SUBIDA y CAIDA: lo de un salto o un empujón; el gancho sube más).
-export type Opciones = { Subida: number?, Caida: number? }
+-- Ignorar: modelos que no cuentan como obstáculo (el aliado al que se llega:
+-- su propio cuerpo no es una pared). Sin esta opción, nada cambia.
+export type Opciones = { Subida: number?, Caida: number?, Ignorar: { Instance }? }
 
 function Desplazamiento.LugarSeguro(
 	c: Combatiente,
@@ -74,6 +76,11 @@ function Desplazamiento.LugarSeguro(
 	local subidaMax = if opciones and opciones.Subida then opciones.Subida else SUBIDA
 	local caidaMax = if opciones and opciones.Caida then opciones.Caida else CAIDA
 	local excluir: { Instance } = { c.Modelo }
+	if opciones and opciones.Ignorar then
+		for _, m in opciones.Ignorar do
+			table.insert(excluir, m)
+		end
+	end
 	paramsEscena.FilterDescendantsInstances = excluir
 	paramsCaja.FilterDescendantsInstances = excluir
 	local cuerpo = cuerpoDe(c)
