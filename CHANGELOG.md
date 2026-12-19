@@ -25,7 +25,8 @@ nada publicado desde la sesión de pruebas del 08/11.
   de facción con el reino.
 - Reglas estáticas 23 (sin «Violeta» en `src/`) y 24 (un solo dueño de `Player.Team`); el autodiagnóstico avisa si
   falta un equipo. 24 pruebas nuevas; 19 de 19 mutaciones detectadas.
-- **Sin probar en Studio** (tarea T-019).
+- **En el motor de Roblox** (Studio, suite automática `ejecutar.ps1 -Solo Facciones`): 11 de 11 aprobados, 0
+  errores del servidor; el aura sale 235,235,240 y el nombre con ⚪. Falta que lo mire una persona (tarea T-019).
 
 ### 2026-12-19 · Revisión de documentación y comentarios
 

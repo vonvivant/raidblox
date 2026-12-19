@@ -26,7 +26,7 @@ pendiente en una tarea nueva. La distinción entre los dos estados está en
 | T-015 Etapa F hito 1 | 🔵 pendiente | tres NPC visibles y el reemplazo de apariencia (necesita Play) |
 | T-017 spawn neutral | 🔵 pendiente | si el place publicado tiene uno (lo encontró la QA del 19/12) |
 | T-018 Paladín con una persona | 🔵 pendiente | interfaz, mando, táctil, efectos y persistencia (lo automático ya corrió) |
-| T-019 facciones | 🔵 pendiente | blanco en pantalla, equipos, migración de un perfil viejo y salir de la Guerra (necesita Play) |
+| T-019 facciones | 🔵 pendiente | lo visual con tus ojos: la lista de jugadores, el aura y el chat (la suite ya comprobó equipos, colores y la Guerra en el motor) |
 
 **Con T-011 aprobada, la auditoría del Workspace queda validada funcionalmente en Studio.** Los seis criterios de
 T-010 están cubiertos: los dos que ya estaban más los cuatro que dependían de que hubiera objetos.

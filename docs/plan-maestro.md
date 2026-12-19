@@ -58,8 +58,8 @@ no prueba nada sobre ella.
 | C — protección de `ServerStorage` | — | **a medias** (05/12): la carpeta sobrevive al sync ✅; que no se tocara nada visual, sin verificar → T-012 |
 | C — `ValidadorModelo` | ✅ 25 pruebas | **no**, y además **ningún sistema de gameplay lo llama**: eso es etapa F |
 | Fases 1 a 7 y todo lo posterior | ✅ | **no**, salvo la persistencia de la Fase 1 (08/11) |
-| D — Violeta → Neutral (datos v6) | ✅ 19/12: hostilidad congelada, migración probada, regla 23 | **no** |
-| E — equipos de facción | ✅ 19/12: `FaccionesManager`, préstamo a la Guerra, regla 24 | **no** |
+| D — Violeta → Neutral (datos v6) | ✅ 19/12: hostilidad congelada, migración probada, regla 23 | **en el motor, por suite** (19/12, `FAC-02`, `05`, `07`, `09`); falta mirarlo una persona |
+| E — equipos de facción | ✅ 19/12: `FaccionesManager`, préstamo a la Guerra, regla 24 | **en el motor, por suite** (19/12, `FAC-01`, `03`, `04`, `06`, `08`); falta la lista de jugadores vista por una persona |
 | B, F, G, H, I, J | — sin ejecutar | — |
 
 ## Principios que gobiernan todo el plan
@@ -155,7 +155,7 @@ natural: lo que falta de F es la cadena de resolución, no la validación.
 
 ---
 
-### D ✅ Migración Violeta → Neutral — *hecha el 19/12, sin probar en Studio*
+### D ✅ Migración Violeta → Neutral — *hecha el 19/12, ejecutada en el motor por la suite de QA*
 
 **Qué.** El plan completo, con los ocho entregables, está en
 [plan-migracion-neutral.md](plan-migracion-neutral.md). En resumen: una prueba que congela la tabla de hostilidad
@@ -181,7 +181,7 @@ tocar un solo perfil real**.
 
 ---
 
-### E ✅ Teams y `FaccionesManager` — *hecha el 19/12, sin probar en Studio*
+### E ✅ Teams y `FaccionesManager` — *hecha el 19/12, ejecutada en el motor por la suite de QA*
 
 **Qué.** Los tres `Team` (`Azul`/Really blue, `Rojo`/Really red, `Neutral`/White, los tres con
 `AutoAssignable = false`), declarados en el proyecto de Rojo y garantizados de forma idempotente por un
@@ -205,8 +205,9 @@ y, si no están, los crea al arrancar (si los hacés a mano, los usa y les corri
 place con la Guerra hay cinco equipos: los tres de facción y los dos reinos. La Guerra toma al jugador con
 `FaccionesManager.Reclamar` mientras juega y lo devuelve con `Soltar`, que lo pone en su facción **actual** (si
 aportó a un reino siendo Neutral, vuelve como Rojo o Azul). La regla estática 24 impide `.Team = nil` y que otro
-sistema asigne equipos; el autodiagnóstico avisa si falta alguno de los tres. Pendiente: los criterios con dos
-clientes en Studio.
+sistema asigne equipos; el autodiagnóstico avisa si falta alguno de los tres. En el motor (19/12,
+`ejecutar.ps1 -Solo Facciones`): 11 de 11 casos. Pendiente: verlo una persona (T-019) y reconectar en el place
+publicado.
 
 **Nota de nomenclatura.** `Teams.Neutral` (el equipo), `Player.Neutral` (propiedad de Roblox) y
 `SpawnLocation.Neutral` (restricción de aparición) son tres cosas distintas que se escriben igual. El código y la

@@ -28,6 +28,8 @@ la parte que necesita una persona mirando la pantalla, tocando o usando un mando
 | Un jugador, repetición de 002, 015 y 024 con la medición corregida | 48 | 0 | 4 | 0 | 0 |
 | Cinco jugadores, con la corrección de Alas (v6) | 34 | 0 | 9 | 0 | 0 |
 | Cinco jugadores, con la 023, la ventana de 150 s y el vencimiento (v7) | 37 | 0 | 9 | 0 | 0 |
+| Un jugador, completa, con los equipos de facción (19:31, commit `4cc4b69`) | 156 | 0 | 4 | 9 (las mismas, cubiertas en la de cinco) | 0 |
+| Solo facciones (`-Solo Facciones`, 19:23) | 11 | 0 | 1 | 0 | 0 |
 
 Cada una de las **30 habilidades** tuvo su activación real (caso A) aprobada en el motor:
 21 en la de un jugador y las 9 que exigen a otro jugador (003, 011, 013, 014, 018, 019, 023,

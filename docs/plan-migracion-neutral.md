@@ -2,7 +2,8 @@
 
 > **Ejecutado el 19/12** con tus tres decisiones (Neutral en blanco; renombre, migración v6 y equipos en la misma
 > tanda; un solo tipo `Types.Faccion`), en tres commits: la prueba de hostilidad sola, después el renombre con la
-> migración, después los equipos. **Sin probar en Studio.** Lo que sigue es el plan tal como se aprobó; las
+> migración, después los equipos. **Ejecutado en el motor de Roblox** por la suite de QA (`ejecutar.ps1 -Solo
+> Facciones`, 11 de 11, 0 errores del servidor); falta que lo mire una persona (tarea T-019). Lo que sigue es el plan tal como se aprobó; las
 > diferencias con lo ejecutado están en «Lo que cambió al ejecutarlo», al final.
 
 Decisión de diseño, tomada y definitiva: las tres facciones son **Azul**, **Rojo** y **Neutral**. Neutral se
