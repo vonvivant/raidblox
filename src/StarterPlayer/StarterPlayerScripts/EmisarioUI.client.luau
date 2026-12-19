@@ -34,7 +34,7 @@ end
 
 local function bando(): string
 	local v = EstadoCliente.Get("Faccion")
-	return if typeof(v) == "string" then v else "Violeta"
+	return if typeof(v) == "string" then v else "Neutral"
 end
 
 local function reputacion(): number

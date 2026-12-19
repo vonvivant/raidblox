@@ -59,7 +59,7 @@ prueba que lo verifica): el cupo que gasta y el reinicio que lo libera serían d
 
 Llevan `Pvp = true` y su objetivo es del tipo **`Rival`**: se cumple derrotando jugadores del **bando rival**.
 
-- **Piden bando.** Un Violeta no tiene rivales, así que no podría completarlo nunca: el servidor no lo deja
+- **Piden bando.** Un Neutral no tiene rivales, así que no podría completarlo nunca: el servidor no lo deja
   tomarlo en lugar de dejarlo trabado.
 - **Tres frenos para que no se arreglen entre dos cuentas:** la víctima tiene que **haber peleado** (haberle
   hecho daño a quien la derrotó en los últimos 30 s), la misma víctima no vuelve a contar hasta que pasan
@@ -85,7 +85,7 @@ mostrar, así que lo que se ve es lo que se cobra.
 
 ## Reputación de facción (NPC-027 Emisario)
 
-Cada bando tiene su propia reputación (`DatosJugador.Reputacion`). Los jugadores Violeta no ganan reputación: hay
+Cada bando tiene su propia reputación (`DatosJugador.Reputacion`). Los jugadores Neutrales no ganan reputación: hay
 que elegir Rojo o Azul en el panel Personaje.
 
 | Cómo se gana | Puntos |

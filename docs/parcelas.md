@@ -170,7 +170,7 @@ Tres muebles hacen algo además de estar:
 - **Silla:** es un asiento de verdad, el jugador se sienta.
 - **Fogata:** es un **fogón** como el del Chef, con su propio cartel: las recetas de [cocina](economia.md) se
   hacen ahí mismo, sin volver a la ciudad. Cocina cualquiera que llegue hasta ella, no solo el dueño.
-- **Estandarte:** toma el color del bando del dueño (rojo, azul o violeta). El bando se guarda en la parcela
+- **Estandarte:** toma el color del bando del dueño (rojo, azul o blanco para el Neutral). El bando se guarda en la parcela
   junto con la lista de mascotas, por lo mismo: para que se vea igual aunque el dueño no esté.
 
 El servidor revalida todo en cada pieza: que seas dueño o socio, que estés cerca, que la pieza exista, que no te

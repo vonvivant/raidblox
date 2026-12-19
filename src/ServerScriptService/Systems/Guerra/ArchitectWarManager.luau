@@ -261,7 +261,7 @@ end
 -- Equipo que corresponde por bando: Rojo y Azul juegan para su reino.
 local function equipoDeBando(player: Player): EstadoEquipo?
 	local bando = BandoManager.De(player)
-	return if bando ~= "Violeta" then equipos[bando] else nil
+	return if bando ~= "Neutral" then equipos[bando] else nil
 end
 
 -- Ajuste "Ignorar Guerra de Arquitectos": el jugador no entra a ningún equipo.
@@ -288,7 +288,7 @@ local function asignarEquipo(player: Player)
 		ponerEnEquipo(player, porBando)
 		return
 	end
-	-- Violeta: si ya jugaba esta partida y volvió a entrar, vuelve a su equipo.
+	-- Neutral: si ya jugaba esta partida y volvió a entrar, vuelve a su equipo.
 	local previo = equipoPorUsuario[player.UserId]
 	if previo and equipos[previo] then
 		ponerEnEquipo(player, equipos[previo])
@@ -307,9 +307,9 @@ local function asignarEquipo(player: Player)
 end
 
 local function rebalancear()
-	-- Rojos y azules van a su reino; los violetas se reparten para emparejar.
+	-- Rojos y azules van a su reino; los neutrales se reparten para emparejar.
 	table.clear(equipoPorUsuario)
-	local violetas: { Player } = {}
+	local neutrales: { Player } = {}
 	for _, player in Players:GetPlayers() do
 		local porBando = equipoDeBando(player)
 		if ignora(player) then
@@ -317,10 +317,10 @@ local function rebalancear()
 		elseif porBando then
 			ponerEnEquipo(player, porBando)
 		else
-			table.insert(violetas, player)
+			table.insert(neutrales, player)
 		end
 	end
-	for _, player in violetas do
+	for _, player in neutrales do
 		asignarEquipo(player)
 	end
 end
@@ -582,8 +582,8 @@ local function alDepositar(player: Player, estado: EstadoEquipo)
 		avisar(player, "No llevás recursos. Recolectá en el centro del mapa.")
 		return
 	end
-	-- Un Violeta que aporta a un reino pasa a ese bando.
-	if BandoManager.De(player) == "Violeta" then
+	-- Un Neutral que aporta a un reino pasa a ese bando.
+	if BandoManager.De(player) == "Neutral" then
 		BandoManager.Unirse(player, estado.Def.Id :: any)
 	end
 	local uid = player.UserId

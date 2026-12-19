@@ -308,7 +308,7 @@ por una persona, el mando, el táctil, los efectos visuales y la persistencia re
 9. **Contratos del Tablón (#26):** hablale al NPC-026 o al tablón de la plaza (valen los dos). Tomá tres
    contratos diarios: el cuarto tiene que rechazarse diciendo cuántas horas faltan. Tomá un semanal: no tiene
    que gastarte un contrato del día, y la recompensa que muestra tiene que ser seis veces la base. Con un
-   personaje Violeta, un contrato de guerra tiene que rechazarse; con bando, derrotá a un rival y tiene que
+   personaje Neutral, un contrato de guerra tiene que rechazarse; con bando, derrotá a un rival y tiene que
    sumar (la misma víctima no vuelve a contar por 10 minutos).
 10. **Talentos (#28 Entrenador de Clase y #4 Borrador de Recuerdos):** con un personaje de nivel 10 o más
     (`Invoke("SetNivel", 30)` si existe, o subí con el Banquero y enemigos), hablale al Entrenador y subí un

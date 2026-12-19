@@ -538,6 +538,18 @@ cuerpo = e.cuerpo_funcion("function M.Abrir()\n\tif x then\n\t\tCobrar()\n\tend\
 if not cuerpo or "Confirmar" not in cuerpo or "function N" in cuerpo:
     fallas.append(f"cuerpo_funcion cortó mal: {cuerpo!r}")
 
+# ---------------------------------- regla 23: sin Violeta
+if not e.revisar_sin_violeta({"src/BandoManager.luau": 'if b == "Violeta" then'}):
+    fallas.append("sin Violeta: una comparación contra Violeta tendría que fallar")
+if not e.revisar_sin_violeta({"src/X.luau": "-- un violeta no tiene rivales"}):
+    fallas.append("sin Violeta: también en comentarios")
+if e.revisar_sin_violeta({"src/ServerScriptService/Systems/MigracionesDatos.luau": 'datos.Faccion = "Violeta"'}):
+    fallas.append("sin Violeta: el registro histórico de migraciones está permitido")
+if e.revisar_sin_violeta({"src/MinimapaUI.client.luau": "--   amarillo), portales (violeta)."}):
+    fallas.append("sin Violeta: el color de los portales no es la facción")
+if e.revisar_sin_violeta({"src/TiendaUI.client.luau": "local VIOLETA = Color3.fromRGB(140, 90, 220)"}):
+    fallas.append("sin Violeta: la constante de color premium de la tienda no es la facción")
+
 # ----------------------------------------------------------------- resultado
 if fallas:
     print(f"✗ autoprueba de las reglas 7 a 12: {len(fallas)} problemas")

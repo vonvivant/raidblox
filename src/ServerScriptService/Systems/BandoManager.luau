@@ -1,13 +1,13 @@
 --!strict
 -- BandoManager: bandos de los jugadores y reglas de PvP.
 --
---   * Violeta: neutral. NADIE lo puede atacar.
+--   * Neutral (blanco): NADIE lo puede atacar.
 --   * Rojo y Azul: se pueden atacar entre sí, pero solo si ambos están en
 --     contexto PvP (dentro de una parte con la etiqueta "ZonaPvP", en una zona
 --     con PvP = true en ZoneConfig, o jugando una partida de la Guerra).
---   * Un Violeta que ataca a un Rojo pasa a ser Azul; si ataca a un Azul, pasa a
---     ser Rojo. En la Guerra, un Violeta que aporta a un reino pasa a ese bando.
---   * El jugador también elige su bando (Violeta, Rojo o Azul) desde el panel
+--   * Un Neutral que ataca a un Rojo pasa a ser Azul; si ataca a un Azul, pasa a
+--     ser Rojo. En la Guerra, un Neutral que aporta a un reino pasa a ese bando.
+--   * El jugador también elige su bando (Neutral, Rojo o Azul) desde el panel
 --     Personaje: gratis, pero no en combate ni durante la Guerra, y con una
 --     espera entre cambios (GameConfig.Bandos.EsperaEntreCambios).
 --
@@ -25,7 +25,7 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Pruebas = require(ReplicatedStorage.Modules.Pruebas)
 local DataManager = require(script.Parent.DataManager)
 
-type Bando = Types.Bando
+type Bando = Types.Faccion
 
 local CFG = GameConfig.Bandos
 
@@ -44,7 +44,7 @@ local iniciado = false
 local CLAVE_ESPERA = "bando:cambio"
 
 -- Gancho de ArenaManager: en un arena manda la partida y no el bando, así
--- dos del mismo color (o dos violetas) pueden pelear ahí y en ningún otro lado.
+-- dos del mismo color (o dos neutrales) pueden pelear ahí y en ningún otro lado.
 local enArena: ((Player) -> boolean)? = nil
 local rivalDeArena: ((Player, Player) -> boolean)? = nil
 
@@ -72,7 +72,7 @@ end
 
 function BandoManager.De(player: Player): Bando
 	local datos = DataManager.GetData(player)
-	return if datos then datos.Faccion else "Violeta"
+	return if datos then datos.Faccion else "Neutral"
 end
 
 local function dentroDe(parte: BasePart, posicion: Vector3): boolean
@@ -116,7 +116,7 @@ end
 -- Rojo contra Azul (sin importar dónde estén).
 function BandoManager.SonRivales(a: Player, b: Player): boolean
 	local ba, bb = BandoManager.De(a), BandoManager.De(b)
-	return ba ~= "Violeta" and bb ~= "Violeta" and ba ~= bb
+	return ba ~= "Neutral" and bb ~= "Neutral" and ba ~= bb
 end
 
 -- Rivales y ambos en contexto PvP: se pueden dañar (lo usan las áreas).
@@ -128,7 +128,7 @@ function BandoManager.SonHostiles(a: Player, b: Player): boolean
 	return BandoManager.SonRivales(a, b) and BandoManager.EnZonaPvP(a) and BandoManager.EnZonaPvP(b)
 end
 
--- ¿Puede el atacante elegir al objetivo como enemigo? (incluye al Violeta que
+-- ¿Puede el atacante elegir al objetivo como enemigo? (incluye al Neutral que
 -- va a convertirse al atacar).
 function BandoManager.PuedeAtacar(atacante: Player, objetivo: Player): boolean
 	if atacante == objetivo then
@@ -139,13 +139,13 @@ function BandoManager.PuedeAtacar(atacante: Player, objetivo: Player): boolean
 		return esRival
 	end
 	local bo = BandoManager.De(objetivo)
-	if bo == "Violeta" then
+	if bo == "Neutral" then
 		return false -- el neutral es intocable
 	end
 	if not BandoManager.EnZonaPvP(atacante) or not BandoManager.EnZonaPvP(objetivo) then
 		return false
 	end
-	-- En la Guerra no se pega a un compañero de equipo (ni siquiera un Violeta).
+	-- En la Guerra no se pega a un compañero de equipo (ni siquiera un Neutral).
 	if
 		atacante:GetAttribute("EnGuerra") == true
 		and objetivo:GetAttribute("EnGuerra") == true
@@ -155,18 +155,18 @@ function BandoManager.PuedeAtacar(atacante: Player, objetivo: Player): boolean
 		return false
 	end
 	local ba = BandoManager.De(atacante)
-	return ba == "Violeta" or ba ~= bo
+	return ba == "Neutral" or ba ~= bo
 end
 
--- Se llama cuando el ataque se concreta: el Violeta toma el bando contrario
+-- Se llama cuando el ataque se concreta: el Neutral toma el bando contrario
 -- al de su víctima.
 function BandoManager.AlAtacar(atacante: Player, objetivo: Player)
-	if BandoManager.De(atacante) ~= "Violeta" then
+	if BandoManager.De(atacante) ~= "Neutral" then
 		return
 	end
 	local bo = BandoManager.De(objetivo)
-	local nuevo: Bando = if bo == "Rojo" then "Azul" elseif bo == "Azul" then "Rojo" else "Violeta"
-	if nuevo ~= "Violeta" and DataManager.SetFaccion(atacante, nuevo) then
+	local nuevo: Bando = if bo == "Rojo" then "Azul" elseif bo == "Azul" then "Rojo" else "Neutral"
+	if nuevo ~= "Neutral" and DataManager.SetFaccion(atacante, nuevo) then
 		NetworkBridge.Server.FireClient(
 			"Notificacion",
 			atacante,
@@ -176,9 +176,9 @@ function BandoManager.AlAtacar(atacante: Player, objetivo: Player)
 	end
 end
 
--- La Guerra lo llama cuando un Violeta aporta a un reino.
+-- La Guerra lo llama cuando un Neutral aporta a un reino.
 function BandoManager.Unirse(player: Player, bando: Bando): boolean
-	if BandoManager.De(player) ~= "Violeta" or bando == "Violeta" then
+	if BandoManager.De(player) ~= "Neutral" or bando == "Neutral" then
 		return false
 	end
 	if DataManager.SetFaccion(player, bando) then
@@ -259,7 +259,7 @@ local function crearArenaPrueba()
 	texto.Font = Enum.Font.GothamBlack
 	texto.TextColor3 = Color3.fromRGB(255, 90, 90)
 	texto.TextStrokeTransparency = 0.2
-	texto.Text = "ARENA PvP — Rojo vs Azul (el Violeta es intocable)"
+	texto.Text = "ARENA PvP — Rojo vs Azul (el Neutral es intocable)"
 	texto.Parent = cartel
 	cartel.Parent = piso
 	carpeta.Parent = Workspace

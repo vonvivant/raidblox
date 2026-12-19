@@ -214,7 +214,7 @@ Config.Cultivos = {
 Config.ColorPorBando = {
 	Rojo = Color3.fromRGB(190, 60, 60),
 	Azul = Color3.fromRGB(60, 110, 200),
-	Neutral = Color3.fromRGB(130, 95, 180),
+	Neutral = Color3.fromRGB(225, 225, 230), -- blanco, el color de la facción Neutral
 }
 
 function Config.ColorDeBando(bando: string?): Color3

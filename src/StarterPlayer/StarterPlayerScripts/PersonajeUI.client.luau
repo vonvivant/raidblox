@@ -2,8 +2,8 @@
 -- PersonajeUI: panel "Personaje" con clase, bando, género y opciones de chat.
 --
 -- * Clase: abre el selector (en pruebas se cambia libremente).
--- * Bando: muestra el actual. Violeta es neutral; para volver a Violeta desde
---   Rojo o Azul hay que pagar (lo valida el servidor).
+-- * Bando: Neutral, Rojo o Azul. Cambiar es gratis, con espera, y no en
+--   combate ni en la Guerra (lo valida el servidor).
 -- * Género: Mi avatar / Masculino / Femenino (lo aplica el servidor).
 -- * Chat: mostrar/minimizar (posición y tamaño: arrastrando la ventana).
 -- * Interfaz (Fase 7): mano (diestro/zurdo), tamaño del HUD, números de
@@ -101,7 +101,7 @@ end)
 
 -- Bando: se elige acá. El servidor decide si se puede (combate, Guerra, espera).
 local marcarBando = opciones(seccion("Bando"), {
-	{ Texto = "Violeta", Valor = "Violeta" },
+	{ Texto = "Neutral", Valor = "Neutral" },
 	{ Texto = "Rojo", Valor = "Rojo" },
 	{ Texto = "Azul", Valor = "Azul" },
 }, function(valor)
@@ -110,7 +110,7 @@ end)
 orden += 1
 local ayudaBando = UIKit.Texto(
 	contenido,
-	"Violeta: neutral, nadie te puede atacar (si atacás a un rojo pasás a azul, y al revés). Rojo y Azul pelean solo en zonas PvP y en la Guerra. No se cambia en combate ni durante la Guerra.",
+	"Neutral: nadie te puede atacar (si atacás a un rojo pasás a azul, y al revés). Rojo y Azul pelean solo en zonas PvP y en la Guerra. No se cambia en combate ni durante la Guerra.",
 	UDim2.new(1, 0, 0, 44)
 )
 ayudaBando.Font = Enum.Font.Gotham
@@ -120,7 +120,7 @@ ayudaBando.LayoutOrder = orden
 
 local function actualizarBando()
 	local bando = jugador:GetAttribute("Bando")
-	local nombre = if typeof(bando) == "string" then bando else "Violeta"
+	local nombre = if typeof(bando) == "string" then bando else "Neutral"
 	marcarBando(nombre)
 	ayudaBando.TextColor3 = (CFG.Colores :: any)[nombre] or UIKit.Colores.TextoSuave
 end

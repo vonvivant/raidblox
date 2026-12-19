@@ -1936,7 +1936,7 @@ local function esOfensiva(hab: Habilidad): boolean
 end
 
 -- Combatientes de un bando dentro de un radio.
--- Bandos de jugadores (Rojo/Azul/Violeta): un jugador puede ser enemigo de
+-- Bandos de jugadores (Rojo/Azul/Neutral): un jugador puede ser enemigo de
 -- otro jugador solo con las reglas de PvP de BandoManager.
 local function puedeAtacar(c: Combatiente, o: Combatiente): boolean
 	-- Un objetivo puede poner su propia condición (el núcleo de un castillo).
@@ -1956,7 +1956,7 @@ local function puedeAtacar(c: Combatiente, o: Combatiente): boolean
 	return pc ~= nil and po ~= nil and BandoManager.PuedeAtacar(pc, po)
 end
 
--- ¿No puede ayudar (curar o potenciar) a ese jugador? Rivales, o un Violeta
+-- ¿No puede ayudar (curar o potenciar) a ese jugador? Rivales, o un Neutral
 -- intocable que ayuda a alguien que está peleando en PvP.
 local function sonRivales(c: Combatiente, o: Combatiente): boolean
 	local pc, po = jugadorDe(c), jugadorDe(o)
@@ -1966,7 +1966,7 @@ local function sonRivales(c: Combatiente, o: Combatiente): boolean
 	if BandoManager.SonRivales(pc, po) then
 		return true
 	end
-	return BandoManager.De(pc) == "Violeta" and BandoManager.De(po) ~= "Violeta" and BandoManager.EnZonaPvP(po)
+	return BandoManager.De(pc) == "Neutral" and BandoManager.De(po) ~= "Neutral" and BandoManager.EnZonaPvP(po)
 end
 
 local function enRadio(centro: Vector3, radio: number, bando: Bando): { Combatiente }
@@ -2056,8 +2056,8 @@ local function resolverObjetivo(c: Combatiente, hab: Habilidad, pedido: Combatie
 				local bp = BandoManager.De(pedido.Player)
 				return false,
 					nil,
-					if bp == "Violeta"
-						then "Ese jugador es neutral (Violeta): no se lo puede atacar."
+					if bp == "Neutral"
+						then "Ese jugador es Neutral: no se lo puede atacar."
 						elseif BandoManager.De(c.Player) == bp then "Es de tu mismo bando."
 						else "Solo se puede pelear entre bandos en zonas PvP o en la Guerra."
 			end
@@ -2427,7 +2427,7 @@ local function ejecutar(
 		objetivos = { objetivo }
 	end
 
-	-- Un Violeta que ataca a un jugador toma el bando contrario al de su víctima.
+	-- Un Neutral que ataca a un jugador toma el bando contrario al de su víctima.
 	-- Con invocaciones, de los dos lados responde el dueño (jugadorDe).
 	local pc = jugadorDe(c)
 	-- (Un disparo balístico cambia el bando recién al impactar: ImpactoBalistico.)
@@ -3708,7 +3708,7 @@ end
 
 -- Un golpe de `c` sobre `o` que resuelve una mecánica propia (sin pasar por
 -- `ejecutar`): si los dos responden a jugadores distintos, aplica la regla
--- del Violeta (toma el bando contrario al de su víctima). La usan el ataque
+-- del Neutral (toma el bando contrario al de su víctima). La usan el ataque
 -- básico y las mecánicas de las invocaciones.
 function CombatManager.AgresionPvP(c: Combatiente, o: Combatiente)
 	local pc, po = jugadorDe(c), jugadorDe(o)

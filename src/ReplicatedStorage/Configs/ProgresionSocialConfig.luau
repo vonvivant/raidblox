@@ -106,7 +106,7 @@ function Config.FactorContrato(diaria: boolean?, semanal: boolean?): number
 end
 
 -- Contratos de PvP: los paga el Tablón y solo cuentan derrotando jugadores del
--- bando rival. Un Violeta no puede tomarlos: no tiene rivales.
+-- bando rival. Un Neutral no puede tomarlos: no tiene rivales.
 Config.Pvp = {
 	-- Para que no se arreglen entre dos cuentas: la misma víctima no vuelve a
 	-- contar hasta que pase esto.

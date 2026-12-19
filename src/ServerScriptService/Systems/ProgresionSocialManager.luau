@@ -136,7 +136,7 @@ function ProgresionSocialManager.Reputacion(player: Player, bando: string?): num
 end
 
 -- Suma reputación con el bando actual del jugador, respetando el tope diario.
--- Los jugadores Violeta no tienen facción: no ganan reputación.
+-- Los jugadores Neutrales no tienen rivales: no ganan reputación de facción.
 function ProgresionSocialManager.DarReputacion(player: Player, cantidad: number, motivo: string): number
 	local datos = DataManager.GetData(player)
 	local bando = BandoManager.De(player)

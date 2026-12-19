@@ -2188,6 +2188,35 @@ def regla_fuente_auras_summoner() -> list[str]:
     return fallas
 
 
+# Regla 23 (19/12): la facción neutral se llama Neutral (datos v6). "Violeta"
+# solo puede quedar en el registro histórico de migraciones, cuyo paso v3→v4 la
+# escribe y el v5→v6 la normaliza. En cualquier otro archivo de src/, código o
+# comentario, es un resto del nombre viejo: una comparación contra "Violeta"
+# nunca sería cierta con perfiles migrados, y un comentario así engaña.
+VIOLETA = re.compile(r"\b[Vv]ioletas?\b")
+ARCHIVO_HISTORICO_FACCION = "MigracionesDatos.luau"
+# El color violeta de cosas que no son la facción (portales del minimapa).
+VIOLETA_PERMITIDO = re.compile(r"portales \(violeta\)")
+
+
+def revisar_sin_violeta(archivos: dict[str, str]) -> list[str]:
+    fallas: list[str] = []
+    for ruta, texto in archivos.items():
+        if ruta.endswith(ARCHIVO_HISTORICO_FACCION):
+            continue
+        for n, linea in enumerate(texto.splitlines(), 1):
+            if VIOLETA.search(linea) and not VIOLETA_PERMITIDO.search(linea):
+                fallas.append(f"{ruta}:{n}: la facción neutral se llama Neutral desde la v6: {linea.strip()}")
+    return fallas
+
+
+def regla_sin_violeta() -> list[str]:
+    archivos = {
+        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+    }
+    return revisar_sin_violeta(archivos)
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -2212,6 +2241,7 @@ def main() -> int:
         ("contratos de mecanismos y supremas", regla_contratos),
         ("acciones de clase del mando registradas", regla_acciones_gamepad),
         ("fuente de las auras del Summoner coherente", regla_fuente_auras_summoner),
+        ("la facción neutral se llama Neutral", regla_sin_violeta),
     )
     total = 0
     for nombre, regla in reglas:

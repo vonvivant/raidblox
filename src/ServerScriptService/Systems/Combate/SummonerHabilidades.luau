@@ -71,7 +71,7 @@ local function pared(desde: Vector3, hasta: Vector3, excluir: { Instance }): boo
 end
 
 local function aplicarEfectos(c: Combatiente, objetivo: Combatiente, hab: Habilidad, escala: number?)
-	-- Mecánica propia sobre un enemigo: la regla del Violeta, como en el motor.
+	-- Mecánica propia sobre un enemigo: la regla del neutral, como en el motor.
 	CombatManager.AgresionPvP(c, objetivo)
 	for _, efecto in hab.Efectos do
 		if escala and efecto.Tipo == "Danio" then

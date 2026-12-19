@@ -28,7 +28,7 @@ export type Mision = {
 	-- Contrato semanal: una vez por semana, con su propio cupo y mucho mejor
 	-- pago (ProgresionSocialConfig.Semanales).
 	Semanal: boolean?,
-	-- Contrato de PvP: necesita bando (un Violeta no tiene rivales).
+	-- Contrato de PvP: necesita bando (un Neutral no tiene rivales).
 	Pvp: boolean?,
 	Objetivos: { Objetivo },
 	Recompensas: { Xp: number, Oro: number, Items: { RecompensaItem }? },

@@ -1,6 +1,6 @@
 --!strict
 -- AuraBando: anillo de luz en el piso alrededor de cada jugador, del color de
--- su bando (Violeta, Rojo o Azul). Lo dibuja cada cliente para TODOS los
+-- su bando (Neutral en blanco, Rojo o Azul). Lo dibuja cada cliente para TODOS los
 -- jugadores (así lo ve todo el mundo sin cargar la red) y se adapta al
 -- terreno: cada tramo del anillo se apoya donde pega un rayo hacia abajo
 -- (rampas, escalones, terreno).
@@ -163,7 +163,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 			continue
 		end
 		local bando = otro:GetAttribute("Bando")
-		local color = (if typeof(bando) == "string" then (COLORES :: any)[bando] else nil) or COLORES.Violeta
+		local color = (if typeof(bando) == "string" then (COLORES :: any)[bando] else nil) or COLORES.Neutral
 		dibujar(a, raiz, color, pulso)
 	end
 end)

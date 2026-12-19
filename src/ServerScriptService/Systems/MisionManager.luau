@@ -141,9 +141,9 @@ local function motivoNoAceptar(player: Player, id: string, mision: Mision): stri
 			return `Ya tomaste {cupo} contratos semanales. Se renuevan en {dias} día(s).`
 		end
 	end
-	-- Un contrato de PvP necesita bando: un Violeta no tiene rivales a quien
+	-- Un contrato de PvP necesita bando: un Neutral no tiene rivales a quien
 	-- derrotar, así que no podría completarlo nunca.
-	if mision.Pvp and BandoManager.De(player) == "Violeta" then
+	if mision.Pvp and BandoManager.De(player) == "Neutral" then
 		return "Los contratos de guerra son para quien eligió bando."
 	end
 	if datos.Nivel < mision.NivelRequerido then

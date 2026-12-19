@@ -155,8 +155,9 @@ Si no encuentra un mapa válido: `[Guerra] No se encontró un mapa válido; la G
   `Instance.Name`**, así que podés renombrar cualquier objeto del Workspace sin romper nada; el identificador lógico
   (la clave de la config) sí está escrito en los perfiles de los jugadores, y cambiarlo es una migración.
 - **Facciones**: los tres nombres oficiales son **Azul**, **Rojo** y **Neutral**. Neutral se identifica con el color
-  blanco, pero nunca se llama "Blanco". Hoy el código todavía usa `Violeta` como id lógico del neutral; la
-  migración está planificada en [plan-migracion-neutral.md](plan-migracion-neutral.md) y **no se ejecutó**.
+  blanco, pero nunca se llama "Blanco". El código usa los mismos tres ids (`Types.Faccion`) desde la migración del
+  19/12 ([plan-migracion-neutral.md](plan-migracion-neutral.md)); antes el neutral de los jugadores se llamaba
+  `Violeta`.
 - **Ids de NPC**: `NpcId` lo asigna el servidor. No lo pongas a mano.
 
 ---

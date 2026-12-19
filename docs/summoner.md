@@ -1067,7 +1067,7 @@ corrigieron ocho en este hito:
 
 | # | Gravedad | Hallazgo | Corrección |
 | ---: | --- | --- | --- |
-| 1 | Alta | Un Summoner Violeta atacaba jugadores con su entidad sin pasar al bando contrario (y era intocable) | la regla del Violeta usa `jugadorDe` en `ejecutar` e `ImpactoBalistico`; `CombatManager.AgresionPvP` en el ataque básico y en las mecánicas propias |
+| 1 | Alta | Un Summoner Violeta (hoy Neutral) atacaba jugadores con su entidad sin pasar al bando contrario (y era intocable) | la regla del Violeta usa `jugadorDe` en `ejecutar` e `ImpactoBalistico`; `CombatManager.AgresionPvP` en el ataque básico y en las mecánicas propias |
 | 2 | Alta | La pelea de la entidad no ponía en combate al dueño (regeneraba, viajaba, cambiaba de bando) | `marcarCombate` también marca al dueño |
 | 3 | Media | El control sobre el dueño no frenaba las habilidades de la entidad | aturdido, silenciado, casteando o caído: rechazadas antes de delegar |
 | 4 | Media | Las entidades no regeneraban maná | el pulso de regeneración incluye invocaciones |

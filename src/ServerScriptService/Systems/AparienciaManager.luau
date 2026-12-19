@@ -144,7 +144,7 @@ local function colorearNombre(player: Player)
 		return
 	end
 	local bando = player:GetAttribute("Bando")
-	local etiqueta = if bando == "Rojo" then "🔴" elseif bando == "Azul" then "🔵" else "🟣"
+	local etiqueta = if bando == "Rojo" then "🔴" elseif bando == "Azul" then "🔵" else "⚪"
 	humanoid.DisplayName = `{etiqueta} {player.DisplayName}`
 end
 

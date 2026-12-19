@@ -546,7 +546,7 @@ prueba("contratos de PvP: piden bando y no se pueden arreglar entre dos", functi
 		exigir(mision.Npc == "Tablon", id .. " es de guerra y no lo da el tablón")
 		exigir(mision.Diaria or mision.Semanal, id .. " es de guerra pero no es contrato: no tendría cupo")
 		-- Todo contrato de PvP tiene que medirse en rivales derrotados; si no,
-		-- un Violeta podría completarlo igual y el requisito de bando sobraría.
+		-- un Neutral podría completarlo igual y el requisito de bando sobraría.
 		local tieneRival = false
 		for _, obj in mision.Objetivos do
 			if obj.Tipo == "Rival" then

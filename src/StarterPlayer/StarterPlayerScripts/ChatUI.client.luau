@@ -170,7 +170,7 @@ TextChatService.MessageReceived:Connect(function(mensaje: TextChatMessage)
 	local autor = Players:GetPlayerByUserId(fuente.UserId)
 	local nombre = if autor then autor.DisplayName else fuente.Name
 	local bando = autor and autor:GetAttribute("Bando")
-	local color = if bando == "Rojo" then "#FF6E6E" elseif bando == "Azul" then "#7EA8FF" else "#C9A6FF"
+	local color = if bando == "Rojo" then "#FF6E6E" elseif bando == "Azul" then "#7EA8FF" else "#E6E6EB"
 	local vip = if autor and autor:GetAttribute("VIP") == true then `<font color="#{colorVip}">[VIP]</font> ` else ""
 	agregar(`{vip}<font color="{color}"><b>{escapar(nombre)}:</b></font> {cuerpo}`)
 end)

@@ -14,7 +14,7 @@ flowchart TB
 - **Marco del jugador:** retrato del avatar (borde del color del bando),
   nivel, clase, vida (verde), maná (azul) y experiencia (púrpura).
 - **Marco del objetivo:** nombre, nivel y vida (rojo enemigo, verde aliado,
-  amarillo neutral: un Violeta de por medio). Debajo, hasta 4 **buffs y
+  amarillo neutral: un Neutral de por medio). Debajo, hasta 4 **buffs y
   debuffs** con cuenta regresiva (Aturdido, Provocado, Invisible, +X% de un
   stat, Regeneración, Quemadura, Sangrado). El servidor los publica en el
   atributo `Efectos` del modelo (`Nombre|Hasta|B/D;...`), solo cuando cambian.
@@ -103,7 +103,7 @@ flowchart TB
 
 Con **Ignorar**, el jugador no entra a ningún equipo de la Guerra, no ve el panel de la partida ni recibe sus
 avisos. Al volver a "Participar" se lo asigna a un equipo de nuevo. En el mismo panel se elige el **bando**
-(Violeta, Rojo o Azul; ver [bandos](bandos.md)).
+(Neutral, Rojo o Azul; ver [bandos](bandos.md)).
 
 **Zurdo** espeja el HUD: el menú lateral pasa al borde derecho, el minimapa a
 la izquierda y el marco del jugador a la derecha. En pantallas táctiles la

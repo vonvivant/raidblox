@@ -131,7 +131,7 @@ Hoy: **40** implementados sin verificar, **0** en desarrollo y **0** pendientes 
 1. ~~Infraestructura: registro, facciones, vendedor, artesano, servicios, viajes~~ (hecho).
 2. ~~Efectos de consumibles y Grupo A: NPC 001, 002, 003, 006, 005 (pergaminos) y 004 (con el sistema de [talentos](talentos.md))~~ (hecho).
 3. ~~Grupo B: durabilidad y reparación (009), gemas (010), desencantar (011), reforja (012), transmutación (013)~~ (hecho). Quedan mejoras menores anotadas en cada fila.
-4. ~~Grupo C: banco de clan desde el NPC (015), filtros de subastas (016), cambista (018), stock rotativo del mercado negro (019), pujas (016)~~ (hecho). La separación de subastas por bando **se descartó**: dejaría a los Violeta sin mercado.
+4. ~~Grupo C: banco de clan desde el NPC (015), filtros de subastas (016), cambista (018), stock rotativo del mercado negro (019), pujas (016)~~ (hecho). La separación de subastas por bando **se descartó**: dejaría a los Neutrales sin mercado.
 5. ~~Grupo D: waypoints (024), cartógrafo (023), establo (021), rutas con vehículo (022, ver [rutas](rutas.md)), pergaminos de viaje (005)~~ (hecho).
 6. ~~Grupo E: descanso y rumores (025), contratos diarios, semanales y de guerra (026), reputación (027) y el entrenador (028)~~ (hecho, ver [progresión social](progresion-social.md) y [talentos](talentos.md)). Se decidió armar el sistema de talentos con puntos.
 7. ~~Grupo F completo: barbero (029), transfigurador (030), tintorero (031, retoca lo que ya tenés) y mascotas por oro (032)~~ (hecho, ver [cosméticos](cosmeticos.md)).

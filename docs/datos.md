@@ -120,6 +120,7 @@ perfil que pueden faltar en perfiles viejos, y el código los trata como vacíos
 | 3 | Profesiones y kit inicial |
 | 4 | Bando (`Faccion`) y `Ajustes` |
 | 5 | `Pendientes` (diario de subastas y compras), `MensajesSubasta`, `SecuenciaGuardado` |
+| 6 | La facción `Violeta` pasa a llamarse `Neutral` (19/12); todo lo que no sea Rojo ni Azul queda Neutral |
 | — | Opcionales, sin subir la versión: banco de hermandad en el diario, voz y chat en ajustes, monetización (título, booster, fichas, pack), pase de batalla, mascotas, apariencias y transmog, códigos, ajustes de interfaz, barras y recargas largas (habilidades del Chatarrero y la espera de la reparación de campo) |
 
 Notas de diseño:
@@ -197,9 +198,12 @@ flowchart TD
 ```
 
 - Para agregar un campo nuevo con valor por defecto alcanza con sumarlo a `PLANTILLA`: `Reconcile` lo completa.
-- Para **transformar** datos existentes, subí `GameConfig.Datos.VersionEsquema` y agregá `MIGRACIONES[n]`.
+- Para **transformar** datos existentes, subí `GameConfig.Datos.VersionEsquema` y agregá `MIGRACIONES[n]` en
+  `Systems/MigracionesDatos.luau` (módulo puro, probado en `tests/migraciones.spec.luau`; una prueba exige que la
+  config y los pasos lleguen a la misma versión).
 - Migraciones actuales: `[1]` honor, títulos y skins; `[2]` profesiones y kit inicial; `[3]` bando y ajustes;
-  `[4]` diario de subastas, mensajes de subasta y contador de guardados.
+  `[4]` diario de subastas, mensajes de subasta y contador de guardados; `[5]` Violeta → Neutral. Los pasos viejos no
+  se reescriben: son un registro de lo que les pasó a datos ya migrados.
 - **Cada vez que sube la versión hay que republicar el juego**: un servidor viejo expulsa a quien tenga datos más
   nuevos, para no pisarlos.
 

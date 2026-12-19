@@ -65,7 +65,7 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | Chatarrero dentro del combate existente | Comparte validación, mira, marco de objetivo y reglas de PvP en vez de duplicarlas |
 | Asesino de 30 habilidades sobre el mismo motor | Las mecánicas nuevas (sigilo con opciones, venenos con nombre, zonas, prevención de muerte, señuelos) son del motor y sirven a cualquier clase |
 | Recargas largas guardadas en el perfil | Morir o reconectar no saltea una ulti de 20 minutos |
-| Casa de Subastas única, sin separar por bando | Separarla dejaría a los Violeta, que son pocos, sin mercado real |
+| Casa de Subastas única, sin separar por bando | Separarla dejaría a los Neutrales, que son pocos, sin mercado real |
 | El oro de una puja se cobra al pujar | Si solo se reservara, la misma moneda podría pujar en diez subastas a la vez |
 | El reembolso del superado se anota en la publicación | Lo reintenta cualquier servidor que la toque, con id fijo: nunca paga dos veces |
 | Una subasta con pujas no se puede retirar | Si no, el vendedor mira la oferta y cancela cuando no le gusta |
@@ -98,7 +98,7 @@ El detalle de cada prompt de diseño está en el documento de catálogo del proy
 | El Yunque Portátil también es la bóveda de su dueño | Es un taller portátil: la bóveda ahí es la pieza que le faltaba |
 | Desmantelar un equipo roto rinde la mitad | Un umbral y no una rampa: con una rampa habría que calcular si repararlo antes deja ganancia |
 | Contratos de PvP: espera por víctima y tope diario | Los otros dos frenos para que no se los arreglen entre dos cuentas |
-| Un contrato de PvP pide bando | Un Violeta no tiene rivales: no podría completarlo nunca, mejor no dejarlo tomarlo |
+| Un contrato de PvP pide bando | Un Neutral no tiene rivales: no podría completarlo nunca, mejor no dejarlo tomarlo |
 | El Tablón de misiones y el NPC-026 valen igual | Es el mismo oficio en dos lugares; dos tablones con reglas distintas serían un error |
 | Dueños de parcela en un DataStore global | Una parcela es de un jugador en todos los servidores a la vez |
 | Cobrar y después escribir, con devolución | El orden inverso dejaría la parcela trabada para todos si falla |

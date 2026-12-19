@@ -133,8 +133,9 @@ jugador si sus datos son de una versión más nueva que la que el servidor conoc
 sale mal, no un plan.
 
 Y la consecuencia directa: **si una tanda sube la versión del esquema de datos, hay que republicar todos los
-places de esa tanda.** Esto va a pasar con la migración de facciones, que sube el esquema a v6
-([plan-migracion-neutral.md](plan-migracion-neutral.md)).
+places de esa tanda.** La migración de facciones del 19/12 subió el esquema a **v6**
+([plan-migracion-neutral.md](plan-migracion-neutral.md)): la próxima publicación tiene que incluir todos los places
+juntos.
 
 ## Instancias: cuándo un place se multiplica
 

@@ -64,7 +64,7 @@ Para correr solo algunas habilidades en la suite de un jugador: atributo `Habili
 
 ## Qué cubre la suite de cinco jugadores
 
-- Party A+C+D+E y el Chatarrero B afuera; todos Violeta y con «Ignorar Guerra».
+- Party A+C+D+E y el Chatarrero B afuera; todos Neutrales y con «Ignorar Guerra».
 - Las habilidades de aliado de A sobre C: cobro, recarga, efecto, y el aliado a 200 studs se rechaza sin cobro.
 - La redirección de las cinco habilidades (suma 100 y Fe del Paladín) y el Corazón de Mártir (uno y dos Paladines).
 - La Guardia de los Caídos: el efecto y la ventana de 150 s. Topes de escudo con dos Paladines.

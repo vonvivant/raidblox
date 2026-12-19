@@ -186,7 +186,7 @@ Cosméticos) y **precio máximo**; los filtros se aplican en el servidor. Se abr
 Subastador ([NPCs](npcs.md)).
 
 La casa es **una sola para todos los bandos** (`GameConfig.Subastas.PorBando = false`). Separarla por bando se
-pensó y se descartó: los Violeta son pocos y se habrían quedado sin mercado real.
+pensó y se descartó: los Neutrales son pocos y se habrían quedado sin mercado real.
 
 | Almacenamiento | Clave | Uso |
 | --- | --- | --- |

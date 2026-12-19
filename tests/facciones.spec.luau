@@ -7,7 +7,7 @@
 -- Si el renombre o los Team mueven una regla de PvP, esto falla. La única línea
 -- que cambia con el renombre es la constante NEUTRAL.
 
-local NEUTRAL = "Violeta"
+local NEUTRAL = "Neutral"
 
 local RUTA_BM = "ServerScriptService/Systems/BandoManager"
 local RUTAS_DOBLES = {

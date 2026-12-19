@@ -134,15 +134,15 @@ local function seleccionar(modelo: Model?)
 	if modelo then
 		local enemigo = modelo:GetAttribute("Bando") == "Enemigos"
 		relacionObjetivo = if enemigo then "Enemigo" else "Aliado"
-		-- Un jugador es enemigo si es de otro bando (y no es Violeta); con un
-		-- Violeta de por medio es neutral (no se pueden atacar).
+		-- Un jugador es enemigo si es de otro bando (y no es Neutral); con un
+		-- Neutral de por medio la relación es neutral (no se pueden atacar).
 		local otro = Players:GetPlayerFromCharacter(modelo)
 		if otro then
 			local suyo, mio = otro:GetAttribute("Bando"), jugador:GetAttribute("Bando")
-			enemigo = suyo ~= "Violeta" and suyo ~= mio
+			enemigo = suyo ~= "Neutral" and suyo ~= mio
 			relacionObjetivo = if suyo == mio
 				then "Aliado"
-				elseif suyo == "Violeta" or mio == "Violeta" then "Neutral"
+				elseif suyo == "Neutral" or mio == "Neutral" then "Neutral"
 				else "Enemigo"
 		end
 		local color = if enemigo then Color3.fromRGB(255, 70, 60) else Color3.fromRGB(90, 230, 120)
@@ -185,7 +185,7 @@ local function enemigosCercanos(): { Model }
 			end
 		end
 	end
-	-- Jugadores de otro bando (el Violeta es intocable). Si vale el PvP en ese
+	-- Jugadores de otro bando (el Neutral es intocable). Si vale el PvP en ese
 	-- lugar lo decide el servidor al atacar.
 	local miBando = jugador:GetAttribute("Bando")
 	for _, otro in Players:GetPlayers() do
@@ -195,7 +195,7 @@ local function enemigosCercanos(): { Model }
 			otro ~= jugador
 			and personajeOtro
 			and typeof(bando) == "string"
-			and bando ~= "Violeta"
+			and bando ~= "Neutral"
 			and bando ~= miBando
 			and combatienteVivo(personajeOtro)
 		then

@@ -8,13 +8,13 @@ No reemplaza a los NPCs de misiones (`MisionManager`) ni a los de prueba (`NpcsP
 
 ## Facciones y regla de interacción
 
-Cada NPC tiene una facción: `Rojo`, `Azul` o `Neutral`. Un jugador del bando Violeta cuenta como Neutral.
+Cada NPC tiene una facción: `Rojo`, `Azul` o `Neutral`. Es el mismo tipo que el bando del jugador (`Types.Faccion`).
 
 | Jugador | Puede hablar con |
 |---|---|
 | Rojo | NPCs Rojos y Neutrales |
 | Azul | NPCs Azules y Neutrales |
-| Neutral (Violeta) | Todos |
+| Neutral | Todos |
 
 La regla está en `NpcManager.PuedeInteractuar(player, faccionNpc)` (y `NpcManager.Compatibles` para compararla sin
 jugador). Si un jugador le habla a un NPC del bando contrario, el NPC lo rechaza con una frase hostil
@@ -178,7 +178,7 @@ un sistema de talentos, que ya existe: un punto por nivel desde el 10, y talento
 ya tenés en lugar de dar porcentajes. Detalle en [talentos](talentos.md).
 
 **Subastas separadas por bando: decidido que no.** El diseño pedía que el Subastador Rojo y el Azul tuvieran
-mercados distintos. Se descartó: separarla parte la economía y deja a los jugadores Violeta, que son pocos, sin
+mercados distintos. Se descartó: separarla parte la economía y deja a los jugadores Neutrales, que son pocos, sin
 mercado real. La casa queda una sola (`GameConfig.Subastas.PorBando = false`, y el flag del arquetipo
 `Subastador.Parametros.SeparacionActiva = false` sigue ahí para no perder la intención del diseño). Lo que sí se
 sumó es lo otro que el NPC debía al diseño: las **pujas** (ver [economía](economia.md)).

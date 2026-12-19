@@ -169,7 +169,7 @@ local DEFINICIONES: { [string]: Definicion } = {
 	MisionEntregar = { Tipo = "Function", Critico = false }, -- (misionId)
 	MisionAbandonar = { Tipo = "Function", Critico = false }, -- (misionId)
 	-- Bandos y ajustes del jugador
-	BandoElegir = { Tipo = "Function", Critico = false }, -- (bando): "Violeta" | "Rojo" | "Azul"
+	BandoElegir = { Tipo = "Function", Critico = false }, -- (bando): "Neutral" | "Rojo" | "Azul"
 	GuardarAjuste = { Tipo = "Function", Critico = false }, -- (clave, valor)
 	-- Pruebas: NPCs de oro y materiales (solo con Pruebas.Activas())
 	TiendaPruebaAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true },

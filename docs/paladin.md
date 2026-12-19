@@ -46,7 +46,7 @@ BarrasVisuales/BarrasManager).
 3. **Redirección** (solo si el golpe no es ya una porción redirigida, `origen == nil`): el
    hook elige **un** vínculo (el de mayor porcentaje, apto: guardián vivo, Paladín, misma
    instancia, en alcance, en la Party, distinto del atacante y **atacable por esa fuente**
-   según zona y bando: a un guardián en zona segura o Violeta no se le pasa daño). La porción se resta del
+   según zona y bando: a un guardián en zona segura o Neutral no se le pasa daño). La porción se resta del
    golpe y entra como **golpe aparte** contra el guardián con `Original = id del golpe`.
    100 con 40 % ⇒ 40 al Paladín y 60 al aliado, antes de las mitigaciones de cada uno.
    Sin clonación, sin recursión, con presupuesto y tope por golpe.

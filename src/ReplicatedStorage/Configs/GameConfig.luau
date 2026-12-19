@@ -10,7 +10,7 @@ local GameConfig = {
 
 	Datos = {
 		NombreStore = "RaidBlox_Jugadores_v1",
-		VersionEsquema = 5,
+		VersionEsquema = 6,
 		MaxRecibosGuardados = 50,
 		MaxMensajesGuardados = 100,
 		-- Si el perfil no carga en este tiempo (caída de DataStores), se expulsa al jugador.
@@ -54,14 +54,14 @@ local GameConfig = {
 		},
 	},
 
-	-- Bandos: Violeta (neutral, no se lo puede atacar), Rojo y Azul.
+	-- Bandos: Neutral (no se lo puede atacar; se ve blanco), Rojo y Azul.
 	Bandos = {
 		-- Segundos entre dos cambios de bando elegidos desde el panel Personaje.
 		EsperaEntreCambios = 60,
 		-- Espera desde el último combate para poder cambiar de bando.
 		EsperaFueraDeCombate = 10,
 		Colores = {
-			Violeta = Color3.fromRGB(170, 110, 255),
+			Neutral = Color3.fromRGB(235, 235, 240),
 			Rojo = Color3.fromRGB(235, 70, 70),
 			Azul = Color3.fromRGB(70, 140, 255),
 		},
@@ -112,7 +112,7 @@ local GameConfig = {
 		PrecioMaximo = 100_000_000,
 		CacheBusquedaSegundos = 3,
 		-- Las subastas son de todos los bandos. Separarlas por bando dejaría a
-		-- los Violeta (que son pocos) sin mercado, así que la casa es una sola.
+		-- los Neutrales (que son pocos) sin mercado, así que la casa es una sola.
 		PorBando = false,
 		-- Publicaciones por puja (reglas puras en SubastaConfig).
 		Puja = {

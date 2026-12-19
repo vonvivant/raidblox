@@ -5,7 +5,7 @@
 -- Regla de interacción (PuedeInteractuar):
 --   * Jugador Rojo:    NPCs Rojos y Neutrales.
 --   * Jugador Azul:    NPCs Azules y Neutrales.
---   * Jugador Neutral (Violeta): todos.
+--   * Jugador Neutral: todos.
 -- Al bando contrario el NPC lo rechaza con un mensaje hostil.
 --
 -- Los servicios se acoplan según lo que declare el arquetipo:
@@ -38,7 +38,7 @@ local NpcFactory = require(script.Parent.NpcFactory)
 local ZoneManager = require(script.Parent.ZoneManager)
 local BuffManager = require(script.Parent.Combate.BuffManager)
 
-type Faccion = NpcArquetiposConfig.Faccion
+type Faccion = Types.Faccion
 type Arquetipo = NpcArquetiposConfig.Arquetipo
 type Servicio = NpcArquetiposConfig.Servicio
 
@@ -98,8 +98,7 @@ end
 ------------------------------------------------------------------------
 
 function NpcManager.FaccionDe(player: Player): Faccion
-	local bando = BandoManager.De(player)
-	return if bando == "Rojo" then "Rojo" elseif bando == "Azul" then "Azul" else "Neutral"
+	return BandoManager.De(player)
 end
 
 -- ¿Un jugador de `faccionJugador` puede hablar con un NPC de `faccionNpc`?

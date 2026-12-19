@@ -105,7 +105,7 @@ flowchart LR
 - [Asesino](docs/asesino.md): 30 habilidades en 4 barras, sigilo, combos, cerraduras y trampas; [QA y procedimiento de Studio](docs/qa-asesino.md).
 - [Economía](docs/economia.md): inventario, profesiones, crafteo, recolección, Casa de Subastas (precio fijo y pujas) y comercio 1v1.
 - [Bóveda global](docs/vault.md): banco personal con 8 pestañas, buscador y filtros.
-- [Bandos](docs/bandos.md): Violeta, Rojo y Azul, PvP y cambio de bando.
+- [Bandos](docs/bandos.md): Neutral (blanco), Rojo y Azul, PvP y cambio de bando.
 - [NPCs](docs/npcs.md): 39 arquetipos, facciones Rojo / Azul / Neutral, vendedores, artesanos y Guardián de Portales.
 - [Matriz de los 39 NPC](docs/npcs-matriz.md): qué funciona hoy, qué falta y el estado de cada uno.
 - [Cosméticos](docs/cosmeticos.md): el NPC #30 (visual, colores, decals y marcas), barbero, mascotas y skins.

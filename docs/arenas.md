@@ -34,10 +34,10 @@ derrota así queda marcado para que el cierre de la partida no la cuente dos vec
 
 ## PvP dentro de la arena
 
-En la arena manda la partida y no el bando: dos jugadores del mismo color, o dos Violeta, pueden pelear ahí y
+En la arena manda la partida y no el bando: dos jugadores del mismo color, o dos Neutrales, pueden pelear ahí y
 en ningún otro lado. Lo resuelve un gancho que `ArenaManager` le pasa a `BandoManager`
 (`BandoManager.SetArena`), que corta antes de las reglas de bando en `PuedeAtacar` y `SonHostiles`. Fuera de
-la arena nada cambia: el Violeta sigue siendo intocable y hace falta zona PvP.
+la arena nada cambia: el Neutral sigue siendo intocable y hace falta zona PvP.
 
 ## Rating y rangos
 

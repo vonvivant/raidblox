@@ -82,9 +82,13 @@ export type ProgresoMision = {
 	Objetivos: { [string]: number }, -- objetivoId -> progreso actual
 }
 
--- v4: bandos. Violeta es neutral (no se lo puede atacar); Rojo y Azul pelean
--- entre sí en zonas PvP y en la Guerra de Arquitectos.
-export type Bando = "Violeta" | "Rojo" | "Azul"
+-- Las tres facciones (datos v6; hasta la v5 la neutral tenía otro nombre, ver
+-- MigracionesDatos).
+-- Un solo tipo para jugadores y NPC: Neutral no se puede atacar y se ve
+-- blanco; Rojo y Azul pelean entre sí en zonas PvP y en la Guerra de
+-- Arquitectos. No confundir con `Teams.Neutral` (el equipo de Roblox de esta
+-- facción), `Player.Neutral` ni `SpawnLocation.Neutral` (propiedades de Roblox).
+export type Faccion = "Neutral" | "Rojo" | "Azul"
 export type Genero = "Avatar" | "Masculino" | "Femenino"
 export type CanalVoz = "Proximidad" | "Grupo" | "Hermandad" | "Zona"
 
@@ -139,7 +143,7 @@ export type DatosJugador = {
 	Raza: string?, -- RazasConfig (Humano por defecto)
 	Stencils: { string }?, -- libros de stencils desbloqueados (StencilsConfig)
 	RazaCambio: number?, -- os.time() del último cambio de raza
-	Faccion: Bando,
+	Faccion: Faccion,
 	Estadisticas: Estadisticas,
 	Oro: number,
 	-- Moneda premium comprada con Robux. Solo la modifica MonetizationManager

@@ -38,7 +38,7 @@ type Respuesta = Types.Respuesta
 type ItemInstancia = Types.ItemInstancia
 
 local CFG = MonetizacionConfig
-local BANDOS: { [string]: Types.Bando } = { Rojo = "Rojo", Azul = "Azul", Violeta = "Violeta" }
+local BANDOS: { [string]: Types.Faccion } = { Rojo = "Rojo", Azul = "Azul", Neutral = "Neutral" }
 
 local ProductosManager = {}
 
@@ -457,7 +457,7 @@ local function reroll(player: Player, clave: string): Respuesta
 	return NetworkBridge.Ok(meta)
 end
 
-local function cambiarBando(player: Player, bando: Types.Bando): Respuesta
+local function cambiarBando(player: Player, bando: Types.Faccion): Respuesta
 	if player:GetAttribute("EnGuerra") == true then
 		avisar(player, "No podés cambiar de bando durante la Guerra.", "Error")
 		return NetworkBridge.Fail("NOT_ALLOWED")

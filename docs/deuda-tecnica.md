@@ -100,11 +100,10 @@ rompe, se rompen todos los que dependen de ella a la vez.
 - **`BuffManager.Usar` y `CombatManager.RecuperarJugador` no ceden el hilo.** Por eso los consumibles comunes se
   pueden consumir por ranura, sin el baile del `Uid` que necesitan los usos propios. Si alguno llega a ceder, los
   tres caminos de `InventarioManager.usar` pasan a necesitar lo mismo.
-- **`NpcManager.FaccionDe` ya traduce Violeta a Neutral.** `"Rojo"→"Rojo"`, `"Azul"→"Azul"`, todo lo demás
-  `→"Neutral"`. O sea: hay dos vocabularios para el mismo concepto (`Types.Bando` con Violeta para jugadores,
-  `NpcArquetiposConfig.Faccion` con Neutral para NPC) y esa función es el puente. De eso se deduce que el renombre
-  planificado en [plan-migracion-neutral.md](plan-migracion-neutral.md) **no cambia el comportamiento de ningún
-  sistema de NPC**: la función pasa a ser la identidad.
+- **Un solo vocabulario de facciones (19/12).** Jugadores y NPC usan `Types.Faccion` (`"Neutral" | "Rojo" |
+  "Azul"`) y `NpcManager.FaccionDe` es la identidad. Antes eran dos tipos (`Types.Bando` con Violeta y
+  `NpcArquetiposConfig.Faccion` con Neutral) y esa función los traducía; por eso el renombre no cambió el
+  comportamiento de ningún NPC. La tabla de hostilidad está congelada en `tests/facciones.spec.luau`.
 - **La única facción persistida es `DatosJugador.Faccion`.** Revisados los almacenes de parcelas, hermandades,
   subastas y los MemoryStore: ninguno guarda un valor de facción. El `actual.Bando = nil` de `ParcelaManager` limpia
   un campo que nada escribe. El atributo `Bando` del Player es derivado y se reescribe en cada carga.
@@ -213,7 +212,7 @@ Todo «Implementado sin verificar»; la clase es **NO-GO** hasta el guion de
   atados a la generación).
 - **Cambios compartidos del motor:** tope de −80 % de Defensa, velocidad de
   casteo, lentitud de ataque en la cadencia de los NPC, `marcarCombate` que
-  marca al dueño, regla del Violeta con invocaciones. Tocan a todas las
+  marca al dueño, regla del Neutral con invocaciones. Tocan a todas las
   clases; las pruebas estáticas los cubren, Studio no.
 - **Línea de visión del ataque básico:** usa los obstáculos registrados del
   motor (como el resto de las habilidades), no toda la geometría.
@@ -424,8 +423,8 @@ Todo «Implementado sin verificar»; la clase es **NO-GO** hasta el guion de
 - **La ceguera del Chatarrero es un aturdimiento.** Ahora existe `Cegar`, que es
   ceguera de verdad. Cambiar la Bomba de Humo del Chatarrero es una decisión de
   diseño sobre otra clase.
-- **`BandoManager` todavía habla de "Violeta"** en los mensajes de PvP. Es la
-  migración de facciones de la etapa E, fuera de este pedido.
+- ~~**`BandoManager` todavía habla de "Violeta"** en los mensajes de PvP.~~
+  Resuelto el 19/12 con la migración a Neutral (datos v6).
 
 ### Barras por defecto atadas al Chatarrero (07/12) — corregido
 

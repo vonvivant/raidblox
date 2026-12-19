@@ -3,7 +3,7 @@
 -- categorías. La usa NpcManager (servidor) para decidir qué ofrece cada NPC y
 -- NpcUI (cliente) para mostrarlo.
 --
--- Facciones: "Rojo", "Azul" y "Neutral". Un jugador Violeta cuenta como Neutral.
+-- Facciones: "Rojo", "Azul" y "Neutral" (Types.Faccion, la misma que los jugadores).
 --   * Jugador Rojo:    habla con NPCs Rojos y Neutrales.
 --   * Jugador Azul:    habla con NPCs Azules y Neutrales.
 --   * Jugador Neutral: habla con todos.
@@ -26,7 +26,9 @@
 -- En `Vende` solo hay ítems que existen en ItemCatalog; lo que falta crear
 -- está descripto en `Parametros`.
 
-export type Faccion = "Rojo" | "Azul" | "Neutral"
+local Types = require(script.Parent.Parent.Shared.Types)
+
+type Faccion = Types.Faccion
 export type Interfaz = "IVendor" | "ICrafter" | "IServiceProvider" | "IQuestGiver"
 export type Categoria = "Alquimia" | "Herreria" | "Economia" | "Viajes" | "Misiones" | "Cosmeticos" | "Social" | "PvP"
 
@@ -519,7 +521,7 @@ local Arquetipos: { [string]: Arquetipo } = {
 		Parametros = {
 			MercadoPorBando = true,
 			-- La casa es una sola para todos los bandos y así queda: separarla
-			-- dejaría a los Violeta, que son pocos, sin mercado real
+			-- dejaría a los Neutrales, que son pocos, sin mercado real
 			-- (GameConfig.Subastas.PorBando).
 			SeparacionActiva = false,
 			Reglas = "SubastaConfig: pujas con paso mínimo, extensión al cierre y reembolso del superado",

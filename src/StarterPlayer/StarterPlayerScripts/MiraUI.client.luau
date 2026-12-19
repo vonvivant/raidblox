@@ -214,7 +214,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 	local enemigo = modelo:GetAttribute("Bando") == "Enemigos"
 	if otro then
 		local suyo, mio = otro:GetAttribute("Bando"), jugador:GetAttribute("Bando")
-		enemigo = suyo ~= "Violeta" and suyo ~= mio
+		enemigo = suyo ~= "Neutral" and suyo ~= mio
 	end
 	colorMira(if enemigo then ROJO else VERDE)
 end)

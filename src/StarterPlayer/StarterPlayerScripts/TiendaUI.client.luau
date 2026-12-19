@@ -273,7 +273,7 @@ local function dibujarFichas(datos: any)
 	if fichas.Bando > 0 then
 		local fb = tarjeta(84)
 		encabezado(fb, `Fichas de Cambio de Bando: {fichas.Bando}`, "Ya no se venden. Elegí tu nuevo bando:")
-		for i, bando in { "Rojo", "Azul", "Violeta" } do
+		for i, bando in { "Rojo", "Azul", "Neutral" } do
 			local b = UIKit.Boton(
 				fb,
 				bando,
@@ -282,7 +282,7 @@ local function dibujarFichas(datos: any)
 				if bando == "Rojo"
 					then Color3.fromRGB(170, 50, 50)
 					elseif bando == "Azul" then Color3.fromRGB(50, 80, 170)
-					else Color3.fromRGB(120, 70, 170)
+					else Color3.fromRGB(125, 125, 135)
 			)
 			b.Activated:Connect(function()
 				NetworkBridge.Client.Invoke("TiendaUsarBando", bando)

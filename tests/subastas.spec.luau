@@ -25,7 +25,7 @@ local function puesta(campos: { [string]: any }?): any
 end
 
 prueba("subastas: la casa es una sola para todos los bandos", function()
-	-- Separarlas por bando dejaría a los Violeta, que son pocos, sin mercado.
+	-- Separarlas por bando dejaría a los Neutrales, que son pocos, sin mercado.
 	exigir(CFG.PorBando == false, "las subastas no se separan por bando")
 end)
 

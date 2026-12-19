@@ -153,7 +153,7 @@ Bardo lo renueva al mayor de los dos, no lo suma.
 Uno por SkillId en cada objetivo (`EstadosBardo.AplicarDebuff`): otro Bardo
 o el mismo lo renueva, no lo suma. La purificación los quita. Todos pasan
 por la validación del motor (objetivo atacable, alcance, PvP por bando,
-Violeta, instancia) y además por línea de visión real; una fase protegida
+Neutral, instancia) y además por línea de visión real; una fase protegida
 (`Invulnerable`) los rechaza antes de cobrar.
 
 | Id | Efecto real en el motor |
@@ -252,7 +252,7 @@ instrumentos propios (laúd, tambor) no existen como ítems: §7.
   a los golpeados vivos con +15 % de daño recibido 8 s (provisional).
 - 016: ver §3.6. Todo pasa por la tubería del motor: esquiva, fallo,
   crítico, defensa por escuela, escudos, invulnerabilidad, amenaza, PvP y
-  regla del Violeta.
+  regla del Neutral.
 
 ## 4. Integración con el motor
 

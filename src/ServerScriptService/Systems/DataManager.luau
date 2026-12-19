@@ -28,6 +28,7 @@ local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
 local ReglasElementales = require(ReplicatedStorage.Modules.ReglasElementales)
 local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
+local MigracionesDatos = require(script.Parent.MigracionesDatos)
 
 type DatosJugador = Types.DatosJugador
 type ItemInstancia = Types.ItemInstancia
@@ -96,7 +97,7 @@ local PLANTILLA: DatosJugador = {
 	Nivel = 1,
 	Experiencia = 0,
 	Clase = "SinClase",
-	Faccion = "Violeta",
+	Faccion = "Neutral",
 	Estadisticas = table.clone(GameConfig.EstadisticasIniciales),
 	Oro = 0,
 	MonedasPremium = 0,
@@ -127,44 +128,6 @@ local PLANTILLA: DatosJugador = {
 	SecuenciaGuardado = 0,
 }
 
--- MIGRACIONES[n] transforma datos de la versión n a la n+1.
--- Reconcile completa campos nuevos con valores por defecto; una migración solo
--- hace falta cuando hay que transformar datos existentes.
-local MIGRACIONES: { [number]: (any) -> any } = {
-	-- v1 -> v2: honor, títulos y skins de estructura (Guerra de Arquitectos).
-	[1] = function(datos)
-		datos.PuntosHonor = datos.PuntosHonor or 0
-		datos.Titulos = datos.Titulos or {}
-		datos.SkinsEstructura = datos.SkinsEstructura or { "Ninguna" }
-		datos.SkinEstructuraEquipada = datos.SkinEstructuraEquipada or "Ninguna"
-		return datos
-	end,
-	-- v2 -> v3: profesiones y kit inicial de herramientas.
-	[2] = function(datos)
-		datos.Profesiones = datos.Profesiones or {}
-		if datos.KitInicialEntregado == nil then
-			datos.KitInicialEntregado = false
-		end
-		return datos
-	end,
-	-- v3 -> v4: bandos (la facción "Ninguna" pasa a ser Violeta) y ajustes.
-	[3] = function(datos)
-		if datos.Faccion ~= "Rojo" and datos.Faccion ~= "Azul" then
-			datos.Faccion = "Violeta"
-		end
-		datos.Ajustes = datos.Ajustes
-			or { Genero = "Avatar", ChatPosicion = "Izquierda", ChatTamano = "Normal", ChatVisible = true }
-		return datos
-	end,
-	-- v4 -> v5: diario de subastas y dedupe largo de mensajes de subasta.
-	[4] = function(datos)
-		datos.Pendientes = datos.Pendientes or { Subastas = {}, Compras = {} }
-		datos.MensajesSubasta = datos.MensajesSubasta or {}
-		datos.SecuenciaGuardado = datos.SecuenciaGuardado or 0
-		return datos
-	end,
-}
-
 local function copiaProfunda(valor: any): any
 	if typeof(valor) ~= "table" then
 		return valor
@@ -177,22 +140,7 @@ local function copiaProfunda(valor: any): any
 end
 
 local function migrar(datos: any): nil
-	if typeof(datos.Version) ~= "number" then
-		datos.Version = 1
-	end
-	if datos.Version > VERSION_ACTUAL then
-		-- Datos de una versión más nueva (servidor viejo durante una actualización
-		-- o tras un rollback): cargarlos y guardarlos los corrompería.
-		error(`Datos en versión {datos.Version}, este servidor solo conoce hasta {VERSION_ACTUAL}`)
-	end
-	while datos.Version < VERSION_ACTUAL do
-		local paso = MIGRACIONES[datos.Version]
-		if not paso then
-			error(`Falta la migración desde la versión {datos.Version}`)
-		end
-		paso(datos)
-		datos.Version += 1
-	end
+	MigracionesDatos.Migrar(datos, VERSION_ACTUAL)
 	return nil
 end
 
@@ -1301,9 +1249,9 @@ function DataManager.PerfilActivo(player: Player): boolean
 	return perfilActivo(player) ~= nil
 end
 
--- Cambia el bando (Violeta, Rojo o Azul). Lo usa BandoManager: este módulo no
+-- Cambia el bando (Neutral, Rojo o Azul). Lo usa BandoManager: este módulo no
 -- decide cuándo se puede cambiar, solo lo guarda y avisa.
-function DataManager.SetFaccion(player: Player, bando: Types.Bando): boolean
+function DataManager.SetFaccion(player: Player, bando: Types.Faccion): boolean
 	local perfil = perfilActivo(player)
 	if not perfil then
 		return false
