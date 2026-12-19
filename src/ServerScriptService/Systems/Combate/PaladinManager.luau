@@ -17,6 +17,11 @@
 -- Todo el estado de efectos es por combatiente (claves débiles): un personaje
 -- nuevo empieza limpio. La Fe es por jugador y se reinicia al morir, cambiar
 -- de clase o salir; nunca toca recargas.
+--
+-- Estado (19/12): cerrado técnicamente. Las 30 habilidades corrieron en el
+-- motor de Roblox con las suites de tools/qa-studio (1 y 5 jugadores) además
+-- del banco puro (tests/paladin-servidor.spec.luau); falta lo que mira una
+-- persona (interfaz, mando, efectos, persistencia). docs/qa-paladin-studio.md.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -942,6 +947,8 @@ end
 local destinosAlas = debil() :: { [Combatiente]: CFrame }
 
 -- Ancho horizontal de un cuerpo (lo mayor entre X y Z de su caja).
+-- Ancho horizontal de un cuerpo (el mayor de X y Z de su caja): lo que hay
+-- que dejar entre dos centros para que los cuerpos no se toquen.
 local function anchoDe(m: Model): number
 	local t = m:GetExtentsSize()
 	return math.max(t.X, t.Z)

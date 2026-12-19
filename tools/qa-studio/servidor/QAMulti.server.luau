@@ -1,4 +1,6 @@
 --!nonstrict
+-- (--!nonstrict a propósito: es una herramienta de QA fuera de src/, que toca
+-- tablas internas de los sistemas sin sus tipos; el juego sigue en --!strict.)
 -- QA multijugador del Paladín (solo en el place de tools/qa-studio armado con
 -- qa-multi.project.json, que trae la marca ServerStorage.RaidBloxQA_Multi).
 -- Corre en el servidor local de Studio con 5 jugadores de prueba:

@@ -238,7 +238,8 @@ Necesita el intérprete [`luau`](https://github.com/luau-lang/luau/releases) en 
 los NPC exista y no se pueda revender con ganancia, que las recetas usen ítems reales, que los consumibles tengan
 efecto, que haya 40 arquetipos, etc. (`tests/datos.spec.luau`). Los demás `tests/*.spec.luau` cubren las reglas
 puras de cada sistema nuevo: arenas, pesca y cocina, minijuegos, parcelas, construcción, pergaminos, razas,
-stencils, cosméticos, subastas, talentos, asedios, rutas y recolección. **147 pruebas** en total.
+stencils, cosméticos, subastas, talentos, asedios, rutas y recolección, más los bancos de cada clase y del ciclo
+de muerte. La cuenta al día la imprime el script (el 19/12 eran 973 pruebas en 75 archivos).
 
 Hay además revisiones estáticas que no necesitan `luau` ni Studio:
 
@@ -258,7 +259,24 @@ números sino de quién le avisa a quién:
   silencio; `OnEvent` los acumula, con lo que un `UsarItem` se ejecutaría dos veces por disparo. El `assert` del
   puente solo salta si los dos registros llegan a correr; esta regla lo ve sin arrancar nada.
 
+Esas son las tres primeras; hoy son 22, cada una con el bug que la originó en `tests/estaticas.py`.
+
 No reemplaza las pruebas dentro de Studio: red, DataStore, física e interfaz solo se pueden probar ahí.
+
+## Pruebas automáticas dentro de Studio (Windows)
+
+`tools/qa-studio` corre suites dentro del motor de Roblox, sin tocar el place publicado ni ningún DataStore real:
+arma con Rojo un place aparte (con su plataforma y un `SpawnLocation` neutral) y lo prueba con los remotes reales.
+Hoy cubre el Paladín y parte del ciclo de muerte.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\qa-studio\ejecutar.ps1        # un jugador, sin clics
+powershell -ExecutionPolicy Bypass -File tools\qa-studio\ejecutar-multi.ps1  # cinco jugadores, un clic
+```
+
+El informe queda en `%USERPROFILE%\raidblox-qa`. Qué prueba cada caso y qué no puede probar (la interfaz vista
+por una persona, el mando, el táctil, los efectos visuales y la persistencia real) está en
+[qa-paladin-studio.md](qa-paladin-studio.md) y en [`tools/qa-studio/README.md`](../tools/qa-studio/README.md).
 
 ## Probar los NPC y los consumibles
 

@@ -10,8 +10,10 @@
 --
 -- Esto corre al final del arranque y revisa lo que solo se puede revisar con un
 -- servidor andando: que cada remote que el cliente puede disparar tenga quién lo
--- atienda, que cada cosa etiquetada en el mundo esté realmente preparada, y que
--- cada arquetipo de NPC que promete una acción la tenga registrada.
+-- atienda, que cada cosa etiquetada en el mundo esté realmente preparada, que
+-- cada arquetipo de NPC que promete una acción la tenga registrada, que el
+-- ciclo de personajes no esté degradado y que haya dónde reaparecer sin equipo
+-- (un SpawnLocation neutral).
 --
 -- No arregla nada ni frena el arranque: deja un informe. La idea es que, cuando
 -- algo no funcione en Studio, la primera pregunta ("¿esto llegó a engancharse?")

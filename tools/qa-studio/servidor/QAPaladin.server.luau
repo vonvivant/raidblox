@@ -1,4 +1,6 @@
 --!nonstrict
+-- (--!nonstrict a propósito: es una herramienta de QA fuera de src/, que toca
+-- tablas internas de los sistemas sin sus tipos; el juego sigue en --!strict.)
 -- QA de Studio del Paladín (solo en el place que arma tools/qa-studio; nunca en
 -- default.project.json). Corre en modo Play lanzado por StudioTestService desde
 -- el plugin de QA: lee los argumentos con GetTestArgs y devuelve el informe

@@ -24,6 +24,8 @@ pendiente en una tarea nueva. La distinción entre los dos estados está en
 | T-013 qué experiencia es | 🔵 pendiente | todo |
 | T-014 autodiagnóstico de NPC | 🔵 pendiente | las tres combinaciones (necesita Play) |
 | T-015 Etapa F hito 1 | 🔵 pendiente | tres NPC visibles y el reemplazo de apariencia (necesita Play) |
+| T-017 spawn neutral | 🔵 pendiente | si el place publicado tiene uno (lo encontró la QA del 19/12) |
+| T-018 Paladín con una persona | 🔵 pendiente | interfaz, mando, táctil, efectos y persistencia (lo automático ya corrió) |
 
 **Con T-011 aprobada, la auditoría del Workspace queda validada funcionalmente en Studio.** Los seis criterios de
 T-010 están cubiertos: los dos que ya estaban más los cuatro que dependían de que hubiera objetos.
@@ -406,6 +408,47 @@ observar.
 la "Experiencia sin título": saber los dos evita confusiones futuras.
 
 **Resultado esperado:** el id confirmado y con nombre. Con eso puedo escribir `servePlaceIds` en la etapa B.
+
+---
+
+## T-017 🔵 Confirmar que el place publicado tiene un `SpawnLocation` neutral
+
+| | |
+| --- | --- |
+| **Objetivo** | que quien no está en un equipo reaparezca sobre suelo firme |
+| **Motivo** | La QA del Paladín en Studio (19/12, defecto QA-ENT-01) encontró que, sin un `SpawnLocation` con `Neutral` y `Enabled`, Roblox pone a quien no tiene equipo sobre el origen del mapa; si ahí no hay suelo, cae y muere al reaparecer. El place de QA no tenía ninguno. No sé si el tuyo lo tiene: no lo puedo ver desde el repo |
+| **Place afectado** | el place publicado de RaidBlox (y cada place de zona cuando exista) |
+
+**Pasos**
+
+1. Abrí el place en Studio y apretá **Play**.
+2. Abrí la consola (F9) → **Server**.
+3. Buscá la línea `[Autodiagnostico]`.
+
+**Validación:** si dice `Todo enganchado`, o si lista problemas y ninguno es «no hay ningún SpawnLocation neutral
+habilitado», está bien. Si aparece esa línea: en el Explorador, seleccioná el `SpawnLocation` del punto de llegada
+(o insertá uno desde Model → Spawn) y en Propiedades marcá **Neutral** y **Enabled**. Guardá y republicá.
+
+**Resultado esperado:** la línea del autodiagnóstico sin ese problema, en una copia o captura.
+
+---
+
+## T-018 🔵 Paladín: lo que solo puede mirar una persona
+
+| | |
+| --- | --- |
+| **Objetivo** | pasar el Paladín de «cerrado técnicamente» a «validado en Studio» |
+| **Motivo** | Las 30 habilidades ya corrieron en el motor con suites automáticas (19/12, [qa-paladin-studio.md](qa-paladin-studio.md)), pero una suite no ve si la interfaz se entiende, si el mando y el táctil responden o si los efectos se ven. Eso decide el estado `STUDIO_APROBADA` de la matriz de [paladin.md](paladin.md) §8 bis |
+| **Place afectado** | cualquiera sincronizado con la rama `fase-4-economia` |
+
+**Pasos:** los de la sección 6, «Pendiente», de [qa-paladin-studio.md](qa-paladin-studio.md): barras y tarjetas, los cinco
+segmentos de Fe, el marco del objetivo con escudos y vínculos, los avisos de rechazo, la pantalla de muerte con el
+temporizador y el rescate, mando y táctil, y que al volver a entrar se conserven las recargas largas.
+
+**Validación:** por cada punto, una captura o la línea del log que lo muestre, o una nota tuya de qué viste.
+
+**Resultado esperado:** la matriz del Paladín actualizada habilidad por habilidad. Sin evidencia, ninguna pasa a
+`STUDIO_APROBADA`.
 
 ---
 

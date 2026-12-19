@@ -1,10 +1,11 @@
 # Summoner (Invocador / Nexo de Entidades)
 
-> **Estado: hito A (auditoría y diseño).** Todavía no hay código del Summoner.
-> Ninguna de las 30 habilidades está implementada: todas figuran como
-> **Pendiente** en la matriz de la sección 6. Cuando se implementen pasarán a
-> «Implementado sin verificar», y la clase seguirá **NO-GO para producción**
-> hasta probarla en Roblox Studio y en multijugador.
+> **Estado: hitos A a K hechos (12/12).** Las 30 habilidades están
+> **implementadas sin verificar** (matriz de la sección 6). La clase está
+> **congelada funcionalmente** y sigue **NO-GO para producción** hasta correr
+> el guion de Studio de la sección 10 (sin ejecutar) y probarla en
+> multijugador. Las secciones 1 a 5 son la auditoría y el diseño del hito A, y
+> se conservan como estaban.
 
 Origen: pedido del dueño del 12/12/2026, que contiene la orden de integración
 (Parte I) y el documento maestro del Summoner (Parte II). Este documento
@@ -373,7 +374,8 @@ Estados posibles:
 - Integrado y validado
 - Bloqueado
 
-Todas empiezan **Pendiente**.
+Todas empezaron **Pendiente** en el hito A; hoy las 30 están en «Implementado
+sin verificar».
 
 | # | SkillId | Nombre | Dueño | Arquetipo | Cat | Recarga | Objetivo | Efecto del maestro | Pieza del motor | Hito | Estado |
 | ---: | --- | --- | --- | --- | :---: | ---: | --- | --- | --- | :---: | --- |

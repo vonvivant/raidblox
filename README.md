@@ -17,10 +17,20 @@ el cliente solo pide y muestra; el servidor valida y decide.
 | 7 | HUD, números de combate, minimapa, mapa y panel de admin | ✅ Lista |
 | + | Clase Chatarrero (30 habilidades), esquiva y fallo | ✅ Lista |
 | + | Asesino rehecho: 30 habilidades, cerraduras, cofres y trampas | 🟡 Completo en código, **sin validar en Studio** ([QA](docs/qa-asesino.md)) |
+| + | Arquero (30 habilidades) | 🟡 Completo en código, sin validar en Studio ([doc](docs/arquero.md)) |
+| + | Summoner (30 habilidades, cuatro entidades) | 🟡 Completo en código, sin validar en Studio, congelado ([doc](docs/summoner.md)) |
+| + | Bardo y Bufón (30 habilidades) | 🟡 Completo en código, sin validar en Studio ([doc](docs/bardo-bufon.md)) |
+| + | Mago Elemental (80 habilidades, ocho templos) | 🟡 Completo en código, sin validar en Studio; templos sin mapa ([doc](docs/mago-elemental.md)) |
+| + | Paladín (30 habilidades, Fe, redirección, resurrecciones) | 🟢 **Cerrado técnicamente**, probado en el motor de Roblox con suites automáticas; falta la parte con una persona ([QA](docs/qa-paladin-studio.md)) |
+| + | Muerte, resurrección y reaparición | 🟡 Completo en código; una parte ejecutada en el motor ([doc](docs/combate.md)) |
 
 Las 7 fases del diseño están programadas y pasan `./tools/verificar.sh`: formato, tipos estrictos, linter,
-reglas estáticas con su autoprueba y pruebas de reglas fuera de Roblox (las cifras al día salen al correr el script). **Nada se probó todavía en Studio**, y por eso ningún NPC figura como "Probado" en la
-[matriz](docs/npcs-matriz.md): **los 39 están implementados** (sin verificar en Studio).
+reglas estáticas con su autoprueba y pruebas de reglas fuera de Roblox (las cifras al día salen al correr el script).
+**Casi nada se probó todavía en Studio con una persona.** Lo único ejecutado dentro del motor es el Paladín y una
+parte del ciclo de muerte, con las suites automáticas de [`tools/qa-studio`](tools/qa-studio/README.md) (19/12):
+interfaz, mando, táctil, efectos visuales y persistencia real siguen sin mirar. Por eso ningún NPC figura como
+"Probado" en la [matriz](docs/npcs-matriz.md): **los 40 están implementados** (sin verificar en Studio).
+**Producción: NO-GO.**
 
 Después del catálogo se sumaron los 39 NPC, la [bóveda global](docs/vault.md), el
 [personalizador 3D](docs/personalizador.md) con stencils y marcas, las [razas](docs/razas.md), las
@@ -37,7 +47,7 @@ Falta armar los mapas reales, cargar los Ids de pases, productos y skins, subir 
 | **Vas a diseñar en Studio** | [docs/contratos-visuales.md](docs/contratos-visuales.md): qué poner en el mundo y cómo etiquetarlo |
 | **Vas a programar** | [docs/deuda-tecnica.md](docs/deuda-tecnica.md), sección "trampas conocidas del entorno" |
 | **Querés verificar un cambio** | `./tools/verificar.sh` — ver [tools/README.md](tools/README.md) |
-| **Buscás un documento** | [docs/README.md](docs/README.md), el índice de los 40 |
+| **Buscás un documento** | [docs/README.md](docs/README.md), el índice |
 
 Detalle por fase y pendientes en [docs/roadmap.md](docs/roadmap.md).
 

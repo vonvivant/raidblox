@@ -7,7 +7,7 @@ objetivo" o "parry"; el servidor valida estado, cooldown, maná, rango y aplica 
 
 | Módulo | Lado | Responsabilidad |
 | --- | --- | --- |
-| `ClassConfig` | Compartido | 7 clases con 4 habilidades cada una, más dos de 30 en cuatro barras: el [Asesino](asesino.md) (`AsesinoConfig`) y el [Chatarrero](chatarrero.md) |
+| `ClassConfig` | Compartido | 13 clases. Seis con 4 habilidades (Tanque, Guerrero, Mago, Healer, Druida, Buffer); seis de 30 en cuatro barras, cada una con su config: [Asesino](asesino.md), [Arquero](arquero.md), [Chatarrero](chatarrero.md), [Summoner](summoner.md), [Bardo y Bufón](bardo-bufon.md) y [Paladín](paladin.md); y el [Mago Elemental](mago-elemental.md), con 80 (diez por elemento) |
 | `ItemRarityConfig` | Compartido | Rarezas, efectos secundarios y pasivas |
 | `EnemigosConfig` / `RaidBloxConfig` | Compartido | Enemigos, spawns, jefes y tablas de botín |
 | `Estadisticas` | Servidor | Stats de combate: clase + nivel + equipo |

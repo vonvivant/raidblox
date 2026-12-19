@@ -1,7 +1,9 @@
 --!strict
 -- Desplazamiento: mover un combatiente a un lugar seguro, decidido por el
--- servidor. Lo usan la Voltereta Evasiva (002) y el Disparo de Retroceso (006)
--- del Arquero; los candidatos de destino salen de Geometria (puro y probado).
+-- servidor. Lo usan los saltos, retrocesos y empujes del Arquero, el dash y las
+-- zonas que arrastran del Mago Elemental, la embestida y la Singularidad del
+-- Summoner y las Alas de Custodia (018) del Paladín; los candidatos de destino salen de Geometria
+-- (puro y probado). Es el único camino para mover a alguien por una habilidad.
 --
 -- Un destino es seguro si:
 --   * el cuerpo no empieza metido en algo colisionable;

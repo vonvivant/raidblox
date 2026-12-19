@@ -95,6 +95,10 @@ Con solo el punto 1 y el 2 ya tenés formato, tipos y lint, que es donde se atra
 | `globalTypes.d.luau` | definiciones de la API de Roblox para luau-lsp, **incluidas en el repo** para que el chequeo de tipos funcione sin red |
 | `roblox_min.yml` | biblioteca mínima de selene, respaldo para cuando no hay red. Cobertura menor: no conoce la API de Roblox, y el script lo avisa cuando la usa |
 | `gensourcemap.py` | genera `sourcemap.json` sin Rojo. Es un respaldo: si Rojo está, se usa Rojo, que es la fuente de verdad del árbol |
+| `estado.sh` | genera `docs/estado-git.md` (rama, commit, remoto, PR, sello) desde git. Lo corre `verificar.sh`; el archivo no se commitea |
+| `sellar-version.sh` | escribe el commit actual en `Version.luau` antes de sincronizar y publicar (`--limpiar` lo vuelve a `sin-sellar`) |
+| `importar-inventario.py` | trae al repo la salida del auditor del Workspace de Studio (`docs/inventario-workspace.md`) |
+| `qa-studio/` | QA dentro de Roblox Studio, en Windows: suites automáticas del Paladín con un jugador (`ejecutar.ps1`, sin clics) y con cinco (`ejecutar-multi.ps1`, un clic). Arma un place aparte con Rojo y nunca toca el publicado. Ver [qa-studio/README.md](qa-studio/README.md) |
 
 ### Mantenimiento
 

@@ -11,6 +11,22 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-19 · Revisión de documentación y comentarios
+
+- README: el estado ya no dice que nada se probó en Studio; suma las clases de 30 habilidades, el Mago Elemental,
+  el Paladín y el ciclo de muerte, cada una con su estado real. Producción sigue NO-GO.
+- Índice de `docs/`: sin la cuenta fija (decía 40, son 60) y con los cinco documentos que faltaban (Summoner, las
+  dos QA y dos históricos).
+- `summoner.md` decía en el encabezado que no había código: ahora dice hitos A a K hechos y congelado.
+  `combate.md` contaba 7 clases: son 13.
+- `instalacion.md`: cuenta de pruebas al día y sección nueva de QA automática dentro de Studio. `tools/README.md`:
+  las herramientas que faltaban en la tabla (`estado.sh`, `sellar-version.sh`, `importar-inventario.py`,
+  `qa-studio/`).
+- `tareas-studio.md`: T-017 (confirmar el `SpawnLocation` neutral del place publicado) y T-018 (lo del Paladín que
+  solo puede mirar una persona).
+- Comentarios: quién usa `Desplazamiento`, qué revisa el autodiagnóstico, el estado del `PaladinManager`, y por
+  qué las suites de QA son `--!nonstrict`. Sin cambios de comportamiento.
+
 ### 2026-12-19 · Paladín en el motor de Roblox (CERRADO TÉCNICAMENTE — VALIDACIÓN FUNCIONAL PENDIENTE)
 
 - QA dentro de Roblox Studio, sin dobles (`tools/qa-studio`): una suite de un jugador (modo Play por

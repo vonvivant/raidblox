@@ -1,4 +1,6 @@
 --!nonstrict
+-- (--!nonstrict a propósito: es una herramienta de QA fuera de src/, que lee
+-- la interfaz y los remotes sin sus tipos; el juego sigue en --!strict.)
 -- Cliente de QA del Paladín (solo en el place de tools/qa-studio). Ejecuta lo
 -- que pide el servidor de QA por los remotes REALES del juego (NetworkBridge):
 -- elegir clase, equipar, usar habilidades; y lee la interfaz (PaladinUI).
