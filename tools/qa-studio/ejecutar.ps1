@@ -15,7 +15,9 @@
 
 param(
     [string]$Salida = "$env:USERPROFILE\raidblox-qa",
-    [int]$Timeout = 1200
+    [int]$Timeout = 1200,
+    # "Facciones": corre solo el bloque de facciones (equipos, bando, Guerra).
+    [string]$Solo = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,8 +27,18 @@ if (-not (Test-Path $rojo)) { $rojo = "rojo" }
 New-Item -ItemType Directory -Force $Salida | Out-Null
 $place = Join-Path $Salida "RaidBlox-QA-Paladin.rbxl"
 
-& $rojo build (Join-Path $PSScriptRoot "qa.project.json") -o $place
-if ($LASTEXITCODE -ne 0) { throw "rojo build fallo" }
+$proyecto = Join-Path $PSScriptRoot "qa.project.json"
+if ($Solo) {
+    # Copia del proyecto con el atributo Solo en la marca (sin BOM: Rojo no lo acepta).
+    $json = Get-Content $proyecto -Raw | ConvertFrom-Json
+    $json.tree.ServerStorage.RaidBloxQA_Auto | Add-Member -NotePropertyName '$attributes' -NotePropertyValue @{ Solo = $Solo } -Force
+    $proyecto = Join-Path $PSScriptRoot "qa-solo.project.json"
+    [IO.File]::WriteAllText($proyecto, ($json | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding $false))
+}
+& $rojo build $proyecto -o $place
+$rc = $LASTEXITCODE
+if ($Solo) { Remove-Item $proyecto -ErrorAction SilentlyContinue }
+if ($rc -ne 0) { throw "rojo build fallo" }
 
 $plugins = Join-Path $env:LOCALAPPDATA "Roblox\Plugins"
 New-Item -ItemType Directory -Force $plugins | Out-Null

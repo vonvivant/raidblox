@@ -75,6 +75,33 @@ function acciones.UI()
 	return { Visible = marco.Visible and gui.Enabled, Segmentos = segmentos, Encendidos = encendidos }
 end
 
+-- Facciones (19/12): lo que ve el cliente de su facción.
+function acciones.ElegirBando(bando)
+	return NetworkBridge.Client.Invoke("BandoElegir", bando)
+end
+
+function acciones.Faccion()
+	local aura = workspace:FindFirstChild("AurasBando")
+	local modelo = aura and aura:FindFirstChild(`Aura_{jugador.UserId}`)
+	local color: Color3? = nil
+	if modelo then
+		for _, t in modelo:GetChildren() do
+			if t:IsA("BasePart") and t.Transparency < 1 then
+				color = t.Color
+				break
+			end
+		end
+	end
+	local personaje = jugador.Character
+	local humanoid = personaje and personaje:FindFirstChildOfClass("Humanoid")
+	return {
+		Bando = jugador:GetAttribute("Bando"),
+		Equipo = if jugador.Team then jugador.Team.Name else nil,
+		Aura = if color then { math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5) } else nil,
+		Nombre = if humanoid then humanoid.DisplayName else nil,
+	}
+end
+
 -- Intenta fabricar Fe del lado del cliente: el atributo no replica al servidor.
 function acciones.FalsificarFe()
 	jugador:SetAttribute("FeCargas", 99)

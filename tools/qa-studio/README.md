@@ -47,6 +47,17 @@ espera `[QA] FIN` y deja `informe-multi-<fecha>.txt`.
 Para correr solo algunas habilidades en la suite de un jugador: atributo `Habilidades`
 (`"PALADIN_015,PALADIN_024"`) en `ServerStorage.RaidBloxQA_Auto` de una copia de `qa.project.json`.
 
+Para correr solo el bloque de **facciones** (19/12), en un par de minutos:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\qa-studio\ejecutar.ps1 -Solo Facciones
+```
+
+Comprueba los tres equipos (`FAC-01`), el perfil nuevo en Neutral, que la Guerra toma al jugador y que «Ignorar
+Guerra» lo devuelve a su facción, el aura blanca y el equipo vistos desde el cliente, el cambio de bando por el
+remote real del panel (y que «Violeta» ya no se acepta), la migración v5 → v6 ejecutada en el motor y la línea del
+autodiagnóstico (`FAC-02` a `FAC-10`).
+
 ## Qué cubre la suite de un jugador
 
 - **Arranque:** `CharacterAutoLoads` apagado, coordinador activo, primera aparición, catálogo 30 y reparto 8/8/8/6.

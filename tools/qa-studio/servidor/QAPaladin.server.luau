@@ -928,11 +928,135 @@ local function estres()
 end
 
 ------------------------------------------------------------------------
+-- Facciones (19/12): Neutral en blanco, equipos de Roblox y la Guerra
+------------------------------------------------------------------------
+
+local function bandoDe(): string
+	return require(Systems.BandoManager).De(jugador)
+end
+
+local function facciones()
+	local Teams = game:GetService("Teams")
+	local GameConfig = require(Configs.GameConfig)
+	local FaccionesManager = require(Systems.FaccionesManager)
+	local MigracionesDatos = require(Systems.MigracionesDatos)
+
+	-- Los tres equipos.
+	local colores = { Neutral = "White", Rojo = "Really red", Azul = "Really blue" }
+	local bien, detalle = true, {}
+	for nombre, color in colores do
+		local t = Teams:FindFirstChild(nombre)
+		local okT = t ~= nil and t:IsA("Team") and t.TeamColor.Name == color and t.AutoAssignable == false
+		bien = bien and okT
+		table.insert(detalle, `{nombre}={if t then (t :: Team).TeamColor.Name else "falta"}`)
+	end
+	local nombres = {}
+	for _, t in Teams:GetChildren() do
+		table.insert(nombres, t.Name)
+	end
+	comprobar("FAC-01", bien, `Equipos de facción: {table.concat(detalle, ", ")}; en Teams: {table.concat(nombres, ", ")}`)
+
+	-- Perfil nuevo: Neutral. En la zona de pruebas la Guerra lo tiene prestado.
+	local d = DataManager.GetData(jugador)
+	comprobar("FAC-02", d ~= nil and d.Faccion == "Neutral", `Perfil nuevo: Faccion {d and d.Faccion}`)
+	DataManager.SetAjuste(jugador, "IgnorarGuerra", false)
+	task.wait(1)
+	local equipoGuerra = if jugador.Team then jugador.Team.Name else "ninguno"
+	comprobar(
+		"FAC-03",
+		string.find(equipoGuerra, "^Reino") ~= nil and FaccionesManager.Reclamado(jugador) == "Guerra",
+		`Con la Guerra activa: equipo {equipoGuerra}, reclamado por {tostring(FaccionesManager.Reclamado(jugador))}`
+	)
+	DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+	task.wait(1)
+	comprobar(
+		"FAC-04",
+		jugador.Team == Teams:FindFirstChild("Neutral") and jugador.Neutral == false,
+		`Ignorar Guerra: vuelve a {tostring(jugador.Team)} (Player.Neutral {tostring(jugador.Neutral)}); antes quedaba sin equipo`
+	)
+
+	-- Lo que ve el cliente siendo Neutral.
+	task.wait(1)
+	local v = cliente("Faccion")
+	local blanco = GameConfig.Bandos.Colores.Neutral
+	local auraBien = typeof(v.Aura) == "table"
+		and math.abs(v.Aura[1] - blanco.R * 255) <= 2
+		and math.abs(v.Aura[2] - blanco.G * 255) <= 2
+		and math.abs(v.Aura[3] - blanco.B * 255) <= 2
+	comprobar(
+		"FAC-05",
+		v.Bando == "Neutral" and v.Equipo == "Neutral" and auraBien,
+		`Cliente: bando {tostring(v.Bando)}, equipo {tostring(v.Equipo)}, aura {if typeof(v.Aura) == "table" then table.concat(v.Aura, ",") else "sin dibujar"}`
+	)
+	caso("FAC-05b", "OBSERVADO", `Nombre sobre la cabeza: {tostring(v.Nombre)}`)
+
+	-- Cambio de bando por el remote real del panel.
+	local r = cliente("ElegirBando", "Rojo")
+	task.wait(1)
+	v = cliente("Faccion")
+	comprobar(
+		"FAC-06",
+		typeof(r) == "table" and r.Ok == true and bandoDe() == "Rojo" and jugador.Team == Teams:FindFirstChild("Rojo") and v.Equipo == "Rojo" and v.Bando == "Rojo",
+		`BandoElegir Rojo: ok {tostring(r and r.Ok)}, perfil {bandoDe()}, equipo {tostring(jugador.Team)}, cliente {tostring(v.Equipo)}/{tostring(v.Bando)}, aura {if typeof(v.Aura) == "table" then table.concat(v.Aura, ",") else "sin dibujar"}`
+	)
+	r = cliente("ElegirBando", "Violeta")
+	comprobar(
+		"FAC-07",
+		typeof(r) == "table" and r.Ok == false and bandoDe() == "Rojo",
+		`BandoElegir Violeta (nombre viejo): ok {tostring(r and r.Ok)} código {tostring(r and r.Code)}; sigue {bandoDe()}`
+	)
+	-- La espera entre cambios es de 60 s: la QA la vence para volver.
+	DataManager.SetCooldownLargo(jugador, "bando:cambio", 0)
+	r = cliente("ElegirBando", "Neutral")
+	task.wait(1)
+	comprobar(
+		"FAC-08",
+		typeof(r) == "table" and r.Ok == true and jugador.Team == Teams:FindFirstChild("Neutral"),
+		`Vuelta a Neutral: ok {tostring(r and r.Ok)}, equipo {tostring(jugador.Team)}`
+	)
+
+	-- La migración, ejecutada en el motor.
+	local viejo = { Version = 5, Faccion = "Violeta", Oro = 77 }
+	local okM = pcall(MigracionesDatos.Migrar, viejo, GameConfig.Datos.VersionEsquema)
+	comprobar(
+		"FAC-09",
+		okM and viejo.Faccion == "Neutral" and viejo.Version == 6 and viejo.Oro == 77,
+		`Perfil v5 Violeta migrado en el motor: {tostring(viejo.Faccion)} v{tostring(viejo.Version)}`
+	)
+
+	-- El autodiagnóstico de arranque.
+	local linea = "(no apareció)"
+	for _, m in game:GetService("LogService"):GetLogHistory() do
+		if string.find(m.message, "[Autodiagnostico]", 1, true) then
+			linea = m.message
+		end
+	end
+	comprobar(
+		"FAC-10",
+		not string.find(linea, "equipo de facción", 1, true) and linea ~= "(no apareció)",
+		`Autodiagnóstico: {string.sub(linea, 1, 200)}`
+	)
+end
+
+------------------------------------------------------------------------
 -- Ejecución
 ------------------------------------------------------------------------
 
 local ok, err = pcall(function()
 	jugador = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+	local marcaSolo = game:GetService("ServerStorage"):FindFirstChild("RaidBloxQA_Auto")
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Facciones" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoF = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoF, "Cliente de QA conectado por remote")
+		facciones()
+		return
+	end
 	arranque()
 	-- En la zona de pruebas todos entran a un equipo de la Guerra, y ahí la
 	-- muerte es rápida (5 s, sin resurrección). La QA prueba la muerte común.
