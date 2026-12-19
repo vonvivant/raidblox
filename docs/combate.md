@@ -896,6 +896,15 @@ alguien vivo en `revisarCaida`): se reforzó su contrato. El código quedó igua
 no lanza cargas, no reembolsa ni toca recargas; cancelar no cambia el DeathId ni toca una
 resurrección en curso. Sin hallazgos nuevos.
 
+### Paladín sobre el coordinador (15/12, 19:37 en adelante)
+
+El banco del servidor del Paladín (`tests/paladin-servidor.spec.luau`) ejecuta sus manejadores
+reales contra dobles del motor y de `Resurrecciones`: `PALADIN_013` revive una sola caída (la
+más cercana al apunte) con la vida y el recurso de la ficha; `PALADIN_026` reserva hasta 4, admite
+éxito parcial sin reembolso y devuelve una sola vez si no vuelve nadie; las reservas de quien deja
+la Party durante el casteo se sueltan. Lo que hace el coordinador (DeathId, ventana, single-flight)
+lo prueban sus propios specs; este banco no lo duplica. Sin probar en Studio.
+
 ### Revisión de seguridad (15/12, orden de las 18:31)
 
 Revisión propia de esta sesión (no independiente): autorizaciones, DeathId, tokens,

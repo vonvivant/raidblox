@@ -77,6 +77,8 @@ type Cupula = {
 	Hasta: number,
 	VidaPost: number,
 	Usados: { [Combatiente]: boolean },
+	Salvados: number,
+	Max: number,
 }
 local cupulas: { Cupula } = {}
 local zonasDe: { [Player]: { ZonasCombate.Zona } } = {}
@@ -501,11 +503,13 @@ local function prevenir(o: Combatiente, fuente: Combatiente?, _final: number): n
 		end
 		if
 			not cu.Usados[o]
+			and cu.Salvados < cu.Max
 			and (o.Raiz.Position - cu.Centro).Magnitude <= cu.Radio
 			and CombatManager.MismaInstancia(cu.Fuente, o)
 			and enParty(cu.Fuente, o)
 		then
 			cu.Usados[o] = true
+			cu.Salvados += 1
 			CombatManager.Anunciar(o, "¡Salvado!")
 			return math.max(1, math.floor(o.Humanoid.MaxHealth * cu.VidaPost))
 		end
@@ -549,6 +553,16 @@ local function puedeGuardia(c: Combatiente, hab: Habilidad): string?
 end
 
 local function guardia(c: Combatiente, hab: Habilidad)
+	-- Sin escudo al momento de aplicar (lo desequipó): no se gasta nada.
+	if not tieneEscudo(c) then
+		CombatManager.Reembolsar(c, hab)
+		avisar(c.Player, "Necesitás un escudo equipado en la mano secundaria.")
+		return
+	end
+	if not pagarFe(c, hab) then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
 	local f = fichaDe(hab)
 	local bl = f.Bloqueo :: { Probabilidad: number, Eficiencia: number }
 	local mapa = bloqueos[c] or {}
@@ -650,6 +664,10 @@ local function vidaMax(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
 		CombatManager.Reembolsar(c, hab)
 		return
 	end
+	if not pagarFe(c, hab) then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
 	local f = fichaDe(hab)
 	darVidaMax(o, hab.Id, f.VidaMax or 0, f.Duracion or 10)
 end
@@ -694,7 +712,16 @@ local function limpiar(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
 		CombatManager.Reembolsar(c, hab)
 		return
 	end
+	-- Nada que purificar: no se gasta nada (docs/paladin.md §4: si la
+	-- habilidad no puede hacer nada, se devuelve).
+	local ok, extra = pagarFe(c, hab)
+	if not ok then
+		CombatManager.Reembolsar(c, hab)
+		return
+	end
 	if not CombatManager.PurificarUno(o, PREFIJO_CONSUMIBLE) then
+		devolverFe(c, fichaDe(hab).Fe + extra)
+		CombatManager.Reembolsar(c, hab)
 		CombatManager.Anunciar(c, "Nada que purificar")
 	end
 end
@@ -857,6 +884,8 @@ local function cupula(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, ap
 		Hasta = ahora() + dur,
 		VidaPost = (f.Prevencion :: any).VidaPost,
 		Usados = {},
+		Salvados = 0,
+		Max = f.MaxObjetivos or 8,
 	})
 end
 
@@ -944,13 +973,13 @@ local function alas(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
 		CombatManager.Reembolsar(c, hab)
 		return
 	end
-	local ok = pagarFe(c, hab)
+	local ok, extra = pagarFe(c, hab)
 	if not ok then
 		CombatManager.Reembolsar(c, hab)
 		return
 	end
 	if not Desplazamiento.Mover(c, cf) then
-		devolverFe(c, fichaDe(hab).Fe)
+		devolverFe(c, fichaDe(hab).Fe + extra)
 		CombatManager.Reembolsar(c, hab)
 		return
 	end
@@ -1187,16 +1216,28 @@ local function tieneEscudoEnAlgunLado(player: Player): boolean
 	return false
 end
 
--- A todo Paladín sin escudo: uno de roble, equipado si la mano secundaria
--- está libre. Idempotente (como la daga del Asesino).
+-- Un Escudo de Roble de regalo, UNA vez por cuenta (15/12): antes bastaba
+-- con no tener ningún escudo, así que venderlo y volver a elegir Paladín daba
+-- otro. Quien ya tiene un escudo queda marcado sin recibir nada. Equipado si
+-- la mano secundaria está libre.
 local function darEscudoInicial(player: Player)
 	local datos = DataManager.GetData(player)
-	if not datos or datos.Clase ~= CLASE or tieneEscudoEnAlgunLado(player) then
+	if not datos or datos.Clase ~= CLASE then
 		return
 	end
+	local regalos = datos.RegalosClase
+	if regalos and regalos[B.EscudoInicial] then
+		return
+	end
+	if tieneEscudoEnAlgunLado(player) then
+		DataManager.MarcarRegaloClase(player, B.EscudoInicial)
+		return
+	end
+	-- Sin ceder el hilo entre el alta y la marca.
 	if not DataManager.AddItem(player, B.EscudoInicial, 1) then
 		return
 	end
+	DataManager.MarcarRegaloClase(player, B.EscudoInicial)
 	datos = DataManager.GetData(player)
 	if datos and datos.Equipamiento.ArmaSecundaria == nil then
 		for _, item in datos.Inventario.Slots do

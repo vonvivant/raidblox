@@ -998,11 +998,28 @@ def revisar_paladin(archivos: dict[str, str]) -> list[str]:
     return fallas
 
 
+def revisar_matriz_paladin(config: str, banco: str) -> list[str]:
+    """Cada SkillId del catálogo tiene su caso en el banco del servidor
+    (tests/paladin-servidor.spec.luau): la matriz de QA no puede perder una fila."""
+    fallas: list[str] = []
+    ids = sorted(set(re.findall(r'Id = "(PALADIN_\d{3})"', config)))
+    if len(ids) != 30:
+        fallas.append(f"Paladín: el catálogo tiene {len(ids)} habilidades (contrato: 30)")
+    casos = re.findall(r'caso\("(\d{3}) ', banco)
+    for sid in ids:
+        if sid[-3:] not in casos:
+            fallas.append(f"tests/paladin-servidor.spec.luau: {sid} sin caso propio en el banco del servidor")
+    return fallas
+
+
 def regla_paladin() -> list[str]:
     archivos = {
         str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
     }
-    return revisar_paladin(archivos)
+    config = next((t for r, t in archivos.items() if r.endswith("Configs/PaladinConfig.luau")), "")
+    banco_ruta = RAIZ / "tests" / "paladin-servidor.spec.luau"
+    banco = banco_ruta.read_text(encoding="utf-8") if banco_ruta.exists() else ""
+    return revisar_paladin(archivos) + revisar_matriz_paladin(config, banco)
 
 
 # ----------------------------------------------------------------------

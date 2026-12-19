@@ -11,6 +11,17 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-15 · Cierre técnico del Paladín (CÓDIGO COMPLETO — STUDIO PENDIENTE)
+
+- Banco del servidor: el `PaladinManager` real ejecutado con dobles del motor (`tests/paladin-servidor.spec.luau`,
+  57 casos): las 30 habilidades con éxito, rechazo y bordes; Fe; combinaciones; Escudo de Roble; limpieza y estrés.
+  Regla estática nueva: un caso por SkillId.
+- Correcciones: el Escudo de Roble se regala una vez por cuenta (campo opcional `RegalosClase`, sin subir la versión
+  de datos); la Purificación no cobra sin nada que quitar; la Guardia Devota no cobra si el escudo se desequipó antes
+  de aplicar; la Cúpula respeta `MaxObjetivos`; 001, 004 y 007 pasan por el cobro de Fe; Alas devuelve toda la Fe.
+- Corredor de pruebas: dobles opcionales de servicios y globales de Roblox para ejecutar módulos de servidor.
+- 47 mutaciones detectadas. Sin cambios de balance. **Sin probar en Studio. Producción: NO-GO.**
+
 ### 2026-12-15 · Estabilidad de incidentes y reservas de mazmorras derrotadas
 
 - **Incidentes:** se cierran tras 20 s seguidos con 3 o menos cargas colgadas

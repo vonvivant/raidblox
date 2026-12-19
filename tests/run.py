@@ -29,6 +29,12 @@ CARPETAS = [
     "ReplicatedStorage/Modules",
     "ServerScriptService/Systems/Pruebas",
 ]
+# Módulos de servidor sueltos que una prueba ejecuta con dobles de sus
+# dependencias (tests/paladin-servidor.spec.luau). Se envuelven igual que los
+# demás: solo corren si una prueba los requiere.
+ARCHIVOS_SERVIDOR = [
+    "ServerScriptService/Systems/Combate/PaladinManager",
+]
 
 PRELUDIO = r"""
 local MODULOS = {}
@@ -48,7 +54,28 @@ Nodo.__index = function(self, clave)
 	return nodo(ruta .. "/" .. clave)
 end
 
-local game = { GetService = function(_, nombre) return nodo(nombre) end }
+-- Una prueba puede poner un doble de un servicio (SERVICIOS.Players, ...)
+-- mientras dura; sin doble, el nodo de siempre.
+local SERVICIOS = {}
+-- Globales de Roblox que no existen en el intérprete: sin un doble puesto por
+-- la prueba (DOBLES.task, DOBLES.Instance, DOBLES.RaycastParams) fallan igual
+-- que antes (no existen); con el doble, delegan en él.
+local DOBLES = {}
+local function globalDoble(nombre)
+	return setmetatable({}, {
+		__index = function(_, clave)
+			local d = DOBLES[nombre]
+			if d == nil then
+				error(nombre .. " no existe en las pruebas puras", 2)
+			end
+			return d[clave]
+		end,
+	})
+end
+local task = globalDoble("task")
+local Instance = globalDoble("Instance")
+local RaycastParams = globalDoble("RaycastParams")
+local game = { GetService = function(_, nombre) return SERVICIOS[nombre] or nodo(nombre) end }
 
 local function requerir(destino)
 	local ruta = rawget(destino, "__ruta")
@@ -201,6 +228,10 @@ def base():
             with open(os.path.join(base, nombre), encoding="utf-8") as f:
                 fuente = f.read()
             partes.append(ENVOLTORIO_INICIO.format(ruta=ruta) + fuente + "\nend\n")
+    for ruta in ARCHIVOS_SERVIDOR:
+        with open(os.path.join(SRC, ruta + ".luau"), encoding="utf-8") as f:
+            fuente = f.read()
+        partes.append(ENVOLTORIO_INICIO.format(ruta=ruta) + fuente + "\nend\n")
     partes.append("local function cargar(ruta) return requerir(nodo(ruta)) end\n")
     return partes
 

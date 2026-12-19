@@ -841,17 +841,29 @@ ProximityPrompt, render, física, replicación). Eso es exactamente la primera d
 - **Talento «Brote generoso»** usa el modificador de potencia (`Danio`), que
   el motor aplica también a curas.
 
-## Paladín (13–14/12)
+## Paladín (13–14/12; cierre técnico 15/12)
+
+Estado: **CÓDIGO COMPLETO — STUDIO PENDIENTE** (matriz en `docs/paladin.md` §8 bis).
 
 - **Sin estado Downed:** `PALADIN_023` es una variante defensiva (ver `docs/paladin.md` §7).
 - **Sin durabilidad de equipo:** la Guardia Devota solo exige el escudo equipado.
-- **Sin probar en Studio** ninguna de las 30 ni el coordinador de resurrecciones.
-- **Balance provisional** en `PaladinBalanceConfig` (incluidos los 40 %/75 % de revive).
+- **Sin probar en Studio** ninguna de las 30. El banco del servidor
+  (`tests/paladin-servidor.spec.luau`) ejecuta el `PaladinManager` real con dobles del motor,
+  la red y Roblox: no reemplaza la prueba en Studio.
+- **Balance provisional** en `PaladinBalanceConfig` (incluidos los 40 %/75 % de revive). Hoy el
+  tope de +50 % de vida máxima no se alcanza con el balance (solo la 004 y la 030 la suben).
 - **Filtro del desfibrilador del Chatarrero:** revive a cualquiera que no sea rival, sin
-  exigir Party (comportamiento previo, no cambiado por la regla de no tocar otras clases).
-- **Revive en el lugar de la caída:** se exige suelo debajo, pero no se detecta lava ni una
-  sala de instancia ya cerrada.
-- **VFX:** procedurales y provisionales.
+  exigir Party (regla aprobada, protegida por un contrato estático).
+- **Revive en el lugar de la caída:** resuelto el 14–15/12 (lugar de regreso seguro con lava,
+  agua, vacío, trampas armadas, `SinReaparicion`, línea de vista y desnivel; una mazmorra
+  derrotada anula las resurrecciones de su instancia). El reaparecer automático de Roblox
+  también está resuelto: `CharacterAutoLoads` apagado y ventana de 120/150 s.
+- **Decisiones a confirmar con balance real:** la Ciudadela de la Fe (021) renueva el escudo
+  de cada aliado al máximo en cada pulso (como mucho 150 cada 2 s durante 12 s); dos Paladines
+  con Corazón de Mártir sobre la misma persona salvan dos veces (una por fuente); la
+  Provocación (008) respeta `Invulnerable` pero el proyecto no tiene un atributo de «jefe inmune
+  a provocar».
+- **VFX, animaciones y sonidos:** procedurales y provisionales.
 
 ## Muerte y reaparición (14/12)
 

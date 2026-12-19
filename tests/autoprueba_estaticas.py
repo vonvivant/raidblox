@@ -453,6 +453,15 @@ _tiempo[_k] += "\nlocal techo = Cfg.TimeoutCarga * 2"
 if not e.revisar_reaparicion(_tiempo):
     fallas.append("reaparición: un techo por tiempo tendría que fallar")
 
+# Regla 21: matriz del banco del servidor (una fila por SkillId).
+_cfg = "".join(f'Id = "PALADIN_{i:03d}",' for i in range(1, 31))
+_banco = "".join(f'caso("{i:03d} x"' for i in range(1, 31))
+if e.revisar_matriz_paladin(_cfg, _banco):
+    fallas.append("paladín: matriz completa tendría que pasar")
+if not e.revisar_matriz_paladin(_cfg, _banco.replace('caso("013 x"', "")):
+    fallas.append("paladín: una habilidad sin caso en el banco tendría que fallar")
+if not e.revisar_matriz_paladin(_cfg.replace('Id = "PALADIN_030",', ""), _banco):
+    fallas.append("paladín: un catálogo de 29 tendría que fallar")
 # Regla 21: Paladín.
 PCFG = '{ Id = "PALADIN_001", Handler = "PA_Guardia" },'
 PMGR = 'R("PA_Guardia", {})'

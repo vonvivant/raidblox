@@ -1270,6 +1270,22 @@ function DataManager.MarcarPackInicio(player: Player): boolean
 	return true
 end
 
+-- Marca un regalo de clase como entregado (una vez por cuenta). Devuelve
+-- false si ya estaba marcado o no hay perfil.
+function DataManager.MarcarRegaloClase(player: Player, clave: string): boolean
+	local perfil = perfilActivo(player)
+	if not perfil then
+		return false
+	end
+	local regalos: { [string]: boolean } = perfil.Data.RegalosClase or {}
+	if regalos[clave] then
+		return false
+	end
+	regalos[clave] = true
+	perfil.Data.RegalosClase = regalos
+	return true
+end
+
 -- Título escrito por el jugador (ya filtrado por quien llama). nil lo borra.
 function DataManager.SetTituloPersonalizado(player: Player, texto: string?): boolean
 	local perfil = perfilActivo(player)

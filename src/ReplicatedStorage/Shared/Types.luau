@@ -162,6 +162,9 @@ export type DatosJugador = {
 	BoosterXpHasta: number?, -- os.time() hasta cuando dura el 2× de experiencia
 	Fichas: { [string]: number }?, -- "Reroll", "Bando"
 	PackInicio: boolean?, -- ya compró el Pack de Inicio
+	-- Regalos de clase ya entregados (15/12, opcional): el Escudo de Roble del
+	-- Paladín se da una sola vez por cuenta, aunque cambie de clase.
+	RegalosClase: { [string]: boolean }?,
 	-- Fase 6.3 (opcionales)
 	PaseBatalla: { Temporada: string, Xp: number, Gratis: { [string]: boolean }, Premium: { [string]: boolean } }?,
 	Mascotas: { string }?, -- mascotas obtenidas
