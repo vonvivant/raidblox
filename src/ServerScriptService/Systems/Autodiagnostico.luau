@@ -12,8 +12,8 @@
 -- servidor andando: que cada remote que el cliente puede disparar tenga quién lo
 -- atienda, que cada cosa etiquetada en el mundo esté realmente preparada, que
 -- cada arquetipo de NPC que promete una acción la tenga registrada, que el
--- ciclo de personajes no esté degradado y que haya dónde reaparecer sin equipo
--- (un SpawnLocation neutral).
+-- ciclo de personajes no esté degradado, que existan los tres equipos de
+-- facción y que haya dónde reaparecer (un SpawnLocation neutral).
 --
 -- No arregla nada ni frena el arranque: deja un informe. La idea es que, cuando
 -- algo no funcione en Studio, la primera pregunta ("¿esto llegó a engancharse?")
@@ -22,8 +22,10 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
+local Types = require(ReplicatedStorage.Shared.Types)
 local ProfesionesConfig = require(ReplicatedStorage.Configs.ProfesionesConfig)
 local NpcManager = require(script.Parent.NpcManager)
+local FaccionesManager = require(script.Parent.FaccionesManager)
 
 local Autodiagnostico = {}
 
@@ -175,10 +177,11 @@ local function revisarPersonajes(): { Problema }
 	return problemas
 end
 
--- Quien no tiene equipo (fuera de la Guerra, o con «Ignorar Guerra») reaparece
--- en un SpawnLocation neutral. Sin ninguno, Roblox lo pone sobre el origen del
--- mapa y, si ahí no hay suelo, cae al vacío y muere al reaparecer (lo encontró
--- la QA de Studio del 19/12 en un place armado solo con Rojo).
+-- Los jugadores de las tres facciones (y quien juega la Guerra fuera de su
+-- base) aparecen en un SpawnLocation neutral: no hay spawns por color de
+-- facción. Sin ninguno, Roblox los pone sobre el origen del mapa y, si ahí no
+-- hay suelo, caen al vacío y mueren al reaparecer (lo encontró la QA de
+-- Studio del 19/12 en un place armado solo con Rojo).
 local function revisarAparicion(): { Problema }
 	for _, objeto in workspace:GetDescendants() do
 		if objeto:IsA("SpawnLocation") and objeto.Enabled and objeto.Neutral then
@@ -187,10 +190,27 @@ local function revisarAparicion(): { Problema }
 	end
 	return {
 		{
-			Que = "no hay ningún SpawnLocation neutral habilitado: quien no está en un equipo reaparece sobre el origen del mapa",
+			Que = "no hay ningún SpawnLocation neutral habilitado: los jugadores reaparecen sobre el origen del mapa",
 			Donde = "Workspace del place (poné un SpawnLocation con Neutral y Enabled en el punto de llegada)",
 		},
 	}
+end
+
+-- Los tres equipos de facción (FaccionesManager). Si faltan, los jugadores
+-- quedan sin equipo: la lista de jugadores no muestra su facción y salir de la
+-- Guerra los deja como antes de la etapa E.
+local function revisarFacciones(): { Problema }
+	local problemas: { Problema } = {}
+	for _, nombre in { "Neutral", "Rojo", "Azul" } do
+		local equipo = FaccionesManager.EquipoDe(nombre :: Types.Faccion)
+		if not equipo or equipo.Parent == nil then
+			table.insert(problemas, {
+				Que = `falta el equipo de facción {nombre}`,
+				Donde = "FaccionesManager no arrancó (mirá su error más arriba)",
+			})
+		end
+	end
+	return problemas
 end
 
 local function revisarRemotes(): { Problema }
@@ -209,7 +229,7 @@ end
 -- cuando el mapa real todavía no está puesto.
 function Autodiagnostico.Correr(conMundo: boolean)
 	local problemas: { Problema } = {}
-	local revisiones = { revisarRemotes, revisarNpcs, revisarPersonajes }
+	local revisiones = { revisarRemotes, revisarNpcs, revisarPersonajes, revisarFacciones }
 	if conMundo then
 		table.insert(revisiones, revisarNodos)
 		table.insert(revisiones, revisarEtiquetas)

@@ -2217,6 +2217,43 @@ def regla_sin_violeta() -> list[str]:
     return revisar_sin_violeta(archivos)
 
 
+# Regla 24 (19/12): el equipo de Roblox de un jugador lo deciden dos sistemas.
+# FaccionesManager lo pone en el de su facción; la Guerra lo toma prestado con
+# FaccionesManager.Reclamar y lo devuelve con Soltar. `.Team = nil` deja al
+# jugador sin equipo (el bug R2 del plan de migración: salir de la Guerra te
+# dejaba sin facción), y asignar `.Team` desde otro lado pisa a los dos.
+ASIGNA_TEAM = re.compile(r"\.Team\s*=(?!=)\s*(\S+)")
+DUENOS_TEAM = ("FaccionesManager.luau", "ArchitectWarManager.luau")
+
+
+def revisar_equipos(archivos: dict[str, str]) -> list[str]:
+    fallas: list[str] = []
+    for ruta, texto in archivos.items():
+        for n, linea in enumerate(texto.splitlines(), 1):
+            m = ASIGNA_TEAM.search(linea.split("--", 1)[0])
+            if not m:
+                continue
+            if m.group(1).startswith("nil"):
+                fallas.append(f"{ruta}:{n}: `.Team = nil` deja al jugador sin facción; usá FaccionesManager.Soltar")
+            elif not ruta.endswith(DUENOS_TEAM):
+                fallas.append(f"{ruta}:{n}: solo FaccionesManager y la Guerra asignan Player.Team: {linea.strip()}")
+    guerra = next((t for r, t in archivos.items() if r.endswith("ArchitectWarManager.luau")), None)
+    if guerra is not None:
+        cuerpo = cuerpo_funcion(guerra, "ponerEnEquipo") or ""
+        if "FaccionesManager.Reclamar" not in cuerpo or cuerpo.find("FaccionesManager.Reclamar") > cuerpo.find(".Team ="):
+            fallas.append("ArchitectWarManager.ponerEnEquipo tiene que llamar a FaccionesManager.Reclamar antes de asignar el equipo")
+        if "FaccionesManager.Soltar" not in (cuerpo_funcion(guerra, "sacarDeEquipo") or ""):
+            fallas.append("ArchitectWarManager.sacarDeEquipo tiene que devolver al jugador con FaccionesManager.Soltar")
+    return fallas
+
+
+def regla_equipos() -> list[str]:
+    archivos = {
+        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+    }
+    return revisar_equipos(archivos)
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -2242,6 +2279,7 @@ def main() -> int:
         ("acciones de clase del mando registradas", regla_acciones_gamepad),
         ("fuente de las auras del Summoner coherente", regla_fuente_auras_summoner),
         ("la facción neutral se llama Neutral", regla_sin_violeta),
+        ("equipos de facción: un solo dueño de Player.Team", regla_equipos),
     )
     total = 0
     for nombre, regla in reglas:

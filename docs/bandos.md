@@ -50,7 +50,27 @@ stateDiagram-v2
 - Dentro de una [arena clasificatoria](arenas.md) manda la partida y no el bando: ahí pelean hasta dos del mismo
   color o dos Neutrales, y solo contra el lado rival de esa partida. Fuera de la arena, nada cambia.
 
-Módulos: `Systems/BandoManager` (reglas, arena de prueba, remote `BandoElegir`) y `CombatManager`
+## Equipos de Roblox
+
+Cada facción tiene su `Team` (19/12, `FaccionesManager`): **Neutral** (White), **Rojo** (Really red) y **Azul**
+(Really blue), los tres sin autoasignar. El jugador entra al de su facción cuando carga su perfil y cambia de equipo
+cuando cambia de bando, así la lista de jugadores muestra a qué facción pertenece cada uno.
+
+En un place con la Guerra de Arquitectos el jugador juega en «Reino Azul» o «Reino Rojo»: la Guerra lo toma prestado
+y, cuando lo suelta (por ejemplo, con «Ignorar Guerra»), vuelve al equipo de su facción **actual**. Antes quedaba
+sin equipo.
+
+Los equipos no deciden el PvP: lo decide la facción del perfil. La única regla que mira equipos es la de no pegarle
+a un compañero de la Guerra, y solo entre dos que estén jugando la partida. La tabla completa está congelada en
+`tests/facciones.spec.luau`.
+
+`Teams.Neutral` (el equipo), `Player.Neutral` (sin equipo, propiedad de Roblox; con facción queda en false) y
+`SpawnLocation.Neutral` (cualquier equipo puede aparecer ahí) son tres cosas distintas. Como no hay spawns por color
+de facción, todos aparecen en los `SpawnLocation` neutrales: el autodiagnóstico avisa si no hay ninguno, y también
+si falta alguno de los tres equipos.
+
+Módulos: `Systems/BandoManager` (reglas, arena de prueba, remote `BandoElegir`), `Systems/FaccionesManager` (los
+equipos) y `CombatManager`
 (`puedeAtacar`, `enemigosEnRadio`, `aliadosEnRadio`; convierte al Neutral al concretar el ataque).
 
 ## Panel Personaje

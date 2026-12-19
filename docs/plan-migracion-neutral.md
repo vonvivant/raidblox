@@ -1,6 +1,9 @@
 # Plan de migración: Violeta → Neutral
 
-**Nada de esto está ejecutado.** Es la presentación de la Fase C, para aprobar antes de tocar una línea.
+> **Ejecutado el 19/12** con tus tres decisiones (Neutral en blanco; renombre, migración v6 y equipos en la misma
+> tanda; un solo tipo `Types.Faccion`), en tres commits: la prueba de hostilidad sola, después el renombre con la
+> migración, después los equipos. **Sin probar en Studio.** Lo que sigue es el plan tal como se aprobó; las
+> diferencias con lo ejecutado están en «Lo que cambió al ejecutarlo», al final.
 
 Decisión de diseño, tomada y definitiva: las tres facciones son **Azul**, **Rojo** y **Neutral**. Neutral se
 identifica con el color blanco, pero **nunca se llama "Blanco"**. `Violeta` deja de existir como facción vigente.
@@ -298,3 +301,21 @@ Lo que hace falta de tu lado, y no puedo hacer yo:
    toca 38 archivos de config y prefiero preguntarlo.
 5. **¿Cuándo se publica?** No publico nada. Cuando el renombre esté verde y probado en Studio, te aviso y publicás
    vos, con la regla de la tanda completa.
+
+---
+
+## Lo que cambió al ejecutarlo (19/12)
+
+- **La tabla de hostilidad se prueba contra el `BandoManager` real** (con dobles), no contra una copia de sus reglas:
+  `tests/facciones.spec.luau`, 10 pruebas, 8 de 8 mutaciones detectadas. Agrega dos filas que el plan no tenía: en
+  la Guerra con equipos distintos se pueden atacar, y sin equipo (`nil == nil`) no son compañeros.
+- **Las migraciones salieron de `DataManager`** a `Systems/MigracionesDatos.luau` (puro), para poder ejecutarlas en
+  `tests/migraciones.spec.luau`. El paso `[5]` es el del plan.
+- **Un solo tipo**: `Types.Faccion`; `Types.Bando` dejó de existir y `NpcArquetiposConfig` importa el de `Types`.
+- **Colores**: además de los del plan, el nombre en el chat (`#C9A6FF` → `#E6E6EB`), el emoji del nombre (🟣 → ⚪),
+  el estandarte de parcela y el botón de la ficha de bando de la tienda eran violetas sin decir «Violeta».
+- **Equipos**: no se declaran en `default.project.json` (los crea o adopta `FaccionesManager`), y en vez de
+  `Restaurar` suelto la Guerra usa `Reclamar`/`Soltar`, así ningún otro evento le saca el equipo mientras juega.
+  `GuerraUI` comparaba el equipo también por Id (`"Azul"`), que ahora es el nombre del equipo de facción: se corrigió.
+- **Reglas estáticas 23 y 24** (sin Violeta en `src/`; un solo dueño de `Player.Team`).
+

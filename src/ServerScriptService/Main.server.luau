@@ -15,6 +15,7 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Systems = ServerScriptService.Systems
 local DataManager = require(Systems.DataManager)
 local BandoManager = require(Systems.BandoManager)
+local FaccionesManager = require(Systems.FaccionesManager)
 local AparienciaManager = require(Systems.AparienciaManager)
 local AntiCheat = require(Systems.AntiCheat)
 local ZoneManager = require(Systems.ZoneManager)
@@ -116,6 +117,9 @@ ZoneManager.Init()
 -- 5. Bandos (PvP) y apariencia; después el combate: motor, botín, enemigos y
 -- jefes de la zona de este place.
 BandoManager.Init(ZoneManager.ZonaActual())
+-- Los tres equipos de facción, antes de la Guerra (que toma jugadores
+-- prestados y los devuelve a su facción).
+arrancar("FaccionesManager", FaccionesManager.Init)
 arrancar("AparienciaManager", AparienciaManager.Init)
 arrancar("CombatManager", CombatManager.Init)
 arrancar("LootManager", LootManager.Init)

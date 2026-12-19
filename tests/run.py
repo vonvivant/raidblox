@@ -36,6 +36,7 @@ ARCHIVOS_SERVIDOR = [
     "ServerScriptService/Systems/Combate/PaladinManager",
     "ServerScriptService/Systems/BandoManager",
     "ServerScriptService/Systems/MigracionesDatos",
+    "ServerScriptService/Systems/FaccionesManager",
 ]
 
 PRELUDIO = r"""

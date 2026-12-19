@@ -31,6 +31,7 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Types = require(ReplicatedStorage.Shared.Types)
 local DataManager = require(script.Parent.Parent.DataManager)
 local BandoManager = require(script.Parent.Parent.BandoManager)
+local FaccionesManager = require(script.Parent.Parent.FaccionesManager)
 local ProgresionSocialManager = require(script.Parent.Parent.ProgresionSocialManager)
 local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local ArenaGuerra = require(script.Parent.ArenaGuerra)
@@ -251,6 +252,9 @@ end
 ------------------------------------------------------------------------
 
 local function ponerEnEquipo(player: Player, estado: EstadoEquipo)
+	-- Mientras juega, el equipo es de la Guerra; FaccionesManager no lo toca
+	-- hasta que sacarDeEquipo lo suelte.
+	FaccionesManager.Reclamar(player, "Guerra")
 	player.Team = estado.Team
 	player.Neutral = false
 	-- Fuerza el spawn de la base (si no, Roblox también usa spawns neutrales del mapa).
@@ -270,12 +274,13 @@ local function ignora(player: Player): boolean
 	return datos ~= nil and datos.Ajustes.IgnorarGuerra == true
 end
 
+-- Sale de la Guerra y vuelve al equipo de su facción (antes quedaba sin
+-- equipo: riesgo R2 de docs/plan-migracion-neutral.md).
 local function sacarDeEquipo(player: Player)
-	player.Team = nil
-	player.Neutral = true
 	(player :: any).RespawnLocation = nil
 	equipoPorUsuario[player.UserId] = nil
 	cargas[player] = nil
+	FaccionesManager.Soltar(player)
 end
 
 local function asignarEquipo(player: Player)

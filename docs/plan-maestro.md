@@ -58,7 +58,9 @@ no prueba nada sobre ella.
 | C — protección de `ServerStorage` | — | **a medias** (05/12): la carpeta sobrevive al sync ✅; que no se tocara nada visual, sin verificar → T-012 |
 | C — `ValidadorModelo` | ✅ 25 pruebas | **no**, y además **ningún sistema de gameplay lo llama**: eso es etapa F |
 | Fases 1 a 7 y todo lo posterior | ✅ | **no**, salvo la persistencia de la Fase 1 (08/11) |
-| B, D, E, F, G, H, I, J | — sin ejecutar | — |
+| D — Violeta → Neutral (datos v6) | ✅ 19/12: hostilidad congelada, migración probada, regla 23 | **no** |
+| E — equipos de facción | ✅ 19/12: `FaccionesManager`, préstamo a la Guerra, regla 24 | **no** |
+| B, F, G, H, I, J | — sin ejecutar | — |
 
 ## Principios que gobiernan todo el plan
 
@@ -153,7 +155,7 @@ natural: lo que falta de F es la cadena de resolución, no la validación.
 
 ---
 
-### D 🔵 Migración Violeta → Neutral
+### D ✅ Migración Violeta → Neutral — *hecha el 19/12, sin probar en Studio*
 
 **Qué.** El plan completo, con los ocho entregables, está en
 [plan-migracion-neutral.md](plan-migracion-neutral.md). En resumen: una prueba que congela la tabla de hostilidad
@@ -179,7 +181,7 @@ tocar un solo perfil real**.
 
 ---
 
-### E 🔵 Teams y `FaccionesManager`
+### E ✅ Teams y `FaccionesManager` — *hecha el 19/12, sin probar en Studio*
 
 **Qué.** Los tres `Team` (`Azul`/Really blue, `Rojo`/Really red, `Neutral`/White, los tres con
 `AutoAssignable = false`), declarados en el proyecto de Rojo y garantizados de forma idempotente por un
@@ -197,6 +199,14 @@ hostilidad sigue pasando **sin cambios**; con dos clientes, entrar y salir de la
 equipo de facción; reconectar y cambiar de zona lo conservan.
 
 **Riesgo.** El de `BandoManager` descrito arriba. La prueba existe para esto.
+
+**Cómo quedó (19/12).** Los equipos no se declaran en el proyecto de Rojo: `FaccionesManager` los busca por nombre
+y, si no están, los crea al arrancar (si los hacés a mano, los usa y les corrige color y `AutoAssignable`). En un
+place con la Guerra hay cinco equipos: los tres de facción y los dos reinos. La Guerra toma al jugador con
+`FaccionesManager.Reclamar` mientras juega y lo devuelve con `Soltar`, que lo pone en su facción **actual** (si
+aportó a un reino siendo Neutral, vuelve como Rojo o Azul). La regla estática 24 impide `.Team = nil` y que otro
+sistema asigne equipos; el autodiagnóstico avisa si falta alguno de los tres. Pendiente: los criterios con dos
+clientes en Studio.
 
 **Nota de nomenclatura.** `Teams.Neutral` (el equipo), `Player.Neutral` (propiedad de Roblox) y
 `SpawnLocation.Neutral` (restricción de aparición) son tres cosas distintas que se escriben igual. El código y la
@@ -452,8 +462,8 @@ Anotada acá y en [deuda-tecnica.md](deuda-tecnica.md) para que no se pierda:
 | 2 | El **PlaceId real** para desbloquear la etapa B | [tareas-studio.md](tareas-studio.md) T-001 | urgente, son dos minutos |
 | 3 | La **convención de nombres**, con las dos cosas que saqué de tus ejemplos (el nivel y el place) | [convenciones-nombres.md](convenciones-nombres.md) | aprobar con esos dos cambios |
 | 4 | El **diseño de carpetas de modelos** y el contrato de placeholders | [placeholders.md](placeholders.md) | aprobar: es lo que más desbloquea pruebas |
-| 5 | La **migración a Neutral**: ¿renombre y migración de datos en el mismo commit? | [plan-migracion-neutral.md](plan-migracion-neutral.md) §8 | sí, en el mismo |
-| 6 | ¿Unificar `Bando` y `Faccion` en un tipo? | ídem §8.4 | sí, pero toca 38 configs: preguntado a propósito |
+| 5 | ~~La **migración a Neutral**: ¿renombre y migración de datos en el mismo commit?~~ | [plan-migracion-neutral.md](plan-migracion-neutral.md) §8 | **decidido el 19/12: sí, y los equipos en la misma tanda** |
+| 6 | ~~¿Unificar `Bando` y `Faccion` en un tipo?~~ | ídem §8.4 | **decidido el 19/12: sí** (`Types.Faccion`) |
 | 7 | **Alcance de la etapa H**: qué posiciones pasan a marcadores | este, etapa H | enemigos, jefes y piedras; el resto en config |
 | 8 | **Interfaces**: cuál de las tres opciones | [plan-interfaces.md](plan-interfaces.md) | A ahora, capas después de probar |
 | 9 | **Mapeo de tus places a las zonas** de la config | este, etapa J | hace falta antes de crear places |

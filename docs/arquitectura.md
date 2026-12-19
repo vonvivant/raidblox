@@ -104,12 +104,14 @@ src/
 │   └── Systems/
 │       ├── Autodiagnostico.luau     Al final del arranque: ¿quedó algo sin enganchar?
 │       ├── DataManager.luau          Perfiles: oro, ítems, XP, ajustes, diarios, buzón
+│       ├── MigracionesDatos.luau     pasos v1→v6 del esquema del perfil (puro, probado)
 │       ├── Buzon.luau                Envíos durables al buzón (ids fijos, reintentos) y `DarOro`/`DarItem`,
 │       │                              que intentan entregar en mano y caen al buzón si no entra
 │       ├── ConfigServidor.luau       Permisos y secretos que el cliente no ve (admins, webhook)
 │       ├── AntiCheat.luau            Speedhack y vuelo
 │       ├── ZoneManager.luau          Portales y TeleportService
 │       ├── BandoManager.luau         Neutral / Rojo / Azul y reglas de PvP
+│       ├── FaccionesManager.luau     los tres Team de facción; la Guerra los toma prestados
 │       ├── AparienciaManager.luau    Género del personaje y ajustes del jugador
 │       ├── EquipoVisible.luau        Dibuja el equipo puesto y el transmog
 │       ├── NpcFactory.luau           Modelos de NPC

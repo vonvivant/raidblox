@@ -550,6 +550,24 @@ if e.revisar_sin_violeta({"src/MinimapaUI.client.luau": "--   amarillo), portale
 if e.revisar_sin_violeta({"src/TiendaUI.client.luau": "local VIOLETA = Color3.fromRGB(140, 90, 220)"}):
     fallas.append("sin Violeta: la constante de color premium de la tienda no es la facción")
 
+# ---------------------------------- regla 24: equipos de facción
+GUERRA_BIEN = (
+    "local function ponerEnEquipo(player, estado)\n\tFaccionesManager.Reclamar(player, \"Guerra\")\n\tplayer.Team = estado.Team\nend\n"
+    "local function sacarDeEquipo(player)\n\tFaccionesManager.Soltar(player)\nend\n"
+)
+if e.revisar_equipos({"src/Guerra/ArchitectWarManager.luau": GUERRA_BIEN}):
+    fallas.append("equipos: la Guerra que reclama y suelta tendría que pasar")
+if not e.revisar_equipos({"src/Guerra/ArchitectWarManager.luau": GUERRA_BIEN + "local function x(p)\n\tp.Team = nil\nend\n"}):
+    fallas.append("equipos: `.Team = nil` tendría que fallar, aun en la Guerra")
+if not e.revisar_equipos({"src/ArenaManager.luau": "p.Team = equipo"}):
+    fallas.append("equipos: asignar Team fuera de los dueños tendría que fallar")
+if e.revisar_equipos({"src/X.luau": "if p.Team == otro.Team then end"}):
+    fallas.append("equipos: comparar no es asignar")
+if not e.revisar_equipos({"src/Guerra/ArchitectWarManager.luau": GUERRA_BIEN.replace("FaccionesManager.Soltar(player)", "player.Neutral = true")}):
+    fallas.append("equipos: sacarDeEquipo sin Soltar tendría que fallar")
+if not e.revisar_equipos({"src/Guerra/ArchitectWarManager.luau": GUERRA_BIEN.replace("\tFaccionesManager.Reclamar(player, \"Guerra\")\n\tplayer.Team = estado.Team", "\tplayer.Team = estado.Team\n\tFaccionesManager.Reclamar(player, \"Guerra\")")}):
+    fallas.append("equipos: reclamar después de asignar tendría que fallar")
+
 # ----------------------------------------------------------------- resultado
 if fallas:
     print(f"✗ autoprueba de las reglas 7 a 12: {len(fallas)} problemas")

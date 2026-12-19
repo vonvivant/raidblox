@@ -115,9 +115,11 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
 - El buzón de ítems reintenta recién al volver a entrar si el inventario estaba lleno.
 - Vender una herramienta del kit y volver a entrar regala otra: las piezas que faltan se reponen a propósito, para
   que nadie quede sin poder recolectar. Son 8 de oro contra un callejón sin salida.
-- **Nada se probó en Roblox Studio.** Lo que se verifica acá es el tipado estricto (`chk.sh`), las reglas puras
-  (`python3 tests/run.py`, 147 pruebas), las tres reglas estáticas (`python3 tests/estaticas.py`) y, dentro del
-  juego, el autodiagnóstico de arranque. Ningún NPC figura como "Probado" en la [matriz](npcs-matriz.md) por eso.
+- **Casi nada se probó en Roblox Studio con una persona.** Lo que se verifica fuera de Roblox es
+  `./tools/verificar.sh`: tipado estricto, lint, reglas estáticas y pruebas puras (las cifras al día las imprime el
+  script). Dentro del motor corrieron las suites automáticas del Paladín y de parte del ciclo de muerte
+  ([qa-paladin-studio.md](qa-paladin-studio.md), 19/12). Ningún NPC figura como "Probado" en la
+  [matriz](npcs-matriz.md).
 - **La auditoría del Workspace es la primera pieza probada funcionalmente en Studio** (05/12, T-010 + T-011). Se le
   plantaron tres objetos conocidos —uno bien puesto y dos con errores a propósito— y encontró los tres, con el
   diagnóstico correcto en cada uno y el nombre técnico derivado como predecía la regla. Es la primera cosa del
@@ -134,7 +136,7 @@ El detalle, con el motivo de cada uno, está en [deuda técnica](deuda-tecnica.m
   con la que paga, el MemoryStore de mazmorras está aislado por nombre y no por una condición de flujo, y el
   autodiagnóstico distingue "nadie colocó NPC" de "la adopción falló". Las acompañan las reglas 8 y 9, que cierran
   sus clases de error. Falta validar el autodiagnóstico en Studio (T-014).
-- **La verificación local ya son 9 reglas estáticas, 31 chequeos de autoprueba y 177 pruebas puras.** La regla 7
+- **(06/12) La verificación local llegó a 9 reglas estáticas, 31 chequeos de autoprueba y 177 pruebas puras.** La regla 7
   (identificadores citados en la documentación) cerró la clase de error del `ArbolRoble` y encontró otros
   dos al nacer: una zona inventada en una tabla de contrato y un agujero de cobertura en su propio lector de
   configs. Las tres correcciones de gameplay pendientes tienen plan con prioridades y dependencias en

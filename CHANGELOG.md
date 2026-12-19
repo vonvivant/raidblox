@@ -11,6 +11,22 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-19 · Facciones: Neutral en blanco, datos v6 y equipos de Roblox (etapas D y E)
+
+- Tus tres decisiones: la neutral se llama **Neutral** y se ve **blanca**; renombre, migración y equipos en la
+  misma tanda; un solo tipo `Types.Faccion` para jugadores y NPC.
+- Antes de tocar nada, la tabla de hostilidad quedó congelada contra el `BandoManager` real
+  (`tests/facciones.spec.luau`); pasó el renombre y los equipos sin cambios.
+- **Datos v6**: `Violeta` → `Neutral` en cada perfil al cargarlo (`MigracionesDatos`, sacado de `DataManager` para
+  probarlo). Idempotente; un valor corrupto queda Neutral. **Hay que republicar todos los places juntos.**
+- Blanco en aura, panel, chat, nombre (⚪), estandarte y tienda.
+- `FaccionesManager`: equipos Neutral (White), Rojo (Really red) y Azul (Really blue). La Guerra toma al jugador
+  prestado y al soltarlo lo devuelve a su facción (antes quedaba sin equipo). `GuerraUI` ya no confunde el equipo
+  de facción con el reino.
+- Reglas estáticas 23 (sin «Violeta» en `src/`) y 24 (un solo dueño de `Player.Team`); el autodiagnóstico avisa si
+  falta un equipo. 24 pruebas nuevas; 19 de 19 mutaciones detectadas.
+- **Sin probar en Studio** (tarea T-019).
+
 ### 2026-12-19 · Revisión de documentación y comentarios
 
 - README: el estado ya no dice que nada se probó en Studio; suma las clases de 30 habilidades, el Mago Elemental,

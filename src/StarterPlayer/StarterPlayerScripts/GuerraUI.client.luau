@@ -260,7 +260,9 @@ local function actualizarEquipos(lista: any, totalEtapas: number)
 		local t = tarjetaDe(eq.Id, i)
 		local color = if typeof(eq.Color) == "Color3" then eq.Color else Color3.new(1, 1, 1)
 		local etapa = if typeof(eq.Etapa) == "number" then eq.Etapa else 1
-		local mio = miEquipo ~= nil and (eq.Nombre == miEquipo or eq.Id == miEquipo)
+		-- Solo por nombre del reino: el Id ("Azul", "Rojo") es también el nombre
+		-- del equipo de facción, y quien no juega la Guerra no tiene reino.
+		local mio = miEquipo ~= nil and eq.Nombre == miEquipo
 		t.Franja.BackgroundColor3 = color
 		t.Titulo.TextColor3 = color
 		t.Titulo.Text = `{eq.Nombre} · {eq.Jugadores} 👤`

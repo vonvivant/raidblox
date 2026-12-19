@@ -26,6 +26,7 @@ pendiente en una tarea nueva. La distinción entre los dos estados está en
 | T-015 Etapa F hito 1 | 🔵 pendiente | tres NPC visibles y el reemplazo de apariencia (necesita Play) |
 | T-017 spawn neutral | 🔵 pendiente | si el place publicado tiene uno (lo encontró la QA del 19/12) |
 | T-018 Paladín con una persona | 🔵 pendiente | interfaz, mando, táctil, efectos y persistencia (lo automático ya corrió) |
+| T-019 facciones | 🔵 pendiente | blanco en pantalla, equipos, migración de un perfil viejo y salir de la Guerra (necesita Play) |
 
 **Con T-011 aprobada, la auditoría del Workspace queda validada funcionalmente en Studio.** Los seis criterios de
 T-010 están cubiertos: los dos que ya estaban más los cuatro que dependían de que hubiera objetos.
@@ -452,6 +453,32 @@ temporizador y el rescate, mando y táctil, y que al volver a entrar se conserve
 
 ---
 
+## T-019 🔵 Facciones: Neutral en blanco y los equipos de Roblox
+
+| | |
+| --- | --- |
+| **Objetivo** | confirmar en el juego la migración de facciones del 19/12 |
+| **Motivo** | El renombre Violeta → Neutral, la migración de datos a v6 y los tres `Team` pasaron todas las pruebas fuera de Roblox, pero lo que se ve (colores, lista de jugadores) y el paso por la Guerra solo se confirman con Play. Detalle en [plan-migracion-neutral.md](plan-migracion-neutral.md) |
+| **Place afectado** | cualquiera sincronizado con la rama `fase-4-economia` (Studio usa perfiles aparte: no toca a ningún jugador real) |
+
+**Pasos**
+
+1. Play. En F9 → Server, la línea `[Autodiagnostico]` no tiene que listar «falta el equipo de facción».
+2. Arriba a la derecha, la lista de jugadores muestra tu nombre bajo un equipo **Neutral**. Si tu perfil de Studio
+   era Violeta de antes, también: la migración lo pasa solo.
+3. Mirá el piso: el aura es **blanca**. El nombre sobre la cabeza lleva ⚪ y en el chat tu nombre sale blanco.
+4. Panel Personaje → Bando: dice Neutral, Rojo y Azul. Elegí Rojo: la lista te pasa al equipo Rojo y el aura se
+   pone roja. Volvé a Neutral (hay una espera de 60 s entre cambios).
+5. Con la Guerra activa en la zona de pruebas, entrás a un reino. En Personaje, activá «Ignorar Guerra»: tenés que
+   volver a tu equipo de facción, no quedar sin equipo.
+
+**Validación:** capturas de la lista de jugadores en los pasos 2, 4 y 5, y del aura blanca.
+
+**Resultado esperado:** las cinco cosas como se describen. Cualquier violeta que veas en algo que no sea un portal
+o una piedra de viaje es un resto: decime dónde.
+
+---
+
 ## Tareas que todavía no corresponden
 
 Las anoto para que se vea qué viene, pero **no las hagas**: dependen de decisiones o de trabajo mío que no está.
@@ -459,7 +486,6 @@ Las anoto para que se vea qué viene, pero **no las hagas**: dependen de decisio
 | | Qué | Depende de |
 | --- | --- | --- |
 | T-004 | Crear `ServerStorage.ModelosRaidBlox` y reemplazar la apariencia de un placeholder | T-009 ya confirmó que `ServerStorage` está protegido, así que falta solo que yo entregue el primer placeholder |
-| T-005 | Crear los tres objetos `Team` | que apruebes la migración de facciones y que estén las pruebas de PvP |
 | T-014 | Auditar cada place nuevo cuando exista | que los places existan. Una auditoría de un place no dice nada de otro: el Workspace es por place |
 | T-006 | Colocar marcadores de aparición de enemigos | que apruebes la etapa F del [plan-maestro.md](plan-maestro.md) y que yo escriba los contratos |
 | T-007 | Llenar la guía de estilo de interfaces | que elijas una de las tres opciones de [plan-interfaces.md](plan-interfaces.md) |
