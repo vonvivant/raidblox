@@ -996,14 +996,14 @@ local function facciones()
 	v = cliente("Faccion")
 	comprobar(
 		"FAC-06",
-		typeof(r) == "table" and r.Ok == true and bandoDe() == "Rojo" and jugador.Team == Teams:FindFirstChild("Rojo") and v.Equipo == "Rojo" and v.Bando == "Rojo",
-		`BandoElegir Rojo: ok {tostring(r and r.Ok)}, perfil {bandoDe()}, equipo {tostring(jugador.Team)}, cliente {tostring(v.Equipo)}/{tostring(v.Bando)}, aura {if typeof(v.Aura) == "table" then table.concat(v.Aura, ",") else "sin dibujar"}`
+		typeof(r) == "table" and r.Success == true and bandoDe() == "Rojo" and jugador.Team == Teams:FindFirstChild("Rojo") and v.Equipo == "Rojo" and v.Bando == "Rojo",
+		`BandoElegir Rojo: ok {tostring(r and r.Success)}, perfil {bandoDe()}, equipo {tostring(jugador.Team)}, cliente {tostring(v.Equipo)}/{tostring(v.Bando)}, aura {if typeof(v.Aura) == "table" then table.concat(v.Aura, ",") else "sin dibujar"}`
 	)
 	r = cliente("ElegirBando", "Violeta")
 	comprobar(
 		"FAC-07",
-		typeof(r) == "table" and r.Ok == false and bandoDe() == "Rojo",
-		`BandoElegir Violeta (nombre viejo): ok {tostring(r and r.Ok)} código {tostring(r and r.Code)}; sigue {bandoDe()}`
+		typeof(r) == "table" and r.Success == false and bandoDe() == "Rojo",
+		`BandoElegir Violeta (nombre viejo): ok {tostring(r and r.Success)} código {tostring(r and r.ErrorCode)}; sigue {bandoDe()}`
 	)
 	-- La espera entre cambios es de 60 s: la QA la vence para volver.
 	DataManager.SetCooldownLargo(jugador, "bando:cambio", 0)
@@ -1011,8 +1011,8 @@ local function facciones()
 	task.wait(1)
 	comprobar(
 		"FAC-08",
-		typeof(r) == "table" and r.Ok == true and jugador.Team == Teams:FindFirstChild("Neutral"),
-		`Vuelta a Neutral: ok {tostring(r and r.Ok)}, equipo {tostring(jugador.Team)}`
+		typeof(r) == "table" and r.Success == true and jugador.Team == Teams:FindFirstChild("Neutral"),
+		`Vuelta a Neutral: ok {tostring(r and r.Success)}, equipo {tostring(jugador.Team)}`
 	)
 
 	-- La migración, ejecutada en el motor.
