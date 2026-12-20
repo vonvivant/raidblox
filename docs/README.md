@@ -52,7 +52,8 @@ otra cosa de esta lista: cada una nació de un bug que ya pasó.
 [misiones.md](misiones.md) · [progresion-social.md](progresion-social.md) · [mazmorras.md](mazmorras.md)
 
 **Clases:** [asesino.md](asesino.md) · [arquero.md](arquero.md) · [summoner.md](summoner.md) ·
-[bardo-bufon.md](bardo-bufon.md) · [mago-elemental.md](mago-elemental.md) · [paladin.md](paladin.md)
+[bardo-bufon.md](bardo-bufon.md) · [mago-elemental.md](mago-elemental.md) · [paladin.md](paladin.md) ·
+[geometra.md](geometra.md)
 
 **QA y validación:** [qa-paladin-studio.md](qa-paladin-studio.md) (el Paladín ejecutado en el motor de Roblox,
 19/12, con [`tools/qa-studio`](../tools/qa-studio/README.md)) · [qa-asesino.md](qa-asesino.md) (matriz y

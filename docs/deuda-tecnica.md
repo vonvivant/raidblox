@@ -874,6 +874,21 @@ el motor); la
   a provocar».
 - **VFX, animaciones y sonidos:** procedurales y provisionales.
 
+## Geómetra (20/12)
+
+Estado: **CÓDIGO COMPLETO / VALIDACIÓN FUNCIONAL PENDIENTE** (`docs/geometra.md`).
+
+- **Muros sin vida estructural:** duran su tiempo y mientras exista su conexión.
+- **023 y 027 sin ejecutar con dos jugadores** (el rechazo sin cobro sí corrió en el motor).
+- **007 sin ejecutar contra un cuerpo real:** el muñeco de la QA no es desplazable.
+- **`CobrarCompuesto` sin prueba pura** (el motor no carga fuera de Roblox); lo cubre la QA en
+  el motor (GEO-RAP-01…04).
+- **Mutante equivalente:** la guarda `devuelto` de la Ascensión no se puede matar con
+  ningún orden de `AlTerminar`; queda como defensa en profundidad.
+- **Aceleración del Continuo física** acelera solo lo que el motor reconoce como ataque.
+- **Balance provisional** en `GeometraBalanceConfig`.
+- **Sin rangos I–V, pasivas ni encantamientos** (fuera del alcance).
+
 ## Muerte y reaparición (14/12)
 
 - **Sin probar en Studio** el ciclo completo (guion en `docs/combate.md`).

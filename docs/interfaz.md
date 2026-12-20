@@ -345,6 +345,20 @@ activá **Permitir solicitudes HTTP** en Configuración del juego → Seguridad.
   del objetivo; los rechazos llegan como avisos con su motivo.
 - Sin probar en Studio (guion en `docs/paladin.md` §10).
 
+## Geómetra (`GeometraUI`, 20/12)
+
+- Barra de siempre (4 barras, clave `Geometra`).
+- Panel a la derecha (y = 150): runa (física/mágica/sin runa en rojo), nodos/conexiones/
+  figuras con sus límites, figuras con estado y segundos, Lectura del Plano. Lee los
+  atributos `Geo*` que publica el servidor; no decide nada.
+- Vista previa de la construcción rápida (fantasmas locales verdes o rojos, con el costo):
+  **P** / **L** / rueda u **O** / clic / clic derecho o Esc con teclado y mouse; botones del
+  panel en táctil; **R1 + ↓**, A, B, ✚, X, Y con mando (`ControlesGamepad.AccionesClase.Geometra`,
+  R1 + → suelta la selección). Mientras está abierta toma el clic y los botones del mando
+  con prioridad alta (no ataca ni lanza habilidades) y usa `InterfazModal`.
+- En el motor (20/12): el panel visible con runa, conteos y figura. Sin mirar por una persona
+  (mouse, táctil, mando). Detalle en `docs/geometra.md` §8.
+
 ## Pantalla de muerte (`MuerteUI`, 14/12)
 
 - Panel arriba al centro mientras el jugador está caído: «Has muerto», temporizador

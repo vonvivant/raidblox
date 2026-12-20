@@ -7,7 +7,7 @@ objetivo" o "parry"; el servidor valida estado, cooldown, maná, rango y aplica 
 
 | Módulo | Lado | Responsabilidad |
 | --- | --- | --- |
-| `ClassConfig` | Compartido | 13 clases. Seis con 4 habilidades (Tanque, Guerrero, Mago, Healer, Druida, Buffer); seis de 30 en cuatro barras, cada una con su config: [Asesino](asesino.md), [Arquero](arquero.md), [Chatarrero](chatarrero.md), [Summoner](summoner.md), [Bardo y Bufón](bardo-bufon.md) y [Paladín](paladin.md); y el [Mago Elemental](mago-elemental.md), con 80 (diez por elemento) |
+| `ClassConfig` | Compartido | 14 clases. Seis con 4 habilidades (Tanque, Guerrero, Mago, Healer, Druida, Buffer); siete de 30 en cuatro barras, cada una con su config: [Asesino](asesino.md), [Arquero](arquero.md), [Chatarrero](chatarrero.md), [Summoner](summoner.md), [Bardo y Bufón](bardo-bufon.md), [Paladín](paladin.md) y [Geómetra](geometra.md); y el [Mago Elemental](mago-elemental.md), con 80 (diez por elemento) |
 | `ItemRarityConfig` | Compartido | Rarezas, efectos secundarios y pasivas |
 | `EnemigosConfig` / `RaidBloxConfig` | Compartido | Enemigos, spawns, jefes y tablas de botín |
 | `Estadisticas` | Servidor | Stats de combate: clase + nivel + equipo |
@@ -496,6 +496,23 @@ retrocompatible para las demás clases:
 - `FijarRecurso(c, fraccion)`: fija el maná a una fracción del máximo (revive).
 - Resurrecciones: coordinador único `Systems/Combate/Resurrecciones.luau` (DeathId,
   reserva con token, `LoadCharacterAsync`). El Chatarrero lo usa; no hay otro registro.
+
+## Geómetra: cobro compuesto y desvío de proyectiles (20/12)
+
+Detalle completo en `docs/geometra.md`. Lo que cambió en el motor, y nada más:
+
+- `CombatManager.CobrarCompuesto(c, {{Id, Veces}})`: cobra de una vez varios usos de
+  habilidades del propio catálogo (la construcción rápida: n × 001 + n × 004). Todo o nada
+  y sin ceder el hilo: el jugador tiene que poder actuar (vivo, en reposo, sin GCD, sin
+  silencio ni control), ninguna en recarga y el maná alcanza para la **suma** de los
+  costos efectivos. Recién entonces cobra cada uso como si se hubiera lanzado (maná,
+  recarga, libro de cobros) y pone el GCD. Nunca más barato que lo manual.
+- `ProyectilesManager.RegistrarDesvio(fn)`: antes de aplicar un proyectil que puede
+  impactar, cada desviador registrado (bajo `pcall`) puede frenarlo sin aplicar nada (la
+  Refracción de Trayectorias).
+- Todo lo demás del Geómetra entra por lo que ya existía: `RegistrarEspecial` con
+  `ResuelveEspecial`, `AplicarEfecto`, `DarEscudo`, `RegistrarModificadores`,
+  `RegistrarBarrera`, `Resurrecciones`.
 
 ## Muerte, resurrección y reaparición (14/12)
 

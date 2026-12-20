@@ -27,6 +27,7 @@ pendiente en una tarea nueva. La distinción entre los dos estados está en
 | T-017 spawn neutral | 🔵 pendiente | si el place publicado tiene uno (lo encontró la QA del 19/12) |
 | T-018 Paladín con una persona | 🔵 pendiente | interfaz, mando, táctil, efectos y persistencia (lo automático ya corrió) |
 | T-019 facciones | 🔵 pendiente | lo visual con tus ojos: la lista de jugadores, el aura y el chat (la suite ya comprobó equipos, colores y la Guerra en el motor) |
+| T-020 Geómetra con una persona | 🔵 pendiente | vista previa con mouse, táctil y mando; efectos; 023/027 con dos jugadores (lo automático ya corrió: 39 de 40) |
 
 **Con T-011 aprobada, la auditoría del Workspace queda validada funcionalmente en Studio.** Los seis criterios de
 T-010 están cubiertos: los dos que ya estaban más los cuatro que dependían de que hubiera objetos.
@@ -491,3 +492,28 @@ Las anoto para que se vea qué viene, pero **no las hagas**: dependen de decisio
 | T-007 | Llenar la guía de estilo de interfaces | que elijas una de las tres opciones de [plan-interfaces.md](plan-interfaces.md) |
 | T-008 | Crear los places de las zonas y pasarme sus PlaceId | T-001 primero, y decidir cómo se mapean tus places a las zonas de la config |
 | T-016 | Validar el Asesino: las 30 habilidades, cerraduras, trampas y multijugador, con el procedimiento de [qa-asesino.md](qa-asesino.md) | **postergada por vos** (08/12). Es independiente de la validación visual del `HerreroGeneral` (T-015), que sigue siendo su propia tarea |
+
+## T-020 🔵 Geómetra: lo que solo puede mirar una persona
+
+| | |
+| --- | --- |
+| **Objetivo** | pasar el Geómetra de «código completo» a «validado en Studio» |
+| **Motivo** | 29 de las 30 técnicas, la construcción rápida, el arma, la limpieza y el panel ya corrieron en el motor con la suite automática (20/12, `ejecutar.ps1 -Solo Geometra`). Una suite no ve si la vista previa se entiende ni si el mando y el táctil responden, y la Simetría y la Ascensión necesitan dos jugadores |
+| **Place afectado** | cualquiera sincronizado con la rama `fase-4-economia` |
+
+**Pasos**
+
+1. Play. Personaje → Clase → Geómetra. Arriba a la derecha aparece el panel «Geómetra» con la runa física.
+2. **P**: aparece un triángulo fantasma verde frente al cursor. **L** cambia a cuadrilátero y hexágono; la rueda
+   gira. Apuntá a una pared o al agua: se pone rojo. Clic: queda la figura dorada y el panel la lista con sus
+   segundos.
+3. Con mando: R1 + ↓ abre la vista previa, A confirma, B cancela, ✚ ←/→ gira, X cambia la forma.
+4. En táctil (emulador de Studio): los botones del panel (Triángulo, Girar, Construir, Cancelar).
+5. Lanzá Convergencia (barra II) sobre un enemigo dentro del triángulo y Muralla de Vectores sobre una conexión.
+6. Con dos jugadores en Party: Simetría (023) al otro; que el otro muera dentro de un hexágono y lanzá la
+   Ascensión (027).
+
+**Validación:** capturas de los pasos 2, 3 y 6 y una línea por paso: funcionó o qué viste.
+
+**Resultado esperado:** todo como se describe. Sin esa evidencia, ninguna técnica pasa a validada.
+

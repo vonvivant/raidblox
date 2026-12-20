@@ -11,6 +11,29 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-20 · Geómetra: clase nueva de 30 técnicas (código completo, validación funcional pendiente)
+
+- Clase **Geómetra** («Arquitecto Arcano / Maestro de Vectores»), `GEOMETER_001…030`, categorías 8/8/8/6,
+  recargas exactas de 120/600/1200 s persistidas por SkillId. Runas duales decididas por el servidor con el arma
+  del perfil: física (espada, daga, sin arma; escala con Ataque) o mágica (báculo; Poder); arco, ballesta,
+  escudo o arma rota no sirven.
+- Nodos, conexiones y figuras (triángulo, cuadrilátero, hexágono) validados con matemática real
+  (`ReglasGeometria`), en un registro autoritativo por jugador (`PlanoGeometra`) con dueño, instancia y
+  generación; consumo único; nodos móviles que suspenden la figura que deforman; nada se persiste.
+- Construcción rápida transaccional por `AccionClase`: valida cada vértice como un anclaje manual y cobra
+  exactamente n × 001 + n × 004 con `CombatManager.CobrarCompuesto` (nuevo, todo o nada).
+- Campos con topes por pulso y por objetivo, muros sobre conexiones, desvío de proyectiles
+  (`ProyectilesManager.RegistrarDesvio`, nuevo) y la Ascensión (027) por `Resurrecciones` con reserva,
+  revalidación al terminar el casteo y reembolso único.
+- `GeometraUI`: panel y vista previa de la construcción rápida (teclado y mouse, táctil y mando).
+- Pruebas: reglas, plano, catálogo, servidor real con dobles y una matriz con un caso por técnica (1103 en total,
+  0 fallas); regla estática 25; 13 mutaciones, 12 detectadas y 1 equivalente documentada.
+- **En el motor de Roblox** (Studio, un jugador, `ejecutar.ps1 -Solo Geometra`): 39 aprobados; 29 técnicas con
+  maná y recarga iguales a la ficha; 023 y 027 rechazan bien sin cobro (falta la activación con dos jugadores);
+  007 pendiente (el muñeco de QA no es un cuerpo desplazable). La QA encontró y se corrigió un falso «dentro de
+  algo» al anclar junto a un escalón. Falta lo que mira una persona (tarea T-020). Detalle en
+  [docs/geometra.md](docs/geometra.md).
+
 ### 2026-12-19 · Facciones: Neutral en blanco, datos v6 y equipos de Roblox (etapas D y E)
 
 - Tus tres decisiones: la neutral se llama **Neutral** y se ve **blanca**; renombre, migración y equipos en la

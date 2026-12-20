@@ -58,6 +58,18 @@ Guerra» lo devuelve a su facción, el aura blanca y el equipo vistos desde el c
 remote real del panel (y que «Violeta» ya no se acepta), la migración v5 → v6 ejecutada en el motor y la línea del
 autodiagnóstico (`FAC-02` a `FAC-10`).
 
+Para correr solo el bloque del **Geómetra** (20/12), en poco más de un minuto:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\qa-studio\ejecutar.ps1 -Solo Geometra
+```
+
+Lanza las 30 técnicas por el remote real (`UsarHabilidad`) contra un muñeco y mide el maná descontado (mínimo
+frame a frame), la recarga puesta, el daño y el plano (`GEOMETER_001` … `030`); la construcción rápida por
+`AccionClase` (costo exacto, solicitud repetida, cargas hostiles, sin maná: `GEO-RAP-01…04`); el panel
+(`GEO-UI-01`); el arma (`GEO-ARMA-01/02`) y la limpieza al morir (`GEO-LIMP-01`). 023 y 027 solo comprueban el
+rechazo sin cobro: la activación válida necesita otro jugador.
+
 ## Qué cubre la suite de un jugador
 
 - **Arranque:** `CharacterAutoLoads` apagado, coordinador activo, primera aparición, catálogo 30 y reparto 8/8/8/6.

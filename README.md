@@ -22,12 +22,13 @@ el cliente solo pide y muestra; el servidor valida y decide.
 | + | Bardo y Bufón (30 habilidades) | 🟡 Completo en código, sin validar en Studio ([doc](docs/bardo-bufon.md)) |
 | + | Mago Elemental (80 habilidades, ocho templos) | 🟡 Completo en código, sin validar en Studio; templos sin mapa ([doc](docs/mago-elemental.md)) |
 | + | Paladín (30 habilidades, Fe, redirección, resurrecciones) | 🟢 **Cerrado técnicamente**, probado en el motor de Roblox con suites automáticas; falta la parte con una persona ([QA](docs/qa-paladin-studio.md)) |
+| + | Geómetra (30 técnicas, nodos y figuras, construcción rápida) | 🟡 **Código completo**; 29 de 30 ejecutadas en el motor de Roblox con la suite automática; validación funcional pendiente ([doc](docs/geometra.md)) |
 | + | Muerte, resurrección y reaparición | 🟡 Completo en código; una parte ejecutada en el motor ([doc](docs/combate.md)) |
 
 Las 7 fases del diseño están programadas y pasan `./tools/verificar.sh`: formato, tipos estrictos, linter,
 reglas estáticas con su autoprueba y pruebas de reglas fuera de Roblox (las cifras al día salen al correr el script).
-**Casi nada se probó todavía en Studio con una persona.** Lo único ejecutado dentro del motor es el Paladín y una
-parte del ciclo de muerte, con las suites automáticas de [`tools/qa-studio`](tools/qa-studio/README.md) (19/12):
+**Casi nada se probó todavía en Studio con una persona.** Lo único ejecutado dentro del motor es el Paladín, el
+Geómetra (20/12), las facciones y una parte del ciclo de muerte, con las suites automáticas de [`tools/qa-studio`](tools/qa-studio/README.md) (19–20/12):
 interfaz, mando, táctil, efectos visuales y persistencia real siguen sin mirar. Por eso ningún NPC figura como
 "Probado" en la [matriz](docs/npcs-matriz.md): **los 40 están implementados** (sin verificar en Studio).
 **Producción: NO-GO.**
