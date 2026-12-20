@@ -1080,6 +1080,12 @@ local function ventanas()
 	local res = cliente("VentanaResoluciones", CLAVE)
 	comprobar("VEN-RES", typeof(res) == "table" and res.Fallas == "", `9 resoluciones con 9 ventanas abiertas: {res and res.Fallas ~= "" and res.Fallas or "todas dentro"}`)
 	-- Persistencia: un arrastre de 300 eventos = un guardado; queda en el perfil.
+	-- Antes se espera a que se vacíe lo pendiente de las pruebas anteriores.
+	esperar(function()
+		local p = cliente("VentanaPendientes")
+		return typeof(p) == "table" and p.Pendientes == 0
+	end, 10)
+	task.wait(2)
 	local cambios = 0
 	local con = DataManager.DatosCambiados:Connect(function(p: Player, seccion: string)
 		if p == jugador and seccion == "Ajustes" then

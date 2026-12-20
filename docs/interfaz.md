@@ -100,6 +100,7 @@ flowchart TB
 | Números de daño y cura | Mostrar / Ocultar | `Ajustes.TextosCombate` |
 | Minimapa | Mostrar / Ocultar | `Ajustes.Minimapa` |
 | Guerra de Arquitectos | Participar / **Ignorar** | `Ajustes.IgnorarGuerra` |
+| Interfaz: ventanas | **Restablecer posiciones y tamaños de ventanas** (pide un segundo toque en 5 s) | borra solo `Ajustes.Ventanas` |
 
 Con **Ignorar**, el jugador no entra a ningún equipo de la Guerra, no ve el panel de la partida ni recibe sus
 avisos. Al volver a "Participar" se lo asigna a un equipo de nuevo. En el mismo panel se elige el **bando**
@@ -112,6 +113,98 @@ barra principal de habilidades conserva el diseño de 4 columnas, pero está
 alinean con ella. El ajuste Zurdo sigue invirtiendo el lado del candado y otros
 controles laterales, no la posición central de las habilidades. Son campos
 opcionales: no cambia la versión de datos.
+
+## Gestor de ventanas (`VentanaManager`, `ReglasVentanas`, 20/12)
+
+Toda ventana de contenido es **flotante, movible, redimensionable, persistente y queda dentro de la pantalla**.
+`UIKit.Ventana` registra sola cada ventana que construye; no hace falta escribir lógica de arrastre en ninguna
+pantalla.
+
+### Qué puede hacer el jugador
+
+| Acción | Mouse | Táctil | Mando / teclado |
+|---|---|---|---|
+| Mover | arrastrar el título | mantener y arrastrar el título | ✥ → ✚, stick o flechas/WASD |
+| Cambiar el tamaño | arrastrar cualquiera de los 4 bordes o 4 esquinas | igual, con zonas de 22 px | ✥ → Y/Tab (modo tamaño) → ✚/stick/flechas |
+| Confirmar / cancelar | soltar | soltar | A/Enter · B/Esc (vuelve a como estaba) |
+| Maximizar / volver | ▢ | ▢ | ▢ |
+| Tamaño y lugar originales | ⟲ | ⟲ | ⟲ o X/R en el modo ajuste |
+| Traer al frente | clic en cualquier parte | tocarla | abrirla o ✥ |
+| Restablecer todas | Personaje → Interfaz: ventanas | igual | igual |
+
+Durante ✥ el gestor toma esas entradas con prioridad alta (`InterfazModal` = "Ventanas"): no se lanzan
+habilidades, no se toman pociones, no se mueven tarjetas ni el personaje. Mover o redimensionar una ventana
+nunca empieza el arrastre de una tarjeta de habilidad (Habilidades, K) ni de un objeto (Mochila):
+`VentanaManager.Ocupado()`.
+
+### Reglas
+
+- **Dentro de la pantalla, siempre.** La geometría vive en unidades locales de la ScreenGui (píxeles ÷ el
+  UIScale que la afecte) con origen en su área útil: el inset de la barra de Roblox y el área segura ya los
+  descuenta la propia ScreenGui según su configuración, y el gestor no los suma otra vez. Al cambiar la
+  resolución, la orientación o `EscalaUI`, cada ventana abierta se reubica desde su disposición normalizada.
+  Una disposición guardada que no entra se ajusta; datos viejos o rotos se descartan.
+- **Tamaños por ventana:** `MinW`/`MinH`/`MaxW`/`MaxH` (por defecto 300×220 y el área). En una pantalla más
+  chica que el mínimo, el mínimo se achica al área (modo compacto): título, X y bordes siguen a la vista.
+  Proporción fija solo si la ventana la declara.
+- **Una operación a la vez.** Se cancela si se pierde el foco de Roblox, se abre el menú, se cierra o se
+  destruye la ventana (cancelar = vuelve a como estaba y no guarda nada). Las conexiones se crean una vez al
+  registrar; abrir y cerrar no suma ninguna.
+- **Orden visual:** banda de `DisplayOrder` 50–89 coordinada (la enfocada arriba). La pantalla de muerte (95),
+  la ganzúa (94), el arrastre de tarjetas (96), los avisos (900) y la carga (1000) viven por encima.
+- **Persistencia:** `Ajustes.Ventanas[Escritorio | Movil][id] = {X, Y, W, H, Max?}`: centro y tamaño como
+  fracción del área. Un móvil no pisa la disposición del monitor. Se guarda **al soltar**, como mucho una vez
+  por ventana cada 1,5 s, por el remote `GuardarVentana`; el servidor valida todo con
+  `ReglasVentanas.Escribir` (perfil, id, números finitos en rango, solo claves conocidas, tope de 64). Si falla,
+  la ventana queda donde el jugador la dejó. Cambiar de clase no toca nada.
+
+### Ventanas integradas
+
+Las 29 de `UIKit.Ventana` y el Mapa. Con id propio: `Habilidades`, `Inventario` (Mochila), `Personaje`,
+`Talentos`, `Misiones`, `Comercio`, `Crafteo`, `Subastas`, `Tienda`, `Hermandad`, `Admin`, `Grupo`, `Boveda`,
+`Plantar`, `MapaMundo`; las demás toman el id de su título sin espacios, acentos ni símbolos (Castillos,
+Chatdevoz, Viajerapido, Barbero...). Cambiar el título de una de esas cambia su id: conviene darle `Id`.
+
+Contenido responsivo propio: **Habilidades** (por debajo de 520 px las filas pasan a columna: nombre, recarga y
+costo, descripción y «Colocar» abajo a la derecha, sin textos encimados) y **Mochila** (columnas de la grilla
+por ancho, celdas de ~64 px; por debajo de 560 px el detalle baja debajo de la grilla). Las demás ventanas ya
+estaban armadas en proporciones (`fromScale`) y listas con scroll: se adaptan solas.
+
+**Excepciones:** la confirmación de consagración del Mago Elemental (fija, `Fija = true`); el probador de
+apariencia (`CosmeticosUI`, `PersonalizadorUI`), cuyos paneles enmarcan la cámara del personaje; el chat (ya
+movible y redimensionable con lo suyo); y el HUD (barras, vida, maná, minimapa, objetivos, avisos, tooltips,
+controles táctiles, paneles de clase), que conserva su comportamiento.
+
+### Registrar una ventana nueva
+
+Con `UIKit.Ventana` no hay nada que hacer; para fijar el id y los límites:
+
+```luau
+local ventana, contenido = UIKit.Ventana(gui, "Bestiario", UDim2.fromScale(0.5, 0.7), {
+	Id = "Bestiario",       -- estable entre sesiones: letras, números y _
+	MinW = 360, MinH = 260, -- mínimos propios (unidades locales)
+	MaxW = 900,             -- opcional; sin valor, el área
+	AlCambiarTamano = function(ancho, alto) -- opcional: reacomodar el contenido
+		lista.Visible = ancho > 400
+	end,
+})
+ventana.Visible = true -- abre en su lugar guardado (o centrada), al frente
+ventana.Visible = false -- cierra; si se estaba arrastrando, se cancela sin guardar
+```
+
+Una ventana hecha a mano:
+
+```luau
+local manejador = VentanaManager.Registrar(marco, {
+	Id = "MapaMundo", Titulo = etiquetaTitulo, Cerrar = botonX, MinW = 360, MinH = 360,
+})
+manejador.Restaurar()   -- tamaño y lugar originales (borra lo guardado)
+manejador.Maximizar()   -- alterna maximizada / anterior
+manejador.Enfocar()     -- al frente
+```
+
+El tamaño inicial es el `Size` que tenga el marco al registrarse (proporciones o píxeles), centrado. Para
+ventanas modales o confirmaciones críticas, `Fija = true`.
 
 ## Números flotantes (`CombatEffectsClient`)
 

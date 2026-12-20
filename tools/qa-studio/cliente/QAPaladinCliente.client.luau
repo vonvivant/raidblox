@@ -386,7 +386,8 @@ function acciones.VentanaContenido()
 			break
 		end
 	end
-	local detalle = "sin filas"
+	local lista = hab:FindFirstChildWhichIsA("ScrollingFrame", true)
+	local detalle = `sin filas (lista con {lista and #lista:GetChildren() or -1} hijos, clase {tostring(jugador:GetAttribute("Clase"))})`
 	if fila then
 		local partes = {}
 		for _, n in { "Nombre", "Datos", "Descripcion" } do
