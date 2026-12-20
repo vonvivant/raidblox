@@ -1160,38 +1160,83 @@ local function geometra()
 			elseif table.find({ "GEOMETER_010", "GEOMETER_016", "GEOMETER_017", "GEOMETER_022", "GEOMETER_027" }, id) then
 				rapida("Hexagono", centro)
 				if id == "GEOMETER_010" then
+					-- La arista más lejana al Geómetra (sobre la más cercana
+					-- está él: «Hay alguien en el medio» es lo correcto).
 					local plano = GeometraManager.PlanoDe(jugador)
+					local lejos = -1
 					for _, ar in (plano and plano.Aristas or {}) do
-						punto = (plano.Nodos[ar.A].Position + plano.Nodos[ar.B].Position) / 2
-						break
+						local m = (plano.Nodos[ar.A].Position + plano.Nodos[ar.B].Position) / 2
+						local dd = (m - x.Raiz.Position).Magnitude
+						if dd > lejos then
+							punto, lejos = m, dd
+						end
 					end
 				end
 			elseif id == "GEOMETER_023" then
 				objetivo = nil
+			end
+			-- El muñeco de QA está anclado (no desplazable): para el Impulso
+			-- se suelta un momento y queda de pie con su Humanoid.
+			local soltado = false
+			if id == "GEOMETER_007" and munieco then
+				munieco.Raiz.Anchored = false
+				soltado = true
+				task.wait(0.5)
 			end
 			listoParaLanzar(x)
 			CombatManager.FijarRecurso(x, 1)
 			local manaAntes = x.Mana
 			local vidaAntes = munieco and munieco.Humanoid.Health or 0
 			local nAntes = contar()
+			-- El maná se regenera mientras se espera: el gasto es el mínimo
+			-- visto, frame a frame, contra el de antes.
+			local minimo = manaAntes
+			local vigia = RunService.Heartbeat:Connect(function()
+				minimo = math.min(minimo, x.Mana)
+			end)
+			local t0 = CombatManager.Ahora()
 			usar(id, objetivo, punto)
 			task.wait(0.8 + (hab.TiempoCasteo or 0))
 			if GB.Fichas[id].Campo then
 				task.wait(1.2) -- un pulso más
 			end
+			vigia:Disconnect()
+			if soltado and munieco then
+				munieco.Raiz.Anchored = true
+			end
 			local recarga = CombatManager.EnRecarga(jugador, id)
-			local restante = (x.Cooldowns[id] or 0) - CombatManager.Ahora()
-			local gasto = manaAntes - x.Mana
+			-- Recarga total puesta (desde el pedido): la ficha más la latencia.
+			local restante = (x.Cooldowns[id] or 0) - t0
+			local gasto = manaAntes - minimo
 			local danio = vidaAntes - (munieco and munieco.Humanoid.Health or 0)
 			local nDespues, aDespues, fDespues = contar()
 			local av = avisos()
 			local detalle = `maná −{math.floor(gasto + 0.5)} (ficha {hab.CostoMana}); recarga {string.format("%.1f", restante)} s (ficha {hab.Cooldown}); daño al muñeco {math.floor(danio)}; plano {nAntes}→{nDespues} nodos, {aDespues} conexiones, {fDespues} figuras · aviso «{av}»`
+			if id == "GEOMETER_001" and not recarga then
+				-- Qué encontró la caja de 1×1×1 donde iba el nodo.
+				local rp = RaycastParams.new()
+				rp.FilterType = Enum.RaycastFilterType.Exclude
+				rp.FilterDescendantsInstances = { x.Modelo }
+				local p = punto :: Vector3
+				local hit = workspace:Raycast(p + Vector3.new(0, 3, 0), Vector3.new(0, -9, 0), rp)
+				local lista = {}
+				if hit then
+					local op = OverlapParams.new()
+					op.FilterType = Enum.RaycastFilterType.Exclude
+					op.FilterDescendantsInstances = { x.Modelo }
+					op.RespectCanCollide = true
+					for _, parte in workspace:GetPartBoundsInBox(CFrame.new(hit.Position + Vector3.new(0, 1.5, 0)), Vector3.one, op) do
+						table.insert(lista, `{parte:GetFullName()} ({parte.ClassName})`)
+					end
+				end
+				caso("GEO-DIAG-001", "OBSERVADO", `Suelo: {if hit then hit.Instance:GetFullName() .. " (" .. hit.Instance.ClassName .. ")" else "ninguno"}; en la caja: {table.concat(lista, ", ")}`)
+			end
 			if soloOtro[id] then
 				comprobar(id, not recarga and math.abs(gasto) < 0.5, `Sin {soloOtro[id]}: rechazo sin cobro · {detalle}`)
 				caso(id .. "-MULTI", "PENDIENTE", `La activación válida {soloOtro[id]}`)
 				return
 			end
-			local exacta = hab.Cooldown < 100 or math.abs(restante - hab.Cooldown) < 1.5
+			local exacta = restante >= hab.Cooldown - 0.05 and restante <= hab.Cooldown + 0.6
 			comprobar(id, recarga and math.abs(gasto - hab.CostoMana) < 1 and exacta, detalle)
 		end)
 		if not okH then
@@ -1203,9 +1248,14 @@ local function geometra()
 	local centro = preparar()
 	x = c()
 	local manaAntes = x.Mana
+	local minimo = manaAntes
+	local vigia = RunService.Heartbeat:Connect(function()
+		minimo = math.min(minimo, x.Mana)
+	end)
 	rapida("Hexagono", centro, "qa-rapida-1")
+	vigia:Disconnect()
 	local n, a, f = contar()
-	local gasto = manaAntes - x.Mana
+	local gasto = manaAntes - minimo
 	local esperado = 6 * (ClassConfig.Clases[GEO].Habilidades[1].CostoMana + ClassConfig.Clases[GEO].Habilidades[4].CostoMana)
 	comprobar(
 		"GEO-RAP-01",
