@@ -524,8 +524,10 @@ local function sincronizar(player: Player)
 						vence = math.min(vence, nodo.ExpiresAt)
 					end
 				end
-				local restan = if vence == math.huge then 0 else math.max(0, math.floor(vence - ahora()))
-				table.insert(partes, `{fig.ShapeId}|{fig.Forma}|{fig.Estado}|{fig.Modo}|{restan}|{fig.Convexa}`)
+				-- Hora del servidor (GetServerTimeNow) en que vence su primer
+				-- nodo: el cliente calcula los segundos que quedan.
+				local hasta = if vence == math.huge then 0 else math.floor(vence)
+				table.insert(partes, `{fig.ShapeId}|{fig.Forma}|{fig.Estado}|{fig.Modo}|{hasta}|{fig.Convexa}`)
 			end
 		end
 		player:SetAttribute("GeoFiguras", table.concat(partes, ";"))
@@ -2867,9 +2869,11 @@ function GeometraManager.Init()
 	})
 	ProyectilesManager.RegistrarDesvio(desviar)
 
-	AccionesClase.Registrar(CLASE, "GeoRapida", construirRapida, 0.5)
-	AccionesClase.Registrar(CLASE, "GeoSeleccionar", seleccionar, 0.1)
-	AccionesClase.Registrar(CLASE, "GeoCancelar", function(player: Player)
+	-- La clase va escrita (no CLASE): la regla estática 14 cruza estas
+	-- acciones con las del mando (ControlesGamepad.AccionesClase.Geometra).
+	AccionesClase.Registrar("Geometra", "GeoRapida", construirRapida, 0.5)
+	AccionesClase.Registrar("Geometra", "GeoSeleccionar", seleccionar, 0.1)
+	AccionesClase.Registrar("Geometra", "GeoCancelar", function(player: Player)
 		local plano = planos[player]
 		if plano then
 			plano.Seleccion = nil

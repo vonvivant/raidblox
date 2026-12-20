@@ -1039,12 +1039,264 @@ local function facciones()
 end
 
 ------------------------------------------------------------------------
+-- Geómetra (20/12): las 30 técnicas por el remote real, la construcción
+-- rápida, el arma, la limpieza al morir y el panel. `-Solo Geometra`.
+------------------------------------------------------------------------
+
+local function geometra()
+	local GeometraConfig = require(Configs.GeometraConfig)
+	local GB = require(Configs.GeometraBalanceConfig)
+	local GeometraManager = require(Systems.Combate.GeometraManager)
+	local PlanoGeometra = require(Systems.Combate.PlanoGeometra)
+	local GEO = GeometraConfig.ClaseId
+
+	local function contar(): (number, number, number)
+		local p = GeometraManager.PlanoDe(jugador)
+		if not p then
+			return 0, 0, 0
+		end
+		return PlanoGeometra.Contar(p)
+	end
+	-- Un punto del suelo relativo al personaje (adelante, a la derecha).
+	local function suelo(adelante: number, derecha: number): Vector3
+		local x = c()
+		local cf = x.Raiz.CFrame
+		local p = x.Raiz.Position + cf.LookVector * adelante + cf.RightVector * derecha
+		return Vector3.new(p.X, x.Raiz.Position.Y - 2.5, p.Z)
+	end
+	local function preparar(): Vector3
+		local x = c()
+		GeometraManager.Limpiar(jugador)
+		listoParaLanzar(x)
+		CombatManager.FijarRecurso(x, 1)
+		curarTodo(x)
+		local centro = suelo(7, 0)
+		if munieco then
+			munieco.Modelo:PivotTo(CFrame.new(Vector3.new(centro.X, x.Raiz.Position.Y, centro.Z)))
+			munieco.Humanoid.Health = munieco.Humanoid.MaxHealth
+		end
+		avisos()
+		return centro
+	end
+	local function rapida(forma: string, centro: Vector3, solicitud: string?)
+		cliente("Accion", "GeoRapida", {
+			Forma = forma,
+			Centro = centro,
+			Giro = 0,
+			Solicitud = solicitud or HttpService:GenerateGUID(false),
+		})
+		task.wait(0.6)
+	end
+	local function usar(id: string, objetivo: any, punto: Vector3?)
+		cliente("Usar", GeometraConfig.Indice(id), if objetivo then objetivo.Modelo else nil, punto)
+	end
+	local function nodoEn(p: Vector3): string?
+		local plano = GeometraManager.PlanoDe(jugador)
+		local n = plano and PlanoGeometra.NodoCerca(plano, p + Vector3.new(0, 1.5, 0), 6, nil)
+		return n and n.NodeId
+	end
+	local function anclarEn(p: Vector3)
+		listoParaLanzar(c())
+		usar("GEOMETER_001", nil, p)
+		task.wait(0.5)
+	end
+	local function conectar(desde: Vector3, hasta: Vector3)
+		local id = nodoEn(desde)
+		if id then
+			cliente("Accion", "GeoSeleccionar", id)
+			task.wait(0.3)
+		end
+		listoParaLanzar(c())
+		usar("GEOMETER_004", nil, hasta)
+		task.wait(0.5)
+	end
+
+	-- Clase y nivel.
+	elegir(GEO)
+	local d = DataManager.GetData(jugador)
+	comprobar("GEO-01", d ~= nil and d.Clase == GEO and #ClassConfig.Clases[GEO].Habilidades == 30, `Clase {d and d.Clase}, {#ClassConfig.Clases[GEO].Habilidades} técnicas`)
+	DataManager.AddExperience(jugador, 10 ^ 9)
+	task.wait(1)
+	if not reiniciar() then
+		caso("GEO-02", "FALLA", "no reapareció como Geómetra")
+		return
+	end
+	munieco = munieco or crearMunieco("QA_Munieco", 7)
+	local x = c()
+	caso("GEO-02", "OBSERVADO", `Maná máximo {math.floor(x.Stats.ManaMax or 0)}; runa {tostring(jugador:GetAttribute("GeoModo"))}`)
+
+	-- Las 30, una por una.
+	local soloOtro = { GEOMETER_023 = "necesita un aliado de la Party (multijugador)", GEOMETER_027 = "necesita un aliado caído (multijugador)" }
+	for i = 1, 30 do
+		local id = string.format("GEOMETER_%03d", i)
+		local hab = ClassConfig.Clases[GEO].Habilidades[i]
+		local okH, e = pcall(function()
+			local centro = preparar()
+			x = c()
+			local objetivo: any = nil
+			local punto: Vector3? = centro
+			if id == "GEOMETER_001" then
+				punto = suelo(4, 4)
+			elseif id == "GEOMETER_004" then
+				anclarEn(suelo(5, -4))
+				anclarEn(suelo(5, 4))
+				punto = suelo(5, -4)
+			elseif id == "GEOMETER_013" then
+				local a1, a2, b1, b2 = suelo(3, -4), suelo(11, 4), suelo(3, 4), suelo(11, -4)
+				for _, p in { a1, a2, b1, b2 } do
+					anclarEn(p)
+				end
+				conectar(a1, a2)
+				conectar(b1, b2)
+			elseif id == "GEOMETER_015" then
+				punto = suelo(4, 5)
+			elseif table.find({ "GEOMETER_002", "GEOMETER_005", "GEOMETER_007", "GEOMETER_012", "GEOMETER_014" }, id) then
+				objetivo = munieco
+				punto = nil
+			elseif table.find({ "GEOMETER_009", "GEOMETER_019", "GEOMETER_026" }, id) then
+				rapida("Triangulo", centro)
+			elseif id == "GEOMETER_011" then
+				rapida("Cuadrilatero", centro)
+			elseif table.find({ "GEOMETER_010", "GEOMETER_016", "GEOMETER_017", "GEOMETER_022", "GEOMETER_027" }, id) then
+				rapida("Hexagono", centro)
+				if id == "GEOMETER_010" then
+					local plano = GeometraManager.PlanoDe(jugador)
+					for _, ar in (plano and plano.Aristas or {}) do
+						punto = (plano.Nodos[ar.A].Position + plano.Nodos[ar.B].Position) / 2
+						break
+					end
+				end
+			elseif id == "GEOMETER_023" then
+				objetivo = nil
+			end
+			listoParaLanzar(x)
+			CombatManager.FijarRecurso(x, 1)
+			local manaAntes = x.Mana
+			local vidaAntes = munieco and munieco.Humanoid.Health or 0
+			local nAntes = contar()
+			usar(id, objetivo, punto)
+			task.wait(0.8 + (hab.TiempoCasteo or 0))
+			if GB.Fichas[id].Campo then
+				task.wait(1.2) -- un pulso más
+			end
+			local recarga = CombatManager.EnRecarga(jugador, id)
+			local restante = (x.Cooldowns[id] or 0) - CombatManager.Ahora()
+			local gasto = manaAntes - x.Mana
+			local danio = vidaAntes - (munieco and munieco.Humanoid.Health or 0)
+			local nDespues, aDespues, fDespues = contar()
+			local av = avisos()
+			local detalle = `maná −{math.floor(gasto + 0.5)} (ficha {hab.CostoMana}); recarga {string.format("%.1f", restante)} s (ficha {hab.Cooldown}); daño al muñeco {math.floor(danio)}; plano {nAntes}→{nDespues} nodos, {aDespues} conexiones, {fDespues} figuras · aviso «{av}»`
+			if soloOtro[id] then
+				comprobar(id, not recarga and math.abs(gasto) < 0.5, `Sin {soloOtro[id]}: rechazo sin cobro · {detalle}`)
+				caso(id .. "-MULTI", "PENDIENTE", `La activación válida {soloOtro[id]}`)
+				return
+			end
+			local exacta = hab.Cooldown < 100 or math.abs(restante - hab.Cooldown) < 1.5
+			comprobar(id, recarga and math.abs(gasto - hab.CostoMana) < 1 and exacta, detalle)
+		end)
+		if not okH then
+			caso(id .. "-X", "FALLA", "Error en la prueba: " .. tostring(e))
+		end
+	end
+
+	-- Construcción rápida: costo exacto, solicitud repetida, carga hostil.
+	local centro = preparar()
+	x = c()
+	local manaAntes = x.Mana
+	rapida("Hexagono", centro, "qa-rapida-1")
+	local n, a, f = contar()
+	local gasto = manaAntes - x.Mana
+	local esperado = 6 * (ClassConfig.Clases[GEO].Habilidades[1].CostoMana + ClassConfig.Clases[GEO].Habilidades[4].CostoMana)
+	comprobar(
+		"GEO-RAP-01",
+		n == 6 and a == 6 and f == 1 and math.abs(gasto - esperado) < 1 and CombatManager.EnRecarga(jugador, "GEOMETER_001") and CombatManager.EnRecarga(jugador, "GEOMETER_004"),
+		`Hexágono rápido: {n} nodos, {a} conexiones, {f} figuras; maná −{math.floor(gasto + 0.5)} (6×001 + 6×004 = {esperado}) · aviso «{avisos()}»`
+	)
+	listoParaLanzar(x)
+	CombatManager.FijarRecurso(x, 1)
+	manaAntes = x.Mana
+	rapida("Triangulo", suelo(-8, 0), "qa-rapida-1")
+	n, a, f = contar()
+	comprobar("GEO-RAP-02", f == 1 and math.abs(manaAntes - x.Mana) < 0.5, `Misma solicitud otra vez: {f} figuras, maná −{math.floor(manaAntes - x.Mana + 0.5)}`)
+	for _, malo in { { Forma = "Pentagono" }, { Forma = "Triangulo", Centro = Vector3.new(0 / 0, 0, 0), Giro = 0, Solicitud = "x" }, "basura", { Forma = "Triangulo", Centro = suelo(5, 0), Giro = math.huge, Solicitud = "y" } } do
+		cliente("Accion", "GeoRapida", malo)
+	end
+	task.wait(0.6)
+	n, a, f = contar()
+	comprobar("GEO-RAP-03", f == 1 and math.abs(manaAntes - x.Mana) < 0.5, `Cargas hostiles: {f} figuras, maná −{math.floor(manaAntes - x.Mana + 0.5)}`)
+	CombatManager.FijarRecurso(x, 0)
+	listoParaLanzar(x)
+	rapida("Triangulo", suelo(-8, 0))
+	local _, _, f2 = contar()
+	comprobar("GEO-RAP-04", f2 == 1, `Sin maná: {f2} figuras (antes 1) · aviso «{avisos()}»`)
+	CombatManager.FijarRecurso(x, 1)
+
+	-- El panel.
+	local ui = cliente("GeoUI")
+	comprobar("GEO-UI-01", typeof(ui) == "table" and ui.Visible == true and typeof(ui.Textos) == "string" and string.find(ui.Textos, "Nodos", 1, true) ~= nil, `Panel: visible {tostring(ui and ui.Visible)} · {tostring(ui and ui.Textos)}`)
+
+	-- Arma: arco no sirve; báculo da runa mágica.
+	local function equipar(item: string): boolean
+		DataManager.AddItem(jugador, item, 1)
+		local dd = DataManager.GetData(jugador)
+		for _, it in dd.Inventario.Slots do
+			if it.ItemId == item then
+				cliente("Equipar", it.Uid)
+				task.wait(0.6)
+				return true
+			end
+		end
+		return false
+	end
+	equipar("ArcoCorto")
+	local modoArco = jugador:GetAttribute("GeoModo")
+	centro = preparar()
+	usar("GEOMETER_001", nil, suelo(4, 0))
+	task.wait(0.6)
+	local nArco = contar()
+	comprobar("GEO-ARMA-01", modoArco == "" and nArco == 0 and not CombatManager.EnRecarga(jugador, "GEOMETER_001"), `Con arco: runa «{tostring(modoArco)}», nodos {nArco} · aviso «{avisos()}»`)
+	equipar("BaculoRoble")
+	comprobar("GEO-ARMA-02", jugador:GetAttribute("GeoModo") == "MAGICAL", `Con báculo: runa {tostring(jugador:GetAttribute("GeoModo"))}`)
+
+	-- Morir borra todo lo construido.
+	centro = preparar()
+	rapida("Triangulo", centro)
+	local antesMorir = select(3, contar())
+	reiniciar()
+	n, a, f = contar()
+	local quedan = 0
+	local carpeta = workspace:FindFirstChild("GeometraConstrucciones")
+	if carpeta then
+		for _, p in carpeta:GetChildren() do
+			if p:GetAttribute("Duenio") == jugador.UserId then
+				quedan += 1
+			end
+		end
+	end
+	comprobar("GEO-LIMP-01", antesMorir == 1 and n == 0 and a == 0 and f == 0 and quedan == 0, `Antes de morir {antesMorir} figura; después {n}/{a}/{f} y {quedan} piezas en el mundo`)
+end
+
+------------------------------------------------------------------------
 -- Ejecución
 ------------------------------------------------------------------------
 
 local ok, err = pcall(function()
 	jugador = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
 	local marcaSolo = game:GetService("ServerStorage"):FindFirstChild("RaidBloxQA_Auto")
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Geometra" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoG = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoG, "Cliente de QA conectado por remote")
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		geometra()
+		return
+	end
 	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Facciones" then
 		esperar(function()
 			return DataManager.GetData(jugador) ~= nil and c() ~= nil

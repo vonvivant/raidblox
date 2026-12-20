@@ -109,6 +109,28 @@ function acciones.FalsificarFe()
 	return { Leido = leido }
 end
 
+-- Geómetra (20/12): una acción de clase por el remote real y lo que muestra
+-- el panel GeometraUI.
+function acciones.Accion(nombre, dato)
+	NetworkBridge.Client.Fire("AccionClase", nombre, dato)
+	return { Enviado = true }
+end
+
+function acciones.GeoUI()
+	local gui = jugador:WaitForChild("PlayerGui"):FindFirstChild("GeometraUI")
+	local panel = gui and gui:FindFirstChild("PanelGeometra", true)
+	if not panel then
+		return { Visible = false, Error = "no hay GeometraUI.PanelGeometra" }
+	end
+	local textos = {}
+	for _, t in panel:GetDescendants() do
+		if t:IsA("TextLabel") and t.Text ~= "" then
+			table.insert(textos, t.Text)
+		end
+	end
+	return { Visible = panel.Visible, Textos = table.concat(textos, " / ") }
+end
+
 orden.OnClientEvent:Connect(function(id, accion, ...)
 	if accion ~= "Avisos" and accion ~= "Hola" then
 		print(`[QA] CLIENTE|orden|{tostring(accion)}`)

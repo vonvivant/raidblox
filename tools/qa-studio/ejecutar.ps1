@@ -17,6 +17,8 @@ param(
     [string]$Salida = "$env:USERPROFILE\raidblox-qa",
     [int]$Timeout = 1200,
     # "Facciones": corre solo el bloque de facciones (equipos, bando, Guerra).
+    # "Geometra": corre solo el bloque del Geómetra (30 técnicas, construcción
+    # rápida, arma, limpieza, panel).
     [string]$Solo = ""
 )
 

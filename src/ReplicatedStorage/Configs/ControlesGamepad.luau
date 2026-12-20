@@ -38,6 +38,12 @@ ControlesGamepad.AccionesClase = {
 	BardoBufon = {
 		[2] = { Accion = "CancelarCanal", Nombre = "Cancelar Danza" },
 	},
+	-- Geómetra (20/12): R1 + ↓ abre la vista previa de la construcción rápida
+	-- (GeometraUI); R1 + → suelta el nodo seleccionado.
+	Geometra = {
+		[1] = { Interfaz = "Construccion", Nombre = "Construcción rápida" },
+		[2] = { Accion = "GeoCancelar", Nombre = "Soltar selección" },
+	},
 } :: { [string]: { [number]: AccionGamepad } }
 
 -- Lo que se muestra en el HUD para cada posición de la barra activa.
