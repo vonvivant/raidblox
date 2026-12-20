@@ -568,6 +568,30 @@ if not e.revisar_equipos({"src/Guerra/ArchitectWarManager.luau": GUERRA_BIEN.rep
 if not e.revisar_equipos({"src/Guerra/ArchitectWarManager.luau": GUERRA_BIEN.replace("\tFaccionesManager.Reclamar(player, \"Guerra\")\n\tplayer.Team = estado.Team", "\tplayer.Team = estado.Team\n\tFaccionesManager.Reclamar(player, \"Guerra\")")}):
     fallas.append("equipos: reclamar después de asignar tendría que fallar")
 
+# ---------------------------------- regla 25: Geómetra
+GCFG = "".join(f'{{ Id = "GEOMETER_{i:03d}", Handler = "GE_Anclaje" }},' for i in range(1, 31))
+GMGR = 'R("GE_Anclaje", {})\nlocal d = DataManager.GetData(p)\n'
+GBANCO = "".join(f'caso("{i:03d} x"' for i in range(1, 31))
+GB = {"src/ReplicatedStorage/Configs/GeometraConfig.luau": GCFG, "src/ServerScriptService/Systems/Combate/GeometraManager.luau": GMGR}
+GM_RUTA = "src/ServerScriptService/Systems/Combate/GeometraManager.luau"
+if e.revisar_geometra(GB, GBANCO):
+    fallas.append("geómetra: el caso bueno tendría que pasar")
+if not e.revisar_geometra({**GB, GM_RUTA: 'R("GE_Otro", {})'}, GBANCO):
+    fallas.append("geómetra: un manejador sin registrar tendría que fallar")
+for malo in (
+    "player:LoadCharacterAsync()",
+    "c.Humanoid.Health = 0",
+    "hum:TakeDamage(10)",
+    "store:SetAsync(k, nodos)",
+    "DataManager.SetData(p, plano)",
+):
+    if not e.revisar_geometra({**GB, GM_RUTA: GMGR + malo}, GBANCO):
+        fallas.append(f"geómetra: «{malo}» tendría que fallar")
+if e.revisar_geometra({**GB, GM_RUTA: GMGR + "if c.Humanoid.Health == 0 then end -- LoadCharacterAsync no"}, GBANCO):
+    fallas.append("geómetra: comparar la vida (o un comentario) no es fijarla")
+if not e.revisar_geometra(GB, GBANCO.replace('caso("027 x"', "")):
+    fallas.append("geómetra: una habilidad sin caso en la matriz tendría que fallar")
+
 # ----------------------------------------------------------------- resultado
 if fallas:
     print(f"✗ autoprueba de las reglas 7 a 12: {len(fallas)} problemas")

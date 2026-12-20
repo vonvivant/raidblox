@@ -138,6 +138,13 @@ local cupoRumbo = Balistica.Cupo(balance.RafagaRumbos)
 
 local vivos: { Proyectil } = {}
 local porFuente: { [Combatiente]: number } = {}
+-- Desvíos (Refracción de Trayectorias del Geómetra): antes de que un
+-- proyectil REAL toque a un combatiente, cada desvío registrado puede
+-- frenarlo (devuelve true: el proyectil se detiene sin aplicar nada). Solo
+-- proyectiles simulados: un golpe instantáneo nunca pasa por acá. Sin
+-- desvíos registrados, nada cambia.
+type Desvio = (fuente: Combatiente, objetivo: Combatiente, hab: Habilidad) -> boolean
+local desvios: { Desvio } = {}
 local contador = 0
 local iniciado = false
 
@@ -163,6 +170,10 @@ function ProyectilesManager.Configurar(b: {
 	balance.RumbosPorSegundo = b.RumbosPorSegundo or balance.RumbosPorSegundo
 	balance.RafagaRumbos = b.RafagaRumbos or balance.RafagaRumbos
 	cupoRumbo = Balistica.Cupo(balance.RafagaRumbos)
+end
+
+function ProyectilesManager.RegistrarDesvio(fn: Desvio)
+	table.insert(desvios, fn)
 end
 
 function ProyectilesManager.Activos(): number
@@ -456,6 +467,14 @@ local function avanzar(p: Proyectil, dt: number, ahora: number): string?
 			local mult = Balistica.FactorDistancia(recorrido, p.Efectivo, p.Maximo, p.CaidaMinima)
 			if p.SoloDetener then
 				return CombatManager.PuedeImpactar(p.Fuente, objetivo)
+			end
+			if CombatManager.PuedeImpactar(p.Fuente, objetivo) then
+				for _, fn in desvios do
+					local okD, desviado = pcall(fn, p.Fuente, objetivo, p.Habilidad)
+					if okD and desviado == true then
+						return true -- frenado: el proyectil termina acá
+					end
+				end
 			end
 			if not CombatManager.ImpactoBalistico(p.Fuente, p.Habilidad, objetivo, mult, p.Potencia) then
 				return false

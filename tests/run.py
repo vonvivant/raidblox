@@ -37,6 +37,8 @@ ARCHIVOS_SERVIDOR = [
     "ServerScriptService/Systems/BandoManager",
     "ServerScriptService/Systems/MigracionesDatos",
     "ServerScriptService/Systems/FaccionesManager",
+    "ServerScriptService/Systems/Combate/PlanoGeometra",
+    "ServerScriptService/Systems/Combate/GeometraManager",
 ]
 
 PRELUDIO = r"""
@@ -61,7 +63,8 @@ end
 -- mientras dura; sin doble, el nodo de siempre.
 local SERVICIOS = {}
 -- Globales de Roblox que no existen en el intérprete: sin un doble puesto por
--- la prueba (DOBLES.task, DOBLES.Instance, DOBLES.RaycastParams) fallan igual
+-- la prueba (DOBLES.task, DOBLES.Instance, DOBLES.RaycastParams,
+-- DOBLES.OverlapParams) fallan igual
 -- que antes (no existen); con el doble, delegan en él.
 local DOBLES = {}
 local function globalDoble(nombre)
@@ -78,6 +81,7 @@ end
 local task = globalDoble("task")
 local Instance = globalDoble("Instance")
 local RaycastParams = globalDoble("RaycastParams")
+local OverlapParams = globalDoble("OverlapParams")
 local game = { GetService = function(_, nombre) return SERVICIOS[nombre] or nodo(nombre) end }
 
 local function requerir(destino)
@@ -178,7 +182,28 @@ local UDim2 = {
 	fromScale = function(...) return { ... } end,
 	fromOffset = function(...) return { ... } end,
 }
-local CFrame = { new = function(...) return { ... } end, Angles = function(...) return { ... } end }
+-- Un CFrame de mentira: guarda sus argumentos y se puede multiplicar (el
+-- resultado es el de la izquierda; nadie lo mide en las pruebas puras).
+local MetaCFrame = { __mul = function(a) return a end }
+local function cfDoble(...) return setmetatable({ ... }, MetaCFrame) end
+local CFrame = {
+	new = function(p, ...)
+		local cf = cfDoble(p, ...)
+		if getmetatable(p) == MetaVector3 then
+			cf.Position, cf.LookVector = p, Vector3.new(0, 0, -1)
+		end
+		return cf
+	end,
+	Angles = cfDoble,
+	fromMatrix = cfDoble,
+	lookAt = function(desde, hacia)
+		local cf = cfDoble(desde, hacia)
+		cf.Position = desde
+		local d = hacia - desde
+		cf.LookVector = if d.Magnitude > 1e-9 then d.Unit else Vector3.new(0, 0, -1)
+		return cf
+	end,
+}
 local EnumProxy = {}
 -- Memoriza: un Enum real devuelve SIEMPRE el mismo objeto, así que
 -- `Enum.HumanoidRigType.R15 == Enum.HumanoidRigType.R15` tiene que ser true.
@@ -202,6 +227,9 @@ local Enum = setmetatable({ __nombre = "Enum" }, EnumProxy)
 local typeof = function(v)
 	local t = type(v)
 	if t == "table" and getmetatable(v) == Nodo then return "Instance" end
+	-- Como en Roblox: un Vector3 es "Vector3", no "table" (ReglasGeometria
+	-- rechaza todo punto que no lo sea, 20/12).
+	if t == "table" and getmetatable(v) == MetaVector3 then return "Vector3" end
 	return t
 end
 """

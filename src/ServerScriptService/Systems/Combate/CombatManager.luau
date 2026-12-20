@@ -3300,6 +3300,67 @@ function CombatManager.CobrarDiferido(c: Combatiente, id: string): boolean
 	return true
 end
 
+-- Cobro de una operación compuesta de habilidades del PROPIO catálogo (la
+-- construcción rápida del Geómetra: N Puntos de Anclaje y N Conexiones de
+-- Vértices de una vez). Todo o nada, sin ceder el hilo: el jugador tiene que
+-- poder actuar (vivo, en reposo, sin GCD, sin silencio ni control), ninguna
+-- de las habilidades puede estar en recarga y el maná tiene que alcanzar para
+-- la SUMA de los costos efectivos (los mismos talentos y modificadores que un
+-- uso suelto). Recién entonces cobra cada uso como si se hubiera lanzado
+-- (maná, recarga, libro de cobros) y pone el bloqueo global. Nunca cobra
+-- menos que la suma: no hay descuento por ir junto. Devuelve si cobró y,
+-- si no, el motivo para el jugador.
+function CombatManager.CobrarCompuesto(c: Combatiente, partes: { { Id: string, Veces: number } }): (boolean, string?)
+	local player = c.Player
+	if not player or not vivo(c) then
+		return false, "No podés ahora."
+	end
+	actualizarEstado(c)
+	if c.Estado == "Stunned" then
+		return false, "Estás aturdido."
+	elseif c.Estado ~= "Idle" then
+		return false, "Esperá a terminar lo que estás haciendo."
+	end
+	local t = ahora()
+	if t < c.SilenciadoHasta then
+		return false, "Estás silenciado."
+	end
+	local total = 0
+	local habs: { { Hab: Habilidad, Indice: number, Veces: number } } = {}
+	for _, parte in partes do
+		local veces = math.floor(parte.Veces)
+		if veces < 1 or veces > 12 then
+			return false, "Operación inválida."
+		end
+		local indice, hab = habilidadPorId(player, parte.Id)
+		if not indice or not hab then
+			return false, "Tu clase no tiene esa habilidad."
+		end
+		if t < (c.Cooldowns[hab.Id] or 0) then
+			return false, `{hab.Nombre} está en recarga.`
+		end
+		total += costoDe(c, hab) * veces
+		table.insert(habs, { Hab = hab, Indice = indice, Veces = veces })
+	end
+	if not EfectosCombate.PuedePagar(c.Mana, total) then
+		return false, `No tenés {nombreRecurso(c)} suficiente ({math.ceil(total)}).`
+	end
+	for _, x in habs do
+		for _ = 1, x.Veces do
+			cobrar(c, x.Hab, t)
+		end
+	end
+	c.BloqueoHasta = t + ClassConfig.GCD
+	for _, x in habs do
+		NetworkBridge.Server.FireClient("HabilidadEstado", player, {
+			Indice = x.Indice,
+			ListoEn = c.Cooldowns[x.Hab.Id],
+			GcdHasta = c.BloqueoHasta,
+		})
+	end
+	return true, nil
+end
+
 -- Daño del entorno (una trampa de mazmorra): sin atacante, no se puede hacer
 -- parry, cuenta la defensa como cualquier golpe.
 function CombatManager.DanioEntorno(objetivo: Combatiente, cantidad: number, escuela: "Fisico" | "Magico"): number

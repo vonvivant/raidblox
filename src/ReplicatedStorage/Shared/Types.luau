@@ -19,6 +19,7 @@ export type Clase =
 	| "BardoBufon"
 	| "MagoElemental"
 	| "Paladin"
+	| "Geometra"
 
 export type SkinEstructura = "Ninguna" | "Gotica" | "Hielo" | "Jade"
 

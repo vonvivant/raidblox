@@ -317,6 +317,30 @@ Config.Arbol = {
 		},
 		{ Id = "DevocionHumilde", Nombre = "Devoción humilde", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
 	} :: { Talento },
+	-- Geómetra (20/12): solo costo y alcance. Ninguno toca recargas, límites de
+	-- nodos o figuras, ni la potencia de las técnicas geométricas.
+	Geometra = {
+		{ Id = "AnclaLigera", Nombre = "Ancla ligera", Habilidad = "GEOMETER_001", Nivel = 1, Por = { Costo = -0.05 } },
+		{ Id = "VectorLargo", Nombre = "Vector largo", Habilidad = "GEOMETER_002", Nivel = 1, Por = { Rango = 0.05 } },
+		{ Id = "PasoExacto", Nombre = "Paso exacto", Habilidad = "GEOMETER_003", Nivel = 1, Por = { Costo = -0.05 } },
+		{ Id = "UnionFina", Nombre = "Unión fina", Habilidad = "GEOMETER_004", Nivel = 1, Por = { Costo = -0.05 } },
+		{ Id = "FiloCurvo", Nombre = "Filo curvo", Habilidad = "GEOMETER_005", Nivel = 2, Por = { Costo = -0.05 } },
+		{
+			Id = "EmpujeMedido",
+			Nombre = "Empuje medido",
+			Habilidad = "GEOMETER_007",
+			Nivel = 2,
+			Por = { Rango = 0.05 },
+		},
+		{
+			Id = "LecturaRapida",
+			Nombre = "Lectura rápida",
+			Habilidad = "GEOMETER_008",
+			Nivel = 2,
+			Por = { Costo = -0.05 },
+		},
+		{ Id = "AxiomaSobrio", Nombre = "Axioma sobrio", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
+	} :: { Talento },
 	-- Mago Elemental (13/12): talentos sobre las básicas (Cat I) de cada
 	-- elemento; ninguno toca recargas (las de Cat II–IV son exactas). Solo
 	-- valen para el elemento que se use: un talento de Fuego no autoriza nada.

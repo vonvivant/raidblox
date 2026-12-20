@@ -2254,6 +2254,62 @@ def regla_equipos() -> list[str]:
     return revisar_equipos(archivos)
 
 
+# ----------------------------------------------------------------------
+# Regla 25 (20/12): Geómetra.
+# ----------------------------------------------------------------------
+#
+#   * Cada manejador GE_* del catálogo está registrado en GeometraManager.
+#   * GeometraManager no carga personajes, no toca la vida a mano, no
+#     persiste nada (nodos, figuras y campos son temporales) ni escribe el
+#     perfil: solo lo lee.
+#   * El banco del servidor tiene un caso por SkillId (GEOMETER_001..030).
+
+MANEJADOR_GE_DECLARADO = re.compile(r'Handler\s*=\s*"(GE_[A-Za-z]+)"')
+MANEJADOR_GE_REGISTRADO = re.compile(r'\bR\(\s*"(GE_[A-Za-z]+)"')
+GEOMETRA_PROHIBIDO = (
+    (re.compile(r"\bLoadCharacter(?:Async)?\b"), "no carga personajes (la resurrección es de Resurrecciones)"),
+    (re.compile(r"Humanoid\.Health\s*=(?!=)|\.Health\s*=(?!=)"), "no fija la vida a mano (daño y curas por el motor)"),
+    (re.compile(r":TakeDamage\("), "no hace daño por fuera del motor"),
+    (re.compile(r"DataStore|SetAsync|UpdateAsync|GetAsync"), "no persiste nada: lo construido es temporal"),
+    (re.compile(r"DataManager\.(?!GetData\b|DatosCambiados\b)\w+"), "solo lee el perfil (GetData / DatosCambiados)"),
+)
+
+
+def revisar_geometra(archivos: dict[str, str], banco: str) -> list[str]:
+    fallas: list[str] = []
+    config = next((t for r, t in archivos.items() if r.endswith("Configs/GeometraConfig.luau")), "")
+    manager = next((t for r, t in archivos.items() if r.endswith("GeometraManager.luau")), "")
+    if not config or not manager:
+        return ["Geómetra: falta GeometraConfig o GeometraManager"]
+    declarados = set(MANEJADOR_GE_DECLARADO.findall(config))
+    if not declarados:
+        fallas.append("GeometraConfig: no encontré ningún manejador GE_ (¿cambió el formato?)")
+    for falta in sorted(declarados - set(MANEJADOR_GE_REGISTRADO.findall(manager))):
+        fallas.append(f"GeometraConfig: el manejador {falta} no está registrado en GeometraManager")
+    for n, linea in enumerate(manager.splitlines(), 1):
+        codigo = linea.split("--", 1)[0]
+        for patron, motivo in GEOMETRA_PROHIBIDO:
+            if patron.search(codigo):
+                fallas.append(f"GeometraManager:{n}: {motivo}")
+    ids = sorted(set(re.findall(r'Id = "(GEOMETER_\d{3})"', config)))
+    if len(ids) != 30:
+        fallas.append(f"Geómetra: el catálogo tiene {len(ids)} habilidades (contrato: 30)")
+    casos = set(re.findall(r'caso\("(\d{3}) ', banco))
+    for sid in ids:
+        if sid[-3:] not in casos:
+            fallas.append(f"tests/geometra-servidor.spec.luau: {sid} sin caso propio en la matriz")
+    return fallas
+
+
+def regla_geometra() -> list[str]:
+    archivos = {
+        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+    }
+    banco_ruta = RAIZ / "tests" / "geometra-servidor.spec.luau"
+    banco = banco_ruta.read_text(encoding="utf-8") if banco_ruta.exists() else ""
+    return revisar_geometra(archivos, banco)
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -2280,6 +2336,7 @@ def main() -> int:
         ("fuente de las auras del Summoner coherente", regla_fuente_auras_summoner),
         ("la facción neutral se llama Neutral", regla_sin_violeta),
         ("equipos de facción: un solo dueño de Player.Team", regla_equipos),
+        ("Geómetra: manejadores registrados, sin persistencia ni vida a mano", regla_geometra),
     )
     total = 0
     for nombre, regla in reglas:

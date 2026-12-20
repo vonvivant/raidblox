@@ -23,6 +23,7 @@ local SummonerConfig = require(script.Parent.SummonerConfig)
 local BardoBufonConfig = require(script.Parent.BardoBufonConfig)
 local MagoElementalConfig = require(script.Parent.MagoElementalConfig)
 local PaladinConfig = require(script.Parent.PaladinConfig)
+local GeometraConfig = require(script.Parent.GeometraConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -566,6 +567,24 @@ Clases.Paladin = {
 	Habilidades = PaladinConfig.Habilidades,
 }
 
+-- Decimocuarta clase: el Geómetra (GeometraConfig, docs/geometra.md). 30
+-- habilidades sobre nodos, aristas y figuras reales que administra
+-- GeometraManager. Híbrido: la runa (arma del perfil) decide si escala con
+-- Ataque (física) o con Poder (mágica); por eso los dos van parejos y por
+-- debajo de las clases puras de cada escuela.
+Clases.Geometra = {
+	Nombre = "Geómetra",
+	Rol = "Arquitecto Arcano / Maestro de Vectores",
+	Descripcion = "Construye nodos, aristas y figuras que cambian el combate: dañan, protegen, retienen, desplazan y hasta resucitan.",
+	Base = stats(105, 130, 5, 11, 11, 8, 0.08),
+	PorNivel = stats(11, 9, 0.3, 1.8, 1.8, 1.0, 0),
+	MultiplicadorAmenaza = 1,
+	Recurso = "Maná",
+	Barras = 4,
+	Categorias = GeometraConfig.Categorias,
+	Habilidades = GeometraConfig.Habilidades,
+}
+
 local ClassConfig = {
 	Clases = Clases,
 	-- Orden de presentación en el selector.
@@ -583,6 +602,7 @@ local ClassConfig = {
 		"BardoBufon",
 		"MagoElemental",
 		"Paladin",
+		"Geometra",
 	},
 	-- Cooldowns desde este valor (segundos) sobreviven a morir y a desconectarse.
 	CooldownLargo = 60,
