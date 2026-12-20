@@ -32,6 +32,7 @@ local ItemInfo = require(ReplicatedStorage.Modules.ItemInfo)
 local Avisos = require(ReplicatedStorage.Modules.Avisos)
 local EventosCliente = require(ReplicatedStorage.Modules.EventosCliente)
 local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
+local VentanaManager = require(ReplicatedStorage.Modules.VentanaManager)
 
 local jugador = Players.LocalPlayer
 local playerGui = jugador:WaitForChild("PlayerGui")
@@ -53,7 +54,8 @@ local NOMBRES_SLOT: { [string]: string } = {
 ------------------------------------------------------------------------
 
 local gui = UIKit.Gui("InventarioUI", 60)
-local ventana, contenido = UIKit.Ventana(gui, "Mochila", UDim2.fromScale(0.62, 0.7))
+local ventana, contenido =
+	UIKit.Ventana(gui, "Mochila", UDim2.fromScale(0.62, 0.7), { Id = "Inventario", MinW = 420, MinH = 320 })
 
 local panelEquipo = Instance.new("Frame")
 panelEquipo.Size = UDim2.fromScale(0.22, 1)
@@ -111,6 +113,38 @@ textoProfesiones.Font = Enum.Font.Gotham
 textoProfesiones.TextColor3 = UIKit.Colores.TextoSuave
 textoProfesiones.TextXAlignment = Enum.TextXAlignment.Left
 textoProfesiones.TextYAlignment = Enum.TextYAlignment.Top
+
+-- Disposición responsiva (gestor de ventanas, 20/12). Ancha: equipo | grilla |
+-- detalle, como siempre. Angosta: equipo a la izquierda y, a la derecha, la
+-- grilla arriba y el detalle abajo (nada se oculta). La grilla calcula sus
+-- columnas por ancho (celdas de ~64 px), así no se vuelven diminutas ni hay
+-- scroll horizontal. Solo se reacomoda al cambiar el tamaño del contenido.
+local ANCHO_COMPACTO_MOCHILA = 560
+local CELDA_MOCHILA = 64
+local function disponerMochila()
+	local ancho = contenido.AbsoluteSize.X
+	if ancho <= 0 then
+		return
+	end
+	local compacto = ancho < ANCHO_COMPACTO_MOCHILA
+	if compacto then
+		panelEquipo.Size = UDim2.fromScale(0.3, 1)
+		grilla.Size, grilla.Position = UDim2.fromScale(0.68, 0.52), UDim2.fromScale(0.32, 0)
+		pie.Size, pie.Position = UDim2.fromScale(0.68, 0.06), UDim2.fromScale(0.32, 0.53)
+		panelDetalle.Size, panelDetalle.Position = UDim2.fromScale(0.68, 0.4), UDim2.fromScale(0.32, 0.6)
+	else
+		panelEquipo.Size = UDim2.fromScale(0.22, 1)
+		grilla.Size, grilla.Position = UDim2.fromScale(0.46, 0.9), UDim2.fromScale(0.235, 0)
+		pie.Size, pie.Position = UDim2.fromScale(0.46, 0.08), UDim2.fromScale(0.235, 0.92)
+		panelDetalle.Size, panelDetalle.Position = UDim2.fromScale(0.29, 1), UDim2.fromScale(0.71, 0)
+	end
+	local anchoGrilla = ancho * (if compacto then 0.68 else 0.46) - 12
+	local columnas = math.clamp(math.floor(anchoGrilla / (CELDA_MOCHILA + 6)), 3, 10)
+	layoutGrilla.CellSize = UDim2.new(1 / columnas, -6, 0, 58)
+	layoutGrilla.CellPadding = UDim2.fromOffset(5, 5)
+end
+contenido:GetPropertyChangedSignal("AbsoluteSize"):Connect(disponerMochila)
+disponerMochila()
 
 -- Botón en el menú lateral (antes flotaba a la derecha y lo tapaban el
 -- seguimiento de misiones y, en táctil, la barra de acción).
@@ -375,6 +409,10 @@ end
 
 local function empezarArrastre(tipo: "Ranura" | "Equipo", clave: string, input: InputObject)
 	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+	-- Mover o redimensionar la Mochila nunca arrastra un objeto.
+	if VentanaManager.Ocupado() then
 		return
 	end
 	local pos = posicionGui(input)

@@ -30,7 +30,7 @@ end
 -- Ventana de crafteo
 ------------------------------------------------------------------------
 
-local ventana, contenido = UIKit.Ventana(gui, "Fabricar", UDim2.fromScale(0.45, 0.6))
+local ventana, contenido = UIKit.Ventana(gui, "Fabricar", UDim2.fromScale(0.45, 0.6), { Id = "Crafteo" })
 local lista = UIKit.Lista(contenido, UDim2.new(1, 0, 1, -44))
 local progresoFondo = Instance.new("Frame")
 progresoFondo.Position = UDim2.new(0, 0, 1, -36)

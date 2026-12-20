@@ -43,6 +43,7 @@ local AccionesClaseCliente = require(ReplicatedStorage.Modules.AccionesClaseClie
 local InterfazModal = require(ReplicatedStorage.Modules.InterfazModal)
 local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
 local ArrastreTarjetas = require(ReplicatedStorage.Modules.ArrastreTarjetas)
+local VentanaManager = require(ReplicatedStorage.Modules.VentanaManager)
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 
@@ -1703,8 +1704,55 @@ end)
 
 local firmaBarras = ""
 local guiHabilidades = UIKit.Gui("HabilidadesUI", 64)
-local ventanaHab, contenidoHab = UIKit.Ventana(guiHabilidades, "Habilidades", UDim2.fromScale(0.6, 0.84))
+local ventanaHab, contenidoHab = UIKit.Ventana(guiHabilidades, "Habilidades", UDim2.fromScale(0.6, 0.84), {
+	Id = "Habilidades",
+	MinW = 340,
+	MinH = 280,
+})
 local listaHab = UIKit.Lista(contenidoHab, UDim2.fromScale(1, 1))
+
+-- Filas responsivas: ancha = nombre y descripción a la izquierda, recarga y
+-- costo en una columna, «Colocar» a la derecha; angosta (por debajo de
+-- ANCHO_COMPACTO) = todo en columna con «Colocar» abajo a la derecha, sin
+-- superponer textos. Solo se reacomoda al cruzar el umbral, no por píxel.
+local ANCHO_COMPACTO = 520
+local compactoHab = false
+
+local function disponerFila(fila: GuiObject, compacto: boolean)
+	local nombre = fila:FindFirstChild("Nombre") :: GuiObject?
+	local datos = fila:FindFirstChild("Datos") :: GuiObject?
+	local desc = fila:FindFirstChild("Descripcion") :: GuiObject?
+	local colocar = fila:FindFirstChild("Colocar") :: GuiObject?
+	if not (nombre and datos and desc and colocar) then
+		return
+	end
+	if compacto then
+		fila.Size = UDim2.new(1, 0, 0, if colocar.Visible then 118 else 84)
+		nombre.Size, nombre.Position = UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 4)
+		datos.Size, datos.Position = UDim2.new(1, -20, 0, 16), UDim2.fromOffset(10, 25)
+		desc.Size, desc.Position = UDim2.new(1, -20, 0, 38), UDim2.fromOffset(10, 43)
+		colocar.Size, colocar.Position = UDim2.fromOffset(110, 30), UDim2.new(1, -120, 0, 82)
+	else
+		fila.Size = UDim2.new(1, 0, 0, 58)
+		nombre.Size, nombre.Position = UDim2.new(0.5, 0, 0, 20), UDim2.fromOffset(10, 4)
+		datos.Size, datos.Position = UDim2.new(0.26, 0, 0, 18), UDim2.new(0.5, 10, 0, 5)
+		desc.Size, desc.Position = UDim2.new(0.78, -10, 0, 30), UDim2.fromOffset(10, 25)
+		colocar.Size, colocar.Position = UDim2.new(0.2, -10, 0, 34), UDim2.new(0.8, 0, 0, 12)
+	end
+end
+
+listaHab:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	local compacto = listaHab.AbsoluteSize.X < ANCHO_COMPACTO
+	if compacto == compactoHab then
+		return
+	end
+	compactoHab = compacto
+	for _, fila in listaHab:GetChildren() do
+		if fila:IsA("GuiObject") and fila.Name == "HabilidadCatalogo" then
+			disponerFila(fila, compacto)
+		end
+	end
+end)
 
 local function formatoRecarga(s: number): string
 	return if s >= 60 then `{s // 60} min` else `{s} s`
@@ -1768,6 +1816,7 @@ local function dibujarHabilidades()
 				UDim2.new(0.5, 0, 0, 20),
 				UDim2.fromOffset(10, 4)
 			)
+			nombre.Name = "Nombre"
 			nombre.TextXAlignment = Enum.TextXAlignment.Left
 			nombre.TextColor3 = if calidad then calidad.Color else UIKit.Colores.Texto
 			local datos = UIKit.Texto(
@@ -1776,10 +1825,12 @@ local function dibujarHabilidades()
 				UDim2.new(0.26, 0, 0, 18),
 				UDim2.new(0.5, 10, 0, 5)
 			)
+			datos.Name = "Datos"
 			datos.TextXAlignment = Enum.TextXAlignment.Left
 			datos.Font = Enum.Font.GothamMedium
 			datos.TextColor3 = UIKit.Colores.TextoSuave
 			local desc = UIKit.Texto(fila, hab.Descripcion, UDim2.new(0.78, -10, 0, 30), UDim2.fromOffset(10, 25))
+			desc.Name = "Descripcion"
 			desc.TextXAlignment = Enum.TextXAlignment.Left
 			desc.TextYAlignment = Enum.TextYAlignment.Top
 			desc.TextWrapped = true
@@ -1800,9 +1851,11 @@ local function dibujarHabilidades()
 				UDim2.new(0.8, 0, 0, 12),
 				UIKit.Colores.BotonPrimario
 			)
+			colocar.Name = "Colocar"
 			colocar.Visible = editando
 			colocar.Active = editando
 			colocar.Selectable = editando
+			disponerFila(fila, compactoHab)
 			colocar.Activated:Connect(function()
 				if editando then
 					colocarDesdeHabilidades(id)
@@ -1935,7 +1988,9 @@ end
 
 type OrigenArrastre = BarrasVisuales.Origen
 local arrastre: ArrastreTarjetas.Estado<OrigenArrastre> = ArrastreTarjetas.Nuevo()
-local guiArrastre = UIKit.Gui("ArrastreTarjetasUI", 70)
+-- 96: la tarjeta que se arrastra va por encima de cualquier ventana
+-- enfocada (banda 50–89 de VentanaManager), incluida Habilidades (K).
+local guiArrastre = UIKit.Gui("ArrastreTarjetasUI", 96)
 local fantasma: TextLabel? = nil -- la tarjeta flotante (una sola, se destruye al terminar)
 local conexionesArrastre: { RBXScriptConnection } = {}
 local bajoCursor: Ranura? = nil
@@ -2231,7 +2286,9 @@ end
 -- Empieza a seguir una presión (tarjeta o catálogo). Las conexiones globales
 -- viven solo mientras dura y se cortan en limpiarArrastre.
 local function presionar(origen: OrigenArrastre, input: InputObject)
-	if not editando or not esPuntero(input) then
+	-- Mover o redimensionar una ventana (Habilidades incluida) nunca arrastra
+	-- una tarjeta: mientras el gestor tiene una operación, no se empieza otra.
+	if not editando or not esPuntero(input) or VentanaManager.Ocupado() then
 		return
 	end
 	if not ArrastreTarjetas.Presionar(arrastre, origen, input.Position.X, input.Position.Y, input) then
@@ -2418,6 +2475,11 @@ end
 -- La X o la tecla K descartan una selección iniciada desde + sin tocar
 -- la disposición guardada. La selección del editor ✎ sigue siendo propia.
 ventanaHab:GetPropertyChangedSignal("Visible"):Connect(function()
+	-- Abierta por cualquier camino (K, el +, el gestor de ventanas o la QA)
+	-- y todavía vacía: se dibuja el catálogo.
+	if ventanaHab.Visible and #listaHab:GetChildren() <= 2 then
+		dibujarHabilidades()
+	end
 	if not ventanaHab.Visible and seleccionParaCatalogo then
 		seleccionParaCatalogo = false
 		seleccion = nil

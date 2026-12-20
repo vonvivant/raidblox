@@ -26,7 +26,8 @@ end
 esperarAdmin()
 
 local gui = UIKit.Gui("AdminUI", 70)
-local ventana, contenido = UIKit.Ventana(gui, "🛡 Administración", UDim2.fromScale(0.72, 0.82))
+local ventana, contenido =
+	UIKit.Ventana(gui, "🛡 Administración", UDim2.fromScale(0.72, 0.82), { Id = "Admin", MinW = 420, MinH = 320 })
 
 local abrir = Instance.new("TextButton")
 abrir.Name = "BotonAdmin"

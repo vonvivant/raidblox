@@ -20,12 +20,14 @@ local MenuLateral = require(ReplicatedStorage.Modules.MenuLateral)
 local EstadoCliente = require(ReplicatedStorage.Modules.EstadoCliente)
 local EventosCliente = require(ReplicatedStorage.Modules.EventosCliente)
 local Avisos = require(ReplicatedStorage.Modules.Avisos)
+local VentanaManager = require(ReplicatedStorage.Modules.VentanaManager)
 
 local jugador = Players.LocalPlayer
 local CFG = GameConfig.Bandos
 
 local gui = UIKit.Gui("PersonajeUI", 62)
-local ventana, marcoContenido = UIKit.Ventana(gui, "Personaje", UDim2.fromScale(0.42, 0.78))
+local ventana, marcoContenido =
+	UIKit.Ventana(gui, "Personaje", UDim2.fromScale(0.42, 0.78), { Id = "Personaje", MinW = 340, MinH = 320 })
 local contenido = UIKit.Lista(marcoContenido, UDim2.fromScale(1, 1))
 contenido.BackgroundTransparency = 1
 
@@ -206,6 +208,41 @@ local marcarMinimapa = opciones(seccion("Minimapa"), {
 	{ Texto = "Ocultar", Valor = false },
 }, function(valor)
 	guardar("Minimapa", valor)
+end)
+
+-- Gestor de ventanas (20/12): «Restablecer posiciones y tamaños de ventanas».
+-- Pide confirmación (segundo toque en 5 s) y borra SOLO la geometría de las
+-- ventanas; escala, mano, chat y lo demás no se tocan.
+local filaVentanas = seccion("Interfaz: ventanas")
+local botonVentanas = UIKit.Boton(
+	filaVentanas,
+	"Restablecer posiciones y tamaños de ventanas",
+	UDim2.new(1, -6, 1, 0),
+	UDim2.fromOffset(3, 0)
+)
+local confirmarVentanasHasta = 0
+botonVentanas.Activated:Connect(function()
+	local ahora = os.clock()
+	if ahora > confirmarVentanasHasta then
+		confirmarVentanasHasta = ahora + 5
+		botonVentanas.Text = "¿Seguro? Tocá otra vez para restablecer"
+		botonVentanas.BackgroundColor3 = UIKit.Colores.BotonPeligro
+		task.delay(5, function()
+			if os.clock() >= confirmarVentanasHasta then
+				botonVentanas.Text = "Restablecer posiciones y tamaños de ventanas"
+				botonVentanas.BackgroundColor3 = UIKit.Colores.Boton
+			end
+		end)
+		return
+	end
+	confirmarVentanasHasta = 0
+	botonVentanas.Text = "Restablecer posiciones y tamaños de ventanas"
+	botonVentanas.BackgroundColor3 = UIKit.Colores.Boton
+	if VentanaManager.RestablecerTodas() then
+		Avisos.Mostrar("Ventanas en su lugar y tamaño de siempre.", "Exito")
+	else
+		Avisos.Mostrar("Las ventanas volvieron a su lugar, pero no se pudo guardar.", "Error")
+	end
 end)
 
 local function actualizarAjustes()

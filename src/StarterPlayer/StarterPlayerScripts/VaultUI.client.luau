@@ -40,7 +40,8 @@ do
 end
 
 local gui = UIKit.Gui("VaultUI", 64)
-local ventana, contenido = UIKit.Ventana(gui, "Bóveda", UDim2.fromScale(0.82, 0.8))
+local ventana, contenido =
+	UIKit.Ventana(gui, "Bóveda", UDim2.fromScale(0.82, 0.8), { Id = "Boveda", MinW = 460, MinH = 340 })
 
 ------------------------------------------------------------------------
 -- Estado

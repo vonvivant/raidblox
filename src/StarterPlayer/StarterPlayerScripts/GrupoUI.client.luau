@@ -27,7 +27,7 @@ local estado: Estado? = nil
 -- Panel
 ------------------------------------------------------------------------
 
-local ventana, contenido = UIKit.Ventana(gui, "Grupo", UDim2.fromScale(0.4, 0.66))
+local ventana, contenido = UIKit.Ventana(gui, "Grupo", UDim2.fromScale(0.4, 0.66), { Id = "Grupo" })
 local tituloGrupo = UIKit.Texto(contenido, "Tu grupo", UDim2.new(1, 0, 0, 22))
 tituloGrupo.TextXAlignment = Enum.TextXAlignment.Left
 tituloGrupo.TextColor3 = Color3.fromRGB(255, 215, 90)

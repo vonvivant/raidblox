@@ -27,6 +27,7 @@ local EstadoCliente = require(ReplicatedStorage.Modules.EstadoCliente)
 local ZoneConfig = require(ReplicatedStorage.Configs.ZoneConfig)
 local Radar = require(ReplicatedStorage.Modules.Radar)
 local EventosCliente = require(ReplicatedStorage.Modules.EventosCliente)
+local VentanaManager = require(ReplicatedStorage.Modules.VentanaManager)
 
 local jugador = Players.LocalPlayer
 
@@ -93,7 +94,8 @@ local function rotulo(padre: Instance, texto: string, tam: UDim2, pos: UDim2, fu
 	return t
 end
 
-local titulo = rotulo(marco, "Mapa", UDim2.new(1, -120, 0, 36), UDim2.fromOffset(60, 8))
+-- El título deja lugar a ✥ ▢ ⟲ X del gestor de ventanas (a la derecha).
+local titulo = rotulo(marco, "Mapa", UDim2.new(1, -240, 0, 36), UDim2.fromOffset(60, 8))
 titulo.Name = "Titulo"
 
 local cerrar = Instance.new("TextButton")
@@ -115,6 +117,17 @@ bc.Thickness = 2
 bc.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 bc.Parent = cerrar
 cerrar.Parent = marco
+
+-- Gestor de ventanas (20/12): se mueve por el título, se redimensiona desde
+-- bordes y esquinas y recuerda su lugar. El lienzo ya es cuadrado y se ajusta
+-- solo (UIAspectRatioConstraint); el marco no necesita proporción fija.
+VentanaManager.Registrar(marco, {
+	Id = "MapaMundo",
+	Titulo = titulo,
+	Cerrar = cerrar,
+	MinW = 360,
+	MinH = 360,
+})
 
 -- Lienzo: el cuadrado del mapa (siempre cuadrado, lo más grande que entre).
 local zonaLienzo = Instance.new("Frame")

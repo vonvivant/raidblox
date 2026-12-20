@@ -2310,6 +2310,69 @@ def regla_geometra() -> list[str]:
     return revisar_geometra(archivos, banco)
 
 
+# ----------------------------------------------------------------------
+# Regla 26 (20/12): gestor universal de ventanas.
+# ----------------------------------------------------------------------
+#
+#   * Los ids estables de ventana (`Id = "..."` en UIKit.Ventana y
+#     VentanaManager.Registrar) son válidos y no se repiten entre scripts.
+#   * VentanaManager guarda SOLO por el camino limitado (enviarPendientes) y el
+#     restablecimiento: exactamente dos Invoke("GuardarVentana").
+#   * DataManager.SetVentana escribe por ReglasVentanas.Escribir (validación).
+#   * La pantalla de muerte, la ganzúa y el arrastre de tarjetas viven por
+#     encima de la banda de ventanas (no las tapa una ventana enfocada).
+
+ID_VENTANA = re.compile(r'(?:UIKit\.Ventana\([^\n]*\{[^}]*|VentanaManager\.Registrar\([^)]*?)\bId\s*=\s*"([^"]*)"', re.S)
+ID_VALIDO = re.compile(r"^[A-Za-z0-9_]{1,32}$")
+GUI_ORDEN = re.compile(r'UIKit\.Gui\("(MuerteUI|GanzuaUI|ArrastreTarjetasUI)",\s*(\d+)\)')
+BANDA_TOPE = re.compile(r"Tope\s*=\s*(\d+)")
+
+
+def revisar_ventanas(archivos: dict[str, str]) -> list[str]:
+    fallas: list[str] = []
+    vistos: dict[str, str] = {}
+    for ruta, texto in sorted(archivos.items()):
+        for m in ID_VENTANA.finditer(texto):
+            vid = m.group(1)
+            if not ID_VALIDO.match(vid):
+                fallas.append(f"{ruta}: id de ventana inválido «{vid}»")
+            elif vid in vistos and vistos[vid] != ruta:
+                fallas.append(f"{ruta}: el id de ventana «{vid}» ya lo usa {vistos[vid]}")
+            else:
+                vistos[vid] = ruta
+    gestor = next((t for r, t in archivos.items() if r.endswith("Modules/VentanaManager.luau")), "")
+    if not gestor:
+        return fallas + ["falta ReplicatedStorage/Modules/VentanaManager.luau"]
+    codigo = "\n".join(l.split("--", 1)[0] for l in gestor.splitlines())
+    invocaciones = codigo.count('Invoke("GuardarVentana"')
+    if invocaciones != 2:
+        fallas.append(f"VentanaManager: {invocaciones} Invoke(\"GuardarVentana\") (se esperan 2: el limitado y el restablecimiento)")
+    dm = next((t for r, t in archivos.items() if r.endswith("Systems/DataManager.luau")), "")
+    if "ReglasVentanas.Escribir(" not in dm:
+        fallas.append("DataManager.SetVentana no valida con ReglasVentanas.Escribir")
+    tope = BANDA_TOPE.search(gestor)
+    if not tope:
+        fallas.append("VentanaManager: no encontré la banda de DisplayOrder (Tope = N)")
+    else:
+        limite = int(tope.group(1))
+        encontrados = set()
+        for ruta, texto in archivos.items():
+            for m in GUI_ORDEN.finditer(texto):
+                encontrados.add(m.group(1))
+                if int(m.group(2)) <= limite:
+                    fallas.append(f"{ruta}: {m.group(1)} en DisplayOrder {m.group(2)}, dentro de la banda de ventanas (≤ {limite})")
+        for falta in sorted({"MuerteUI", "GanzuaUI", "ArrastreTarjetasUI"} - encontrados):
+            fallas.append(f"no encontré UIKit.Gui(\"{falta}\", N)")
+    return fallas
+
+
+def regla_ventanas() -> list[str]:
+    archivos = {
+        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+    }
+    return revisar_ventanas(archivos)
+
+
 def main() -> int:
     reglas = (
         ("movimientos declaran su gracia", regla_movimientos),
@@ -2337,6 +2400,7 @@ def main() -> int:
         ("la facción neutral se llama Neutral", regla_sin_violeta),
         ("equipos de facción: un solo dueño de Player.Team", regla_equipos),
         ("Geómetra: manejadores registrados, sin persistencia ni vida a mano", regla_geometra),
+        ("ventanas: ids únicos, guardado limitado y críticas sobre la banda", regla_ventanas),
     )
     total = 0
     for nombre, regla in reglas:

@@ -1043,6 +1043,114 @@ end
 -- rápida, el arma, la limpieza al morir y el panel. `-Solo Geometra`.
 ------------------------------------------------------------------------
 
+------------------------------------------------------------------------
+-- Gestor de ventanas (20/12): `-Solo Ventanas`. Las ventanas reales del
+-- cliente por la API de QA de VentanaManager (mismo camino que el puntero),
+-- y lo guardado leído del perfil en el servidor.
+------------------------------------------------------------------------
+
+local function ventanas()
+	local CLAVE = { "Habilidades", "Inventario", "Personaje", "Talentos", "Misiones", "MapaMundo", "Comercio", "Crafteo", "Subastas" }
+	elegir("Paladin")
+	task.wait(1)
+	local lista = cliente("VentanasLista")
+	local faltan = {}
+	for _, id in CLAVE do
+		if not string.find("," .. tostring(lista and lista.Ids) .. ",", "," .. id .. ",", 1, true) then
+			table.insert(faltan, id)
+		end
+	end
+	comprobar(
+		"VEN-01",
+		typeof(lista) == "table" and #faltan == 0 and lista.ZonasMal == "" and lista.Total >= 25,
+		`{lista and lista.Total} ventanas registradas; faltan [{table.concat(faltan, ",")}]; sin 8 bordes: [{lista and lista.ZonasMal}]`
+	)
+	-- Recorrido completo por cada ventana clave.
+	for _, id in CLAVE do
+		local r = cliente("VentanaRecorrido", id)
+		comprobar(
+			"VEN-REC-" .. id,
+			typeof(r) == "table" and r.Error == nil and r.Fallas == "",
+			if typeof(r) == "table"
+				then `{r.Error or ""}{r.Fallas ~= "" and r.Fallas or "bordes, esquinas, 8 redimensiones, maximizar/restaurar, 3 reaperturas (conexiones " .. tostring(r.Conexiones) .. "), cancelar y cerrar durante el arrastre"}`
+				else "sin respuesta"
+		)
+	end
+	-- Resoluciones (área forzada) con varias abiertas a la vez.
+	local res = cliente("VentanaResoluciones", CLAVE)
+	comprobar("VEN-RES", typeof(res) == "table" and res.Fallas == "", `9 resoluciones con 9 ventanas abiertas: {res and res.Fallas ~= "" and res.Fallas or "todas dentro"}`)
+	-- Persistencia: un arrastre de 300 eventos = un guardado; queda en el perfil.
+	local cambios = 0
+	local con = DataManager.DatosCambiados:Connect(function(p: Player, seccion: string)
+		if p == jugador and seccion == "Ajustes" then
+			cambios += 1
+		end
+	end)
+	cliente("VentanaMover", "Inventario", -137, 61, 300)
+	task.wait(2.5)
+	con:Disconnect()
+	local d = DataManager.GetData(jugador)
+	local guardada = d and d.Ajustes.Ventanas and d.Ajustes.Ventanas.Escritorio and d.Ajustes.Ventanas.Escritorio.Inventario
+	comprobar(
+		"VEN-PER-01",
+		guardada ~= nil and cambios == 1,
+		`300 eventos de arrastre → {cambios} escritura(s) al perfil; guardada {guardada and string.format("X %.3f Y %.3f W %.3f H %.3f", guardada.X, guardada.Y, guardada.W, guardada.H) or "nada"}`
+	)
+	cliente("VentanaCerrar", "Inventario")
+	-- Reconexión simulada: el personaje se reinicia y la ventana vuelve a su lugar.
+	local antes = cliente("VentanaEstado", "Inventario")
+	reiniciar()
+	local abierta = cliente("VentanaMover", "Inventario", 0, 0, 1)
+	comprobar(
+		"VEN-PER-02",
+		typeof(antes) == "table" and typeof(abierta) == "table" and abierta.Geo and antes.Geo
+			and math.abs(abierta.Geo.X - antes.Geo.X) < 1 and math.abs(abierta.Geo.W - antes.Geo.W) < 1,
+		`Después de reiniciar el personaje: X {abierta and abierta.Geo and math.floor(abierta.Geo.X)} (antes {antes and antes.Geo and math.floor(antes.Geo.X)})`
+	)
+	cliente("VentanaCerrar", "Inventario")
+	-- Escala del HUD: las ventanas siguen dentro con cada valor permitido.
+	local escalas = {}
+	for _, e in { 0.75, 0.85, 1.15, 1.3, 1 } do
+		DataManager.SetAjuste(jugador, "EscalaUI", e)
+		task.wait(0.3)
+		local r = cliente("VentanaRecorrido", "Personaje")
+		if typeof(r) ~= "table" or r.Fallas ~= "" then
+			table.insert(escalas, `{e}: {r and r.Fallas}`)
+		end
+	end
+	comprobar("VEN-ESC", #escalas == 0, `EscalaUI 0,75…1,3: {#escalas == 0 and "movible, redimensionable y dentro con cada una" or table.concat(escalas, " | ")}`)
+	-- Foco y orden visual.
+	local f = cliente("VentanaFoco")
+	comprobar(
+		"VEN-FOCO",
+		typeof(f) == "table" and f.Primero and f.Despues and f.Banda and f.Muerte > 89 and f.Arrastre > 89,
+		`Órdenes {f and f.Ordenes}; muerte {f and f.Muerte}, arrastre de tarjetas {f and f.Arrastre}`
+	)
+	-- Contenido responsivo.
+	local c = cliente("VentanaContenido")
+	comprobar("VEN-CONT", typeof(c) == "table" and c.Fallas == "", `{c and c.Fallas ~= "" and c.Fallas .. " · " or ""}{c and c.Detalle}`)
+	-- Modo ajuste (mando y teclado): toma el mando y lo devuelve.
+	local aj = cliente("VentanaAjuste", "Talentos")
+	comprobar(
+		"VEN-AJUSTE",
+		typeof(aj) == "table" and aj.Activa == "Ventanas" and aj.Ayuda and aj.Despues ~= "Ventanas",
+		`Interfaz modal durante el ajuste: {aj and aj.Activa}; ayuda visible {aj and tostring(aj.Ayuda)}; después: {aj and aj.Despues}`
+	)
+	caso("VEN-MANDO", "PENDIENTE", "Mover y redimensionar con ✚/stick, A/B/X/Y de un mando real (la suite no puede pulsar botones)")
+	caso("VEN-PUNTERO", "PENDIENTE", "Arrastrar el título y los bordes con el mouse y con el dedo de verdad (la suite usa el mismo camino de código, no un puntero físico)")
+	-- Restablecer: borra solo las ventanas; la escala queda.
+	DataManager.SetAjuste(jugador, "EscalaUI", 1.15)
+	local r = cliente("VentanaRestablecer")
+	task.wait(0.5)
+	d = DataManager.GetData(jugador)
+	comprobar(
+		"VEN-REST",
+		typeof(r) == "table" and r.Ok and d and d.Ajustes.Ventanas == nil and d.Ajustes.EscalaUI == 1.15,
+		`Restablecer: ventanas en el perfil {d and tostring(d.Ajustes.Ventanas)}; EscalaUI {d and d.Ajustes.EscalaUI} (se conserva)`
+	)
+	DataManager.SetAjuste(jugador, "EscalaUI", 1)
+end
+
 local function geometra()
 	local GeometraConfig = require(Configs.GeometraConfig)
 	local GB = require(Configs.GeometraBalanceConfig)
@@ -1337,6 +1445,20 @@ end
 local ok, err = pcall(function()
 	jugador = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
 	local marcaSolo = game:GetService("ServerStorage"):FindFirstChild("RaidBloxQA_Auto")
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Ventanas" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoV = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoV, "Cliente de QA conectado por remote")
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		ventanas()
+		return
+	end
 	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Geometra" then
 		esperar(function()
 			return DataManager.GetData(jugador) ~= nil and c() ~= nil

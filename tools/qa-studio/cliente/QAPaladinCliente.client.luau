@@ -131,6 +131,307 @@ function acciones.GeoUI()
 	return { Visible = panel.Visible, Textos = table.concat(textos, " / ") }
 end
 
+-- Gestor de ventanas (20/12): pruebas sobre las ventanas REALES del juego
+-- por la API de QA de VentanaManager (el mismo camino que el puntero:
+-- empezar, mover por eventos, soltar o cancelar). Devuelve hallazgos y datos.
+local VentanaManager = require(ReplicatedStorage.Modules.VentanaManager)
+local InterfazModal = require(ReplicatedStorage.Modules.InterfazModal)
+
+local GUI_DE = {
+	Habilidades = "HabilidadesUI",
+	Inventario = "InventarioUI",
+	Personaje = "PersonajeUI",
+	Talentos = "TalentosUI",
+	Misiones = "MisionesUI",
+	MapaMundo = "MapaMundoUI",
+	Comercio = "ComercioUI",
+	Crafteo = "CrafteoUI",
+	Subastas = "SubastaUI",
+}
+
+local function marcoDe(id)
+	local gui = jugador.PlayerGui:FindFirstChild(GUI_DE[id] or "")
+	if not gui then
+		return nil
+	end
+	for _, d in gui:GetChildren() do
+		if d:IsA("GuiObject") and d:FindFirstChild("BordeBD") then
+			return d
+		end
+	end
+	return nil
+end
+
+local function estado(id)
+	for _, e in VentanaManager.Estado() do
+		if e.Id == id then
+			return e
+		end
+	end
+	return nil
+end
+
+local function dentro(e)
+	local g, a = e.Geo, e.Area
+	return g ~= nil and g.X >= -0.5 and g.Y >= -0.5 and g.X + g.W <= a.W + 0.5 and g.Y + g.H <= a.H + 0.5
+end
+
+function acciones.VentanasLista()
+	local ids = {}
+	local zonasMal = {}
+	for _, e in VentanaManager.Estado() do
+		table.insert(ids, e.Id)
+		if e.Zonas ~= 8 then
+			table.insert(zonasMal, e.Id)
+		end
+	end
+	return { Ids = table.concat(ids, ","), Total = #ids, ZonasMal = table.concat(zonasMal, ",") }
+end
+
+-- Abre una ventana, la lleva a cada borde y esquina, la redimensiona desde
+-- los ocho bordes, la maximiza y restaura, la cierra y la reabre tres veces.
+function acciones.VentanaRecorrido(id)
+	local marco = marcoDe(id)
+	if not marco then
+		return { Error = "no encontré la ventana " .. id }
+	end
+	local fallas = {}
+	marco.Visible = true
+	task.wait(0.1)
+	local e = estado(id)
+	if not e or not dentro(e) then
+		table.insert(fallas, "abierta afuera")
+	end
+	local conexiones0 = e and e.Conexiones
+	for _, m in { { -9000, 0 }, { 9000, 0 }, { 0, -9000 }, { 0, 9000 }, { -9000, -9000 }, { 9000, 9000 } } do
+		VentanaManager.Simular(id, "Mover", m[1], m[2], 12, "Soltar")
+		e = estado(id)
+		if not dentro(e) then
+			table.insert(fallas, `mover {m[1]},{m[2]} la sacó`)
+		end
+	end
+	for _, b in { "I", "D", "A", "B", "AI", "AD", "BI", "BD" } do
+		VentanaManager.Simular(id, b, -9000, -9000, 8, "Soltar")
+		e = estado(id)
+		if not dentro(e) then
+			table.insert(fallas, `borde {b} (achicar) la sacó`)
+		end
+		VentanaManager.Simular(id, b, 9000, 9000, 8, "Soltar")
+		e = estado(id)
+		if not dentro(e) then
+			table.insert(fallas, `borde {b} (agrandar) la sacó`)
+		end
+	end
+	VentanaManager.Accion(id, "Restaurar")
+	local antesMax = estado(id).Geo
+	VentanaManager.Accion(id, "Maximizar")
+	local max = estado(id)
+	if not max.Max or not dentro(max) or max.Geo.W < max.Area.W - 40 then
+		table.insert(fallas, "maximizar")
+	end
+	VentanaManager.Accion(id, "Maximizar")
+	local vuelta = estado(id)
+	if vuelta.Max or math.abs(vuelta.Geo.W - antesMax.W) > 1 or math.abs(vuelta.Geo.X - antesMax.X) > 1 then
+		table.insert(fallas, "restaurar después de maximizar")
+	end
+	for _ = 1, 3 do
+		marco.Visible = false
+		task.wait()
+		marco.Visible = true
+		task.wait()
+	end
+	if estado(id).Conexiones ~= conexiones0 then
+		table.insert(fallas, `reabrir cambió las conexiones ({conexiones0} → {estado(id).Conexiones})`)
+	end
+	-- Cancelar y cerrar durante el arrastre: vuelve o se descarta, sin guardar.
+	local g0 = estado(id).Geo
+	local pend0 = VentanaManager.Pendientes()
+	VentanaManager.Simular(id, "Mover", 200, 100, 5, "Cancelar")
+	local g1 = estado(id).Geo
+	if math.abs(g1.X - g0.X) > 0.5 or math.abs(g1.Y - g0.Y) > 0.5 then
+		table.insert(fallas, "cancelar no la devolvió")
+	end
+	VentanaManager.Simular(id, "BD", 200, 100, 5, "Cerrar")
+	if VentanaManager.Pendientes() > pend0 then
+		table.insert(fallas, "cerrar durante el arrastre marcó un guardado")
+	end
+	marco.Visible = true
+	task.wait()
+	e = estado(id)
+	marco.Visible = false
+	return { Fallas = table.concat(fallas, "; "), Geo = e and e.Geo, Area = e and e.Area, Conexiones = conexiones0 }
+end
+
+function acciones.VentanaResoluciones(ids)
+	local fallas = {}
+	for _, id in ids do
+		local m = marcoDe(id)
+		if m then
+			m.Visible = true
+		end
+	end
+	task.wait(0.1)
+	for _, r in {
+		Vector2.new(1920, 1044),
+		Vector2.new(1600, 864),
+		Vector2.new(1366, 732),
+		Vector2.new(1280, 684),
+		Vector2.new(1024, 732),
+		Vector2.new(800, 564),
+		Vector2.new(390, 808),
+		Vector2.new(844, 354),
+		Vector2.new(3440, 1404),
+	} do
+		VentanaManager.ForzarArea(r)
+		for _, id in ids do
+			local e = estado(id)
+			if e and e.Visible and not dentro(e) then
+				table.insert(fallas, `{id} afuera en {r.X}×{r.Y}`)
+			end
+		end
+	end
+	VentanaManager.ForzarArea(nil)
+	for _, id in ids do
+		local m = marcoDe(id)
+		if m then
+			m.Visible = false
+		end
+	end
+	return { Fallas = table.concat(fallas, "; ") }
+end
+
+function acciones.VentanaMover(id, dx, dy, pasos)
+	local marco = marcoDe(id)
+	if not marco then
+		return { Error = "no está" }
+	end
+	marco.Visible = true
+	task.wait(0.1)
+	VentanaManager.Simular(id, "Mover", dx, dy, pasos, "Soltar")
+	local e = estado(id)
+	return { Geo = e.Geo, Area = e.Area, Pendientes = VentanaManager.Pendientes() }
+end
+
+function acciones.VentanaCerrar(id)
+	local marco = marcoDe(id)
+	if marco then
+		marco.Visible = false
+	end
+	return { Ok = true }
+end
+
+function acciones.VentanaPendientes()
+	return { Pendientes = VentanaManager.Pendientes() }
+end
+
+function acciones.VentanaEstado(id)
+	local e = estado(id)
+	return e and { Geo = e.Geo, Area = e.Area, Visible = e.Visible, Orden = e.Orden, Max = e.Max } or { Error = "no está" }
+end
+
+function acciones.VentanaFoco()
+	local a, b = marcoDe("Inventario"), marcoDe("Talentos")
+	a.Visible = true
+	b.Visible = true
+	task.wait()
+	VentanaManager.Accion("Inventario", "Enfocar")
+	local oa1, ob1 = estado("Inventario").Orden, estado("Talentos").Orden
+	VentanaManager.Accion("Talentos", "Enfocar")
+	local oa2, ob2 = estado("Inventario").Orden, estado("Talentos").Orden
+	local muerte = jugador.PlayerGui:FindFirstChild("MuerteUI")
+	local arrastre = jugador.PlayerGui:FindFirstChild("ArrastreTarjetasUI")
+	a.Visible = false
+	b.Visible = false
+	return {
+		Primero = oa1 > ob1,
+		Despues = ob2 > oa2,
+		Banda = oa1 >= 50 and ob2 <= 89,
+		Muerte = muerte and muerte.DisplayOrder or -1,
+		Arrastre = arrastre and arrastre.DisplayOrder or -1,
+		Ordenes = `{oa1}/{ob1} → {oa2}/{ob2}`,
+	}
+end
+
+function acciones.VentanaRestablecer()
+	local ok = VentanaManager.RestablecerTodas()
+	return { Ok = ok }
+end
+
+function acciones.VentanaAjuste(id)
+	local marco = marcoDe(id)
+	marco.Visible = true
+	task.wait()
+	VentanaManager.Accion(id, "Ajustar")
+	local activa = InterfazModal.Activa()
+	local ayuda = marco:FindFirstChild("AyudaAjuste") ~= nil
+	VentanaManager.Accion(id, "SalirAjuste")
+	local despues = InterfazModal.Activa()
+	marco.Visible = false
+	return { Activa = tostring(activa), Ayuda = ayuda, Despues = tostring(despues) }
+end
+
+-- Responsividad del contenido: Habilidades angosta (filas en columna, sin
+-- textos encimados) y Mochila angosta (columnas de la grilla por ancho).
+function acciones.VentanaContenido()
+	local fallas = {}
+	local hab = marcoDe("Habilidades")
+	hab.Visible = true
+	task.wait(0.2)
+	VentanaManager.Simular("Habilidades", "I", 9000, 0, 4, "Soltar")
+	task.wait(0.2)
+	local fila = nil
+	for _, d in hab:GetDescendants() do
+		if d.Name == "HabilidadCatalogo" then
+			fila = d
+			break
+		end
+	end
+	local detalle = "sin filas"
+	if fila then
+		local partes = {}
+		for _, n in { "Nombre", "Datos", "Descripcion" } do
+			local x = fila:FindFirstChild(n)
+			if x then
+				partes[n] = x
+			end
+		end
+		local function encima(a, b)
+			return a.AbsolutePosition.Y < b.AbsolutePosition.Y + b.AbsoluteSize.Y - 1
+				and b.AbsolutePosition.Y < a.AbsolutePosition.Y + a.AbsoluteSize.Y - 1
+				and a.AbsolutePosition.X < b.AbsolutePosition.X + b.AbsoluteSize.X - 1
+				and b.AbsolutePosition.X < a.AbsolutePosition.X + a.AbsoluteSize.X - 1
+		end
+		if partes.Nombre and partes.Datos and encima(partes.Nombre, partes.Datos) then
+			table.insert(fallas, "Habilidades angosta: nombre y datos encimados")
+		end
+		if partes.Datos and partes.Descripcion and encima(partes.Datos, partes.Descripcion) then
+			table.insert(fallas, "Habilidades angosta: datos y descripción encimados")
+		end
+		detalle = `fila {math.floor(fila.AbsoluteSize.X)}×{math.floor(fila.AbsoluteSize.Y)}`
+	end
+	VentanaManager.Accion("Habilidades", "Restaurar")
+	hab.Visible = false
+	local inv = marcoDe("Inventario")
+	inv.Visible = true
+	task.wait(0.1)
+	VentanaManager.Simular("Inventario", "I", 9000, 0, 4, "Soltar")
+	task.wait(0.2)
+	local grid = nil
+	for _, d in inv:GetDescendants() do
+		if d:IsA("UIGridLayout") then
+			grid = d
+		end
+	end
+	local celda = grid and grid.AbsoluteCellSize or Vector2.zero
+	if celda.X < 40 then
+		table.insert(fallas, `Mochila angosta: celdas de {math.floor(celda.X)} px`)
+	end
+	local anchoInv = math.floor(inv.AbsoluteSize.X)
+	VentanaManager.Accion("Inventario", "Restaurar")
+	inv.Visible = false
+	return { Fallas = table.concat(fallas, "; "), Detalle = `{detalle}; Mochila {anchoInv} px, celda {math.floor(celda.X)} px` }
+end
+
 orden.OnClientEvent:Connect(function(id, accion, ...)
 	if accion ~= "Avisos" and accion ~= "Hola" then
 		print(`[QA] CLIENTE|orden|{tostring(accion)}`)

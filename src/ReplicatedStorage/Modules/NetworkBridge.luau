@@ -171,6 +171,9 @@ local DEFINICIONES: { [string]: Definicion } = {
 	-- Bandos y ajustes del jugador
 	BandoElegir = { Tipo = "Function", Critico = false }, -- (bando): "Neutral" | "Rojo" | "Azul"
 	GuardarAjuste = { Tipo = "Function", Critico = false }, -- (clave, valor)
+	-- Gestor de ventanas (20/12): (perfilPantalla, id, {X,Y,W,H,Max?}|nil) o
+	-- ("*Restablecer*") para borrar toda la geometría de ventanas.
+	GuardarVentana = { Tipo = "Function", Critico = false },
 	-- Pruebas: NPCs de oro y materiales (solo con Pruebas.Activas())
 	TiendaPruebaAbrir = { Tipo = "Event", Critico = false, SoloServidorACliente = true },
 	TiendaPruebaComprar = { Tipo = "Function", Critico = false }, -- (itemId, cantidad)

@@ -28,6 +28,7 @@ local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
 local SummonerConfig = require(ReplicatedStorage.Configs.SummonerConfig)
 local ReglasElementales = require(ReplicatedStorage.Modules.ReglasElementales)
 local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
+local ReglasVentanas = require(ReplicatedStorage.Modules.ReglasVentanas)
 local MigracionesDatos = require(script.Parent.MigracionesDatos)
 
 type DatosJugador = Types.DatosJugador
@@ -1301,6 +1302,38 @@ function DataManager.SetAjuste(player: Player, clave: string, valor: any): boole
 		return false
 	end
 	(perfil.Data.Ajustes :: any)[clave] = valor
+	notificarCambio(player, perfil.Data, "Ajustes")
+	return true
+end
+
+-- Gestor de ventanas (20/12): guarda (o borra, con `valor = nil`) la
+-- posición y el tamaño de UNA ventana en Ajustes.Ventanas[perfil][id]. Todo
+-- se valida acá (perfil de pantalla, id estable, números finitos en rango,
+-- solo claves conocidas, tope de ventanas). Lo inválido no toca nada: queda
+-- lo que había.
+function DataManager.SetVentana(player: Player, perfilPantalla: string, id: string, valor: any): boolean
+	local perfil = perfilActivo(player)
+	if not perfil then
+		return false
+	end
+	local ok, nuevas = ReglasVentanas.Escribir(perfil.Data.Ajustes.Ventanas, perfilPantalla, id, valor)
+	if not ok then
+		return false
+	end
+	perfil.Data.Ajustes.Ventanas = nuevas
+	notificarCambio(player, perfil.Data, "Ajustes")
+	return true
+end
+
+-- «Restablecer posiciones y tamaños de ventanas»: borra SOLO la geometría de
+-- las ventanas (de todos los tipos de pantalla). El resto de los ajustes (HUD,
+-- escala, chat, zurdo...) no se toca.
+function DataManager.RestablecerVentanas(player: Player): boolean
+	local perfil = perfilActivo(player)
+	if not perfil then
+		return false
+	end
+	perfil.Data.Ajustes.Ventanas = nil
 	notificarCambio(player, perfil.Data, "Ajustes")
 	return true
 end

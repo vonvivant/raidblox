@@ -110,7 +110,15 @@ export type Ajustes = {
 	TextosCombate: boolean?, -- números flotantes (sin valor = sí)
 	Minimapa: boolean?, -- sin valor = sí
 	IgnorarGuerra: boolean?, -- no participa ni ve la Guerra de Arquitectos
+	-- Gestor de ventanas (20/12): posición y tamaño de cada ventana,
+	-- normalizados, por tipo de pantalla ("Escritorio" | "Movil") y por id
+	-- estable de ventana. Opcional: sin valor, todas en su lugar de siempre.
+	Ventanas: { [string]: { [string]: VentanaGuardada } }?,
 }
+
+-- Ver ReplicatedStorage/Modules/ReglasVentanas (X, Y: centro; W, H: tamaño;
+-- todo como fracción del área útil).
+export type VentanaGuardada = { X: number, Y: number, W: number, H: number, Max: boolean? }
 
 -- v5: diario de operaciones de subasta en curso. Se escribe en el mismo
 -- instante en que sale el ítem o el oro del perfil, así un guardado nunca deja

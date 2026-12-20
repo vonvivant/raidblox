@@ -22,7 +22,9 @@ local C = UIKit.Colores
 
 local AVISO_REAPARECER = "Si reaparecés ahora, perderás la oportunidad de ser resucitado en el lugar donde caíste."
 
-local gui = UIKit.Gui("MuerteUI", 60)
+-- 95: por encima de la banda de ventanas (50–89, VentanaManager): ninguna
+-- ventana enfocada tapa la pantalla de muerte.
+local gui = UIKit.Gui("MuerteUI", 95)
 
 local panel = Instance.new("Frame")
 panel.Name = "Panel"

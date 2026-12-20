@@ -20,7 +20,8 @@ local UIKit = require(ReplicatedStorage.Modules.UIKit)
 
 local jugador = Players.LocalPlayer
 local gui = UIKit.Gui("TalentosUI", 46)
-local ventana, contenido = UIKit.Ventana(gui, "Talentos", UDim2.fromScale(0.6, 0.72))
+local ventana, contenido =
+	UIKit.Ventana(gui, "Talentos", UDim2.fromScale(0.6, 0.72), { Id = "Talentos", MinW = 380, MinH = 300 })
 ventana.Visible = false
 
 local cabecera = UIKit.Texto(contenido, "", UDim2.new(1, 0, 0, 44))

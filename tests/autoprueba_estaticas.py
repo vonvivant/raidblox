@@ -592,6 +592,26 @@ if e.revisar_geometra({**GB, GM_RUTA: GMGR + "if c.Humanoid.Health == 0 then end
 if not e.revisar_geometra(GB, GBANCO.replace('caso("027 x"', "")):
     fallas.append("geómetra: una habilidad sin caso en la matriz tendría que fallar")
 
+# ---------------------------------- regla 26: ventanas
+VM = 'local Banda = { Base = 50, Tope = 89 }\nInvoke("GuardarVentana", a)\nInvoke("GuardarVentana", "*Restablecer*")\n'
+VB = {
+    "src/ReplicatedStorage/Modules/VentanaManager.luau": VM,
+    "src/ServerScriptService/Systems/DataManager.luau": "ReglasVentanas.Escribir(x)",
+    "src/a.luau": 'UIKit.Ventana(gui, "Mochila", tam, { Id = "Inventario" })\nUIKit.Gui("MuerteUI", 95)',
+    "src/b.luau": 'VentanaManager.Registrar(marco, { Id = "MapaMundo" })\nUIKit.Gui("GanzuaUI", 94)\nUIKit.Gui("ArrastreTarjetasUI", 96)',
+}
+if e.revisar_ventanas(VB):
+    fallas.append(f"ventanas: el caso bueno tendría que pasar: {e.revisar_ventanas(VB)}")
+for clave, malo, motivo in (
+    ("src/c.luau", 'UIKit.Ventana(gui, "Otra", tam, { Id = "Inventario" })', "id repetido"),
+    ("src/c.luau", 'UIKit.Ventana(gui, "Otra", tam, { Id = "con espacio" })', "id inválido"),
+    ("src/ReplicatedStorage/Modules/VentanaManager.luau", VM + 'Invoke("GuardarVentana", b)', "guardado por fuera del limitador"),
+    ("src/ServerScriptService/Systems/DataManager.luau", "perfil.Data.Ajustes.Ventanas = valor", "escritura sin validar"),
+    ("src/a.luau", 'UIKit.Gui("MuerteUI", 60)', "muerte dentro de la banda"),
+):
+    if not e.revisar_ventanas({**VB, clave: malo}):
+        fallas.append(f"ventanas: {motivo} tendría que fallar")
+
 # ----------------------------------------------------------------- resultado
 if fallas:
     print(f"✗ autoprueba de las reglas 7 a 12: {len(fallas)} problemas")

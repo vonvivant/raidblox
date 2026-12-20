@@ -25,7 +25,7 @@ local AMARILLO = Color3.fromRGB(255, 215, 60)
 local GRIS = Color3.fromRGB(170, 170, 170)
 
 local gui = UIKit.Gui("MisionesUI", 63)
-local ventana, contenido = UIKit.Ventana(gui, "Misiones", UDim2.fromScale(0.46, 0.62))
+local ventana, contenido = UIKit.Ventana(gui, "Misiones", UDim2.fromScale(0.46, 0.62), { Id = "Misiones" })
 local lista = UIKit.Lista(contenido, UDim2.fromScale(1, 1))
 
 local npcAbierto: string? = nil

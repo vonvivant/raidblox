@@ -215,7 +215,8 @@ end)
 -- Huerta
 ------------------------------------------------------------------------
 
-local menuSemillas, contenidoSemillas = UIKit.Ventana(gui, "Plantar", UDim2.fromScale(0.22, 0.32))
+local menuSemillas, contenidoSemillas =
+	UIKit.Ventana(gui, "Plantar", UDim2.fromScale(0.22, 0.32), { Id = "Plantar", MinW = 220, MinH = 180 })
 menuSemillas.Visible = false
 
 local function abrirSemillas(parcelaId: string, indice: number)

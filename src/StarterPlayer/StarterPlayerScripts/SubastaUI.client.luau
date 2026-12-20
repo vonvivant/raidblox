@@ -31,7 +31,8 @@ local function minutos(cuando: number): string
 end
 
 local gui = UIKit.Gui("SubastaUI", 64)
-local ventana, contenido = UIKit.Ventana(gui, "Casa de Subastas", UDim2.fromScale(0.6, 0.7))
+local ventana, contenido =
+	UIKit.Ventana(gui, "Casa de Subastas", UDim2.fromScale(0.6, 0.7), { Id = "Subastas", MinW = 420, MinH = 300 })
 
 -- Pestañas
 local pestanas = Instance.new("Frame")

@@ -254,6 +254,28 @@ function AparienciaManager.Init()
 		end
 	)
 
+	-- Gestor de ventanas (20/12): posición y tamaño de una ventana, o el
+	-- restablecimiento de todas. El cliente ya junta los cambios (uno por
+	-- ventana cada 1,5 s, al soltar); el puente limita igual la frecuencia.
+	-- Toda la validación está en DataManager.SetVentana.
+	NetworkBridge.Server.OnInvoke(
+		"GuardarVentana",
+		function(player: Player, perfil: unknown, id: unknown, valor: unknown): Types.Respuesta
+			if perfil == "*Restablecer*" and id == nil and valor == nil then
+				return if DataManager.RestablecerVentanas(player)
+					then NetworkBridge.Ok(nil)
+					else NetworkBridge.Fail("DATA_NOT_LOADED")
+			end
+			if typeof(perfil) ~= "string" or typeof(id) ~= "string" then
+				return NetworkBridge.Fail("INVALID_ARGS")
+			end
+			if not DataManager.SetVentana(player, perfil, id, valor) then
+				return NetworkBridge.Fail("INVALID_ARGS")
+			end
+			return NetworkBridge.Ok(nil)
+		end
+	)
+
 	local function alEntrar(player: Player)
 		player.CharacterAdded:Connect(function()
 			alAparecer(player)

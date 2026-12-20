@@ -62,7 +62,10 @@ refrescarInsignia()
 -- Confirmación de la consagración
 ------------------------------------------------------------------------
 
-local ventana, contenido = UIKit.Ventana(gui, "Consagración", UDim2.fromOffset(420, 250))
+local ventana, contenido = UIKit.Ventana(gui, "Consagración", UDim2.fromOffset(420, 250), {
+	-- Confirmación (no un panel de contenido): queda fija y centrada.
+	Fija = true,
+})
 local texto = UIKit.Texto(contenido, "", UDim2.new(1, 0, 0, 110))
 texto.TextWrapped = true
 texto.TextScaled = false

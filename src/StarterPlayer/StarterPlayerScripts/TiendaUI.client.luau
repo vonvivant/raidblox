@@ -28,7 +28,8 @@ local DORADO = Color3.fromRGB(255, 213, 74)
 local VIOLETA = Color3.fromRGB(90, 70, 140)
 
 local gui = UIKit.Gui("TiendaUI", 63)
-local ventana, contenido = UIKit.Ventana(gui, "Tienda", UDim2.fromScale(0.56, 0.78))
+local ventana, contenido =
+	UIKit.Ventana(gui, "Tienda", UDim2.fromScale(0.56, 0.78), { Id = "Tienda", MinW = 380, MinH = 320 })
 
 local abrir = Instance.new("TextButton")
 abrir.Name = "BotonTienda"

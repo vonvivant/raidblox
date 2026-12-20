@@ -19,6 +19,7 @@ param(
     # "Facciones": corre solo el bloque de facciones (equipos, bando, Guerra).
     # "Geometra": corre solo el bloque del Geómetra (30 técnicas, construcción
     # rápida, arma, limpieza, panel).
+    # "Ventanas": corre solo el bloque del gestor de ventanas.
     [string]$Solo = ""
 )
 

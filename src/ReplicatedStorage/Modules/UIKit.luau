@@ -5,6 +5,9 @@
 
 local Players = game:GetService("Players")
 
+local ReglasVentanas = require(script.Parent.ReglasVentanas)
+local VentanaManager = require(script.Parent.VentanaManager)
+
 local UIKit = {}
 
 UIKit.Colores = {
@@ -34,8 +37,22 @@ function UIKit.Esquinas(padre: GuiObject, radio: number?)
 	c.Parent = padre
 end
 
+export type OpcionesVentana = {
+	Id: string?, -- id estable para el gestor (sin valor: sale del título)
+	MinW: number?,
+	MinH: number?,
+	MaxW: number?,
+	MaxH: number?,
+	Proporcion: number?,
+	Fija: boolean?, -- no registrarla en el gestor (casos especiales)
+	AlCambiarTamano: ((ancho: number, alto: number) -> ())?,
+}
+
 -- Ventana centrada con título y botón de cerrar. Devuelve (marco, contenido).
-function UIKit.Ventana(padre: Instance, titulo: string, tam: UDim2): (Frame, Frame)
+-- Desde el 20/12 queda registrada en VentanaManager: se mueve por el título,
+-- se redimensiona desde bordes y esquinas, recuerda posición y tamaño, pasa
+-- al frente al tocarla y trae ✥ ▢ ⟲ junto a la X. `opciones` es opcional.
+function UIKit.Ventana(padre: Instance, titulo: string, tam: UDim2, opciones: OpcionesVentana?): (Frame, Frame)
 	local marco = Instance.new("Frame")
 	marco.AnchorPoint = Vector2.new(0.5, 0.5)
 	marco.Position = UDim2.fromScale(0.5, 0.5)
@@ -46,10 +63,13 @@ function UIKit.Ventana(padre: Instance, titulo: string, tam: UDim2): (Frame, Fra
 	marco:SetAttribute("Ventana", true) -- con una ventana abierta, el modo apuntado suelta el mouse
 	UIKit.Esquinas(marco, 12)
 	local proporcion = Instance.new("UISizeConstraint")
+	proporcion.Name = "TamanoMinimo" -- el gestor lo reemplaza por sus mínimos
 	proporcion.MinSize = Vector2.new(320, 240)
 	proporcion.Parent = marco
 
-	local etiqueta = UIKit.Texto(marco, titulo, UDim2.new(1, -60, 0, 32), UDim2.fromOffset(14, 6))
+	-- El título deja lugar a ✥ ▢ ⟲ X (cuatro botones de 32 + separación).
+	local etiqueta = UIKit.Texto(marco, titulo, UDim2.new(1, -170, 0, 32), UDim2.fromOffset(14, 6))
+	etiqueta.Name = "Titulo"
 	etiqueta.TextXAlignment = Enum.TextXAlignment.Left
 	etiqueta.Font = Enum.Font.GothamBlack
 
@@ -67,6 +87,21 @@ function UIKit.Ventana(padre: Instance, titulo: string, tam: UDim2): (Frame, Fra
 	contenido.Parent = marco
 
 	marco.Parent = padre
+	cerrar.Name = "BotonCerrar"
+	local o: OpcionesVentana = opciones or {} :: OpcionesVentana
+	if not o.Fija then
+		VentanaManager.Registrar(marco, {
+			Id = o.Id or ReglasVentanas.IdDeTitulo(titulo),
+			Titulo = etiqueta,
+			Cerrar = cerrar,
+			MinW = o.MinW,
+			MinH = o.MinH,
+			MaxW = o.MaxW,
+			MaxH = o.MaxH,
+			Proporcion = o.Proporcion,
+			AlCambiarTamano = o.AlCambiarTamano,
+		})
+	end
 	return marco, contenido
 end
 

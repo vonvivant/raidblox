@@ -38,7 +38,8 @@ local NOMBRES_PERMISO: { [string]: string } = {
 local ESCALERA = { "Recluta", "Miembro", "Oficial" }
 
 local gui = UIKit.Gui("HermandadUI", 62)
-local ventana, contenido = UIKit.Ventana(gui, "Hermandad", UDim2.fromScale(0.64, 0.74))
+local ventana, contenido =
+	UIKit.Ventana(gui, "Hermandad", UDim2.fromScale(0.64, 0.74), { Id = "Hermandad", MinW = 420, MinH = 320 })
 
 local abrir = Instance.new("TextButton")
 abrir.Name = "BotonHermandad"

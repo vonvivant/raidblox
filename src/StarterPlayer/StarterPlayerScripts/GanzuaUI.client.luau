@@ -22,7 +22,8 @@ local Ganzua = require(ReplicatedStorage.Modules.Ganzua)
 
 local ACCION = "PulsarGanzua"
 
-local gui = UIKit.Gui("GanzuaUI", 60)
+-- 94: minijuego por encima de la banda de ventanas (VentanaManager).
+local gui = UIKit.Gui("GanzuaUI", 94)
 gui.Enabled = false
 
 local marco = Instance.new("Frame")

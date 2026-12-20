@@ -128,7 +128,8 @@ end)
 -- Ventana de comercio
 ------------------------------------------------------------------------
 
-local ventana, contenido = UIKit.Ventana(gui, "Comercio", UDim2.fromScale(0.62, 0.68))
+local ventana, contenido =
+	UIKit.Ventana(gui, "Comercio", UDim2.fromScale(0.62, 0.68), { Id = "Comercio", MinW = 420, MinH = 300 })
 local cerrarVentana = ventana:FindFirstChildOfClass("TextButton")
 if cerrarVentana then
 	-- Cerrar la ventana es cancelar el comercio.
