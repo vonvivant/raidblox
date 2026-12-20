@@ -2477,7 +2477,7 @@ end
 ventanaHab:GetPropertyChangedSignal("Visible"):Connect(function()
 	-- Abierta por cualquier camino (K, el +, el gestor de ventanas o la QA)
 	-- y todavía vacía: se dibuja el catálogo.
-	if ventanaHab.Visible and #listaHab:GetChildren() <= 2 then
+	if ventanaHab.Visible and not listaHab:FindFirstChild("HabilidadCatalogo") then
 		dibujarHabilidades()
 	end
 	if not ventanaHab.Visible and seleccionParaCatalogo then

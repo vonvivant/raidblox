@@ -388,6 +388,9 @@ function acciones.VentanaContenido()
 	end
 	local lista = hab:FindFirstChildWhichIsA("ScrollingFrame", true)
 	local detalle = `sin filas (lista con {lista and #lista:GetChildren() or -1} hijos, clase {tostring(jugador:GetAttribute("Clase"))})`
+	if not fila then
+		table.insert(fallas, "Habilidades abierta sin filas de catálogo")
+	end
 	if fila then
 		local partes = {}
 		for _, n in { "Nombre", "Datos", "Descripcion" } do
