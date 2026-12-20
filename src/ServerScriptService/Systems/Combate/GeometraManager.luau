@@ -388,7 +388,10 @@ local function lugarNodo(c: Combatiente, punto: Vector3?, rango: number): (Vecto
 		return nil, "Demasiado alto o demasiado bajo."
 	end
 	paramsCaja.FilterDescendantsInstances = excluidos(c)
-	if #Workspace:GetPartBoundsInBox(CFrame.new(pos), Vector3.new(1, 1, 1), paramsCaja) > 0 then
+	-- Caja de 0,8: una de 1 tocaba el borde de un escalón de 1 stud al lado
+	-- (QA en Studio 20/12: anclar junto al SpawnLocation daba «dentro de
+	-- algo»). Tocar no es estar adentro.
+	if #Workspace:GetPartBoundsInBox(CFrame.new(pos), Vector3.new(0.8, 0.8, 0.8), paramsCaja) > 0 then
 		return nil, "Ese punto está dentro de algo."
 	end
 	if pared(desde + Vector3.new(0, 1.5, 0), pos, c) then

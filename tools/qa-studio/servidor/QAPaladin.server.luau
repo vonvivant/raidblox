@@ -1225,11 +1225,15 @@ local function geometra()
 					op.FilterType = Enum.RaycastFilterType.Exclude
 					op.FilterDescendantsInstances = { x.Modelo }
 					op.RespectCanCollide = true
-					for _, parte in workspace:GetPartBoundsInBox(CFrame.new(hit.Position + Vector3.new(0, 1.5, 0)), Vector3.one, op) do
+					for _, parte in workspace:GetPartBoundsInBox(CFrame.new(hit.Position + Vector3.new(0, 1.5, 0)), Vector3.one * 0.8, op) do
 						table.insert(lista, `{parte:GetFullName()} ({parte.ClassName})`)
 					end
 				end
 				caso("GEO-DIAG-001", "OBSERVADO", `Suelo: {if hit then hit.Instance:GetFullName() .. " (" .. hit.Instance.ClassName .. ")" else "ninguno"}; en la caja: {table.concat(lista, ", ")}`)
+			end
+			if id == "GEOMETER_007" and not recarga and munieco then
+				local tam = munieco.Modelo:GetExtentsSize()
+				caso("GEO-DIAG-007", "OBSERVADO", `Muñeco suelto: raíz {tostring(munieco.Raiz.Position)}, tamaño {tostring(tam)}, anclado {tostring(munieco.Raiz.Anchored)}, desplazable {tostring(CombatManager.Desplazable(munieco))}`)
 			end
 			if soloOtro[id] then
 				comprobar(id, not recarga and math.abs(gasto) < 0.5, `Sin {soloOtro[id]}: rechazo sin cobro · {detalle}`)
