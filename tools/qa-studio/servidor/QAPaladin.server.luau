@@ -1207,7 +1207,7 @@ local function geometra()
 			Nombre = nombre or "QA Objetivo",
 			Nivel = 10,
 			Vida = 1000000,
-			Danio = 1,
+			Danio = 30, -- la flecha de control tiene que hacer daño visible
 			Defensa = 0,
 			RangoAtaque = 0.5,
 			CadenciaAtaque = 60,
@@ -1703,10 +1703,13 @@ local function geometra()
 				local vistosN, vistosJ = {}, {}
 				local velBase = if o then o.Humanoid.WalkSpeed else 0
 				local velMin = velBase
+				local vidaMin = vidaAntes
+				local dCentro0 = if o then (Vector3.new(o.Raiz.Position.X, 0, o.Raiz.Position.Z) - Vector3.new(centro.X, 0, centro.Z)).Magnitude else 0
 				local vigia = RunService.Heartbeat:Connect(function()
 					minimo = math.min(minimo, x.Mana)
 					if o and o.Humanoid then
 						velMin = math.min(velMin, o.Humanoid.WalkSpeed)
+						vidaMin = math.min(vidaMin, o.Humanoid.Health)
 					end
 					for n in nombresEfectos(o) do
 						vistosN[n] = true
@@ -1726,7 +1729,11 @@ local function geometra()
 				local restante = (x.Cooldowns[id] or 0) - t0
 				local gasto = manaAntes - minimo
 				local m = {
-					Danio = vidaAntes - (o and o.Humanoid.Health or 0),
+					-- La mayor caída vista (un enemigo que se reinicia se cura solo).
+					Danio = vidaAntes - math.min(vidaMin, o and o.Humanoid.Health or vidaMin),
+					AcercaCentro = if o
+						then dCentro0 - (Vector3.new(o.Raiz.Position.X, 0, o.Raiz.Position.Z) - Vector3.new(centro.X, 0, centro.Z)).Magnitude
+						else 0,
 					EfN = vistosN,
 					VelBase = velBase,
 					VelMin = velMin,
@@ -1795,6 +1802,13 @@ local function geometra()
 					local ida = workspace:Blockcast(CFrame.new(posJ + Vector3.new(0, 0.5, 0)), sec, destino - posJ, rp)
 					local vuelta = workspace:Blockcast(CFrame.new(destino + Vector3.new(0, 0.5, 0)), sec, posJ - destino, rp)
 					local enInicio = workspace:GetPartBoundsInBox(CFrame.new(posJ), sec, op)
+					local Desplazamiento = require(Systems.Combate.Desplazamiento)
+					local tramos = {}
+					for _, dd in { 8, 12, 14, 16, 18 } do
+						local cf = Desplazamiento.LugarSeguro(x, x.Raiz.Position, x.Raiz.Position + dir * dd, x.Raiz.Position + dir * (dd + 1))
+						table.insert(tramos, `{dd}:{if cf then "sí" else "no"}`)
+					end
+					table.insert(lista, `LugarSeguro desde la raíz actual {table.concat(tramos, " ")}`)
 					table.insert(
 						lista,
 						`cuerpo {tostring(t)}; ida {if ida then ida.Instance:GetFullName() .. " a " .. string.format("%.1f", ida.Distance) else "libre"}; vuelta {if vuelta
@@ -1886,7 +1900,7 @@ local function geometra()
 						table.insert(hay, `la flecha de control no hizo daño ({finFlecha}): no hay con qué comparar; con refracción {math.floor(m.Flecha or -1)} ({m.FinFlecha})`)
 					end
 				elseif id == "GEOMETER_022" and modo == "MAGICAL" then
-					exige(m.MovN >= 1, "atraído")
+					exige(m.AcercaCentro >= 0.5, `atraído hacia el centro ({string.format("%.1f", m.AcercaCentro)} studs)`)
 				elseif id == "GEOMETER_024" then
 					if modo == "PHYSICAL" then
 						local a = x.AceleracionAtaque

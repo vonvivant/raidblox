@@ -31,6 +31,8 @@ M = [
  ("costo de la rápida", GM, "{ Id = GeometraConfig.Conexion, Veces = n },", "{ Id = GeometraConfig.Conexion, Veces = n - 1 },"),
  ("segunda resurrección (reserva ignorada)", GM, "\t\tif token then", "\t\ttoken = token or \"forzado\"\n\t\tif token then"),
  ("reembolso doble", GM, "\t\tif devuelto then\n\t\t\treturn\n\t\tend", "\t\tif false then\n\t\t\treturn\n\t\tend"),
+ ("simetría ajena borrada (al morir un Geómetra)", GM, "\t\t\tif simetrias[x] == s then\n\t\t\t\tsimetrias[x] = nil\n\t\t\tend", "\t\t\tsimetrias[x] = nil"),
+ ("simetría sin tope (absorbe todo)", GM, "\tlocal usado = math.min(r.Restante, cantidad)", "\tlocal usado = cantidad"),
  ("recarga no exacta", GC, "RecargaExacta = if cat >= 2 then true else nil,", "RecargaExacta = nil,"),
 ]
 ok = True
