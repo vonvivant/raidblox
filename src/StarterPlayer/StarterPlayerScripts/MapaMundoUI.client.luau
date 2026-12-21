@@ -94,8 +94,8 @@ local function rotulo(padre: Instance, texto: string, tam: UDim2, pos: UDim2, fu
 	return t
 end
 
--- El título deja lugar a ✥ ▢ ⟲ X del gestor de ventanas (a la derecha).
-local titulo = rotulo(marco, "Mapa", UDim2.new(1, -240, 0, 36), UDim2.fromOffset(60, 8))
+-- El título deja lugar a ⋮ X del gestor de ventanas (a la derecha).
+local titulo = rotulo(marco, "Mapa", UDim2.new(1, -160, 0, 36), UDim2.fromOffset(60, 8))
 titulo.Name = "Titulo"
 
 local cerrar = Instance.new("TextButton")

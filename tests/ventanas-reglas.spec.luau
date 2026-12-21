@@ -342,3 +342,132 @@ prueba("ventanas: escribir en el perfil valida, respeta el tope y no toca lo dem
 	ok, t = R.Escribir({ Escritorio = { Mala = { X = 9 }, Buena = buena }, Raro = {} }, "Escritorio", "K", buena)
 	exigir(ok and t.Escritorio.Mala == nil and t.Escritorio.Buena and t.Raro == nil, "no limpió la basura")
 end)
+
+------------------------------------------------------------------------
+-- Organización rápida (orden del 21/12)
+------------------------------------------------------------------------
+
+local PANTALLAS = {
+	{ "monitor 1920×1080", { W = 1920, H = 1044 }, false },
+	{ "monitor 1280×720", { W = 1280, H = 684 }, false },
+	{ "tablet horizontal", { W = 1024, H = 732 }, true },
+	{ "tablet vertical", { W = 768, H = 988 }, true },
+	{ "teléfono horizontal", { W = 844, H = 354 }, true },
+	{ "teléfono vertical", { W = 390, H = 808 }, true },
+}
+local TODOS = { "Izquierda", "Centro", "Derecha", "Original", "Compacto", "Mediano", "Completa" }
+
+prueba("presets 3-4, 12: cada preset en cada pantalla queda entero dentro y sobre el mínimo", function()
+	for _, p in PANTALLAS do
+		local area = p[2]
+		local actual = R.Ajustar(geo(50, 40, 700, 500), area, LIM)
+		local inicial = R.Ajustar(R.Centrada(640, 480, area), area, LIM)
+		for _, n in TODOS do
+			local g, max = R.Preset(n, actual, inicial, area, LIM)
+			exigir(dentro(g, area), `{n} en {p[1]} afuera`)
+			local minW, minH = R.Tamanos(LIM, area)
+			exigir(g.W >= minW - 1e-9 and g.H >= minH - 1e-9, `{n} en {p[1]} bajo el mínimo`)
+			exigir(max == (n == "Completa"), `{n}: maximizada {tostring(max)}`)
+		end
+	end
+end)
+
+prueba("presets 10: un preset se guarda y se recupera como un arrastre (misma geometría)", function()
+	local area = AREA
+	local g = R.Preset("Mediano", geo(100, 100, 400, 300), geo(0, 0, 640, 480), area, LIM)
+	local vuelta = R.Desnormalizar(R.Normalizar(g, area), area, LIM)
+	exigir(
+		math.abs(vuelta.X - g.X) < 1 and math.abs(vuelta.W - g.W) < 1 and math.abs(vuelta.H - g.H) < 1,
+		"no vuelve igual"
+	)
+	exigir(R.ValidarGuardada(R.Normalizar(g, area)) ~= nil, "no pasa la validación del servidor")
+end)
+
+prueba("presets 5: en la tablet, Izquierda y Derecha dejan dos ventanas lado a lado sin pisarse", function()
+	local area = { W = 1024, H = 732 }
+	exigir(R.PuedeDividir(area, LIM), "una tablet horizontal debería dividir")
+	local a = R.Preset("Izquierda", geo(300, 200, 500, 400), geo(0, 0, 640, 480), area, LIM)
+	local b = R.Preset("Derecha", geo(300, 200, 500, 400), geo(0, 0, 640, 480), area, LIM)
+	exigir(a.X + a.W <= b.X, `se pisan: {a.X + a.W} > {b.X}`)
+	exigir(a.W >= R.AnchoLegible and b.W >= R.AnchoLegible, "una mitad ilegible")
+	cerca(a.Y, b.Y, "a distinta altura")
+end)
+
+prueba("presets 6: en el teléfono no se ofrecen mitades ni ventanas chicas", function()
+	for _, p in PANTALLAS do
+		local area, tactil = p[2], p[3]
+		local clase = R.ClasePantalla(area, tactil)
+		local pos, tam = R.PresetsDisponibles(clase, area, LIM)
+		if clase == "Telefono" then
+			exigir(not table.find(pos, "Izquierda") and not table.find(pos, "Derecha"), `{p[1]}: ofrece mitades`)
+			exigir(not table.find(tam, "Compacto"), `{p[1]}: ofrece compacto`)
+			exigir(table.find(tam, "Completa") ~= nil, `{p[1]}: sin pantalla completa`)
+		end
+		exigir(
+			table.find(pos, "Centro") and table.find(pos, "Original") and table.find(tam, "Mediano"),
+			`{p[1]}: falta lo básico`
+		)
+	end
+	exigir(R.ClasePantalla({ W = 844, H = 354 }, true) == "Telefono", "teléfono horizontal")
+	exigir(R.ClasePantalla({ W = 1024, H = 732 }, true) == "Tablet", "tablet")
+	exigir(R.ClasePantalla({ W = 844, H = 354 }, false) == "Escritorio", "sin táctil es escritorio (también consola)")
+end)
+
+prueba("presets 5: una ventana con mínimo ancho no se divide aunque la pantalla sea grande", function()
+	local ancha = { MinW = 700, MinH = 300 }
+	exigir(not R.PuedeDividir({ W = 1280, H = 720 }, ancha), "700 no entra dos veces en 1280")
+	local _, tam = R.PresetsDisponibles("Escritorio", { W = 1280, H = 720 }, ancha)
+	local pos = R.PresetsDisponibles("Escritorio", { W = 1280, H = 720 }, ancha)
+	exigir(not table.find(pos, "Izquierda"), "ofrece mitades imposibles")
+	exigir(#tam == 3, "tamaños")
+	-- Llamado igual (un cliente viejo): va al costado con su tamaño, entera.
+	local g = R.Preset("Derecha", geo(100, 100, 800, 400), geo(0, 0, 800, 400), { W = 1280, H = 720 }, ancha)
+	exigir(dentro(g, { W = 1280, H = 720 }) and g.W >= 700, "fuera o bajo el mínimo")
+end)
+
+prueba("presets: entradas hostiles no sacan la ventana del área", function()
+	local area = AREA
+	for _, actual in { geo(0 / 0, 0 / 0, 0 / 0, 0 / 0), geo(math.huge, -math.huge, 1e9, -5), geo(-9000, 9000, 1, 1) } do
+		for _, n in TODOS do
+			local g = R.Preset(n, actual, actual, area, LIM)
+			exigir(dentro(g, area) and R.Finito(g.X) and R.Finito(g.W), `{n} con basura afuera`)
+		end
+	end
+	local g = R.Preset("Inexistente", geo(10, 10, 400, 300), geo(0, 0, 1, 1), area, LIM)
+	exigir(dentro(g, area), "preset desconocido")
+end)
+
+prueba("presets 9: la ayuda muestra solo los controles del dispositivo en uso", function()
+	for _, modo in { "Mover", "Tamano" } do
+		local mando = R.TextoAjuste(modo, "Mando")
+		local teclado = R.TextoAjuste(modo, "Teclado")
+		local tactil = R.TextoAjuste(modo, "Tactil")
+		for _, palabra in { "Enter", "Esc", "Tab", "WASD", "flechas" } do
+			exigir(not string.find(mando, palabra, 1, true), `el mando dice {palabra}`)
+			exigir(not string.find(tactil, palabra, 1, true), `el táctil dice {palabra}`)
+		end
+		for _, palabra in { "LB", "RT", " A:", " B:" } do
+			exigir(not string.find(teclado, palabra, 1, true), `el teclado dice {palabra}`)
+		end
+		exigir(string.find(mando, "LB/RB", 1, true) and string.find(teclado, "Esc", 1, true), "faltan controles")
+	end
+	exigir(R.Dispositivo("Gamepad1") == "Mando" and R.Dispositivo("Gamepad4") == "Mando", "mando")
+	exigir(R.Dispositivo("Touch") == "Tactil" and R.Dispositivo("MouseButton1") == "Teclado", "otros")
+	exigir(R.EtiquetaAjuste("Tactil") == nil, "en táctil no se ofrece el ajuste por teclas")
+	exigir(string.find(R.EtiquetaAjuste("Mando") :: string, "mando", 1, true) ~= nil, "etiqueta del mando")
+end)
+
+prueba("presets 8: recorrer las ventanas abiertas da la vuelta en los dos sentidos", function()
+	local l = { "Habilidades", "Inventario", "Talentos" }
+	exigir(R.Siguiente(l, "Talentos", 1) == "Habilidades", "siguiente da la vuelta")
+	exigir(R.Siguiente(l, "Habilidades", -1) == "Talentos", "anterior da la vuelta")
+	exigir(R.Siguiente(l, "Otra", 1) == "Habilidades", "sin la actual: la primera")
+	exigir(R.Siguiente({}, "x", 1) == nil, "vacía")
+end)
+
+prueba("ventanas 1: doble clic en el título (tiempo y distancia)", function()
+	exigir(R.EsDobleClic(1, 100, 100, 1.2, 103, 98), "doble clic")
+	exigir(not R.EsDobleClic(1, 100, 100, 1.5, 100, 100), "demasiado lento")
+	exigir(not R.EsDobleClic(1, 100, 100, 1.1, 140, 100), "arrastre, no doble clic")
+	exigir(not R.EsDobleClic(nil, nil, nil, 1, 0, 0), "primer clic")
+end)

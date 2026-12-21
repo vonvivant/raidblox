@@ -1142,7 +1142,73 @@ local function ventanas()
 		typeof(aj) == "table" and aj.Activa == "Ventanas" and aj.Ayuda and aj.Despues ~= "Ventanas",
 		`Interfaz modal durante el ajuste: {aj and aj.Activa}; ayuda visible {aj and tostring(aj.Ayuda)}; después: {aj and aj.Despues}`
 	)
-	caso("VEN-MANDO", "PENDIENTE", "Mover y redimensionar con ✚/stick, A/B/X/Y de un mando real (la suite no puede pulsar botones)")
+	-- Organización rápida (orden del 21/12).
+	local pr = cliente("VentanaPresets", CLAVE)
+	comprobar(
+		"VEN-PRESETS",
+		typeof(pr) == "table" and pr.Fallas == "",
+		`7 presets × 4 resoluciones × {#CLAVE} ventanas, un solo botón ⋮, X siempre visible: {pr and pr.Fallas ~= "" and pr.Fallas or "todo dentro"} · Talentos en 1024×732: {pr and pr.Medidas}`
+	)
+	local lado = cliente("VentanaLadoALado", "Talentos", "Misiones")
+	comprobar(
+		"VEN-LADO",
+		typeof(lado) == "table" and lado.SinPisar == true and lado.Dentro == true,
+		`Tablet 1024×732: Talentos a la izquierda {lado and lado.A and math.floor(lado.A.W) or "?"} de ancho, Misiones a la derecha desde {lado and lado.B and math.floor(lado.B.X) or "?"}; sin pisarse {tostring(lado and lado.SinPisar)}`
+	)
+	for _, caso_ in { { "VEN-MENU", nil }, { "VEN-MENU-TEL", Vector2.new(390, 808) } } do
+		local m = cliente("VentanaMenu", "Personaje", caso_[2])
+		comprobar(
+			caso_[1],
+			typeof(m) == "table" and m.Dentro == true and m.CerroAlCerrar == true and m.CerroConBoton == true and typeof(m.Items) == "string",
+			`{if caso_[2] then "Área de teléfono 390×808 (Studio no es táctil: clase escritorio)" else "Pantalla de Studio"}: menú {m and m.Tam} dentro {tostring(m and m.Dentro)}; dispositivo {m and m.Dispositivo}; entradas: {m and m.Items}; se cierra al cerrar la ventana {tostring(m and m.CerroAlCerrar)} y con ⋮ {tostring(m and m.CerroConBoton)}`
+		)
+	end
+	local dc = cliente("VentanaDobleClic", "Personaje")
+	comprobar(
+		"VEN-DOBLECLIC",
+		typeof(dc) == "table" and dc.Max1 == true and dc.Max2 == false and dc.Max3 == false,
+		`Doble clic en el título: maximiza {tostring(dc and dc.Max1)}, otra vez restaura {tostring(dc and not dc.Max2)}; dos clics lentos no cuentan {tostring(dc and not dc.Max3)}`
+	)
+	local am = cliente("VentanaAjusteMando", "Talentos", "Misiones")
+	comprobar(
+		"VEN-AJUSTE-NAV",
+		typeof(am) == "table"
+			and am.EnA == "Talentos"
+			and am.CambioPreset == true
+			and am.Volvio == true
+			and am.Otra == "Misiones"
+			and am.DeVuelta == "Talentos"
+			and am.Tras == nil
+			and am.Modal ~= "Ventanas",
+		`Manejador del ajuste: RT aplica un preset {tostring(am and am.CambioPreset)}, B lo deshace {tostring(am and am.Volvio)}; RB pasa a {am and am.Otra}, LB vuelve a {am and am.DeVuelta}; A confirma y suelta los controles (interfaz modal después: {am and tostring(am.Modal)})`
+	)
+	-- Un preset se guarda como un arrastre (perfil Escritorio, una escritura).
+	esperar(function()
+		local p = cliente("VentanaPendientes")
+		return typeof(p) == "table" and p.Pendientes == 0
+	end, 10)
+	task.wait(2)
+	local escrituras = 0
+	local con2 = DataManager.DatosCambiados:Connect(function(p: Player, seccion: string)
+		if p == jugador and seccion == "Ajustes" then
+			escrituras += 1
+		end
+	end)
+	cliente("VentanaLadoALado", "Talentos", "Misiones")
+	task.wait(2.5)
+	con2:Disconnect()
+	local d2 = DataManager.GetData(jugador)
+	local gT = d2 and d2.Ajustes.Ventanas and d2.Ajustes.Ventanas.Escritorio and d2.Ajustes.Ventanas.Escritorio.Talentos
+	local gM = d2 and d2.Ajustes.Ventanas and d2.Ajustes.Ventanas.Escritorio and d2.Ajustes.Ventanas.Escritorio.Misiones
+	comprobar(
+		"VEN-PER-PRESET",
+		gT ~= nil and gM ~= nil and gT.X < 0.5 and gM.X > 0.5 and escrituras >= 1 and escrituras <= 2,
+		`Izquierda/Derecha guardadas en el perfil como fracciones: Talentos X {gT and string.format("%.3f", gT.X)}, Misiones X {gM and string.format("%.3f", gM.X)}; {escrituras} escritura(s)`
+	)
+	cliente("VentanaCerrar", "Talentos")
+	cliente("VentanaCerrar", "Misiones")
+	caso("VEN-MANDO", "PENDIENTE", "Mover, redimensionar, LT/RT presets y LB/RB entre ventanas con un mando REAL (la suite usa el mismo manejador, no botones físicos)")
+	caso("VEN-TACTIL", "PENDIENTE", "Arrastrar el título y la esquina ◢ con el dedo en una tablet y un teléfono reales, y el menú ⋮ con el dedo")
 	caso("VEN-PUNTERO", "PENDIENTE", "Arrastrar el título y los bordes con el mouse y con el dedo de verdad (la suite usa el mismo camino de código, no un puntero físico)")
 	-- Restablecer: borra solo las ventanas; la escala queda.
 	DataManager.SetAjuste(jugador, "EscalaUI", 1.15)

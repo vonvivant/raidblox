@@ -8,8 +8,12 @@
 --   * atada al área útil de su ScreenGui (nunca sale, ni con datos viejos ni
 --     al cambiar de resolución, orientación o EscalaUI);
 --   * con foco: la tocada pasa al frente (banda de DisplayOrder coordinada);
---   * con ✥ (ajustar con mando o teclado), ▢ (maximizar/restaurar), ⟲ (tamaño
---     y lugar originales) junto a su X;
+--   * con UN botón ⋮ junto a su X (21/12) que abre la organización rápida:
+--     posiciones (izquierda, centro, derecha, original), tamaños (compacto,
+--     mediano, pantalla completa) y el modo ajuste con mando o teclado. Lo
+--     que se ofrece depende de la pantalla (ReglasVentanas.PresetsDisponibles:
+--     en un teléfono nada de mitades). Doble clic (o doble toque) en el título
+--     maximiza y restaura;
 --   * persistente: posición y tamaño normalizados en Ajustes.Ventanas del
 --     perfil, por tipo de pantalla, guardados al SOLTAR y como mucho uno por
 --     ventana cada 1,5 s (nunca por píxel).
@@ -46,7 +50,7 @@ export type Opciones = {
 	MaxW: number?,
 	MaxH: number?,
 	Proporcion: number?, -- ancho/alto fijo, solo si hace falta
-	SinBotones: boolean?, -- no agregar ✥ ▢ ⟲
+	SinBotones: boolean?, -- no agregar el botón ⋮
 	AlCambiarTamano: ((ancho: number, alto: number) -> ())?,
 }
 
@@ -73,6 +77,8 @@ type Ventana = {
 	Zonas: { GuiObject },
 	AlCambiar: ((number, number) -> ())?,
 	Ayuda: TextLabel?,
+	BotonMenu: GuiButton?,
+	UltimoClic: { T: number, X: number, Y: number }?,
 }
 
 type Grupo = { Gui: ScreenGui, Ventanas: number, Conexion: RBXScriptConnection }
@@ -92,7 +98,16 @@ local guardador = ReglasVentanas.NuevoGuardador(VentanaManager.IntervaloGuardado
 local op: (ReglasVentanas.Operacion & { Escala: number })? = nil
 local areaForzada: Vector2? = nil -- solo para la QA (simular resoluciones)
 
-type Ajuste = { V: Ventana, Modo: "Mover" | "Tamano", Geo0: Geo, Dir: Vector2, Teclas: { [Enum.KeyCode]: boolean } }
+type Ajuste = {
+	V: Ventana,
+	Modo: "Mover" | "Tamano",
+	Geo0: Geo,
+	Max0: boolean,
+	Dir: Vector2,
+	Teclas: { [Enum.KeyCode]: boolean },
+	Preset: string?, -- el último preset elegido en esta sesión de ajuste
+	Max: boolean, -- el preset elegido fue pantalla completa
+}
 local ajuste: Ajuste? = nil
 local ACCION_AJUSTE = "VentanaAjuste"
 
@@ -390,16 +405,65 @@ local TECLAS_DIR: { [Enum.KeyCode]: Vector2 } = {
 	[Enum.KeyCode.DPadUp] = Vector2.new(0, -1),
 	[Enum.KeyCode.DPadDown] = Vector2.new(0, 1),
 }
+-- Otra ventana abierta (anterior / siguiente) y presets (anterior / siguiente).
+local TECLAS_VENTANA: { [Enum.KeyCode]: number } = {
+	[Enum.KeyCode.ButtonL1] = -1,
+	[Enum.KeyCode.ButtonR1] = 1,
+	[Enum.KeyCode.Q] = -1,
+	[Enum.KeyCode.E] = 1,
+}
+local TECLAS_PRESET: { [Enum.KeyCode]: number } = {
+	[Enum.KeyCode.ButtonL2] = -1,
+	[Enum.KeyCode.ButtonR2] = 1,
+	[Enum.KeyCode.Z] = -1,
+	[Enum.KeyCode.C] = 1,
+}
 local VELOCIDAD_AJUSTE = 520 -- unidades locales por segundo
 
 local salirAjuste: (confirmar: boolean) -> ()
 local restaurarVentana: (v: Ventana) -> ()
+local entrarAjuste: (v: Ventana) -> ()
 local conexionAjuste: RBXScriptConnection? = nil
 
+-- El dispositivo que el jugador está usando ahora (para las ayudas).
+local function dispositivoActual(): ReglasVentanas.Dispositivo
+	return ReglasVentanas.Dispositivo(UserInputService:GetLastInputType().Name)
+end
+
+local function tactil(): boolean
+	return UserInputService.TouchEnabled
+end
+
+-- Los presets que tiene sentido ofrecer para esta ventana en esta pantalla.
+local function presetsDe(v: Ventana): ({ ReglasVentanas.Preset }, { ReglasVentanas.Preset })
+	local area = areaDe(v)
+	return ReglasVentanas.PresetsDisponibles(ReglasVentanas.ClasePantalla(area, tactil()), area, limitesDe(v))
+end
+
 local function textoAyuda(a: Ajuste): string
-	return if a.Modo == "Mover"
-		then "MOVER · ✚/flechas · Y/Tab: tamaño · A/Enter: listo · B/Esc: cancelar · X/R: original"
-		else "TAMAÑO · ✚/flechas · Y/Tab: mover · A/Enter: listo · B/Esc: cancelar · X/R: original"
+	local base = ReglasVentanas.TextoAjuste(a.Modo, dispositivoActual())
+	local p = a.Preset
+	return if p then `{base} · {ReglasVentanas.NombrePreset[p] or p}` else base
+end
+
+local function refrescarAyuda()
+	local a = ajuste
+	local ayuda = a and a.V.Ayuda
+	if a and ayuda then
+		ayuda.Text = textoAyuda(a)
+	end
+end
+
+-- Ventanas abiertas, en un orden estable (para LB/RB y Q/E).
+local function abiertas(): { string }
+	local ids: { string } = {}
+	for id, v in ventanas do
+		if v.Marco.Visible and v.Marco.Parent then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	return ids
 end
 
 local function alAjuste(_: string, estado: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
@@ -422,10 +486,7 @@ local function alAjuste(_: string, estado: Enum.UserInputState, input: InputObje
 	end
 	if k == Enum.KeyCode.ButtonY or k == Enum.KeyCode.Tab then
 		a.Modo = if a.Modo == "Mover" then "Tamano" else "Mover"
-		local ayuda = a.V.Ayuda
-		if ayuda then
-			ayuda.Text = textoAyuda(a)
-		end
+		refrescarAyuda()
 	elseif k == Enum.KeyCode.ButtonA or k == Enum.KeyCode.Return or k == Enum.KeyCode.KeypadEnter then
 		salirAjuste(true)
 	elseif k == Enum.KeyCode.ButtonB or k == Enum.KeyCode.Escape then
@@ -434,16 +495,53 @@ local function alAjuste(_: string, estado: Enum.UserInputState, input: InputObje
 		local v = a.V
 		salirAjuste(false)
 		restaurarVentana(v)
+	elseif TECLAS_PRESET[k] then
+		-- Recorre los presets de esta pantalla. Es una vista previa: A/Enter
+		-- la guarda como cualquier ajuste; B/Esc vuelve a como estaba.
+		local pos, tam = presetsDe(a.V)
+		local lista: { string } = {}
+		for _, p in pos do
+			table.insert(lista, p)
+		end
+		for _, p in tam do
+			table.insert(lista, p)
+		end
+		local p = ReglasVentanas.Siguiente(lista, a.Preset or "", TECLAS_PRESET[k])
+		if p then
+			local area = areaDe(a.V)
+			local geo, max = ReglasVentanas.Preset(p, a.V.Geo or a.Geo0, geoInicial(a.V, area), area, limitesDe(a.V))
+			a.Preset = p
+			a.Max = max
+			aplicar(a.V, geo)
+			refrescarAyuda()
+		end
+	elseif TECLAS_VENTANA[k] then
+		-- Otra ventana abierta: lo hecho en esta queda guardado.
+		local siguiente = ReglasVentanas.Siguiente(abiertas(), a.V.Id, TECLAS_VENTANA[k])
+		local otra = siguiente and ventanas[siguiente]
+		if otra and otra ~= a.V then
+			salirAjuste(true)
+			entrarAjuste(otra)
+		end
 	end
 	return Enum.ContextActionResult.Sink
 end
 
-local function entrarAjuste(v: Ventana)
+entrarAjuste = function(v: Ventana)
 	if op or ajuste or not v.Marco.Visible then
 		return
 	end
 	local geo = v.Geo or geoObjetivo(v)
-	local a: Ajuste = { V = v, Modo = "Mover", Geo0 = geo, Dir = Vector2.zero, Teclas = {} }
+	local a: Ajuste = {
+		V = v,
+		Modo = "Mover",
+		Geo0 = geo,
+		Max0 = v.Max,
+		Dir = Vector2.zero,
+		Teclas = {},
+		Preset = nil,
+		Max = v.Max,
+	}
 	ajuste = a
 	enfocar(v)
 	InterfazModal.Abrir("Ventanas")
@@ -451,7 +549,7 @@ local function entrarAjuste(v: Ventana)
 	ayuda.Name = "AyudaAjuste"
 	ayuda.AnchorPoint = Vector2.new(0.5, 1)
 	ayuda.Position = UDim2.new(0.5, 0, 0, -4)
-	ayuda.Size = UDim2.new(1, 0, 0, 22)
+	ayuda.Size = UDim2.new(1, 0, 0, 34)
 	ayuda.BackgroundColor3 = Color3.fromRGB(16, 16, 24)
 	ayuda.BackgroundTransparency = 0.1
 	ayuda.TextColor3 = Color3.fromRGB(255, 210, 60)
@@ -477,8 +575,15 @@ local function entrarAjuste(v: Ventana)
 	for kc in TECLAS_DIR do
 		table.insert(teclas, kc)
 	end
+	for kc in TECLAS_VENTANA do
+		table.insert(teclas, kc)
+	end
+	for kc in TECLAS_PRESET do
+		table.insert(teclas, kc)
+	end
 	-- Prioridad alta y Sink: mientras se ajusta, ninguna de estas entradas
-	-- lanza habilidades, toma pociones, mueve tarjetas ni al personaje.
+	-- lanza habilidades, toma pociones, elige objetivos (LT/RT), hace parry
+	-- (LB), mueve tarjetas ni al personaje.
 	ContextActionService:BindActionAtPriority(
 		ACCION_AJUSTE,
 		alAjuste,
@@ -510,6 +615,7 @@ local function entrarAjuste(v: Ventana)
 		local nueva = if aj.Modo == "Mover"
 			then ReglasVentanas.Mover(actual, paso.X, paso.Y, area, limitesDe(aj.V))
 			else ReglasVentanas.Redimensionar(actual, "BD", paso.X, paso.Y, area, limitesDe(aj.V))
+		aj.Max = false -- mover o cambiar el tamaño a mano deja de ser pantalla completa
 		aplicar(aj.V, nueva)
 	end)
 end
@@ -537,13 +643,27 @@ salirAjuste = function(confirmar: boolean)
 		return
 	end
 	if confirmar and v.Geo then
-		v.Max = false
-		v.Previa = nil
-		v.Norm = ReglasVentanas.Normalizar(v.Geo, areaDe(v))
+		if a.Max then
+			-- Pantalla completa: lo mismo que ▢/doble clic (vuelve a lo de antes).
+			if not v.Max then
+				v.Previa = ReglasVentanas.Normalizar(a.Geo0, areaDe(v))
+			end
+			v.Max = true
+		else
+			v.Max = false
+			v.Previa = nil
+			v.Norm = ReglasVentanas.Normalizar(v.Geo, areaDe(v))
+		end
 		marcarGuardado(v)
 	elseif v.Marco.Visible then
 		aplicar(v, a.Geo0)
 	end
+end
+
+if RunService:IsClient() then
+	-- Cambió de mando a teclado (o al revés) a mitad del ajuste: la ayuda sigue
+	-- al dispositivo.
+	UserInputService.LastInputTypeChanged:Connect(refrescarAyuda)
 end
 
 ------------------------------------------------------------------------
@@ -570,6 +690,240 @@ local function alternarMaximizar(v: Ventana)
 	end
 	refrescar(v)
 	marcarGuardado(v)
+end
+
+-- Un preset: la misma geometría y el mismo guardado que un arrastre (Norm
+-- normalizada y marcarGuardado); pantalla completa y original son ▢ y ⟲.
+local function aplicarPreset(v: Ventana, nombre: string)
+	if not v.Marco.Visible then
+		return
+	end
+	if nombre == "Completa" then
+		if not v.Max then
+			alternarMaximizar(v)
+		end
+		return
+	elseif nombre == "Original" then
+		restaurarVentana(v)
+		return
+	end
+	local area = areaDe(v)
+	local geo = ReglasVentanas.Preset(nombre, v.Geo or geoObjetivo(v), geoInicial(v, area), area, limitesDe(v))
+	v.Max = false
+	v.Previa = nil
+	v.Norm = ReglasVentanas.Normalizar(geo, area)
+	refrescar(v)
+	marcarGuardado(v)
+end
+
+------------------------------------------------------------------------
+-- Menú de organización rápida (⋮)
+------------------------------------------------------------------------
+
+local ACCION_MENU = "VentanaMenu"
+local menu: { V: Ventana, Marco: Frame, Items: { [string]: TextButton } }? = nil
+local conexionMenu: RBXScriptConnection? = nil
+
+local function cerrarMenu()
+	local m = menu
+	if not m then
+		return
+	end
+	menu = nil
+	ContextActionService:UnbindAction(ACCION_MENU)
+	local c = conexionMenu
+	if c then
+		c:Disconnect()
+		conexionMenu = nil
+	end
+	if m.Marco.Parent then
+		m.Marco:Destroy()
+	end
+	-- Con el mando, la selección vuelve al ⋮ (no queda en el aire).
+	local b = m.V.BotonMenu
+	if b and GuiService.SelectedObject ~= nil and b.Parent and m.V.Marco.Visible then
+		GuiService.SelectedObject = b
+	end
+end
+
+local function itemMenu(padre: Instance, texto: string, nombre: string, alto: number, orden: number): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = nombre
+	b.Text = texto
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = if alto >= 40 then 16 else 14
+	b.TextColor3 = Color3.fromRGB(235, 235, 245)
+	b.BackgroundColor3 = Color3.fromRGB(44, 44, 62)
+	b.AutoButtonColor = true
+	b.Selectable = true
+	b.Size = UDim2.new(1, 0, 0, alto)
+	b.LayoutOrder = orden
+	b.ZIndex = 101
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 6)
+	c.Parent = b
+	b.Parent = padre
+	return b
+end
+
+local function rotuloMenu(padre: Instance, texto: string, orden: number)
+	local t = Instance.new("TextLabel")
+	t.Name = "Rotulo" .. texto
+	t.Text = texto
+	t.Font = Enum.Font.GothamBold
+	t.TextSize = 12
+	t.TextColor3 = Color3.fromRGB(160, 160, 185)
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.new(1, 0, 0, 16)
+	t.LayoutOrder = orden
+	t.ZIndex = 101
+	t.Parent = padre
+end
+
+local function abrirMenu(v: Ventana)
+	if menu and menu.V == v then
+		cerrarMenu()
+		return
+	end
+	cerrarMenu()
+	if op or ajuste or not v.Marco.Visible then
+		return
+	end
+	enfocar(v)
+	local disp: ReglasVentanas.Dispositivo = dispositivoActual()
+	local alto = if tactil() then 40 else 30
+	local ancho = 230
+	local m = Instance.new("Frame")
+	m.Name = "MenuVentana"
+	m.BackgroundColor3 = Color3.fromRGB(22, 22, 32)
+	m.BackgroundTransparency = 0.02
+	m.BorderSizePixel = 0
+	m.Active = true -- el toque en el menú no llega al mundo
+	m.ZIndex = 100
+	m.AutomaticSize = Enum.AutomaticSize.Y
+	m.Size = UDim2.fromOffset(ancho, 0)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 8)
+	c.Parent = m
+	local pad = Instance.new("UIPadding")
+	for _, lado in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+		(pad :: any)[lado] = UDim.new(0, 8)
+	end
+	pad.Parent = m
+	local lista = Instance.new("UIListLayout")
+	lista.SortOrder = Enum.SortOrder.LayoutOrder
+	lista.Padding = UDim.new(0, 4)
+	lista.Parent = m
+	local items: { [string]: TextButton } = {}
+	local pos, tam = presetsDe(v)
+	local orden = 0
+	local function seccion(nombre: string, presets: { ReglasVentanas.Preset })
+		orden += 1
+		rotuloMenu(m, nombre, orden)
+		for _, p in presets do
+			orden += 1
+			local texto = ReglasVentanas.NombrePreset[p] or p
+			if p == "Completa" and v.Max then
+				texto = "❐ Salir de pantalla completa"
+			end
+			local b = itemMenu(m, texto, "Preset" .. p, alto, orden)
+			items[p] = b
+			b.Activated:Connect(function()
+				cerrarMenu()
+				if p == "Completa" and v.Max then
+					alternarMaximizar(v)
+				else
+					aplicarPreset(v, p)
+				end
+			end)
+		end
+	end
+	seccion("Posición", pos)
+	seccion("Tamaño", tam)
+	local etiqueta = ReglasVentanas.EtiquetaAjuste(disp)
+	if etiqueta then
+		orden += 1
+		local b = itemMenu(m, etiqueta, "Ajustar", alto, orden)
+		items.Ajustar = b
+		b.Activated:Connect(function()
+			cerrarMenu()
+			entrarAjuste(v)
+		end)
+	end
+	-- Lugar: debajo del ⋮, en la ScreenGui de la ventana (encima de todo lo de
+	-- ella) y siempre entero dentro del área.
+	local e = escalaDe(v.Gui)
+	local area = areaDe(v)
+	local boton = v.BotonMenu
+	local x, y = area.W - ancho - 8, 8
+	if boton then
+		local rel = boton.AbsolutePosition - v.Gui.AbsolutePosition
+		x = (rel.X + boton.AbsoluteSize.X) / e - ancho
+		y = (rel.Y + boton.AbsoluteSize.Y) / e + 4
+	end
+	m.Parent = v.Gui
+	local altoMenu = m.AbsoluteSize.Y / e
+	x = math.max(4, math.min(x, area.W - ancho - 4))
+	y = math.max(4, math.min(y, area.H - altoMenu - 4))
+	m.Position = UDim2.fromOffset(math.round(x), math.round(y))
+	menu = { V = v, Marco = m, Items = items }
+	-- Con el mando, la selección entra al menú; B lo cierra.
+	if disp == "Mando" then
+		local primero = items[pos[1]] or items[tam[1]]
+		if primero then
+			GuiService.SelectedObject = primero
+		end
+	end
+	ContextActionService:BindActionAtPriority(ACCION_MENU, function(_, estado: Enum.UserInputState)
+		if estado == Enum.UserInputState.Begin then
+			cerrarMenu()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value + 20, Enum.KeyCode.ButtonB, Enum.KeyCode.Escape)
+	-- Tocar o hacer clic fuera del menú lo cierra (sin tragarse ese toque).
+	conexionMenu = UserInputService.InputBegan:Connect(function(input: InputObject)
+		local t = input.UserInputType
+		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
+			return
+		end
+		local mm = menu
+		if not mm then
+			return
+		end
+		local p = Vector2.new(input.Position.X, input.Position.Y)
+		local function sobre(o: GuiObject?): boolean
+			if not o then
+				return false
+			end
+			local a0, t0 = o.AbsolutePosition, o.AbsoluteSize
+			return p.X >= a0.X and p.Y >= a0.Y and p.X <= a0.X + t0.X and p.Y <= a0.Y + t0.Y
+		end
+		if not sobre(mm.Marco) and not sobre(mm.V.BotonMenu) then
+			cerrarMenu()
+		end
+	end)
+end
+
+------------------------------------------------------------------------
+-- Clic en el título: arrastrar, o doble clic para maximizar
+------------------------------------------------------------------------
+
+local function alApretarTitulo(v: Ventana, input: InputObject)
+	local t = input.UserInputType
+	if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
+		return
+	end
+	local ahora = os.clock()
+	local u = v.UltimoClic
+	if u and ReglasVentanas.EsDobleClic(u.T, u.X, u.Y, ahora, input.Position.X, input.Position.Y) then
+		v.UltimoClic = nil
+		cancelarOp()
+		alternarMaximizar(v)
+		return
+	end
+	v.UltimoClic = { T = ahora, X = input.Position.X, Y = input.Position.Y }
+	empezarOp(v, "Mover", input)
 end
 
 ------------------------------------------------------------------------
@@ -638,6 +992,9 @@ local function limpiar(v: Ventana)
 	if op and op.Ventana == v.Id then
 		op = nil
 	end
+	if menu and menu.V == v then
+		cerrarMenu()
+	end
 	if ajuste and ajuste.V == v then
 		salirAjuste(false)
 	end
@@ -705,6 +1062,8 @@ function VentanaManager.Registrar(marco: GuiObject, opciones: Opciones): Manejad
 		Zonas = {},
 		AlCambiar = opciones.AlCambiarTamano,
 		Ayuda = nil,
+		BotonMenu = nil,
+		UltimoClic = nil,
 	}
 	ventanas[id] = v
 	-- El tamaño mínimo lo maneja el gestor (en unidades locales); un
@@ -732,19 +1091,51 @@ function VentanaManager.Registrar(marco: GuiObject, opciones: Opciones): Manejad
 
 	-- Título: de acá se arrastra. Active para que el clic no llegue al mundo.
 	local titulo = opciones.Titulo
+	local cerrar = opciones.Cerrar
 	if titulo then
 		titulo.Active = true
 		table.insert(
 			v.Conexiones,
 			titulo.InputBegan:Connect(function(input: InputObject)
-				empezarOp(v, "Mover", input)
+				alApretarTitulo(v, input)
+			end)
+		)
+		-- Franja de agarre: toda la barra de título (44 de alto) hasta los
+		-- botones, no solo el texto. Con el dedo se agarra cómodo.
+		local reservado = if cerrar then (cerrar.Size.X.Offset + 4) * 2 + 12 else 12
+		local agarre = Instance.new("Frame")
+		agarre.Name = "AgarreTitulo"
+		agarre.BackgroundTransparency = 1
+		agarre.Active = true
+		agarre.Size = UDim2.new(1, -reservado, 0, 44)
+		agarre.ZIndex = 40
+		agarre.Parent = marco
+		table.insert(
+			v.Conexiones,
+			agarre.InputBegan:Connect(function(input: InputObject)
+				alApretarTitulo(v, input)
 			end)
 		)
 	end
 	-- Bordes y esquinas.
 	local grosor = ReglasVentanas.GrosorBorde(UserInputService.TouchEnabled)
 	for _, b: ReglasVentanas.Borde in ReglasVentanas.Bordes do
-		zona(v, b, grosor)
+		local z = zona(v, b, grosor)
+		if b == "BD" and UserInputService.TouchEnabled then
+			-- En táctil, la esquina para cambiar el tamaño se ve.
+			local marca = Instance.new("TextLabel")
+			marca.Name = "MarcaEsquina"
+			marca.BackgroundTransparency = 1
+			marca.Text = "◢"
+			marca.TextScaled = true
+			marca.TextColor3 = Color3.fromRGB(255, 210, 60)
+			marca.TextTransparency = 0.25
+			marca.Size = UDim2.fromOffset(18, 18)
+			marca.AnchorPoint = Vector2.new(1, 1)
+			marca.Position = UDim2.fromScale(0.5, 0.5)
+			marca.ZIndex = 51
+			marca.Parent = z
+		end
 	end
 	-- Tocar cualquier parte de la ventana la trae al frente.
 	table.insert(
@@ -757,40 +1148,24 @@ function VentanaManager.Registrar(marco: GuiObject, opciones: Opciones): Manejad
 		end)
 	)
 
-	-- ✥ ▢ ⟲ a la izquierda de la X.
-	local cerrar = opciones.Cerrar
+	-- Un solo botón ⋮ a la izquierda de la X: la organización rápida.
 	if cerrar and not opciones.SinBotones then
-		local paso = cerrar.Size.X.Offset + 4
-		local function junto(k: number, b: TextButton)
-			b.AnchorPoint = cerrar.AnchorPoint
-			b.Size = cerrar.Size
-			b.Position = cerrar.Position - UDim2.fromOffset(paso * k, 0)
-			b.ZIndex = cerrar.ZIndex
-		end
-		local bMax = boton(marco, "▢", "BotonMaximizar")
-		junto(1, bMax)
-		local bRest = boton(marco, "⟲", "BotonRestaurar")
-		junto(2, bRest)
-		local bAjuste = boton(marco, "✥", "BotonAjustar")
-		junto(3, bAjuste)
+		local bMenu = boton(marco, "⋮", "BotonOrganizar")
+		bMenu.AnchorPoint = cerrar.AnchorPoint
+		bMenu.Size = cerrar.Size
+		bMenu.Position = cerrar.Position - UDim2.fromOffset(cerrar.Size.X.Offset + 4, 0)
+		bMenu.ZIndex = math.max(cerrar.ZIndex, 41)
+		v.BotonMenu = bMenu
 		table.insert(
 			v.Conexiones,
-			bMax.Activated:Connect(function()
-				alternarMaximizar(v)
+			bMenu.Activated:Connect(function()
+				abrirMenu(v)
 			end)
 		)
-		table.insert(
-			v.Conexiones,
-			bRest.Activated:Connect(function()
-				restaurarVentana(v)
-			end)
-		)
-		table.insert(
-			v.Conexiones,
-			bAjuste.Activated:Connect(function()
-				entrarAjuste(v)
-			end)
-		)
+	end
+	-- La X queda por encima de la franja de agarre.
+	if cerrar and cerrar.ZIndex <= 40 then
+		cerrar.ZIndex = 41
 	end
 
 	-- Abrir: lugar guardado (o el de esta sesión), ajustado a la pantalla de
@@ -821,6 +1196,9 @@ function VentanaManager.Registrar(marco: GuiObject, opciones: Opciones): Manejad
 				end
 				if ajuste and ajuste.V == v then
 					salirAjuste(false)
+				end
+				if menu and menu.V == v then
+					cerrarMenu()
 				end
 			end
 		end)
@@ -981,10 +1359,75 @@ function VentanaManager.Accion(id: string, accion: string): boolean
 		entrarAjuste(v)
 	elseif accion == "SalirAjuste" then
 		salirAjuste(true)
+	elseif accion == "CancelarAjuste" then
+		salirAjuste(false)
+	elseif accion == "Menu" then
+		abrirMenu(v)
+	elseif accion == "CerrarMenu" then
+		cerrarMenu()
+	elseif string.sub(accion, 1, 7) == "Preset:" then
+		aplicarPreset(v, string.sub(accion, 8))
 	else
 		return false
 	end
 	return true
+end
+
+-- Para la QA: el menú abierto (sus entradas y si entra en pantalla).
+function VentanaManager.Menu(): { Ventana: string, Items: { string }, Dentro: boolean, Ancho: number, Alto: number }?
+	local m = menu
+	if not m then
+		return nil
+	end
+	local items: { string } = {}
+	for _, hijo in m.Marco:GetChildren() do
+		if hijo:IsA("TextButton") then
+			table.insert(items, hijo.Name .. "=" .. hijo.Text)
+		end
+	end
+	table.sort(items)
+	local g = m.V.Gui
+	local a0, t0 = m.Marco.AbsolutePosition - g.AbsolutePosition, m.Marco.AbsoluteSize
+	local tam = g.AbsoluteSize
+	return {
+		Ventana = m.V.Id,
+		Items = items,
+		Dentro = a0.X >= -1 and a0.Y >= -1 and a0.X + t0.X <= tam.X + 1 and a0.Y + t0.Y <= tam.Y + 1,
+		Ancho = t0.X,
+		Alto = t0.Y,
+	}
+end
+
+-- Para la QA: una tecla del modo ajuste por el mismo manejador que el mando
+-- (no es entrada real: la suite no puede pulsar botones físicos).
+function VentanaManager.TeclaAjuste(tecla: Enum.KeyCode): boolean
+	if not ajuste then
+		return false
+	end
+	local falso = { KeyCode = tecla, Position = Vector3.zero, UserInputState = Enum.UserInputState.Begin }
+	alAjuste(ACCION_AJUSTE, Enum.UserInputState.Begin, falso :: any)
+	return true
+end
+
+function VentanaManager.EnAjuste(): string?
+	local a = ajuste
+	return if a then a.V.Id else nil
+end
+
+-- Para la QA: el doble clic por el mismo manejador que el título.
+function VentanaManager.ClicTitulo(id: string, x: number, y: number): boolean
+	local v = ventanas[id]
+	if not v then
+		return false
+	end
+	local falso = { UserInputType = Enum.UserInputType.MouseButton1, Position = Vector3.new(x, y, 0) }
+	alApretarTitulo(v, falso :: any)
+	cancelarOp()
+	return true
+end
+
+function VentanaManager.Dispositivo(): string
+	return dispositivoActual()
 end
 
 return VentanaManager

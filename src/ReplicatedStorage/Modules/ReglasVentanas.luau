@@ -423,4 +423,171 @@ function ReglasVentanas.ParaEnviar(g: Guardador, ahora: number): { { Clave: stri
 	return salida
 end
 
+------------------------------------------------------------------------
+-- Organización rápida (21/12): presets, clase de pantalla, ayudas
+------------------------------------------------------------------------
+-- Los presets devuelven una Geo común y corriente: el gestor la guarda con
+-- Normalizar igual que un arrastre. No hay un segundo sistema de geometría.
+
+export type Preset = "Izquierda" | "Centro" | "Derecha" | "Original" | "Compacto" | "Mediano" | "Completa"
+export type ClasePantalla = "Escritorio" | "Tablet" | "Telefono"
+export type Dispositivo = "Teclado" | "Mando" | "Tactil"
+
+ReglasVentanas.Presets = {
+	Posicion = { "Izquierda", "Centro", "Derecha", "Original" } :: { Preset },
+	Tamano = { "Compacto", "Mediano", "Completa" } :: { Preset },
+}
+ReglasVentanas.NombrePreset = {
+	Izquierda = "◧ Izquierda",
+	Centro = "Centro",
+	Derecha = "Derecha ◨",
+	Original = "⟲ Original",
+	Compacto = "Compacto",
+	Mediano = "Mediano",
+	Completa = "▢ Pantalla completa",
+} :: { [string]: string }
+-- Margen entre ventanas y contra el borde en los presets.
+ReglasVentanas.MargenPreset = 8
+-- Ancho debajo del cual una media pantalla deja de leerse (unidades locales).
+ReglasVentanas.AnchoLegible = 360
+-- Lado corto (unidades locales) desde el que una pantalla táctil es tablet.
+ReglasVentanas.LadoTablet = 520
+-- Fracciones del área para Mediano.
+ReglasVentanas.Mediano = { W = 0.62, H = 0.72 }
+
+-- Qué tipo de pantalla es, para elegir qué presets ofrecer. Sin táctil:
+-- escritorio (también consola: se guarda en el perfil Escritorio).
+function ReglasVentanas.ClasePantalla(area: Area, tactil: boolean): ClasePantalla
+	if not tactil then
+		return "Escritorio"
+	end
+	local corto = math.min(area.W, area.H)
+	return if finito(corto) and corto >= ReglasVentanas.LadoTablet then "Tablet" else "Telefono"
+end
+
+-- ¿Entran dos ventanas lado a lado, cada una legible y sobre su mínimo?
+function ReglasVentanas.PuedeDividir(area: Area, lim: Limites): boolean
+	local m = ReglasVentanas.MargenPreset
+	local mitad = (area.W - 3 * m) / 2
+	local minW = ReglasVentanas.Tamanos(lim, area)
+	return finito(mitad) and mitad >= math.max(lim.MinW, ReglasVentanas.AnchoLegible) and mitad >= minW
+end
+
+-- Los presets que se ofrecen en esta pantalla. En el teléfono nada de mitades
+-- ni de ventanas chicas: grandes y pantalla completa.
+function ReglasVentanas.PresetsDisponibles(clase: ClasePantalla, area: Area, lim: Limites): ({ Preset }, { Preset })
+	local pos: { Preset } = {}
+	local tam: { Preset } = {}
+	local dividir = clase ~= "Telefono" and ReglasVentanas.PuedeDividir(area, lim)
+	for _, p in ReglasVentanas.Presets.Posicion do
+		if (p ~= "Izquierda" and p ~= "Derecha") or dividir then
+			table.insert(pos, p)
+		end
+	end
+	for _, p in ReglasVentanas.Presets.Tamano do
+		if p ~= "Compacto" or clase ~= "Telefono" then
+			table.insert(tam, p)
+		end
+	end
+	return pos, tam
+end
+
+-- La geometría de un preset. `actual`: la de ahora (su centro y tamaño se
+-- conservan donde corresponde); `inicial`: la original de la ventana.
+-- Devuelve la Geo ya ajustada y si queda maximizada.
+function ReglasVentanas.Preset(nombre: string, actual: Geo, inicial: Geo, area: Area, lim: Limites): (Geo, boolean)
+	local m = ReglasVentanas.MargenPreset
+	local minW, minH, maxW, maxH = ReglasVentanas.Tamanos(lim, area)
+	local base = ReglasVentanas.Ajustar(actual, area, lim)
+	local cx, cy = base.X + base.W / 2, base.Y + base.H / 2
+	local function centradaEn(w: number, h: number): Geo
+		return ReglasVentanas.Ajustar({ X = cx - w / 2, Y = cy - h / 2, W = w, H = h }, area, lim)
+	end
+	if nombre == "Completa" then
+		return ReglasVentanas.Maximizada(area, lim), true
+	elseif nombre == "Original" then
+		return ReglasVentanas.Ajustar(inicial, area, lim), false
+	elseif nombre == "Centro" then
+		return ReglasVentanas.Ajustar(ReglasVentanas.Centrada(base.W, base.H, area), area, lim), false
+	elseif nombre == "Compacto" then
+		return centradaEn(minW, minH), false
+	elseif nombre == "Mediano" then
+		return centradaEn(
+			entre(area.W * ReglasVentanas.Mediano.W, minW, maxW),
+			entre(area.H * ReglasVentanas.Mediano.H, minH, maxH)
+		),
+			false
+	elseif nombre == "Izquierda" or nombre == "Derecha" then
+		if not ReglasVentanas.PuedeDividir(area, lim) then
+			-- Sin lugar para dos: va contra ese costado con su tamaño.
+			local x = if nombre == "Izquierda" then m else area.W - m - base.W
+			return ReglasVentanas.Ajustar({ X = x, Y = base.Y, W = base.W, H = base.H }, area, lim), false
+		end
+		local w = entre((area.W - 3 * m) / 2, minW, maxW)
+		local h = entre(area.H - 2 * m, minH, maxH)
+		local x = if nombre == "Izquierda" then m else area.W - m - w
+		return ReglasVentanas.Ajustar({ X = x, Y = (area.H - h) / 2, W = w, H = h }, area, lim), false
+	end
+	return base, false
+end
+
+-- El dispositivo de la última entrada (para las ayudas en pantalla).
+function ReglasVentanas.Dispositivo(ultimaEntrada: string): Dispositivo
+	if string.sub(ultimaEntrada, 1, 7) == "Gamepad" then
+		return "Mando"
+	elseif ultimaEntrada == "Touch" then
+		return "Tactil"
+	end
+	return "Teclado"
+end
+
+-- Ayuda del modo ajuste: solo los controles del dispositivo que se usa.
+function ReglasVentanas.TextoAjuste(modo: string, dispositivo: Dispositivo): string
+	local que = if modo == "Mover" then "MOVER" else "TAMAÑO"
+	if dispositivo == "Mando" then
+		return `{que} · stick o ✚ · Y: {if modo == "Mover" then "tamaño" else "mover"} · LT/RT: posiciones · LB/RB: otra ventana · A: listo · B: cancelar · X: original`
+	elseif dispositivo == "Tactil" then
+		return `{que} · arrastrá el título o la esquina ◢ · tocá ⋮ para posiciones`
+	end
+	return `{que} · flechas o WASD · Tab: {if modo == "Mover" then "tamaño" else "mover"} · Z/C: posiciones · Q/E: otra ventana · Enter: listo · Esc: cancelar · R: original`
+end
+
+-- La etiqueta de la entrada «ajustar» del menú, según el dispositivo (nil: no
+-- se ofrece, en táctil se arrastra directo).
+function ReglasVentanas.EtiquetaAjuste(dispositivo: Dispositivo): string?
+	if dispositivo == "Mando" then
+		return "✥ Mover y ajustar con el mando"
+	elseif dispositivo == "Teclado" then
+		return "✥ Mover y ajustar con el teclado"
+	end
+	return nil
+end
+
+-- El siguiente (o anterior) de una lista, dando la vuelta. nil si la lista
+-- está vacía; el primero si `actual` no está.
+function ReglasVentanas.Siguiente<T>(lista: { T }, actual: T, paso: number): T?
+	local n = #lista
+	if n == 0 then
+		return nil
+	end
+	local i = table.find(lista, actual)
+	if not i then
+		return lista[1]
+	end
+	return lista[((i - 1 + paso) % n) + 1]
+end
+
+-- ¿Dos clics (o toques) seguidos sobre el título cuentan como doble clic?
+ReglasVentanas.DobleClic = { Segundos = 0.35, Distancia = 6 }
+function ReglasVentanas.EsDobleClic(t0: number?, x0: number?, y0: number?, t1: number, x1: number, y1: number): boolean
+	if not t0 or not x0 or not y0 then
+		return false
+	end
+	local dt = t1 - t0
+	return dt >= 0
+		and dt <= ReglasVentanas.DobleClic.Segundos
+		and math.abs(x1 - x0) <= ReglasVentanas.DobleClic.Distancia
+		and math.abs(y1 - y0) <= ReglasVentanas.DobleClic.Distancia
+end
+
 return ReglasVentanas

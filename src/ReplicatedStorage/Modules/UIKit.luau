@@ -51,7 +51,7 @@ export type OpcionesVentana = {
 -- Ventana centrada con título y botón de cerrar. Devuelve (marco, contenido).
 -- Desde el 20/12 queda registrada en VentanaManager: se mueve por el título,
 -- se redimensiona desde bordes y esquinas, recuerda posición y tamaño, pasa
--- al frente al tocarla y trae ✥ ▢ ⟲ junto a la X. `opciones` es opcional.
+-- al frente al tocarla y trae ⋮ (organización rápida) junto a la X. `opciones` es opcional.
 function UIKit.Ventana(padre: Instance, titulo: string, tam: UDim2, opciones: OpcionesVentana?): (Frame, Frame)
 	local marco = Instance.new("Frame")
 	marco.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -67,8 +67,8 @@ function UIKit.Ventana(padre: Instance, titulo: string, tam: UDim2, opciones: Op
 	proporcion.MinSize = Vector2.new(320, 240)
 	proporcion.Parent = marco
 
-	-- El título deja lugar a ✥ ▢ ⟲ X (cuatro botones de 32 + separación).
-	local etiqueta = UIKit.Texto(marco, titulo, UDim2.new(1, -170, 0, 32), UDim2.fromOffset(14, 6))
+	-- El título deja lugar a ⋮ X (dos botones de 32 + separación).
+	local etiqueta = UIKit.Texto(marco, titulo, UDim2.new(1, -100, 0, 32), UDim2.fromOffset(14, 6))
 	etiqueta.Name = "Titulo"
 	etiqueta.TextXAlignment = Enum.TextXAlignment.Left
 	etiqueta.Font = Enum.Font.GothamBlack

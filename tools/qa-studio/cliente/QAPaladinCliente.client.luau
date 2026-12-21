@@ -262,6 +262,208 @@ function acciones.VentanaRecorrido(id)
 	return { Fallas = table.concat(fallas, "; "), Geo = e and e.Geo, Area = e and e.Area, Conexiones = conexiones0 }
 end
 
+-- Organización rápida (21/12). La X sigue en pantalla (centro del botón
+-- dentro del área de su ScreenGui).
+local function cerrarVisible(marco)
+	local x = marco:FindFirstChild("BotonCerrar")
+	local gui = marco:FindFirstAncestorOfClass("ScreenGui")
+	if not x or not gui then
+		return false
+	end
+	local c = x.AbsolutePosition + x.AbsoluteSize / 2 - gui.AbsolutePosition
+	return c.X >= 0 and c.Y >= 0 and c.X <= gui.AbsoluteSize.X and c.Y <= gui.AbsoluteSize.Y
+end
+
+local PRESETS = { "Izquierda", "Centro", "Derecha", "Compacto", "Mediano", "Completa", "Original" }
+
+-- Cada preset en cada resolución: dentro, X visible, maximizada solo con
+-- Completa; y un solo botón del gestor (⋮), sin los viejos ✥ ▢ ⟲.
+function acciones.VentanaPresets(ids)
+	local fallas = {}
+	local medidas = {}
+	for _, id in ids do
+		local marco = marcoDe(id)
+		if not marco then
+			table.insert(fallas, id .. ": no está")
+			continue
+		end
+		local n = 0
+		for _, d in marco:GetChildren() do
+			if d:IsA("TextButton") and (d.Name == "BotonOrganizar" or d.Name == "BotonMaximizar" or d.Name == "BotonRestaurar" or d.Name == "BotonAjustar") then
+				n += 1
+				if d.Name ~= "BotonOrganizar" then
+					table.insert(fallas, id .. ": quedó " .. d.Name)
+				end
+			end
+		end
+		if n ~= 1 then
+			table.insert(fallas, `{id}: {n} botones del gestor`)
+		end
+		marco.Visible = true
+		task.wait(0.05)
+		for _, r in { Vector2.new(1920, 1044), Vector2.new(1024, 732), Vector2.new(844, 354), Vector2.new(390, 808) } do
+			VentanaManager.ForzarArea(r)
+			for _, p in PRESETS do
+				VentanaManager.Accion(id, "Preset:" .. p)
+				local e = estado(id)
+				if not e or not dentro(e) then
+					table.insert(fallas, `{id} {p} afuera en {r.X}×{r.Y}`)
+				elseif e.Max ~= (p == "Completa") then
+					table.insert(fallas, `{id} {p} en {r.X}×{r.Y}: maximizada {tostring(e.Max)}`)
+				end
+				if id == "Talentos" and r.X == 1024 then
+					table.insert(medidas, `{p} {math.floor(e.Geo.X)},{math.floor(e.Geo.Y)} {math.floor(e.Geo.W)}×{math.floor(e.Geo.H)}`)
+				end
+				-- Salir de pantalla completa para que el próximo preset parta de una ventana común.
+				if p == "Completa" then
+					VentanaManager.Accion(id, "Maximizar")
+				end
+			end
+		end
+		VentanaManager.ForzarArea(nil)
+		task.wait(0.05)
+		if not cerrarVisible(marco) then
+			table.insert(fallas, id .. ": la X quedó fuera de pantalla")
+		end
+		VentanaManager.Accion(id, "Restaurar")
+		marco.Visible = false
+	end
+	return { Fallas = table.concat(fallas, "; "), Medidas = table.concat(medidas, " | ") }
+end
+
+-- Lado a lado en tablet: Izquierda una, Derecha otra, sin pisarse.
+function acciones.VentanaLadoALado(a, b)
+	local ma, mb = marcoDe(a), marcoDe(b)
+	if not ma or not mb then
+		return { Error = "faltan ventanas" }
+	end
+	ma.Visible = true
+	mb.Visible = true
+	task.wait(0.05)
+	VentanaManager.Accion(a, "Restaurar")
+	VentanaManager.Accion(b, "Restaurar")
+	VentanaManager.ForzarArea(Vector2.new(1024, 732))
+	VentanaManager.Accion(a, "Preset:Izquierda")
+	VentanaManager.Accion(b, "Preset:Derecha")
+	local ea, eb = estado(a), estado(b)
+	local r = {
+		A = ea and ea.Geo,
+		B = eb and eb.Geo,
+		SinPisar = ea and eb and ea.Geo.X + ea.Geo.W <= eb.Geo.X + 0.5,
+		Dentro = ea and eb and dentro(ea) and dentro(eb),
+		Pendientes = VentanaManager.Pendientes(),
+	}
+	VentanaManager.ForzarArea(nil)
+	return r
+end
+
+-- El menú ⋮: qué ofrece, que entra en pantalla y que se cierra solo.
+function acciones.VentanaMenu(id, area)
+	local marco = marcoDe(id)
+	if not marco then
+		return { Error = "no está " .. id }
+	end
+	marco.Visible = true
+	task.wait(0.05)
+	if area then
+		VentanaManager.ForzarArea(area)
+	end
+	VentanaManager.Accion(id, "Preset:Compacto")
+	VentanaManager.Accion(id, "Menu")
+	task.wait(0.1)
+	local m = VentanaManager.Menu()
+	marco.Visible = false
+	task.wait(0.05)
+	local cerroAlCerrar = VentanaManager.Menu() == nil
+	marco.Visible = true
+	VentanaManager.Accion(id, "Menu")
+	VentanaManager.Accion(id, "Menu") -- el mismo botón lo cierra
+	local cerroConBoton = VentanaManager.Menu() == nil
+	if area then
+		VentanaManager.ForzarArea(nil)
+	end
+	VentanaManager.Accion(id, "Restaurar")
+	marco.Visible = false
+	return {
+		Items = m and table.concat(m.Items, " | "),
+		Dentro = m and m.Dentro,
+		Tam = m and `{math.floor(m.Ancho)}×{math.floor(m.Alto)}`,
+		CerroAlCerrar = cerroAlCerrar,
+		CerroConBoton = cerroConBoton,
+		Dispositivo = VentanaManager.Dispositivo(),
+	}
+end
+
+-- Modo ajuste con el manejador del mando: LT/RT presets, LB/RB otra ventana,
+-- B cancela, A confirma. (Mismo manejador; no son botones físicos.)
+function acciones.VentanaAjusteMando(a, b)
+	local ma, mb = marcoDe(a), marcoDe(b)
+	if not ma or not mb then
+		return { Error = "faltan ventanas" }
+	end
+	ma.Visible = true
+	mb.Visible = true
+	task.wait(0.05)
+	VentanaManager.Accion(a, "Restaurar")
+	local g0 = estado(a).Geo
+	VentanaManager.Accion(a, "Ajustar")
+	local enA = VentanaManager.EnAjuste()
+	VentanaManager.TeclaAjuste(Enum.KeyCode.ButtonR2)
+	local g1 = estado(a).Geo
+	local cambioPreset = g1 and (math.abs(g1.X - g0.X) > 1 or math.abs(g1.W - g0.W) > 1)
+	VentanaManager.TeclaAjuste(Enum.KeyCode.ButtonB) -- cancelar: vuelve
+	local g2 = estado(a).Geo
+	local volvio = g2 and math.abs(g2.X - g0.X) < 1 and math.abs(g2.W - g0.W) < 1
+	VentanaManager.Accion(a, "Ajustar")
+	VentanaManager.TeclaAjuste(Enum.KeyCode.ButtonR1)
+	local otra = VentanaManager.EnAjuste()
+	VentanaManager.TeclaAjuste(Enum.KeyCode.ButtonL1)
+	local deVuelta = VentanaManager.EnAjuste()
+	VentanaManager.TeclaAjuste(Enum.KeyCode.ButtonR2)
+	VentanaManager.TeclaAjuste(Enum.KeyCode.ButtonA) -- confirmar
+	local tras = VentanaManager.EnAjuste()
+	local modal = InterfazModal.Activa and InterfazModal.Activa() or nil
+	local pend = VentanaManager.Pendientes()
+	VentanaManager.Accion(a, "Restaurar")
+	ma.Visible = false
+	mb.Visible = false
+	return {
+		EnA = enA,
+		CambioPreset = cambioPreset,
+		Volvio = volvio,
+		Otra = otra,
+		DeVuelta = deVuelta,
+		Tras = tras,
+		Modal = modal,
+		Pendientes = pend,
+	}
+end
+
+-- Doble clic en el título: maximiza y restaura.
+function acciones.VentanaDobleClic(id)
+	local marco = marcoDe(id)
+	if not marco then
+		return { Error = "no está " .. id }
+	end
+	marco.Visible = true
+	task.wait(0.05)
+	VentanaManager.Accion(id, "Restaurar")
+	VentanaManager.ClicTitulo(id, 300, 120)
+	VentanaManager.ClicTitulo(id, 302, 121)
+	local max1 = estado(id).Max
+	task.wait(0.5)
+	VentanaManager.ClicTitulo(id, 300, 120)
+	VentanaManager.ClicTitulo(id, 301, 120)
+	local max2 = estado(id).Max
+	task.wait(0.5)
+	VentanaManager.ClicTitulo(id, 300, 120)
+	task.wait(0.5)
+	VentanaManager.ClicTitulo(id, 300, 120) -- lento: no es doble
+	local max3 = estado(id).Max
+	marco.Visible = false
+	return { Max1 = max1, Max2 = max2, Max3 = max3 }
+end
+
 function acciones.VentanaResoluciones(ids)
 	local fallas = {}
 	for _, id in ids do
