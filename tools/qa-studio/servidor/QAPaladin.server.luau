@@ -1718,70 +1718,8 @@ local function geometra()
 						vistosJ[n] = true
 					end
 				end)
-				local t0 = CombatManager.Ahora()
-				usar(id, objetivo, punto)
-				task.wait(0.8 + (hab.TiempoCasteo or 0))
-				if f.Campo then
-					task.wait(1.2) -- un pulso más
-				end
-				vigia:Disconnect()
-				local recarga = CombatManager.EnRecarga(jugador, id)
-				local restante = (x.Cooldowns[id] or 0) - t0
-				local gasto = manaAntes - minimo
-				local m = {
-					-- La mayor caída vista (un enemigo que se reinicia se cura solo).
-					Danio = vidaAntes - math.min(vidaMin, o and o.Humanoid.Health or vidaMin),
-					AcercaCentro = if o
-						then dCentro0 - (Vector3.new(o.Raiz.Position.X, 0, o.Raiz.Position.Z) - Vector3.new(centro.X, 0, centro.Z)).Magnitude
-						else 0,
-					EfN = vistosN,
-					VelBase = velBase,
-					VelMin = velMin,
-					EfJ = vistosJ,
-					Escudo = x.Escudo,
-					EscudoHasta = x.EscudoHasta - t0,
-					MovJ = (x.Raiz.Position - posJ).Magnitude,
-					MovN = if o and posN then (Vector3.new(o.Raiz.Position.X, 0, o.Raiz.Position.Z) - Vector3.new(posN.X, 0, posN.Z)).Magnitude else 0,
-				}
-				local nD, aD, fD = contar()
-				local piezasDespues, murosDespues = piezas()
-				m.Nodos, m.Aristas, m.Figuras = nD - nAntes, aD - aAntes, fD - fAntes
-				m.Muros = murosDespues - murosAntes
-				m.Piezas = #piezasDespues - #piezasAntes
-				local av = avisos()
-				-- Lo que solo se ve pegando: reducciones, escudos, potencia.
-				m.RecF = recibido("Fisico")
-				m.RecM = recibido("Magico")
-				m.InfF = infligido("Fisico")
-				m.InfM = infligido("Magico")
-				if id == "GEOMETER_021" then
-					m.Flecha, m.FinFlecha = flecha()
-				end
-				local efN, efJ = {}, {}
-				for n in m.EfN do
-					table.insert(efN, n)
-				end
-				for n in m.EfJ do
-					table.insert(efJ, n)
-				end
-				table.sort(efN)
-				table.sort(efJ)
-				local detalle =
-					`maná −{math.floor(gasto + 0.5)} (ficha {hab.CostoMana}); recarga {string.format("%.1f", restante)} s (ficha {hab.Cooldown}) · aviso «{av}»`
-				local medido =
-					`daño al objetivo {math.floor(m.Danio)}; objetivo [{table.concat(efN, ", ")}] movido {string.format(
-						"%.1f",
-						m.MovN
-					)}; Geómetra [{table.concat(efJ, ", ")}] movido {string.format("%.1f", m.MovJ)}, escudo {math.floor(
-						m.Escudo
-					)}; recibe 100 → F {math.floor(m.RecF)}/{math.floor(base.F)}, M {math.floor(m.RecM)}/{math.floor(
-						base.M
-					)}; inflige 100 → F {math.floor(m.InfF)}/{math.floor(base.IF)}, M {math.floor(m.InfM)}/{math.floor(
-						base.IM
-					)}; plano {if m.Nodos >= 0 then "+" else ""}{m.Nodos} nodos, {if m.Aristas >= 0 then "+" else ""}{m.Aristas} conexiones, {if m.Figuras >= 0
-						then "+"
-						else ""}{m.Figuras} figuras, {m.Muros} muros`
-				if id == "GEOMETER_003" and not recarga then
+				local function diag003(etiqueta: string)
+					local posJ = x.Raiz.Position
 					local dir = Vector3.new(centro.X - posJ.X, 0, centro.Z - posJ.Z).Unit
 					local destino = posJ + dir * (v and v.Distancia or 12)
 					local op = OverlapParams.new()
@@ -1854,10 +1792,79 @@ local function geometra()
 							else "libre"}; en el origen {#enInicio}`
 					)
 					caso(
-						"GEO-DIAG-003" .. sufijo,
+						"GEO-DIAG-003" .. sufijo .. "-" .. etiqueta,
 						"OBSERVADO",
 						`Destino a {v and v.Distancia} studs: {tostring(destino)}; piso {if piso then piso.Instance:GetFullName() else "ninguno"}; en la caja: {table.concat(lista, ", ")}`
 					)
+								end
+				if id == "GEOMETER_003" then
+					diag003("antes")
+				end
+				local t0 = CombatManager.Ahora()
+				usar(id, objetivo, punto)
+				task.wait(0.8 + (hab.TiempoCasteo or 0))
+				if f.Campo then
+					task.wait(1.2) -- un pulso más
+				end
+				vigia:Disconnect()
+				local recarga = CombatManager.EnRecarga(jugador, id)
+				local restante = (x.Cooldowns[id] or 0) - t0
+				local gasto = manaAntes - minimo
+				local m = {
+					-- La mayor caída vista (un enemigo que se reinicia se cura solo).
+					Danio = vidaAntes - math.min(vidaMin, o and o.Humanoid.Health or vidaMin),
+					AcercaCentro = if o
+						then dCentro0 - (Vector3.new(o.Raiz.Position.X, 0, o.Raiz.Position.Z) - Vector3.new(centro.X, 0, centro.Z)).Magnitude
+						else 0,
+					EfN = vistosN,
+					VelBase = velBase,
+					VelMin = velMin,
+					EfJ = vistosJ,
+					Escudo = x.Escudo,
+					EscudoHasta = x.EscudoHasta - t0,
+					MovJ = (x.Raiz.Position - posJ).Magnitude,
+					MovN = if o and posN then (Vector3.new(o.Raiz.Position.X, 0, o.Raiz.Position.Z) - Vector3.new(posN.X, 0, posN.Z)).Magnitude else 0,
+				}
+				local nD, aD, fD = contar()
+				local piezasDespues, murosDespues = piezas()
+				m.Nodos, m.Aristas, m.Figuras = nD - nAntes, aD - aAntes, fD - fAntes
+				m.Muros = murosDespues - murosAntes
+				m.Piezas = #piezasDespues - #piezasAntes
+				local av = avisos()
+				-- Lo que solo se ve pegando: reducciones, escudos, potencia.
+				m.RecF = recibido("Fisico")
+				m.RecM = recibido("Magico")
+				m.InfF = infligido("Fisico")
+				m.InfM = infligido("Magico")
+				if id == "GEOMETER_021" then
+					m.Flecha, m.FinFlecha = flecha()
+				end
+				local efN, efJ = {}, {}
+				for n in m.EfN do
+					table.insert(efN, n)
+				end
+				for n in m.EfJ do
+					table.insert(efJ, n)
+				end
+				table.sort(efN)
+				table.sort(efJ)
+				local detalle =
+					`maná −{math.floor(gasto + 0.5)} (ficha {hab.CostoMana}); recarga {string.format("%.1f", restante)} s (ficha {hab.Cooldown}) · aviso «{av}»`
+				local medido =
+					`daño al objetivo {math.floor(m.Danio)}; objetivo [{table.concat(efN, ", ")}] movido {string.format(
+						"%.1f",
+						m.MovN
+					)}; Geómetra [{table.concat(efJ, ", ")}] movido {string.format("%.1f", m.MovJ)}, escudo {math.floor(
+						m.Escudo
+					)}; recibe 100 → F {math.floor(m.RecF)}/{math.floor(base.F)}, M {math.floor(m.RecM)}/{math.floor(
+						base.M
+					)}; inflige 100 → F {math.floor(m.InfF)}/{math.floor(base.IF)}, M {math.floor(m.InfM)}/{math.floor(
+						base.IM
+					)}; plano {if m.Nodos >= 0 then "+" else ""}{m.Nodos} nodos, {if m.Aristas >= 0 then "+" else ""}{m.Aristas} conexiones, {if m.Figuras >= 0
+						then "+"
+						else ""}{m.Figuras} figuras, {m.Muros} muros`
+				if id == "GEOMETER_003" and not recarga then
+					diag003("despues")
 				end
 				if soloOtro[id] then
 					comprobar(id .. sufijo, not recarga and math.abs(gasto) < 0.5, `Sin {soloOtro[id]}: rechazo sin cobro · {detalle}`)
