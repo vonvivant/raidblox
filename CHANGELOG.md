@@ -11,6 +11,20 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-21 · Ventanas: organización rápida para tablet, móvil y consola (validación con una persona pendiente)
+
+- Un solo botón **⋮** junto a la X (reemplaza a ✥ ▢ ⟲) con posiciones (izquierda, centro, derecha, original) y
+  tamaños (compacto, mediano, pantalla completa). En tablet y escritorio, izquierda/derecha dejan dos ventanas
+  lado a lado si cada mitad es legible; en el teléfono no hay mitades ni compacto.
+- Los presets usan la misma geometría y el mismo guardado que un arrastre (`Ajustes.Ventanas`, perfiles
+  Escritorio y Movil; perfil de consola evaluado y no agregado).
+- Doble clic o doble toque en el título: pantalla completa y vuelta. Toda la barra de título se agarra; en
+  táctil la esquina ◢ de redimensionar se ve.
+- Modo ajuste con mando o teclado: LT/RT (Z/C) recorre los presets, LB/RB (Q/E) pasa a otra ventana; la ayuda
+  muestra solo los controles del dispositivo en uso.
+- En Studio (`ejecutar.ps1 -Solo Ventanas`): 26 aprobados, 0 fallas, 3 pendientes de entrada real (tarea T-021).
+  La suite completa del Paladín después del cambio: 156 aprobados, 0 fallas.
+
 ### 2026-12-20 · Geómetra: cierre funcional en Studio (validación con una persona pendiente)
 
 - **Simetría de Protección (023):** al morir o irse un Geómetra solo se borra la reserva que sigue siendo la

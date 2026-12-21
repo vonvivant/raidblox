@@ -27,7 +27,7 @@ pendiente en una tarea nueva. La distinción entre los dos estados está en
 | T-017 spawn neutral | 🔵 pendiente | si el place publicado tiene uno (lo encontró la QA del 19/12) |
 | T-018 Paladín con una persona | 🔵 pendiente | interfaz, mando, táctil, efectos y persistencia (lo automático ya corrió) |
 | T-019 facciones | 🔵 pendiente | lo visual con tus ojos: la lista de jugadores, el aura y el chat (la suite ya comprobó equipos, colores y la Guerra en el motor) |
-| T-021 ventanas con una persona | 🔵 pendiente | mouse, dedo y mando reales (lo automático ya corrió: 19 de 21) |
+| T-021 ventanas con una persona | 🔵 pendiente | mouse, dedo y mando reales, y el menú ⋮ (lo automático ya corrió: 26 de 29 el 21/12) |
 | T-020 Geómetra con una persona | 🔵 pendiente | vista previa con mouse, táctil y mando; escala; VFX; reconexión con DataStore (lo automático ya corrió el 20/12 a la noche: un jugador con las 30 en las dos runas y su efecto, y 38 de 38 con cinco jugadores) |
 
 **Con T-011 aprobada, la auditoría del Workspace queda validada funcionalmente en Studio.** Los seis criterios de
@@ -523,29 +523,38 @@ Las anoto para que se vea qué viene, pero **no las hagas**: dependen de decisio
 
 **Resultado esperado:** todo como se describe. Sin esa evidencia, ninguna técnica pasa a validada.
 
-## T-021 🔵 Ventanas flotantes: mover, redimensionar y recordar
+## T-021 🔵 Ventanas flotantes: mover, redimensionar, organizar y recordar
 
 | | |
 | --- | --- |
-| **Objetivo** | confirmar con una persona el gestor universal de ventanas |
-| **Motivo** | La suite (`ejecutar.ps1 -Solo Ventanas`) ya movió, redimensionó, maximizó, cerró y reabrió las 9 ventanas clave por el mismo código que el puntero, en 9 resoluciones y con cada EscalaUI. No puede usar un mouse, un dedo ni un mando de verdad, ni juzgar si se lee bien |
+| **Objetivo** | confirmar con una persona el gestor universal de ventanas y su organización rápida |
+| **Motivo** | La suite (`ejecutar.ps1 -Solo Ventanas`, 26 de 29 el 21/12) ya movió, redimensionó, maximizó, aplicó los 7 presets en 4 resoluciones, abrió el menú ⋮, probó el doble clic y el modo ajuste por el mismo código que la entrada. No puede usar un mouse, un dedo ni un mando de verdad, ni juzgar si se lee bien |
 | **Place afectado** | cualquiera sincronizado con la rama `fase-4-economia` |
 
 **Pasos**
 
-1. Play. Abrí Habilidades (K). Arrastrá el título: la ventana sigue al mouse sin saltar. Llevala contra cada
-   borde: no sale.
+1. **PC.** Play. Abrí Habilidades (K). Arrastrá la barra de título (también la parte vacía a la derecha del
+   nombre): sigue al mouse sin saltar. Llevala contra cada borde: no sale. Doble clic en el título: pantalla
+   completa; otro doble clic: vuelve.
 2. Arrastrá cada borde y cada esquina. Achicala hasta el mínimo: las filas pasan a columna y se leen. Con el
-   candado abierto, «Colocar» sigue funcionando; arrastrar una tarjeta sigue funcionando; mover la ventana nunca
-   arrastra una tarjeta.
-3. ▢ la maximiza y la vuelve; ⟲ la devuelve al centro. Abrí la Mochila encima: la tocada pasa al frente.
-4. Mové la Mochila, salí y volvé a entrar: está donde la dejaste.
-5. Cambiá el tamaño de la ventana de Studio y, en Personaje, «Interfaz: tamaño»: nada queda afuera.
-6. Con el emulador de dispositivos (móvil, horizontal y vertical): arrastrá con el «dedo» el título y un borde.
-7. Con mando: elegí ✥ con A, mové con el stick, Y para el tamaño, A para confirmar, B para cancelar.
-8. Personaje → «Restablecer posiciones y tamaños de ventanas» (dos toques): todas vuelven, la escala no cambia.
+   candado abierto, «Colocar» sigue funcionando; mover la ventana nunca arrastra una tarjeta.
+3. Tocá **⋮**: aparece un menú corto con Posición (Izquierda, Centro, Derecha, Original) y Tamaño (Compacto,
+   Mediano, Pantalla completa). Probá cada uno. Abrí la Mochila, ponela a la Derecha y Habilidades a la
+   Izquierda: quedan lado a lado. Clic afuera del menú: se cierra.
+4. Salí y volvé a entrar: cada ventana está donde la dejaste.
+5. Cambiá el tamaño de la ventana de Studio y, en Personaje, «Interfaz: tamaño»: nada queda afuera y la X
+   siempre se ve.
+6. **Tablet** (emulador de dispositivos, iPad horizontal): arrastrá con el «dedo» el título y la esquina ◢
+   (amarilla, abajo a la derecha). ⋮ → Izquierda en una y Derecha en otra.
+7. **Teléfono** (emulador, horizontal y vertical): ⋮ ofrece Centro, Original, Mediano y Pantalla completa (sin
+   mitades ni compacto). Las ventanas se leen.
+8. **Mando.** Con Select entrá a la interfaz, elegí ⋮ y «Mover y ajustar con el mando». La línea de ayuda
+   habla solo de botones del mando. Stick: mueve; Y: tamaño; LT/RT: posiciones; LB/RB: otra ventana abierta;
+   A: listo; B: cancelar; X: original. Mientras tanto, ningún botón lanza habilidades ni elige objetivo.
+9. Personaje → «Restablecer posiciones y tamaños de ventanas» (dos toques): todas vuelven, la escala no
+   cambia.
 
-**Validación:** una línea por paso (funcionó o qué viste) y capturas de los pasos 2, 5 y 6.
+**Validación:** una línea por paso (funcionó o qué viste) y capturas de los pasos 3, 6, 7 y 8.
 
 **Resultado esperado:** todo como se describe.
 

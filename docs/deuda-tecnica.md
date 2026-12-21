@@ -889,6 +889,15 @@ pendiente** (`docs/interfaz.md`, «Gestor de ventanas»).
 - **Resoluciones probadas forzando el área** (`VentanaManager.ForzarArea`), no cambiando la ventana de Studio.
 - **Ventanas por encima de otras capas:** al enfocarse, una ventana sube su ScreenGui dentro de la banda 50–89.
   Lo que vive en la misma ScreenGui que una ventana (atajos) sube con ella.
+- **Organización rápida (21/12):** suite 26 de 29 (los 3 pendientes son entrada real). La clase de pantalla
+  (escritorio, tablet, teléfono) se decide con `TouchEnabled` y el lado corto del área: Studio no es táctil,
+  así que la suite probó las áreas de tablet y teléfono como escritorio (los presets y el menú sí; lo que se
+  ofrece en un teléfono lo cubren las pruebas puras). Un monitor táctil con teclado cuenta como escritorio
+  para el perfil guardado y como táctil para el menú: es a propósito (se agarra con el dedo, guarda con el
+  monitor).
+- **Sin perfil de consola:** evaluado y no agregado (razón en `docs/interfaz.md`).
+- **Navegación con mando hasta el ⋮:** depende de la selección de interfaz de Roblox (no hay un atajo propio
+  para no chocar con el combate).
 
 ## Geómetra (20/12, cierre funcional)
 

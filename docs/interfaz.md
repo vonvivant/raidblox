@@ -122,20 +122,44 @@ pantalla.
 
 ### Qué puede hacer el jugador
 
-| Acción | Mouse | Táctil | Mando / teclado |
+| Acción | Mouse (PC) | Táctil (tablet, móvil) | Mando / teclado |
 |---|---|---|---|
-| Mover | arrastrar el título | mantener y arrastrar el título | ✥ → ✚, stick o flechas/WASD |
-| Cambiar el tamaño | arrastrar cualquiera de los 4 bordes o 4 esquinas | igual, con zonas de 22 px | ✥ → Y/Tab (modo tamaño) → ✚/stick/flechas |
+| Mover | arrastrar la barra de título (franja de 44) | mantener y arrastrar la barra de título | ⋮ → «Mover y ajustar» → stick/✚ o flechas/WASD |
+| Cambiar el tamaño | arrastrar cualquiera de los 4 bordes o 4 esquinas | igual, con zonas de 22 px y la esquina ◢ visible | en el ajuste: Y/Tab (modo tamaño) → stick/✚/flechas |
+| Posiciones rápidas | ⋮ → Izquierda · Centro · Derecha · Original | ⋮ (en el teléfono: Centro y Original) | ⋮, o en el ajuste LT/RT (Z/C) recorre los presets |
+| Tamaños rápidos | ⋮ → Compacto · Mediano · Pantalla completa | ⋮ (en el teléfono: Mediano y Pantalla completa) | igual |
+| Pantalla completa / volver | doble clic en el título, o ⋮ | doble toque en el título, o ⋮ | ⋮ |
 | Confirmar / cancelar | soltar | soltar | A/Enter · B/Esc (vuelve a como estaba) |
-| Maximizar / volver | ▢ | ▢ | ▢ |
-| Tamaño y lugar originales | ⟲ | ⟲ | ⟲ o X/R en el modo ajuste |
-| Traer al frente | clic en cualquier parte | tocarla | abrirla o ✥ |
+| Otra ventana abierta | clic | tocarla | en el ajuste: LB/RB (Q/E) |
+| Original | ⋮ → ⟲ Original | igual | ⋮, o X/R en el ajuste |
 | Restablecer todas | Personaje → Interfaz: ventanas | igual | igual |
 
-Durante ✥ el gestor toma esas entradas con prioridad alta (`InterfazModal` = "Ventanas"): no se lanzan
-habilidades, no se toman pociones, no se mueven tarjetas ni el personaje. Mover o redimensionar una ventana
-nunca empieza el arrastre de una tarjeta de habilidad (Habilidades, K) ni de un objeto (Mochila):
-`VentanaManager.Ocupado()`.
+**Organización rápida (21/12).** Un solo botón **⋮** junto a la X (reemplazó a ✥ ▢ ⟲) abre un menú corto.
+Qué ofrece lo decide `ReglasVentanas.PresetsDisponibles` con la clase de pantalla: sin táctil, escritorio
+(también la consola); táctil con el lado corto ≥ 520 unidades, tablet; si no, teléfono. Izquierda y Derecha
+(media pantalla cada una, para tener **dos ventanas lado a lado**) solo aparecen si cada mitad queda legible
+(≥ 360 unidades) y sobre el mínimo de esa ventana; en el teléfono nunca, ni Compacto. «Mover y ajustar» dice
+«con el mando» o «con el teclado» según lo último que se usó, y en táctil no aparece (se arrastra directo).
+Con el mando, la selección entra al menú y B lo cierra; tocar o hacer clic afuera también.
+
+Los presets **no son un segundo sistema**: `ReglasVentanas.Preset` devuelve una geometría común, que se ajusta,
+se normaliza y se guarda por el mismo camino limitado que un arrastre. Pantalla completa es la misma
+maximización de siempre (vuelve a lo anterior) y Original es el restablecimiento de esa ventana.
+
+**Ayudas en pantalla:** en el modo ajuste, una línea arriba de la ventana con solo los controles del
+dispositivo en uso (`ReglasVentanas.TextoAjuste`); si se cambia de mando a teclado a mitad, cambia sola. A
+un jugador con mando nunca le aparecen teclas.
+
+Durante el ajuste el gestor toma esas entradas con prioridad alta (`InterfazModal` = "Ventanas"): no se
+lanzan habilidades, no se toman pociones, LT/RT no eligen objetivo, LB no hace parry, no se mueven tarjetas ni
+el personaje. Fuera del ajuste no hay ninguna combinación nueva de mando: se llega al ⋮ con la navegación de
+interfaz de Roblox. Mover o redimensionar una ventana nunca empieza el arrastre de una tarjeta de habilidad
+(Habilidades, K) ni de un objeto (Mochila): `VentanaManager.Ocupado()`.
+
+**Perfil de consola: evaluado y no agregado.** Una consola no es táctil y guarda en `Escritorio`; la
+disposición está normalizada (fracciones del área), así que la de un monitor sirve en un televisor, y un
+tercer perfil pediría cambiar la validación del servidor sin beneficio claro. Si hiciera falta, alcanza con
+sumar `Consola` a `ReglasVentanas.Perfiles` y a `PerfilPantalla`.
 
 ### Reglas
 
