@@ -874,6 +874,22 @@ el motor); la
   a provocar».
 - **VFX, animaciones y sonidos:** procedurales y provisionales.
 
+## Gestor de ventanas (20/12)
+
+Estado: **implementado y ejecutado en el motor con la suite automática (19 de 21); validación con una persona
+pendiente** (`docs/interfaz.md`, «Gestor de ventanas»).
+
+- **Sin puntero físico ni mando real en la QA:** la suite mueve y redimensiona por el mismo código que el
+  puntero (empezar, mover por eventos, soltar), pero no con un mouse, un dedo ni un mando de verdad.
+- **Sin cursores de redimensionar:** Roblox no trae los de flecha doble; el borde se reconoce por la zona.
+- **Contenido responsivo dedicado solo en Habilidades y Mochila.** Las demás ventanas están armadas en
+  proporciones y con scroll y se adaptan, pero con un tamaño muy chico el texto escalado se achica hasta su
+  límite: los mínimos por ventana lo evitan; revisarlas a ojo (T-021).
+- **Ids derivados del título** en las ventanas sin `Id`: cambiar el título pierde la disposición guardada.
+- **Resoluciones probadas forzando el área** (`VentanaManager.ForzarArea`), no cambiando la ventana de Studio.
+- **Ventanas por encima de otras capas:** al enfocarse, una ventana sube su ScreenGui dentro de la banda 50–89.
+  Lo que vive en la misma ScreenGui que una ventana (atajos) sube con ella.
+
 ## Geómetra (20/12)
 
 Estado: **CÓDIGO COMPLETO / VALIDACIÓN FUNCIONAL PENDIENTE** (`docs/geometra.md`).

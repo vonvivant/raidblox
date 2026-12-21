@@ -27,6 +27,7 @@ pendiente en una tarea nueva. La distinción entre los dos estados está en
 | T-017 spawn neutral | 🔵 pendiente | si el place publicado tiene uno (lo encontró la QA del 19/12) |
 | T-018 Paladín con una persona | 🔵 pendiente | interfaz, mando, táctil, efectos y persistencia (lo automático ya corrió) |
 | T-019 facciones | 🔵 pendiente | lo visual con tus ojos: la lista de jugadores, el aura y el chat (la suite ya comprobó equipos, colores y la Guerra en el motor) |
+| T-021 ventanas con una persona | 🔵 pendiente | mouse, dedo y mando reales (lo automático ya corrió: 19 de 21) |
 | T-020 Geómetra con una persona | 🔵 pendiente | vista previa con mouse, táctil y mando; efectos; 023/027 con dos jugadores (lo automático ya corrió: 39 de 40) |
 
 **Con T-011 aprobada, la auditoría del Workspace queda validada funcionalmente en Studio.** Los seis criterios de
@@ -516,4 +517,30 @@ Las anoto para que se vea qué viene, pero **no las hagas**: dependen de decisio
 **Validación:** capturas de los pasos 2, 3 y 6 y una línea por paso: funcionó o qué viste.
 
 **Resultado esperado:** todo como se describe. Sin esa evidencia, ninguna técnica pasa a validada.
+
+## T-021 🔵 Ventanas flotantes: mover, redimensionar y recordar
+
+| | |
+| --- | --- |
+| **Objetivo** | confirmar con una persona el gestor universal de ventanas |
+| **Motivo** | La suite (`ejecutar.ps1 -Solo Ventanas`) ya movió, redimensionó, maximizó, cerró y reabrió las 9 ventanas clave por el mismo código que el puntero, en 9 resoluciones y con cada EscalaUI. No puede usar un mouse, un dedo ni un mando de verdad, ni juzgar si se lee bien |
+| **Place afectado** | cualquiera sincronizado con la rama `fase-4-economia` |
+
+**Pasos**
+
+1. Play. Abrí Habilidades (K). Arrastrá el título: la ventana sigue al mouse sin saltar. Llevala contra cada
+   borde: no sale.
+2. Arrastrá cada borde y cada esquina. Achicala hasta el mínimo: las filas pasan a columna y se leen. Con el
+   candado abierto, «Colocar» sigue funcionando; arrastrar una tarjeta sigue funcionando; mover la ventana nunca
+   arrastra una tarjeta.
+3. ▢ la maximiza y la vuelve; ⟲ la devuelve al centro. Abrí la Mochila encima: la tocada pasa al frente.
+4. Mové la Mochila, salí y volvé a entrar: está donde la dejaste.
+5. Cambiá el tamaño de la ventana de Studio y, en Personaje, «Interfaz: tamaño»: nada queda afuera.
+6. Con el emulador de dispositivos (móvil, horizontal y vertical): arrastrá con el «dedo» el título y un borde.
+7. Con mando: elegí ✥ con A, mové con el stick, Y para el tamaño, A para confirmar, B para cancelar.
+8. Personaje → «Restablecer posiciones y tamaños de ventanas» (dos toques): todas vuelven, la escala no cambia.
+
+**Validación:** una línea por paso (funcionó o qué viste) y capturas de los pasos 2, 5 y 6.
+
+**Resultado esperado:** todo como se describe.
 

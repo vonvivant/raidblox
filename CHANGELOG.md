@@ -11,6 +11,24 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-20 · Gestor universal de ventanas (implementado; validación con una persona pendiente)
+
+- Toda ventana de contenido se mueve por el título, se redimensiona desde los cuatro bordes y las cuatro
+  esquinas, queda siempre dentro de la pantalla, pasa al frente al tocarla y trae ✥ (ajustar con mando o
+  teclado), ▢ (maximizar) y ⟲ (original) junto a la X. Lo hace `VentanaManager` sobre la matemática pura de
+  `ReglasVentanas`; `UIKit.Ventana` registra sola sus 29 ventanas y el Mapa se registra a mano.
+- Posición y tamaño se guardan normalizados en `Ajustes.Ventanas` (escritorio y móvil por separado) al
+  soltar, una vez por ventana cada 1,5 s, validados en el servidor; «Restablecer posiciones y tamaños de
+  ventanas» en Personaje. Sin DataStore nuevo ni cambio de versión de datos.
+- Habilidades (K) y Mochila se reacomodan cuando quedan angostas. Mover una ventana nunca arrastra una
+  tarjeta ni un objeto. Muerte, ganzúa y arrastre de tarjetas quedaron por encima de las ventanas.
+- Corregido por la QA: Habilidades no se dibujaba al abrirse por un camino que no fuera K o el +.
+- Pruebas: 24 puras, regla estática 26. **En el motor de Roblox** (`ejecutar.ps1 -Solo Ventanas`): 19
+  aprobados y 0 fallas (las 9 ventanas clave en bordes, esquinas, 8 redimensiones, maximizar, reabrir,
+  cancelar y cerrar durante el arrastre; 9 resoluciones; EscalaUI; foco; persistencia con una sola escritura
+  por arrastre; reinicio del personaje; contenido responsivo; modo ajuste; restablecer). Pendientes: mouse,
+  dedo y mando reales (tarea T-021).
+
 ### 2026-12-20 · Geómetra: clase nueva de 30 técnicas (código completo, validación funcional pendiente)
 
 - Clase **Geómetra** («Arquitecto Arcano / Maestro de Vectores»), `GEOMETER_001…030`, categorías 8/8/8/6,

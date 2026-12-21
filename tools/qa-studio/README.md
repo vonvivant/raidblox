@@ -70,6 +70,18 @@ frame a frame), la recarga puesta, el daño y el plano (`GEOMETER_001` … `030`
 (`GEO-UI-01`); el arma (`GEO-ARMA-01/02`) y la limpieza al morir (`GEO-LIMP-01`). 023 y 027 solo comprueban el
 rechazo sin cobro: la activación válida necesita otro jugador.
 
+Para correr solo el bloque del **gestor de ventanas** (20/12), en menos de un minuto:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\qa-studio\ejecutar.ps1 -Solo Ventanas
+```
+
+Recorre las 9 ventanas clave (bordes, esquinas, las 8 redimensiones, maximizar, reabrir sin sumar conexiones,
+cancelar y cerrar durante el arrastre: `VEN-REC-*`), 9 resoluciones forzadas con todas abiertas (`VEN-RES`),
+persistencia con una sola escritura por arrastre y tras reiniciar el personaje (`VEN-PER-01/02`), EscalaUI
+(`VEN-ESC`), foco y banda de orden (`VEN-FOCO`), contenido de Habilidades y Mochila angostas (`VEN-CONT`), modo
+ajuste (`VEN-AJUSTE`) y restablecer (`VEN-REST`). Mouse, dedo y mando reales quedan `PENDIENTE`.
+
 ## Qué cubre la suite de un jugador
 
 - **Arranque:** `CharacterAutoLoads` apagado, coordinador activo, primera aparición, catálogo 30 y reparto 8/8/8/6.
