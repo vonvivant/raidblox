@@ -221,9 +221,9 @@ fuera de la Party, C aliado que cae, D Geómetra, E compañero y por momentos se
 Geómetra): **38 de 38 aprobados** en tres corridas; la última con el código final `de2163d`
 (`raidblox-qa\informe-multi-20261220-232108.txt`). Regresión del motor compartido: la suite del Paladín
 con cinco jugadores (la que ejercita Alas de Custodia, que usa `Desplazamiento`) dio 37/0
-con el código final; la completa de un jugador dio 156/0 con la versión intermedia del
-arreglo (`6901403`; una corrida anterior tuvo una falla intermitente en
-PALADIN_022-Inevitable, que pasó al repetirla) y no se repitió con `de2163d`.
+con el código final; la completa de un jugador también dio 156/0 con el código final (`bcf3e07`,
+`raidblox-qa\informe-paladin-20261220-233034.txt`). Una corrida intermedia tuvo una falla
+intermitente en PALADIN_022-Inevitable que no se repitió.
 
 | Técnica | Casos aprobados |
 |---|---|
@@ -244,7 +244,7 @@ Hallazgos de esta QA, corregidos:
    que empiezan con «Sangrado» (`docs/combate.md`).
 3. **`Desplazamiento.LugarSeguro` rechazaba destinos llanos con cuerpos de 6 studs o
    más** (el Geómetra con báculo, según la pose): la caja del cuerpo se centraba en la raíz y
-   rozaba el piso. Ahora va centrada en la raíz, pero la parte que bajaría del suelo del destino se recorta (subconjunto de la caja anterior: nunca rechaza algo que antes se aceptaba). Un primer intento que la apoyaba en el suelo rompió Alas de Custodia del Paladín en la QA multijugador y se corrigió. Afectaba a todo desplazamiento validado; la suite multijugador del Paladín (37/0) pasó con el arreglo final.
+   rozaba el piso. Ahora va centrada en la raíz, pero la parte que bajaría del suelo del destino se recorta (subconjunto de la caja anterior: nunca rechaza algo que antes se aceptaba). Un primer intento que la apoyaba en el suelo rompió Alas de Custodia del Paladín en la QA multijugador y se corrigió. Afectaba a todo desplazamiento validado; las suites del Paladín (156/0 y 37/0) pasaron con el arreglo final.
 
 ## 10. Limitaciones conocidas (clasificadas, cierre del 20/12)
 

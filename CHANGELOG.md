@@ -19,8 +19,8 @@ nada publicado desde la sesión de pruebas del 08/11.
   como Sangrado, no como Veneno.
 - **Desplazamiento:** la caja del cuerpo en el destino ya no baja del suelo (se recorta abajo; nunca rechaza algo
   que antes se aceptaba). Antes, con un cuerpo de 6 studs o más (el Geómetra con báculo) se rechazaban destinos
-  llanos y libres; afectaba a todo desplazamiento validado. La suite multijugador del Paladín (37/0, con Alas de
-  Custodia) pasó con el arreglo final.
+  llanos y libres; afectaba a todo desplazamiento validado. Las suites del Paladín (156/0 y 37/0, con Alas de Custodia)
+  pasaron con el arreglo final.
 - **QA en Studio:** el Geómetra con un enemigo real (EnemyManager, R15 sin anclar): las 30 en las dos runas con
   costo, recarga y efecto observable, el Impulso (007) en 10 casos, seguridad, recargas largas y limpieza; y una
   suite de cinco jugadores (`ejecutar-multi.ps1 -Solo Geometra -SinMenu`, sin paso a mano) con la Simetría
