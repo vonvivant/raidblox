@@ -23,7 +23,11 @@ param(
     [int]$Timeout = 1500,
     # "Geometra": corre solo la suite multijugador del Geómetra (007 en PvP,
     # 023 Simetría, 027 Ascensión). Sin -Solo: la del Paladín.
-    [string]$Solo = ""
+    [string]$Solo = "",
+    # Sin el paso a mano: copia el place a la copia local que abre el servidor
+    # de Studio (%LOCALAPPDATA%\Roblox\server.rbxl) y lo lanza directo. La suite
+    # imprime "[QA] VERSION|multi N": con eso se confirma que corrio este place.
+    [switch]$SinMenu
 )
 
 $ErrorActionPreference = "Stop"
@@ -55,6 +59,9 @@ if (-not $exe -or -not (Test-Path $exe)) {
 $inicio = Get-Date
 $antes = @(Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
 try {
+  if ($SinMenu) {
+    Copy-Item $place (Join-Path $env:LOCALAPPDATA "Roblox\server.rbxl") -Force
+  } else {
     Start-Process $exe -ArgumentList "`"$place`"" | Out-Null
     Write-Output "En el Studio que se abrio: Prueba > Start Test Session > Servidor y clientes."
     # Espera el servidor que se lanza desde el menu y lo cierra.
@@ -68,6 +75,7 @@ try {
     Start-Sleep 15
     Stop-Process -Id $servidorMenu.Id -Force
     Start-Sleep 3
+  }
     $archivo = $place -replace '\\', '/'
     $argumentos = "-creatorId 0 -placeVersion 0 -task StartServer -localProjectFile $archivo -placeId 0 -universeId 0 -port 0 -creatorType 0 -numTestServerPlayersUponStartup $Jugadores -baseUrl https://www.roblox.com -channel production -instanceId StudioServer"
     $lanzado = Get-Date
