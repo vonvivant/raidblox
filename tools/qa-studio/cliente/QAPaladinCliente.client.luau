@@ -147,7 +147,7 @@ local GUI_DE = {
 	Comercio = "ComercioUI",
 	Crafteo = "CrafteoUI",
 	Subastas = "SubastaUI",
-	ChatDeVoz = "VozUI",
+	Chatdevoz = "VozUI", -- id: IdDeTitulo("Chat de voz")
 }
 
 local function marcoDe(id)

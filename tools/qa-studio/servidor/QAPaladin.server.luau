@@ -1163,7 +1163,7 @@ local function ventanas()
 			`{if caso_[2] then "Área de teléfono 390×808 (Studio no es táctil: clase escritorio)" else "Pantalla de Studio"}: menú {m and m.Tam} dentro {tostring(m and m.Dentro)}; dispositivo {m and m.Dispositivo}; entradas: {m and m.Items}; se cierra al cerrar la ventana {tostring(m and m.CerroAlCerrar)} y con ⋮ {tostring(m and m.CerroConBoton)}`
 		)
 	end
-	for _, idc in { "Personaje", "ChatDeVoz" } do
+	for _, idc in { "Personaje", "Chatdevoz" } do
 		local cu = cliente("VentanaClicUnico", idc)
 		comprobar(
 			"VEN-CLIC-UNICO-" .. idc,
