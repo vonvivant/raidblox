@@ -1809,6 +1809,44 @@ local function geometra()
 						table.insert(tramos, `{dd}:{if cf then "sí" else "no"}`)
 					end
 					table.insert(lista, `LugarSeguro desde la raíz actual {table.concat(tramos, " ")}`)
+					-- Paso a paso, con los mismos parámetros (RespectCanCollide).
+					do
+						local pe = RaycastParams.new()
+						pe.FilterType = Enum.RaycastFilterType.Exclude
+						pe.RespectCanCollide = true
+						pe.FilterDescendantsInstances = { x.Modelo }
+						local pc = OverlapParams.new()
+						pc.FilterType = Enum.RaycastFilterType.Exclude
+						pc.RespectCanCollide = true
+						pc.FilterDescendantsInstances = { x.Modelo }
+						local desde = x.Raiz.Position
+						local punto = desde + dir * 8
+						local cuerpo = Vector3.new(
+							math.clamp(t.X, 2, 12),
+							math.clamp(t.Y, 4.5, 20),
+							math.clamp(t.Z, 2, 12)
+						)
+						local seccion = Vector3.new(cuerpo.X * 0.8, cuerpo.Y * 0.6, cuerpo.Z * 0.8)
+						local pasos = {}
+						local o1 = workspace:GetPartBoundsInBox(CFrame.new(desde), seccion, pc)
+						table.insert(pasos, `origen {#o1}{if #o1 > 0 then " (" .. o1[1]:GetFullName() .. ")" else ""}`)
+						local sa = workspace:Raycast(desde, Vector3.new(0, -(cuerpo.Y + 6), 0), pe)
+						local altura = if sa then math.clamp(desde.Y - sa.Position.Y, 1, cuerpo.Y) else 3
+						table.insert(pasos, `suelo ahora {if sa then sa.Instance:GetFullName() else "ninguno"}, altura {string.format("%.2f", altura)}`)
+						local su = workspace:Raycast(punto + Vector3.new(0, 4, 0), Vector3.new(0, -(4 + 6 + altura + 2), 0), pe)
+						table.insert(pasos, `suelo destino {if su then su.Instance:GetFullName() else "ninguno"}`)
+						if su then
+							local centro = su.Position + Vector3.new(0, altura, 0)
+							table.insert(pasos, `ΔY {string.format("%.2f", centro.Y - desde.Y)}`)
+							local camino = centro - desde
+							local b1 = workspace:Blockcast(CFrame.new(desde + Vector3.new(0, 0.5, 0)), seccion, camino, pe)
+							local b2 = workspace:Blockcast(CFrame.new(centro + Vector3.new(0, 0.5, 0)), seccion, -camino, pe)
+							table.insert(pasos, `ida {if b1 then b1.Instance:GetFullName() else "libre"}, vuelta {if b2 then b2.Instance:GetFullName() else "libre"}`)
+							local o2 = workspace:GetPartBoundsInBox(CFrame.new(centro), cuerpo, pc)
+							table.insert(pasos, `destino {#o2}{if #o2 > 0 then " (" .. o2[1]:GetFullName() .. ")" else ""}`)
+						end
+						table.insert(lista, "paso a paso a 8: " .. table.concat(pasos, "; "))
+					end
 					table.insert(
 						lista,
 						`cuerpo {tostring(t)}; ida {if ida then ida.Instance:GetFullName() .. " a " .. string.format("%.1f", ida.Distance) else "libre"}; vuelta {if vuelta
