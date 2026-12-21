@@ -78,7 +78,8 @@ type Ventana = {
 	AlCambiar: ((number, number) -> ())?,
 	Ayuda: TextLabel?,
 	BotonMenu: GuiButton?,
-	UltimoClic: { T: number, X: number, Y: number }?,
+	UltimoClic: { T: number, X: number, Y: number, Input: any }?,
+	Agarre: GuiObject?,
 }
 
 type Grupo = { Gui: ScreenGui, Ventanas: number, Conexion: RBXScriptConnection }
@@ -825,7 +826,7 @@ local function abrirMenu(v: Ventana)
 			orden += 1
 			local texto = ReglasVentanas.NombrePreset[p] or p
 			if p == "Completa" and v.Max then
-				texto = "❐ Salir de pantalla completa"
+				texto = "Salir de pantalla completa"
 			end
 			local b = itemMenu(m, texto, "Preset" .. p, alto, orden)
 			items[p] = b
@@ -916,13 +917,17 @@ local function alApretarTitulo(v: Ventana, input: InputObject)
 	end
 	local ahora = os.clock()
 	local u = v.UltimoClic
+	-- El mismo aviso repetido no cuenta (ni para doble clic ni para arrastrar).
+	if u and u.Input == input then
+		return
+	end
 	if u and ReglasVentanas.EsDobleClic(u.T, u.X, u.Y, ahora, input.Position.X, input.Position.Y) then
 		v.UltimoClic = nil
 		cancelarOp()
 		alternarMaximizar(v)
 		return
 	end
-	v.UltimoClic = { T = ahora, X = input.Position.X, Y = input.Position.Y }
+	v.UltimoClic = { T = ahora, X = input.Position.X, Y = input.Position.Y, Input = input }
 	empezarOp(v, "Mover", input)
 end
 
@@ -1064,6 +1069,7 @@ function VentanaManager.Registrar(marco: GuiObject, opciones: Opciones): Manejad
 		Ayuda = nil,
 		BotonMenu = nil,
 		UltimoClic = nil,
+		Agarre = nil,
 	}
 	ventanas[id] = v
 	-- El tamaño mínimo lo maneja el gestor (en unidades locales); un
@@ -1093,13 +1099,11 @@ function VentanaManager.Registrar(marco: GuiObject, opciones: Opciones): Manejad
 	local titulo = opciones.Titulo
 	local cerrar = opciones.Cerrar
 	if titulo then
-		titulo.Active = true
-		table.insert(
-			v.Conexiones,
-			titulo.InputBegan:Connect(function(input: InputObject)
-				alApretarTitulo(v, input)
-			end)
-		)
+		-- UN solo receptor del clic en el título: la franja de agarre, que
+		-- tapa el texto. Si el texto también escuchara, un clic llegaría dos
+		-- veces en el mismo instante y se tomaría como doble clic (maximizaba
+		-- la ventana y cortaba el arrastre: reporte del 21/12).
+		titulo.Active = false
 		-- Franja de agarre: toda la barra de título (44 de alto) hasta los
 		-- botones, no solo el texto. Con el dedo se agarra cómodo.
 		local reservado = if cerrar then (cerrar.Size.X.Offset + 4) * 2 + 12 else 12
@@ -1110,6 +1114,7 @@ function VentanaManager.Registrar(marco: GuiObject, opciones: Opciones): Manejad
 		agarre.Size = UDim2.new(1, -reservado, 0, 44)
 		agarre.ZIndex = 40
 		agarre.Parent = marco
+		v.Agarre = agarre
 		table.insert(
 			v.Conexiones,
 			agarre.InputBegan:Connect(function(input: InputObject)
@@ -1150,7 +1155,23 @@ function VentanaManager.Registrar(marco: GuiObject, opciones: Opciones): Manejad
 
 	-- Un solo botón ⋮ a la izquierda de la X: la organización rápida.
 	if cerrar and not opciones.SinBotones then
-		local bMenu = boton(marco, "⋮", "BotonOrganizar")
+		-- Los tres puntos se dibujan con marcos: el carácter ⋮ no está en la
+		-- fuente y se veía como un rectángulo vacío.
+		local bMenu = boton(marco, "", "BotonOrganizar")
+		for i = -1, 1 do
+			local punto = Instance.new("Frame")
+			punto.Name = "Punto"
+			punto.AnchorPoint = Vector2.new(0.5, 0.5)
+			punto.Position = UDim2.new(0.5, 0, 0.5, i * 7)
+			punto.Size = UDim2.fromOffset(4, 4)
+			punto.BorderSizePixel = 0
+			punto.BackgroundColor3 = Color3.fromRGB(235, 235, 245)
+			punto.Active = false
+			local redondo = Instance.new("UICorner")
+			redondo.CornerRadius = UDim.new(1, 0)
+			redondo.Parent = punto
+			punto.Parent = bMenu
+		end
 		bMenu.AnchorPoint = cerrar.AnchorPoint
 		bMenu.Size = cerrar.Size
 		bMenu.Position = cerrar.Position - UDim2.fromOffset(cerrar.Size.X.Offset + 4, 0)
@@ -1414,16 +1435,41 @@ function VentanaManager.EnAjuste(): string?
 	return if a then a.V.Id else nil
 end
 
--- Para la QA: el doble clic por el mismo manejador que el título.
-function VentanaManager.ClicTitulo(id: string, x: number, y: number): boolean
+-- Para la QA: un clic en el título por el mismo manejador. `repetir` entrega
+-- el MISMO aviso dos veces (como si dos receptores lo recibieran).
+function VentanaManager.ClicTitulo(id: string, x: number, y: number, repetir: boolean?): boolean
 	local v = ventanas[id]
 	if not v then
 		return false
 	end
 	local falso = { UserInputType = Enum.UserInputType.MouseButton1, Position = Vector3.new(x, y, 0) }
 	alApretarTitulo(v, falso :: any)
+	if repetir then
+		alApretarTitulo(v, falso :: any)
+	end
 	cancelarOp()
 	return true
+end
+
+-- Para la QA: cuántos objetos del gestor escuchan el clic del título en ese
+-- punto de la pantalla, según lo que Roblox tiene realmente debajo.
+function VentanaManager.ReceptoresTitulo(id: string, x: number, y: number): (number, number)
+	local v = ventanas[id]
+	local jugador = game:GetService("Players").LocalPlayer
+	local pg = jugador and jugador:FindFirstChildOfClass("PlayerGui")
+	if not v or not pg then
+		return -1, -1
+	end
+	local receptores, total = 0, 0
+	for _, o in pg:GetGuiObjectsAtPosition(x, y) do
+		if o:IsDescendantOf(v.Marco) then
+			total += 1
+			if o == v.Agarre then
+				receptores += 1
+			end
+		end
+	end
+	return receptores, total
 end
 
 function VentanaManager.Dispositivo(): string

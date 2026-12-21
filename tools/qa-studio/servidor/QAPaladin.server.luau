@@ -1163,6 +1163,20 @@ local function ventanas()
 			`{if caso_[2] then "Área de teléfono 390×808 (Studio no es táctil: clase escritorio)" else "Pantalla de Studio"}: menú {m and m.Tam} dentro {tostring(m and m.Dentro)}; dispositivo {m and m.Dispositivo}; entradas: {m and m.Items}; se cierra al cerrar la ventana {tostring(m and m.CerroAlCerrar)} y con ⋮ {tostring(m and m.CerroConBoton)}`
 		)
 	end
+	for _, idc in { "Personaje", "ChatDeVoz" } do
+		local cu = cliente("VentanaClicUnico", idc)
+		comprobar(
+			"VEN-CLIC-UNICO-" .. idc,
+			typeof(cu) == "table"
+				and cu.Receptores == 1
+				and cu.Max == false
+				and cu.Igual == true
+				and cu.TextoBoton == ""
+				and cu.Puntos == 3
+				and cu.Recorta == true,
+			`{idc} en compacto ({cu and cu.Tam}): debajo del título {cu and cu.Debajo} objetos de la ventana y {cu and cu.Receptores} receptor del clic; el mismo clic entregado dos veces no maximiza ({tostring(cu and cu.Max == false)}) ni cambia tamaño ni lugar ({tostring(cu and cu.Igual)}); botón de tres puntos dibujado ({cu and cu.Puntos} puntos, texto «{cu and cu.TextoBoton}»); contenido recortado {tostring(cu and cu.Recorta)}`
+		)
+	end
 	local dc = cliente("VentanaDobleClic", "Personaje")
 	comprobar(
 		"VEN-DOBLECLIC",

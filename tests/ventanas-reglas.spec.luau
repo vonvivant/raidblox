@@ -470,4 +470,13 @@ prueba("ventanas 1: doble clic en el título (tiempo y distancia)", function()
 	exigir(not R.EsDobleClic(1, 100, 100, 1.5, 100, 100), "demasiado lento")
 	exigir(not R.EsDobleClic(1, 100, 100, 1.1, 140, 100), "arrastre, no doble clic")
 	exigir(not R.EsDobleClic(nil, nil, nil, 1, 0, 0), "primer clic")
+	-- Un mismo clic que llega dos veces en el mismo cuadro (la franja de
+	-- agarre y el texto del título) no es doble clic: maximizaba la ventana
+	-- al empezar a arrastrarla y cortaba el arrastre (reporte del 21/12).
+	exigir(not R.EsDobleClic(1, 100, 100, 1, 100, 100), "mismo aviso dos veces")
+	exigir(not R.EsDobleClic(1, 100, 100, 1.016, 100, 100), "dos avisos en el mismo cuadro")
+	-- Los rótulos del menú no usan símbolos que la fuente no tiene.
+	for _, texto in R.NombrePreset do
+		exigir(not string.find(texto, "[\128-\255]"), `rótulo sin símbolos: {texto}`)
+	end
 end)

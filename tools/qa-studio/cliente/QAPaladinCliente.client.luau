@@ -147,6 +147,7 @@ local GUI_DE = {
 	Comercio = "ComercioUI",
 	Crafteo = "CrafteoUI",
 	Subastas = "SubastaUI",
+	ChatDeVoz = "VozUI",
 }
 
 local function marcoDe(id)
@@ -449,10 +450,12 @@ function acciones.VentanaDobleClic(id)
 	task.wait(0.05)
 	VentanaManager.Accion(id, "Restaurar")
 	VentanaManager.ClicTitulo(id, 300, 120)
+	task.wait(0.12)
 	VentanaManager.ClicTitulo(id, 302, 121)
 	local max1 = estado(id).Max
 	task.wait(0.5)
 	VentanaManager.ClicTitulo(id, 300, 120)
+	task.wait(0.12)
 	VentanaManager.ClicTitulo(id, 301, 120)
 	local max2 = estado(id).Max
 	task.wait(0.5)
@@ -462,6 +465,67 @@ function acciones.VentanaDobleClic(id)
 	local max3 = estado(id).Max
 	marco.Visible = false
 	return { Max1 = max1, Max2 = max2, Max3 = max3 }
+end
+
+-- Un clic para arrastrar NO cambia el tamaño (reporte del 21/12: la ventana
+-- en compacto se agrandaba al tocar el título y no se dejaba arrastrar,
+-- porque el clic llegaba a dos receptores y contaba como doble clic).
+-- Mira lo que Roblox tiene de verdad debajo del título y entrega el mismo
+-- aviso dos veces.
+function acciones.VentanaClicUnico(id)
+	local marco = marcoDe(id)
+	if not marco then
+		return { Error = "no está " .. id }
+	end
+	marco.Visible = true
+	task.wait(0.1)
+	VentanaManager.Accion(id, "Restaurar")
+	task.wait(0.4)
+	VentanaManager.Accion(id, "Preset:Compacto")
+	task.wait(0.1)
+	local antes = estado(id)
+	local titulo = marco:FindFirstChild("Titulo") :: GuiObject?
+	local recep, total = -1, -1
+	if titulo then
+		local c = titulo.AbsolutePosition + titulo.AbsoluteSize / 2
+		recep, total = VentanaManager.ReceptoresTitulo(id, c.X, c.Y)
+		if total <= 0 then
+			local inset = game:GetService("GuiService"):GetGuiInset()
+			recep, total = VentanaManager.ReceptoresTitulo(id, c.X, c.Y + inset.Y)
+		end
+	end
+	task.wait(0.5)
+	VentanaManager.ClicTitulo(id, 300, 120, true)
+	local despues = estado(id)
+	local boton = marco:FindFirstChild("BotonOrganizar") :: TextButton?
+	local puntos = 0
+	if boton then
+		for _, h in boton:GetChildren() do
+			if h.Name == "Punto" then
+				puntos += 1
+			end
+		end
+	end
+	local contenido = marco:FindFirstChild("Contenido") :: Frame?
+	local g0, g1 = antes and antes.Geo, despues and despues.Geo
+	local igual = g0 ~= nil
+		and g1 ~= nil
+		and math.abs(g0.W - g1.W) < 0.5
+		and math.abs(g0.H - g1.H) < 0.5
+		and math.abs(g0.X - g1.X) < 0.5
+		and math.abs(g0.Y - g1.Y) < 0.5
+	VentanaManager.Accion(id, "Restaurar")
+	marco.Visible = false
+	return {
+		Receptores = recep,
+		Debajo = total,
+		Max = despues and despues.Max,
+		Igual = igual,
+		Tam = g0 and `{math.round(g0.W)}×{math.round(g0.H)}` or "?",
+		TextoBoton = boton and boton.Text or "sin botón",
+		Puntos = puntos,
+		Recorta = contenido ~= nil and contenido.ClipsDescendants,
+	}
 end
 
 function acciones.VentanaResoluciones(ids)

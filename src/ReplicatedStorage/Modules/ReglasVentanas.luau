@@ -438,13 +438,13 @@ ReglasVentanas.Presets = {
 	Tamano = { "Compacto", "Mediano", "Completa" } :: { Preset },
 }
 ReglasVentanas.NombrePreset = {
-	Izquierda = "◧ Izquierda",
+	Izquierda = "Izquierda",
 	Centro = "Centro",
-	Derecha = "Derecha ◨",
-	Original = "⟲ Original",
+	Derecha = "Derecha",
+	Original = "Original",
 	Compacto = "Compacto",
 	Mediano = "Mediano",
-	Completa = "▢ Pantalla completa",
+	Completa = "Pantalla completa",
 } :: { [string]: string }
 -- Margen entre ventanas y contra el borde en los presets.
 ReglasVentanas.MargenPreset = 8
@@ -545,9 +545,9 @@ end
 function ReglasVentanas.TextoAjuste(modo: string, dispositivo: Dispositivo): string
 	local que = if modo == "Mover" then "MOVER" else "TAMAÑO"
 	if dispositivo == "Mando" then
-		return `{que} · stick o ✚ · Y: {if modo == "Mover" then "tamaño" else "mover"} · LT/RT: posiciones · LB/RB: otra ventana · A: listo · B: cancelar · X: original`
+		return `{que} · stick o cruceta · Y: {if modo == "Mover" then "tamaño" else "mover"} · LT/RT: posiciones · LB/RB: otra ventana · A: listo · B: cancelar · X: original`
 	elseif dispositivo == "Tactil" then
-		return `{que} · arrastrá el título o la esquina ◢ · tocá ⋮ para posiciones`
+		return `{que} · arrastrá el título o la esquina ◢ · tocá ••• para posiciones`
 	end
 	return `{que} · flechas o WASD · Tab: {if modo == "Mover" then "tamaño" else "mover"} · Z/C: posiciones · Q/E: otra ventana · Enter: listo · Esc: cancelar · R: original`
 end
@@ -556,9 +556,9 @@ end
 -- se ofrece, en táctil se arrastra directo).
 function ReglasVentanas.EtiquetaAjuste(dispositivo: Dispositivo): string?
 	if dispositivo == "Mando" then
-		return "✥ Mover y ajustar con el mando"
+		return "Mover y ajustar con el mando"
 	elseif dispositivo == "Teclado" then
-		return "✥ Mover y ajustar con el teclado"
+		return "Mover y ajustar con el teclado"
 	end
 	return nil
 end
@@ -578,13 +578,15 @@ function ReglasVentanas.Siguiente<T>(lista: { T }, actual: T, paso: number): T?
 end
 
 -- ¿Dos clics (o toques) seguidos sobre el título cuentan como doble clic?
-ReglasVentanas.DobleClic = { Segundos = 0.35, Distancia = 6 }
+-- MinSegundos: dos avisos del MISMO clic (dos receptores bajo el puntero, o
+-- el mismo aviso repetido) llegan en el mismo cuadro; eso no es un doble clic.
+ReglasVentanas.DobleClic = { Segundos = 0.35, Distancia = 6, MinSegundos = 0.05 }
 function ReglasVentanas.EsDobleClic(t0: number?, x0: number?, y0: number?, t1: number, x1: number, y1: number): boolean
 	if not t0 or not x0 or not y0 then
 		return false
 	end
 	local dt = t1 - t0
-	return dt >= 0
+	return dt >= ReglasVentanas.DobleClic.MinSegundos
 		and dt <= ReglasVentanas.DobleClic.Segundos
 		and math.abs(x1 - x0) <= ReglasVentanas.DobleClic.Distancia
 		and math.abs(y1 - y0) <= ReglasVentanas.DobleClic.Distancia

@@ -214,7 +214,9 @@ abrir.Text = "🎙 Voz"
 UIKit.Esquinas(abrir, 6)
 MenuLateral.Agregar(abrir, 5)
 
-local ventana, contenido = UIKit.Ventana(gui, "Chat de voz", UDim2.fromScale(0.36, 0.62))
+-- Mínimo: aviso, 4 canales, micrófono, título y al menos dos filas de la
+-- lista (38 + 144 + 72 + 72 de contenido, más 56 del marco).
+local ventana, contenido = UIKit.Ventana(gui, "Chat de voz", UDim2.fromScale(0.36, 0.62), { MinW = 320, MinH = 380 })
 local aviso = UIKit.Texto(contenido, "", UDim2.new(1, 0, 0, 34))
 aviso.TextColor3 = UIKit.Colores.TextoSuave
 local canales = Instance.new("Frame")

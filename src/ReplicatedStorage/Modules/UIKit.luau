@@ -84,6 +84,9 @@ function UIKit.Ventana(padre: Instance, titulo: string, tam: UDim2, opciones: Op
 	contenido.Position = UDim2.fromOffset(12, 44)
 	contenido.Size = UDim2.new(1, -24, 1, -56)
 	contenido.BackgroundTransparency = 1
+	-- Achicada al mínimo, lo que no entra se corta adentro de la ventana en
+	-- vez de dibujarse encima del mundo.
+	contenido.ClipsDescendants = true
 	contenido.Parent = marco
 
 	marco.Parent = padre
