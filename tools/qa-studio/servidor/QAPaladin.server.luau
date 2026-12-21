@@ -1202,7 +1202,7 @@ local function geometra()
 	-- del servidor. Sin agro ni velocidad: no camina ni persigue, pero la
 	-- física lo mueve como a cualquier enemigo.
 	local actuales: { Model } = {}
-	local function npcReal(pos: Vector3, nombre: string?): any
+	local function npcReal(pos: Vector3, nombre: string?, velocidad: number?): any
 		local npc = EnemyManager.Crear({
 			Nombre = nombre or "QA Objetivo",
 			Nivel = 10,
@@ -1211,7 +1211,7 @@ local function geometra()
 			Defensa = 0,
 			RangoAtaque = 0.5,
 			CadenciaAtaque = 60,
-			Velocidad = 0,
+			Velocidad = velocidad or 0,
 			RadioAgro = 0,
 			RadioCorrea = 5000,
 			Escala = 1,
@@ -1350,14 +1350,6 @@ local function geometra()
 		curarTodo(x)
 		return d, if motivo then `no salió ({motivo})` else fin
 	end
-	local function lento(s: { [string]: boolean }): boolean
-		for n in s do
-			if string.sub(n, 1, 1) == "-" then
-				return true
-			end
-		end
-		return false
-	end
 	local function tiene(s: { [string]: boolean }, patron: string): boolean
 		for n in s do
 			if string.find(n, patron, 1, true) then
@@ -1375,9 +1367,9 @@ local function geometra()
 		avisos()
 		return suelo(7, 0)
 	end
-	local function ponerNpc(pos: Vector3): any
+	local function ponerNpc(pos: Vector3, velocidad: number?): any
 		soltarNpcs()
-		munieco = npcReal(pos)
+		munieco = npcReal(pos, nil, velocidad)
 		return munieco
 	end
 
@@ -1651,8 +1643,12 @@ local function geometra()
 					npcEn = suelo(5, 0)
 				elseif id == "GEOMETER_007" then
 					npcEn = centro
+				elseif id == "GEOMETER_003" then
+					npcEn = suelo(-6, 0) -- detrás: el camino de la carrera queda libre
 				end
-				ponerNpc(npcEn)
+				-- Velocidad 1 (casi quieto) para que la ralentización se vea en
+				-- su WalkSpeed: el motor no la publica entre los Efectos.
+				ponerNpc(npcEn, if id == "GEOMETER_007" then 0 else 1)
 				local objetivo: any = nil
 				local punto: Vector3? = centro
 				if id == "GEOMETER_001" then
@@ -1705,8 +1701,13 @@ local function geometra()
 				local posJ, posN = x.Raiz.Position, o and o.Raiz.Position
 				local minimo = manaAntes
 				local vistosN, vistosJ = {}, {}
+				local velBase = if o then o.Humanoid.WalkSpeed else 0
+				local velMin = velBase
 				local vigia = RunService.Heartbeat:Connect(function()
 					minimo = math.min(minimo, x.Mana)
+					if o and o.Humanoid then
+						velMin = math.min(velMin, o.Humanoid.WalkSpeed)
+					end
 					for n in nombresEfectos(o) do
 						vistosN[n] = true
 					end
@@ -1727,6 +1728,8 @@ local function geometra()
 				local m = {
 					Danio = vidaAntes - (o and o.Humanoid.Health or 0),
 					EfN = vistosN,
+					VelBase = velBase,
+					VelMin = velMin,
 					EfJ = vistosJ,
 					Escudo = x.Escudo,
 					EscudoHasta = x.EscudoHasta - t0,
@@ -1771,6 +1774,26 @@ local function geometra()
 					)}; plano {if m.Nodos >= 0 then "+" else ""}{m.Nodos} nodos, {if m.Aristas >= 0 then "+" else ""}{m.Aristas} conexiones, {if m.Figuras >= 0
 						then "+"
 						else ""}{m.Figuras} figuras, {m.Muros} muros`
+				if id == "GEOMETER_003" and not recarga then
+					local dir = Vector3.new(centro.X - posJ.X, 0, centro.Z - posJ.Z).Unit
+					local destino = posJ + dir * (v and v.Distancia or 12)
+					local op = OverlapParams.new()
+					op.FilterType = Enum.RaycastFilterType.Exclude
+					op.FilterDescendantsInstances = { x.Modelo }
+					local lista = {}
+					for _, parte in workspace:GetPartBoundsInBox(CFrame.new(destino), Vector3.new(4, 6, 4), op) do
+						table.insert(lista, parte:GetFullName())
+					end
+					local rp = RaycastParams.new()
+					rp.FilterType = Enum.RaycastFilterType.Exclude
+					rp.FilterDescendantsInstances = { x.Modelo }
+					local piso = workspace:Raycast(destino + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), rp)
+					caso(
+						"GEO-DIAG-003" .. sufijo,
+						"OBSERVADO",
+						`Destino a {v and v.Distancia} studs: {tostring(destino)}; piso {if piso then piso.Instance:GetFullName() else "ninguno"}; en la caja: {table.concat(lista, ", ")}`
+					)
+				end
 				if soloOtro[id] then
 					comprobar(id .. sufijo, not recarga and math.abs(gasto) < 0.5, `Sin {soloOtro[id]}: rechazo sin cobro · {detalle}`)
 					return
@@ -1794,7 +1817,10 @@ local function geometra()
 					exige(m.EfN.Sangrado == true, "sangrado")
 				end
 				if v and v.Ralentizar then
-					exige(lento(m.EfN), "ralentizado")
+					exige(
+						m.VelBase > 0 and m.VelMin <= m.VelBase * (1 - v.Ralentizar.Porcentaje / 100) + 0.02,
+						`ralentizado (WalkSpeed {string.format("%.2f", m.VelBase)}→{string.format("%.2f", m.VelMin)}, −{v.Ralentizar.Porcentaje}%)`
+					)
 				end
 				if v and v.Inmovilizar then
 					exige(m.EfN["Inmóvil"] == true, "inmóvil")
@@ -1992,12 +2018,14 @@ local function geometra()
 
 	-- Recargas largas: siguen corriendo tras morir y tras cambiar de clase
 	-- (persistencia en la sesión; la reconexión real está en T-020).
+	x = c()
 	listoParaLanzar(x)
-	CombatManager.FijarRecurso(x, 1)
-	usar("GEOMETER_008", nil, nil)
-	usar("GEOMETER_024", nil, nil)
-	usar("GEOMETER_028", nil, nil)
-	task.wait(1)
+	for _, id in { "GEOMETER_024", "GEOMETER_028" } do
+		x.BloqueoHasta = 0
+		CombatManager.FijarRecurso(x, 1)
+		usar(id, nil, nil)
+		task.wait(1)
+	end
 	local function restantes(): string
 		local y = c()
 		local partes = {}

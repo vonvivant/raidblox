@@ -1308,6 +1308,10 @@ local function publicarEfectos(c: Combatiente)
 	for _, p in c.Periodicos do
 		if p.Tipo == "Cura" then
 			agregar("Regeneración", p.Hasta, true)
+		elseif p.Veneno and string.sub(p.Veneno, 1, 8) == "Sangrado" then
+			-- Sangrados con nombre (para tope de acumulación: el del Geómetra,
+			-- el del Summoner): se ven como Sangrado, no como Veneno.
+			agregar("Sangrado", p.Hasta, false)
 		elseif p.Veneno then
 			agregar(if p.Dosis > 1 then `Veneno x{p.Dosis}` else "Veneno", p.Hasta, false)
 		else
