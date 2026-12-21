@@ -1162,6 +1162,9 @@ local function geometra()
 	local GB = require(Configs.GeometraBalanceConfig)
 	local GeometraManager = require(Systems.Combate.GeometraManager)
 	local PlanoGeometra = require(Systems.Combate.PlanoGeometra)
+	local EnemyManager = require(Systems.Combate.EnemyManager)
+	local ProyectilesManager = require(Systems.Combate.ProyectilesManager)
+	local AntiCheat = require(Systems.AntiCheat)
 	local GEO = GeometraConfig.ClaseId
 
 	local function contar(): (number, number, number)
@@ -1178,20 +1181,74 @@ local function geometra()
 		local p = x.Raiz.Position + cf.LookVector * adelante + cf.RightVector * derecha
 		return Vector3.new(p.X, x.Raiz.Position.Y - 2.5, p.Z)
 	end
-	local function preparar(): Vector3
-		local x = c()
-		GeometraManager.Limpiar(jugador)
-		listoParaLanzar(x)
-		CombatManager.FijarRecurso(x, 1)
-		curarTodo(x)
-		local centro = suelo(7, 0)
-		if munieco then
-			munieco.Modelo:PivotTo(CFrame.new(Vector3.new(centro.X, x.Raiz.Position.Y, centro.Z)))
-			munieco.Humanoid.Health = munieco.Humanoid.MaxHealth
+	local function piezas(): ({ BasePart }, number)
+		local lista = {}
+		local altas = 0
+		local carpeta = workspace:FindFirstChild("GeometraConstrucciones")
+		for _, p in (if carpeta then carpeta:GetChildren() else {}) do
+			if p:IsA("BasePart") and p:GetAttribute("Duenio") == jugador.UserId then
+				table.insert(lista, p)
+				if p.Name == "MurallaDeVectores" then
+					altas += 1
+				end
+			end
 		end
-		avisos()
-		return centro
+		return lista, altas
 	end
+
+	-- Objetivo de prueba REAL (orden del 20/12 21:06, GEOMETER_007): un enemigo
+	-- del juego creado por EnemyManager.Crear: modelo R15 con Humanoid,
+	-- HumanoidRootPart, colisiones de un personaje, sin anclar y con la red
+	-- del servidor. Sin agro ni velocidad: no camina ni persigue, pero la
+	-- física lo mueve como a cualquier enemigo.
+	local actuales: { Model } = {}
+	local function npcReal(pos: Vector3, nombre: string?): any
+		local npc = EnemyManager.Crear({
+			Nombre = nombre or "QA Objetivo",
+			Nivel = 10,
+			Vida = 1000000,
+			Danio = 1,
+			Defensa = 0,
+			RangoAtaque = 0.5,
+			CadenciaAtaque = 60,
+			Velocidad = 0,
+			RadioAgro = 0,
+			RadioCorrea = 5000,
+			Escala = 1,
+			Color = Color3.fromRGB(150, 150, 165),
+			Pasivo = false,
+			Posicion = pos,
+		})
+		if not npc then
+			return nil
+		end
+		table.insert(actuales, npc.Modelo)
+		local co = npc.Combatiente
+		task.wait(0.3)
+		esperar(function()
+			return co.Raiz.AssemblyLinearVelocity.Magnitude < 0.5
+		end, 4)
+		task.wait(0.2)
+		return co
+	end
+	local function soltarNpcs()
+		for _, m in actuales do
+			if m.Parent then
+				m:Destroy()
+			end
+		end
+		table.clear(actuales)
+	end
+	local function describirNpc(o: any): string
+		local raiz = o.Raiz
+		local hum = o.Humanoid
+		return `R15 {tostring(hum.RigType == Enum.HumanoidRigType.R15)}, raíz colisiona {tostring(raiz.CanCollide)}, anclado {tostring(
+			raiz.Anchored
+		)}, alto {string.format("%.1f", o.Modelo:GetExtentsSize().Y)}, en el suelo {tostring(
+			hum.FloorMaterial ~= Enum.Material.Air
+		)}, desplazable {tostring(CombatManager.Desplazable(o))}`
+	end
+
 	local function rapida(forma: string, centro: Vector3, solicitud: string?)
 		cliente("Accion", "GeoRapida", {
 			Forma = forma,
@@ -1224,143 +1281,602 @@ local function geometra()
 		usar("GEOMETER_004", nil, hasta)
 		task.wait(0.5)
 	end
+	local function equipar(item: string): boolean
+		DataManager.AddItem(jugador, item, 1)
+		local dd = DataManager.GetData(jugador)
+		for _, it in dd.Inventario.Slots do
+			if it.ItemId == item then
+				cliente("Equipar", it.Uid)
+				task.wait(0.6)
+				return true
+			end
+		end
+		return false
+	end
+	-- Vida que pierde el Geómetra con 100 de daño ya calculado de esa escuela
+	-- (lo absorbido por escudos no cuenta). Lo cura después.
+	local function recibido(escuela: string): number
+		local v = golpe(100, escuela)
+		curarTodo(c())
+		return v
+	end
+	-- Vida que pierde el objetivo con 100 de daño del Geómetra (Infligido).
+	local function infligido(escuela: string): number
+		local x, o = c(), munieco
+		if not o or not CombatManager.EstaVivo(o) then
+			return -1
+		end
+		local antes = o.Humanoid.Health
+		CombatManager.DanioDirecto(x, o, 100, escuela :: any, false)
+		local d = antes - o.Humanoid.Health
+		o.Humanoid.Health = o.Humanoid.MaxHealth
+		return d
+	end
+	-- Un proyectil real del enemigo hacia el Geómetra (ProyectilesManager, la
+	-- misma tubería de las flechas). Devuelve la vida perdida y cómo terminó.
+	local habFlecha = nil
+	for _, h in (ClassConfig.Clases.Arquero and ClassConfig.Clases.Arquero.Habilidades or {}) do
+		if not habFlecha then
+			habFlecha = h
+		end
+	end
+	local function flecha(): (number, string)
+		local x, o = c(), munieco
+		if not habFlecha or not o then
+			return -1, "sin habilidad o sin enemigo"
+		end
+		local antes = x.Humanoid.Health
+		local fin = "?"
+		local dir = x.Raiz.Position - o.Raiz.Position
+		local _, motivo = ProyectilesManager.Lanzar({
+			Fuente = o,
+			Habilidad = habFlecha,
+			Direccion = dir.Unit,
+			Velocidad = 120,
+			Gravedad = 0,
+			Efectivo = 80,
+			Maximo = 100,
+			CaidaMinima = 1,
+			Radio = 0.5,
+			AlTerminar = function(_p, m)
+				fin = m
+			end,
+		})
+		esperar(function()
+			return fin ~= "?"
+		end, 3)
+		task.wait(0.2)
+		local d = antes - x.Humanoid.Health
+		curarTodo(x)
+		return d, if motivo then `no salió ({motivo})` else fin
+	end
+	local function lento(s: { [string]: boolean }): boolean
+		for n in s do
+			if string.sub(n, 1, 1) == "-" then
+				return true
+			end
+		end
+		return false
+	end
+	local function tiene(s: { [string]: boolean }, patron: string): boolean
+		for n in s do
+			if string.find(n, patron, 1, true) then
+				return true
+			end
+		end
+		return false
+	end
+	local function preparar(): Vector3
+		local x = c()
+		GeometraManager.Limpiar(jugador)
+		listoParaLanzar(x)
+		CombatManager.FijarRecurso(x, 1)
+		curarTodo(x)
+		avisos()
+		return suelo(7, 0)
+	end
+	local function ponerNpc(pos: Vector3): any
+		soltarNpcs()
+		munieco = npcReal(pos)
+		return munieco
+	end
 
 	-- Clase y nivel.
 	elegir(GEO)
 	local d = DataManager.GetData(jugador)
-	comprobar("GEO-01", d ~= nil and d.Clase == GEO and #ClassConfig.Clases[GEO].Habilidades == 30, `Clase {d and d.Clase}, {#ClassConfig.Clases[GEO].Habilidades} técnicas`)
+	comprobar(
+		"GEO-01",
+		d ~= nil and d.Clase == GEO and #ClassConfig.Clases[GEO].Habilidades == 30,
+		`Clase {d and d.Clase}, {#ClassConfig.Clases[GEO].Habilidades} técnicas`
+	)
 	DataManager.AddExperience(jugador, 10 ^ 9)
 	task.wait(1)
 	if not reiniciar() then
 		caso("GEO-02", "FALLA", "no reapareció como Geómetra")
 		return
 	end
-	munieco = munieco or crearMunieco("QA_Munieco", 7)
 	local x = c()
-	caso("GEO-02", "OBSERVADO", `Maná máximo {math.floor(x.Stats.ManaMax or 0)}; runa {tostring(jugador:GetAttribute("GeoModo"))}`)
+	caso(
+		"GEO-02",
+		"OBSERVADO",
+		`Maná máximo {math.floor(x.Stats.ManaMax or 0)}; runa {tostring(jugador:GetAttribute("GeoModo"))}; Ataque {x.Stats.Ataque}, Poder {x.Stats.Poder}`
+	)
+	local prueba = ponerNpc(suelo(7, 0))
+	comprobar(
+		"GEO-NPC-01",
+		prueba ~= nil
+			and prueba.Humanoid ~= nil
+			and not prueba.Raiz.Anchored
+			and CombatManager.Desplazable(prueba)
+			and prueba.Raiz.Position.Y > x.Raiz.Position.Y - 4,
+		if prueba then `Objetivo real: {describirNpc(prueba)}` else "EnemyManager.Crear no devolvió nada"
+	)
 
-	-- Las 30, una por una.
-	local soloOtro = { GEOMETER_023 = "necesita un aliado de la Party (multijugador)", GEOMETER_027 = "necesita un aliado caído (multijugador)" }
-	for i = 1, 30 do
-		local id = string.format("GEOMETER_%03d", i)
-		local hab = ClassConfig.Clases[GEO].Habilidades[i]
-		local okH, e = pcall(function()
-			local centro = preparar()
-			x = c()
-			local objetivo: any = nil
-			local punto: Vector3? = centro
-			if id == "GEOMETER_001" then
-				punto = suelo(4, 4)
-			elseif id == "GEOMETER_004" then
-				anclarEn(suelo(5, -4))
-				anclarEn(suelo(5, 4))
-				punto = suelo(5, -4)
-			elseif id == "GEOMETER_013" then
-				local a1, a2, b1, b2 = suelo(3, -4), suelo(11, 4), suelo(3, 4), suelo(11, -4)
-				for _, p in { a1, a2, b1, b2 } do
-					anclarEn(p)
+	------------------------------------------------------------------
+	-- GEOMETER_007 con un objetivo desplazable real (12 casos; los dos de
+	-- PvP van en la QA multijugador).
+	------------------------------------------------------------------
+	local function impulso(tag: string, prep: ((o: any) -> ())?, donde: Vector3?): any
+		local centro = preparar()
+		x = c()
+		local o = ponerNpc(donde or centro)
+		if prep then
+			prep(o)
+		end
+		listoParaLanzar(x)
+		CombatManager.FijarRecurso(x, 1)
+		local mana0 = x.Mana
+		local minimo = mana0
+		local vigia = RunService.Heartbeat:Connect(function()
+			minimo = math.min(minimo, x.Mana)
+		end)
+		local antes = o.Raiz.Position
+		local dist0 = (Vector3.new(antes.X, 0, antes.Z) - Vector3.new(x.Raiz.Position.X, 0, x.Raiz.Position.Z)).Magnitude
+		usar("GEOMETER_007", o, nil)
+		task.wait(1.2)
+		vigia:Disconnect()
+		local despues = o.Raiz.Position
+		local plano = Vector3.new(despues.X - antes.X, 0, despues.Z - antes.Z)
+		local dist1 = (Vector3.new(despues.X, 0, despues.Z) - Vector3.new(x.Raiz.Position.X, 0, x.Raiz.Position.Z)).Magnitude
+		return {
+			O = o,
+			Movio = plano.Magnitude,
+			Antes = dist0,
+			Despues = dist1,
+			Alto = despues.Y - antes.Y,
+			Gasto = mana0 - minimo,
+			Recarga = CombatManager.EnRecarga(jugador, "GEOMETER_007"),
+			Aviso = avisos(),
+			Vel = o.Raiz.AssemblyLinearVelocity.Magnitude,
+			Piso = o.Humanoid.FloorMaterial ~= Enum.Material.Air,
+		}
+	end
+	local function txt(r: any): string
+		return `movido {string.format("%.1f", r.Movio)} studs (distancia al Geómetra {string.format("%.1f", r.Antes)}→{string.format(
+			"%.1f",
+			r.Despues
+		)}), altura {string.format("%+.1f", r.Alto)}, maná −{math.floor(r.Gasto + 0.5)}, recarga {tostring(r.Recarga)}, en el piso {tostring(
+			r.Piso
+		)} · aviso «{r.Aviso}»`
+	end
+	local okImp, errImp = pcall(function()
+		equipar("EspadaHierro")
+		local distF = GB.Fichas.GEOMETER_007.Fisico.Distancia
+		-- 1 y 3: empuje físico, distancia.
+		local r = impulso("F")
+		comprobar(
+			"GEOMETER_007-EMPUJE",
+			r.Recarga and r.Despues > r.Antes + 4 and math.abs(r.Movio - distF) <= 2 and math.abs(r.Gasto - 12) < 1,
+			`Física (empuje): {txt(r)}`
+		)
+		comprobar(
+			"GEOMETER_007-DISTANCIA",
+			math.abs(r.Movio - distF) <= 2 and math.abs(r.Alto) < 3 and r.Piso,
+			`Ficha {distF} studs; medido {string.format("%.1f", r.Movio)}; quedó de pie en el suelo {tostring(r.Piso)}`
+		)
+		-- 12: limpieza (después del empuje queda quieto, sin estados raros).
+		task.wait(1)
+		comprobar(
+			"GEOMETER_007-LIMPIEZA",
+			r.O.Raiz.AssemblyLinearVelocity.Magnitude < 1
+				and not r.O.Raiz.Anchored
+				and CombatManager.Desplazable(r.O)
+				and CombatManager.EstaVivo(r.O),
+			`Tras el empuje: velocidad {string.format("%.2f", r.O.Raiz.AssemblyLinearVelocity.Magnitude)}, anclado {tostring(
+				r.O.Raiz.Anchored
+			)}, sigue desplazable {tostring(CombatManager.Desplazable(r.O))}`
+		)
+		-- 4: obstáculo intermedio (pared colisionable detrás del objetivo).
+		local pared: BasePart? = nil
+		local rp = impulso("Obstaculo", function(o)
+			local xx = c()
+			local dir = Vector3.new(o.Raiz.Position.X - xx.Raiz.Position.X, 0, o.Raiz.Position.Z - xx.Raiz.Position.Z).Unit
+			local p = Instance.new("Part")
+			p.Name = "QA_ParedImpulso"
+			p.Anchored = true
+			p.CanCollide = true
+			p.Size = Vector3.new(14, 10, 1)
+			p.CFrame = CFrame.lookAt(o.Raiz.Position + dir * 3.5, o.Raiz.Position + dir * 10)
+			p.Parent = workspace
+			pared = p
+		end)
+		local pasa = false
+		if pared then
+			local local1 = (pared :: BasePart).CFrame:PointToObjectSpace(rp.O.Raiz.Position)
+			pasa = local1.Z < 0 -- del otro lado (adelante de la pared, mirando hacia afuera)
+			;(pared :: BasePart):Destroy()
+		end
+		comprobar(
+			"GEOMETER_007-OBSTACULO",
+			not pasa and (rp.Movio < 3.5 or not rp.Recarga) and (rp.Recarga or math.abs(rp.Gasto) < 0.5),
+			`Pared a 3,5 studs detrás: atravesó {tostring(pasa)}; {txt(rp)}`
+		)
+		-- 5: superficie insegura (plataforma alta sin nada detrás).
+		local plataforma: BasePart? = nil
+		local alto = suelo(7, 0) + Vector3.new(0, 14, 0)
+		local base = Instance.new("Part")
+		base.Name = "QA_PlataformaImpulso"
+		base.Anchored = true
+		base.Size = Vector3.new(4, 1, 4)
+		base.CFrame = CFrame.new(alto)
+		base.Parent = workspace
+		plataforma = base
+		local ri = impulso("Borde", nil, alto + Vector3.new(0, 0.5, 0))
+		local enPlataforma = (ri.O.Raiz.Position - alto).Magnitude < 6 and ri.O.Raiz.Position.Y > alto.Y
+		comprobar(
+			"GEOMETER_007-SUPERFICIE",
+			enPlataforma and (not ri.Recarga and math.abs(ri.Gasto) < 0.5 or ri.Movio < 2),
+			`Objetivo en una plataforma de 4×4 a 14 studs de altura: sigue arriba {tostring(enPlataforma)}; {txt(ri)}`
+		)
+		if plataforma then
+			(plataforma :: BasePart):Destroy()
+		end
+		-- 6: objetivo resistente (inmune al empuje un rato, Concentración Zen).
+		local rr = impulso("Resistente", function(o)
+			CombatManager.InmuneEmpuje(o, 6)
+		end)
+		comprobar(
+			"GEOMETER_007-RESISTENTE",
+			not rr.Recarga and math.abs(rr.Gasto) < 0.5 and rr.Movio < 0.5,
+			`Inmune al empuje: {txt(rr)}`
+		)
+		-- 7: jefe.
+		local rj = impulso("Jefe", function(o)
+			o.Modelo:SetAttribute("Rango", "Jefe")
+		end)
+		comprobar(
+			"GEOMETER_007-JEFE",
+			CombatManager.EsJefe(rj.O) and not rj.Recarga and math.abs(rj.Gasto) < 0.5 and rj.Movio < 0.5,
+			`Rango Jefe: {txt(rj)}`
+		)
+		-- 10: otra instancia.
+		local rin = impulso("Instancia", function(o)
+			o.Modelo:SetAttribute("Instancia", "QA-otra-instancia")
+		end)
+		comprobar(
+			"GEOMETER_007-INSTANCIA",
+			not rin.Recarga and math.abs(rin.Gasto) < 0.5 and rin.Movio < 0.5,
+			`Objetivo en otra instancia: {txt(rin)}`
+		)
+		-- 11: recursos y recarga.
+		local centro = preparar()
+		local o = ponerNpc(centro)
+		x = c()
+		listoParaLanzar(x)
+		CombatManager.FijarRecurso(x, 0)
+		local p0 = o.Raiz.Position
+		usar("GEOMETER_007", o, nil)
+		task.wait(1)
+		local sinMana = not CombatManager.EnRecarga(jugador, "GEOMETER_007") and (o.Raiz.Position - p0).Magnitude < 0.5
+		local avSin = avisos()
+		CombatManager.FijarRecurso(x, 1)
+		usar("GEOMETER_007", o, nil)
+		task.wait(0.6)
+		local p1 = o.Raiz.Position
+		local m1 = x.Mana
+		usar("GEOMETER_007", o, nil) -- en recarga
+		task.wait(0.6)
+		comprobar(
+			"GEOMETER_007-RECURSOS",
+			sinMana and (o.Raiz.Position - p1).Magnitude < 0.5 and x.Mana >= m1 - 0.5,
+			`Sin maná: rechazo sin mover · «{avSin}»; en recarga: segundo uso movió {string.format(
+				"%.1f",
+				(o.Raiz.Position - p1).Magnitude
+			)} studs, maná −{math.floor(m1 - x.Mana + 0.5)} · «{avisos()}»`
+		)
+		-- 2: atracción mágica (hacia el Geómetra, sin pasarse).
+		equipar("BaculoRoble")
+		local rm = impulso("M")
+		local esperada = math.min(GB.Fichas.GEOMETER_007.Magico.Distancia, rm.Antes - 2)
+		comprobar(
+			"GEOMETER_007-ATRACCION",
+			rm.Recarga and rm.Despues < rm.Antes - 2 and rm.Despues >= 1.5 and math.abs(rm.Movio - esperada) <= 2,
+			`Mágica (atracción): esperado ≈{string.format("%.1f", esperada)}; {txt(rm)}`
+		)
+		equipar("EspadaHierro")
+	end)
+	if not okImp then
+		caso("GEOMETER_007-X", "FALLA", "Error en la prueba: " .. tostring(errImp))
+	end
+
+	------------------------------------------------------------------
+	-- Las 30, en sus dos variantes: costo, recarga Y efecto observable.
+	------------------------------------------------------------------
+	local soloOtro = {
+		GEOMETER_023 = "necesita un aliado de la Party (QA multijugador)",
+		GEOMETER_027 = "necesita un aliado caído (QA multijugador)",
+	}
+	local dentroAliado = { GEOMETER_011 = true, GEOMETER_016 = true }
+	local antesLimpio = { GEOMETER_020 = true, GEOMETER_025 = true, GEOMETER_030 = true }
+	local function pasada(modo: string, arma: string)
+		local sufijo = if modo == "MAGICAL" then "-MAG" else ""
+		equipar(arma)
+		reiniciar()
+		equipar(arma)
+		x = c()
+		local modoReal = jugador:GetAttribute("GeoModo")
+		local centro0 = preparar()
+		ponerNpc(centro0 + c().Raiz.CFrame.RightVector * 3)
+		local base = {
+			F = recibido("Fisico"),
+			M = recibido("Magico"),
+			IF = infligido("Fisico"),
+			IM = infligido("Magico"),
+		}
+		local bFlecha, finFlecha = flecha()
+		caso(
+			"GEO-BASE" .. sufijo,
+			if modoReal == modo then "OBSERVADO" else "FALLA",
+			`Runa {tostring(modoReal)} con {arma}; recibido 100 físico → {math.floor(base.F)}, 100 mágico → {math.floor(
+				base.M
+			)}; infligido 100 físico → {math.floor(base.IF)}, mágico → {math.floor(base.IM)}; flecha → {math.floor(
+				bFlecha
+			)} ({finFlecha})`
+		)
+		for i = 1, 30 do
+			local id = string.format("GEOMETER_%03d", i)
+			local hab = ClassConfig.Clases[GEO].Habilidades[i]
+			local f = GB.Fichas[id]
+			local v = if modo == "MAGICAL" then f.Magico else f.Fisico
+			local okH, e = pcall(function()
+				if antesLimpio[id] then
+					reiniciar()
+					equipar(arma)
 				end
-				conectar(a1, a2)
-				conectar(b1, b2)
-			elseif id == "GEOMETER_015" then
-				punto = suelo(4, 5)
-			elseif table.find({ "GEOMETER_002", "GEOMETER_005", "GEOMETER_007", "GEOMETER_012", "GEOMETER_014" }, id) then
-				objetivo = munieco
-				punto = nil
-			elseif table.find({ "GEOMETER_009", "GEOMETER_019", "GEOMETER_026" }, id) then
-				rapida("Triangulo", centro)
-			elseif id == "GEOMETER_011" then
-				rapida("Cuadrilatero", centro)
-			elseif table.find({ "GEOMETER_010", "GEOMETER_016", "GEOMETER_017", "GEOMETER_022", "GEOMETER_027" }, id) then
-				rapida("Hexagono", centro)
-				if id == "GEOMETER_010" then
-					-- La arista más lejana al Geómetra (sobre la más cercana
-					-- está él: «Hay alguien en el medio» es lo correcto).
-					local plano = GeometraManager.PlanoDe(jugador)
-					local lejos = -1
-					for _, ar in (plano and plano.Aristas or {}) do
-						local m = (plano.Nodos[ar.A].Position + plano.Nodos[ar.B].Position) / 2
-						local dd = (m - x.Raiz.Position).Magnitude
-						if dd > lejos then
-							punto, lejos = m, dd
+				local centro = preparar()
+				x = c()
+				local derecha = x.Raiz.CFrame.RightVector
+				local npcEn = centro + derecha * 3
+				if id == "GEOMETER_005" then
+					npcEn = suelo(5, 0)
+				elseif id == "GEOMETER_007" then
+					npcEn = centro
+				end
+				ponerNpc(npcEn)
+				local objetivo: any = nil
+				local punto: Vector3? = centro
+				if id == "GEOMETER_001" then
+					punto = suelo(4, 4)
+				elseif id == "GEOMETER_004" then
+					anclarEn(suelo(5, -4))
+					anclarEn(suelo(5, 4))
+					punto = suelo(5, -4)
+				elseif id == "GEOMETER_013" then
+					local a1, a2, b1, b2 = suelo(3, -4), suelo(11, 4), suelo(3, 4), suelo(11, -4)
+					for _, p in { a1, a2, b1, b2 } do
+						anclarEn(p)
+					end
+					conectar(a1, a2)
+					conectar(b1, b2)
+				elseif id == "GEOMETER_015" then
+					punto = suelo(4, 5)
+				elseif table.find({ "GEOMETER_002", "GEOMETER_005", "GEOMETER_007", "GEOMETER_012", "GEOMETER_014" }, id) then
+					objetivo = munieco
+					punto = nil
+				elseif table.find({ "GEOMETER_009", "GEOMETER_019", "GEOMETER_026" }, id) then
+					rapida("Triangulo", centro)
+				elseif id == "GEOMETER_011" then
+					rapida("Cuadrilatero", centro)
+				elseif table.find({ "GEOMETER_010", "GEOMETER_016", "GEOMETER_017", "GEOMETER_022", "GEOMETER_027" }, id) then
+					rapida("Hexagono", centro)
+					if id == "GEOMETER_010" then
+						local plano = GeometraManager.PlanoDe(jugador)
+						local lejos = -1
+						for _, ar in (plano and plano.Aristas or {}) do
+							local m = (plano.Nodos[ar.A].Position + plano.Nodos[ar.B].Position) / 2
+							local dd = (m - x.Raiz.Position).Magnitude
+							if dd > lejos then
+								punto, lejos = m, dd
+							end
 						end
 					end
 				end
-			elseif id == "GEOMETER_023" then
-				objetivo = nil
-			end
-			-- El muñeco de QA está anclado (no desplazable): para el Impulso
-			-- se suelta un momento y queda de pie con su Humanoid.
-			local soltado = false
-			if id == "GEOMETER_007" and munieco then
-				munieco.Raiz.Anchored = false
-				soltado = true
-				task.wait(0.5)
-			end
-			listoParaLanzar(x)
-			CombatManager.FijarRecurso(x, 1)
-			local manaAntes = x.Mana
-			local vidaAntes = munieco and munieco.Humanoid.Health or 0
-			local nAntes = contar()
-			-- El maná se regenera mientras se espera: el gasto es el mínimo
-			-- visto, frame a frame, contra el de antes.
-			local minimo = manaAntes
-			local vigia = RunService.Heartbeat:Connect(function()
-				minimo = math.min(minimo, x.Mana)
-			end)
-			local t0 = CombatManager.Ahora()
-			usar(id, objetivo, punto)
-			task.wait(0.8 + (hab.TiempoCasteo or 0))
-			if GB.Fichas[id].Campo then
-				task.wait(1.2) -- un pulso más
-			end
-			vigia:Disconnect()
-			if soltado and munieco then
-				munieco.Raiz.Anchored = true
-			end
-			local recarga = CombatManager.EnRecarga(jugador, id)
-			-- Recarga total puesta (desde el pedido): la ficha más la latencia.
-			local restante = (x.Cooldowns[id] or 0) - t0
-			local gasto = manaAntes - minimo
-			local danio = vidaAntes - (munieco and munieco.Humanoid.Health or 0)
-			local nDespues, aDespues, fDespues = contar()
-			local av = avisos()
-			local detalle = `maná −{math.floor(gasto + 0.5)} (ficha {hab.CostoMana}); recarga {string.format("%.1f", restante)} s (ficha {hab.Cooldown}); daño al muñeco {math.floor(danio)}; plano {nAntes}→{nDespues} nodos, {aDespues} conexiones, {fDespues} figuras · aviso «{av}»`
-			if id == "GEOMETER_001" and not recarga then
-				-- Qué encontró la caja de 1×1×1 donde iba el nodo.
-				local rp = RaycastParams.new()
-				rp.FilterType = Enum.RaycastFilterType.Exclude
-				rp.FilterDescendantsInstances = { x.Modelo }
-				local p = punto :: Vector3
-				local hit = workspace:Raycast(p + Vector3.new(0, 3, 0), Vector3.new(0, -9, 0), rp)
-				local lista = {}
-				if hit then
-					local op = OverlapParams.new()
-					op.FilterType = Enum.RaycastFilterType.Exclude
-					op.FilterDescendantsInstances = { x.Modelo }
-					op.RespectCanCollide = true
-					for _, parte in workspace:GetPartBoundsInBox(CFrame.new(hit.Position + Vector3.new(0, 1.5, 0)), Vector3.one * 0.8, op) do
-						table.insert(lista, `{parte:GetFullName()} ({parte.ClassName})`)
+				if dentroAliado[id] then
+					AntiCheat.Mover(jugador, CFrame.new(centro + Vector3.new(0, 3, 0)))
+					task.wait(0.6)
+				end
+				listoParaLanzar(x)
+				CombatManager.FijarRecurso(x, 1)
+				local manaAntes = x.Mana
+				local o = munieco
+				local vidaAntes = o and o.Humanoid.Health or 0
+				local nAntes, aAntes, fAntes = contar()
+				local piezasAntes, murosAntes = piezas()
+				local posJ, posN = x.Raiz.Position, o and o.Raiz.Position
+				local minimo = manaAntes
+				local vistosN, vistosJ = {}, {}
+				local vigia = RunService.Heartbeat:Connect(function()
+					minimo = math.min(minimo, x.Mana)
+					for n in nombresEfectos(o) do
+						vistosN[n] = true
+					end
+					for n in nombresEfectos(x) do
+						vistosJ[n] = true
+					end
+				end)
+				local t0 = CombatManager.Ahora()
+				usar(id, objetivo, punto)
+				task.wait(0.8 + (hab.TiempoCasteo or 0))
+				if f.Campo then
+					task.wait(1.2) -- un pulso más
+				end
+				vigia:Disconnect()
+				local recarga = CombatManager.EnRecarga(jugador, id)
+				local restante = (x.Cooldowns[id] or 0) - t0
+				local gasto = manaAntes - minimo
+				local m = {
+					Danio = vidaAntes - (o and o.Humanoid.Health or 0),
+					EfN = vistosN,
+					EfJ = vistosJ,
+					Escudo = x.Escudo,
+					EscudoHasta = x.EscudoHasta - t0,
+					MovJ = (x.Raiz.Position - posJ).Magnitude,
+					MovN = if o and posN then (Vector3.new(o.Raiz.Position.X, 0, o.Raiz.Position.Z) - Vector3.new(posN.X, 0, posN.Z)).Magnitude else 0,
+				}
+				local nD, aD, fD = contar()
+				local piezasDespues, murosDespues = piezas()
+				m.Nodos, m.Aristas, m.Figuras = nD - nAntes, aD - aAntes, fD - fAntes
+				m.Muros = murosDespues - murosAntes
+				m.Piezas = #piezasDespues - #piezasAntes
+				local av = avisos()
+				-- Lo que solo se ve pegando: reducciones, escudos, potencia.
+				m.RecF = recibido("Fisico")
+				m.RecM = recibido("Magico")
+				m.InfF = infligido("Fisico")
+				m.InfM = infligido("Magico")
+				if id == "GEOMETER_021" then
+					m.Flecha, m.FinFlecha = flecha()
+				end
+				local efN, efJ = {}, {}
+				for n in m.EfN do
+					table.insert(efN, n)
+				end
+				for n in m.EfJ do
+					table.insert(efJ, n)
+				end
+				table.sort(efN)
+				table.sort(efJ)
+				local detalle =
+					`maná −{math.floor(gasto + 0.5)} (ficha {hab.CostoMana}); recarga {string.format("%.1f", restante)} s (ficha {hab.Cooldown}) · aviso «{av}»`
+				local medido =
+					`daño al objetivo {math.floor(m.Danio)}; objetivo [{table.concat(efN, ", ")}] movido {string.format(
+						"%.1f",
+						m.MovN
+					)}; Geómetra [{table.concat(efJ, ", ")}] movido {string.format("%.1f", m.MovJ)}, escudo {math.floor(
+						m.Escudo
+					)}; recibe 100 → F {math.floor(m.RecF)}/{math.floor(base.F)}, M {math.floor(m.RecM)}/{math.floor(
+						base.M
+					)}; inflige 100 → F {math.floor(m.InfF)}/{math.floor(base.IF)}, M {math.floor(m.InfM)}/{math.floor(
+						base.IM
+					)}; plano {if m.Nodos >= 0 then "+" else ""}{m.Nodos} nodos, {if m.Aristas >= 0 then "+" else ""}{m.Aristas} conexiones, {if m.Figuras >= 0
+						then "+"
+						else ""}{m.Figuras} figuras, {m.Muros} muros`
+				if soloOtro[id] then
+					comprobar(id .. sufijo, not recarga and math.abs(gasto) < 0.5, `Sin {soloOtro[id]}: rechazo sin cobro · {detalle}`)
+					return
+				end
+				local exacta = restante >= hab.Cooldown - 0.05 and restante <= hab.Cooldown + 0.6
+				comprobar(id .. sufijo, recarga and math.abs(gasto - hab.CostoMana) < 1 and exacta, detalle)
+				-- Efecto observable de esta variante.
+				local function red(pct: number, recib: number, b: number): boolean
+					return b > 0 and recib <= b * (1 - pct / 100) + 2
+				end
+				local ok: boolean? = nil
+				local hay = {}
+				local function exige(cond: boolean, que: string)
+					table.insert(hay, `{que} {if cond then "sí" else "NO"}`)
+					ok = (ok ~= false) and cond
+				end
+				if v and v.Danio then
+					exige(m.Danio > 0, "daño")
+				end
+				if v and v.Sangrado then
+					exige(m.EfN.Sangrado == true, "sangrado")
+				end
+				if v and v.Ralentizar then
+					exige(lento(m.EfN), "ralentizado")
+				end
+				if v and v.Inmovilizar then
+					exige(m.EfN["Inmóvil"] == true, "inmóvil")
+				end
+				if v and v.Aturdir then
+					exige(m.EfN.Aturdido == true, "aturdido")
+				end
+				if v and v.Silenciar then
+					exige(m.EfN.Silenciado == true, "silenciado")
+				end
+				if v and v.Debilitar then
+					exige(tiene(m.EfN, "Descomposición"), "defensa debilitada")
+				end
+				if v and v.Reduccion and id ~= "GEOMETER_015" then
+					local esc = if modo == "MAGICAL" then "Magico" else "Fisico"
+					local pct = math.min(v.Reduccion.Porcentaje, GB.Topes.Reduccion)
+					if esc == "Fisico" then
+						exige(red(pct, m.RecF, base.F) or m.Escudo > 0, `−{pct}% físico`)
+					else
+						exige(red(pct, m.RecM, base.M) or m.Escudo > 0, `−{pct}% mágico`)
 					end
 				end
-				caso("GEO-DIAG-001", "OBSERVADO", `Suelo: {if hit then hit.Instance:GetFullName() .. " (" .. hit.Instance.ClassName .. ")" else "ninguno"}; en la caja: {table.concat(lista, ", ")}`)
+				if v and v.Escudo then
+					exige(m.Escudo > 0 or m.RecF < base.F - 5, "escudo")
+				end
+				if v and v.Potencia then
+					local esc = if modo == "MAGICAL" then "IM" else "IF"
+					local medidoP = if modo == "MAGICAL" then m.InfM else m.InfF
+					exige(medidoP >= base[esc] * (1 + v.Potencia) - 2, `+{math.floor(v.Potencia * 100)}% daño`)
+				end
+				if id == "GEOMETER_001" or id == "GEOMETER_015" then
+					exige(m.Nodos == 1, "nodo nuevo")
+				elseif id == "GEOMETER_003" then
+					exige(m.MovJ >= 4, "desplazamiento")
+				elseif id == "GEOMETER_004" then
+					exige(m.Aristas == 1, "conexión nueva")
+				elseif id == "GEOMETER_007" then
+					exige(m.MovN >= 3, "objetivo movido")
+				elseif id == "GEOMETER_008" then
+					local h = jugador:GetAttribute("GeoLecturaHasta")
+					exige(typeof(h) == "number" and h > t0, "lectura publicada")
+				elseif id == "GEOMETER_009" or id == "GEOMETER_026" then
+					exige(m.Figuras == -1, "figura consumida")
+				elseif id == "GEOMETER_010" then
+					exige(m.Muros == 1, "muro en el mundo")
+				elseif id == "GEOMETER_021" then
+					if bFlecha > 0 then
+						exige(m.Flecha == 0, `flecha frenada ({m.FinFlecha}; sin refracción hacía {math.floor(bFlecha)})`)
+					else
+						table.insert(hay, `la flecha de control no hizo daño ({finFlecha}): no hay con qué comparar; con refracción {math.floor(m.Flecha or -1)} ({m.FinFlecha})`)
+					end
+				elseif id == "GEOMETER_022" and modo == "MAGICAL" then
+					exige(m.MovN >= 1, "atraído")
+				elseif id == "GEOMETER_024" then
+					if modo == "PHYSICAL" then
+						local a = x.AceleracionAtaque
+						exige(a ~= nil and math.abs(a.Factor - v.AtaquesFactor) < 0.01, `ataques ×{v.AtaquesFactor}`)
+					else
+						ok = nil
+						table.insert(hay, "la velocidad de casteo no tiene lectura pública en el motor")
+					end
+				end
+				local nombre = id .. sufijo .. "-EF"
+				if ok == nil and #hay == 0 then
+					caso(nombre, "OBSERVADO", medido)
+				elseif ok == nil then
+					caso(nombre, "PENDIENTE", `{table.concat(hay, "; ")} · {medido}`)
+				else
+					comprobar(nombre, ok :: boolean, `{table.concat(hay, ", ")} · {medido}`)
+				end
+			end)
+			if not okH then
+				caso(id .. sufijo .. "-X", "FALLA", "Error en la prueba: " .. tostring(e))
 			end
-			if id == "GEOMETER_007" and not recarga and munieco then
-				local tam = munieco.Modelo:GetExtentsSize()
-				caso("GEO-DIAG-007", "OBSERVADO", `Muñeco suelto: raíz {tostring(munieco.Raiz.Position)}, tamaño {tostring(tam)}, anclado {tostring(munieco.Raiz.Anchored)}, desplazable {tostring(CombatManager.Desplazable(munieco))}`)
-			end
-			if soloOtro[id] then
-				comprobar(id, not recarga and math.abs(gasto) < 0.5, `Sin {soloOtro[id]}: rechazo sin cobro · {detalle}`)
-				caso(id .. "-MULTI", "PENDIENTE", `La activación válida {soloOtro[id]}`)
-				return
-			end
-			local exacta = restante >= hab.Cooldown - 0.05 and restante <= hab.Cooldown + 0.6
-			comprobar(id, recarga and math.abs(gasto - hab.CostoMana) < 1 and exacta, detalle)
-		end)
-		if not okH then
-			caso(id .. "-X", "FALLA", "Error en la prueba: " .. tostring(e))
 		end
 	end
+	pasada("PHYSICAL", "EspadaHierro")
+	pasada("MAGICAL", "BaculoRoble")
+	equipar("EspadaHierro")
+	reiniciar()
+	equipar("EspadaHierro")
+	ponerNpc(suelo(7, 3))
 
 	-- Construcción rápida: costo exacto, solicitud repetida, carga hostil.
 	local centro = preparar()
@@ -1377,7 +1893,12 @@ local function geometra()
 	local esperado = 6 * (ClassConfig.Clases[GEO].Habilidades[1].CostoMana + ClassConfig.Clases[GEO].Habilidades[4].CostoMana)
 	comprobar(
 		"GEO-RAP-01",
-		n == 6 and a == 6 and f == 1 and math.abs(gasto - esperado) < 1 and CombatManager.EnRecarga(jugador, "GEOMETER_001") and CombatManager.EnRecarga(jugador, "GEOMETER_004"),
+		n == 6
+			and a == 6
+			and f == 1
+			and math.abs(gasto - esperado) < 1
+			and CombatManager.EnRecarga(jugador, "GEOMETER_001")
+			and CombatManager.EnRecarga(jugador, "GEOMETER_004"),
 		`Hexágono rápido: {n} nodos, {a} conexiones, {f} figuras; maná −{math.floor(gasto + 0.5)} (6×001 + 6×004 = {esperado}) · aviso «{avisos()}»`
 	)
 	listoParaLanzar(x)
@@ -1385,46 +1906,120 @@ local function geometra()
 	manaAntes = x.Mana
 	rapida("Triangulo", suelo(-8, 0), "qa-rapida-1")
 	n, a, f = contar()
-	comprobar("GEO-RAP-02", f == 1 and math.abs(manaAntes - x.Mana) < 0.5, `Misma solicitud otra vez: {f} figuras, maná −{math.floor(manaAntes - x.Mana + 0.5)}`)
-	for _, malo in { { Forma = "Pentagono" }, { Forma = "Triangulo", Centro = Vector3.new(0 / 0, 0, 0), Giro = 0, Solicitud = "x" }, "basura", { Forma = "Triangulo", Centro = suelo(5, 0), Giro = math.huge, Solicitud = "y" } } do
+	comprobar(
+		"GEO-RAP-02",
+		f == 1 and math.abs(manaAntes - x.Mana) < 0.5,
+		`Misma solicitud otra vez: {f} figuras, maná −{math.floor(manaAntes - x.Mana + 0.5)}`
+	)
+	for _, malo in {
+		{ Forma = "Pentagono" },
+		{ Forma = "Triangulo", Centro = Vector3.new(0 / 0, 0, 0), Giro = 0, Solicitud = "x" },
+		"basura",
+		{ Forma = "Triangulo", Centro = suelo(5, 0), Giro = math.huge, Solicitud = "y" },
+		{ Forma = "Triangulo", Centro = Vector3.new(1e7, 0, 1e7), Giro = 0, Solicitud = "fuera" },
+	} do
 		cliente("Accion", "GeoRapida", malo)
 	end
 	task.wait(0.6)
 	n, a, f = contar()
-	comprobar("GEO-RAP-03", f == 1 and math.abs(manaAntes - x.Mana) < 0.5, `Cargas hostiles: {f} figuras, maná −{math.floor(manaAntes - x.Mana + 0.5)}`)
+	comprobar(
+		"GEO-RAP-03",
+		f == 1 and math.abs(manaAntes - x.Mana) < 0.5,
+		`Cargas hostiles (forma inexistente, NaN, basura, giro infinito, fuera del mapa): {f} figuras, maná −{math.floor(
+			manaAntes - x.Mana + 0.5
+		)}`
+	)
+	-- ShapeId / NodeId falsificados por la acción de selección.
+	local selAntes = jugador:GetAttribute("GeoSeleccion")
+	for _, malo in { "nodo-inventado", string.rep("x", 500), 42, { NodeId = "x" } } do
+		cliente("Accion", "GeoSeleccionar", malo)
+	end
+	task.wait(0.4)
+	comprobar(
+		"GEO-SEG-01",
+		jugador:GetAttribute("GeoSeleccion") == selAntes,
+		`Selección con ids falsificados: GeoSeleccion «{tostring(selAntes)}» → «{tostring(jugador:GetAttribute("GeoSeleccion"))}»`
+	)
+	-- Doble pedido en el mismo frame de una técnica de figura (doble consumo).
+	listoParaLanzar(x)
+	CombatManager.FijarRecurso(x, 1)
+	local _, _, fAntes = contar()
+	local idx = GeometraConfig.Indice("GEOMETER_026")
+	manaAntes = x.Mana
+	minimo = manaAntes
+	vigia = RunService.Heartbeat:Connect(function()
+		minimo = math.min(minimo, x.Mana)
+	end)
+	task.spawn(cliente, "Usar", idx, nil, centro)
+	cliente("Usar", idx, nil, centro)
+	task.wait(0.8)
+	vigia:Disconnect()
+	local _, _, fDesp = contar()
+	comprobar(
+		"GEO-SEG-02",
+		fAntes == 1 and math.abs((manaAntes - minimo) - GB.Fichas.GEOMETER_026.Mana) < 1 and fAntes - fDesp == 1,
+		`Dos pedidos del Colapso (consume la figura) en el mismo instante: maná −{math.floor(manaAntes - minimo + 0.5)} (ficha {GB.Fichas.GEOMETER_026.Mana}), figuras {fAntes}→{fDesp}`
+	)
 	CombatManager.FijarRecurso(x, 0)
 	listoParaLanzar(x)
 	rapida("Triangulo", suelo(-8, 0))
 	local _, _, f2 = contar()
-	comprobar("GEO-RAP-04", f2 == 1, `Sin maná: {f2} figuras (antes 1) · aviso «{avisos()}»`)
+	comprobar("GEO-RAP-04", f2 == fDesp, `Sin maná: {f2} figuras (antes {fDesp}) · aviso «{avisos()}»`)
 	CombatManager.FijarRecurso(x, 1)
 
 	-- El panel.
 	local ui = cliente("GeoUI")
-	comprobar("GEO-UI-01", typeof(ui) == "table" and ui.Visible == true and typeof(ui.Textos) == "string" and string.find(ui.Textos, "Nodos", 1, true) ~= nil, `Panel: visible {tostring(ui and ui.Visible)} · {tostring(ui and ui.Textos)}`)
+	comprobar(
+		"GEO-UI-01",
+		typeof(ui) == "table" and ui.Visible == true and typeof(ui.Textos) == "string" and string.find(ui.Textos, "Nodos", 1, true) ~= nil,
+		`Panel: visible {tostring(ui and ui.Visible)} · {tostring(ui and ui.Textos)}`
+	)
 
 	-- Arma: arco no sirve; báculo da runa mágica.
-	local function equipar(item: string): boolean
-		DataManager.AddItem(jugador, item, 1)
-		local dd = DataManager.GetData(jugador)
-		for _, it in dd.Inventario.Slots do
-			if it.ItemId == item then
-				cliente("Equipar", it.Uid)
-				task.wait(0.6)
-				return true
-			end
-		end
-		return false
-	end
 	equipar("ArcoCorto")
 	local modoArco = jugador:GetAttribute("GeoModo")
 	centro = preparar()
 	usar("GEOMETER_001", nil, suelo(4, 0))
 	task.wait(0.6)
 	local nArco = contar()
-	comprobar("GEO-ARMA-01", modoArco == "" and nArco == 0 and not CombatManager.EnRecarga(jugador, "GEOMETER_001"), `Con arco: runa «{tostring(modoArco)}», nodos {nArco} · aviso «{avisos()}»`)
+	comprobar(
+		"GEO-ARMA-01",
+		modoArco == "" and nArco == 0 and not CombatManager.EnRecarga(jugador, "GEOMETER_001"),
+		`Con arco: runa «{tostring(modoArco)}», nodos {nArco} · aviso «{avisos()}»`
+	)
 	equipar("BaculoRoble")
 	comprobar("GEO-ARMA-02", jugador:GetAttribute("GeoModo") == "MAGICAL", `Con báculo: runa {tostring(jugador:GetAttribute("GeoModo"))}`)
+
+	-- Recargas largas: siguen corriendo tras morir y tras cambiar de clase
+	-- (persistencia en la sesión; la reconexión real está en T-020).
+	listoParaLanzar(x)
+	CombatManager.FijarRecurso(x, 1)
+	usar("GEOMETER_008", nil, nil)
+	usar("GEOMETER_024", nil, nil)
+	usar("GEOMETER_028", nil, nil)
+	task.wait(1)
+	local function restantes(): string
+		local y = c()
+		local partes = {}
+		for _, id in { "GEOMETER_024", "GEOMETER_028" } do
+			table.insert(partes, `{id} {math.floor((y.Cooldowns[id] or 0) - CombatManager.Ahora())} s`)
+		end
+		return table.concat(partes, ", ")
+	end
+	local antesR = restantes()
+	reiniciar()
+	local trasMorir = CombatManager.EnRecarga(jugador, "GEOMETER_024") and CombatManager.EnRecarga(jugador, "GEOMETER_028")
+	local trasMorirTxt = restantes()
+	if OTRA then
+		elegir(OTRA)
+		elegir(GEO)
+	end
+	local trasClase = CombatManager.EnRecarga(jugador, "GEOMETER_024") and CombatManager.EnRecarga(jugador, "GEOMETER_028")
+	comprobar(
+		"GEO-CD-01",
+		trasMorir and trasClase,
+		`Recargas de 600/1200 s: al usar {antesR}; tras morir {trasMorirTxt}; tras cambiar de clase y volver {restantes()}`
+	)
 
 	-- Morir borra todo lo construido.
 	centro = preparar()
@@ -1432,16 +2027,27 @@ local function geometra()
 	local antesMorir = select(3, contar())
 	reiniciar()
 	n, a, f = contar()
-	local quedan = 0
-	local carpeta = workspace:FindFirstChild("GeometraConstrucciones")
-	if carpeta then
-		for _, p in carpeta:GetChildren() do
-			if p:GetAttribute("Duenio") == jugador.UserId then
-				quedan += 1
-			end
-		end
+	local quedan = #(piezas())
+	comprobar(
+		"GEO-LIMP-01",
+		antesMorir == 1 and n == 0 and a == 0 and f == 0 and quedan == 0,
+		`Antes de morir {antesMorir} figura; después {n}/{a}/{f} y {quedan} piezas en el mundo`
+	)
+	-- Cambiar de clase también.
+	centro = preparar()
+	rapida("Triangulo", centro)
+	local antesClase = select(3, contar())
+	if OTRA then
+		elegir(OTRA)
 	end
-	comprobar("GEO-LIMP-01", antesMorir == 1 and n == 0 and a == 0 and f == 0 and quedan == 0, `Antes de morir {antesMorir} figura; después {n}/{a}/{f} y {quedan} piezas en el mundo`)
+	task.wait(0.5)
+	local quedanClase = #(piezas())
+	comprobar(
+		"GEO-LIMP-02",
+		antesClase == 1 and quedanClase == 0,
+		`Antes del cambio de clase {antesClase} figura; después {quedanClase} piezas en el mundo`
+	)
+	soltarNpcs()
 end
 
 ------------------------------------------------------------------------

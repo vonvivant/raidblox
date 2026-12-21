@@ -1356,6 +1356,44 @@ caso("023 Simetría de Protección: reserva compartida con un aliado", function(
 	exigir(env.usar(g, "GEOMETER_023", g) ~= nil, "consigo mismo")
 end)
 
+caso("023 Simetría: la reserva nunca absorbe más que su total y vence", function(env)
+	local g = env.geometra()
+	local ami = env.nuevo("Ami", { pos = v(5, 0) })
+	exigir(env.usar(g, "GEOMETER_023", ami) == nil, "simetría")
+	local total = 0
+	for _ = 1, 50 do
+		total += env.mods.Absorber(ami, "Fisico", 37)
+		total += env.mods.Absorber(g, "Fisico", 41)
+	end
+	local f = Balance.Fichas.GEOMETER_023.Fisico.Reserva
+	local tope = f.Base + f.Factor * 60
+	exigir(total > 0 and total <= tope, "absorbió " .. total)
+	exigir(env.mods.Absorber(ami, "Fisico", 100) == 0, "la reserva agotada siguió absorbiendo")
+	-- Física: no absorbe daño mágico.
+	local h = env.geometra({ nombre = "Geo2" })
+	local b = env.nuevo("Bea", { pos = v(4, 0) })
+	env.usar(h, "GEOMETER_023", b)
+	exigir(env.mods.Absorber(b, "Magico", 50) == 0, "la física absorbió magia")
+	-- Vence a los 15 s.
+	env.T += Balance.Fichas.GEOMETER_023.Duracion + 0.1
+	exigir(env.mods.Absorber(b, "Fisico", 50) == 0, "absorbió después de vencer")
+end)
+
+caso("023 Simetría: dos Geómetras sobre el mismo aliado, y uno muere", function(env)
+	local g1 = env.geometra({ nombre = "G1" })
+	local g2 = env.geometra({ nombre = "G2", pos = v(2, 2) })
+	local ami = env.nuevo("Ami", { pos = v(5, 0) })
+	exigir(env.usar(g1, "GEOMETER_023", ami) == nil, "primera")
+	exigir(env.usar(g2, "GEOMETER_023", ami) == nil, "segunda")
+	-- El aliado queda en UNA reserva (la última): no se suman.
+	local a = env.mods.Absorber(ami, "Fisico", 10)
+	exigir(a == 10, "absorción del aliado " .. a)
+	-- Muere el primer Geómetra: la reserva del segundo sobre el aliado sigue.
+	env.CM.Murio:Fire(g1)
+	exigir(env.mods.Absorber(ami, "Fisico", 10) == 10, "la muerte del primero borró la reserva del segundo")
+	exigir(env.mods.Absorber(g1, "Fisico", 10) == 0, "el muerto conserva reserva")
+end)
+
 caso("024 Aceleración del Continuo: acelera ataques (física) o casteos (mágica)", function(env)
 	local g = env.geometra()
 	exigir(env.usar(g, "GEOMETER_024") == nil, "aceleración")

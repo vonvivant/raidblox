@@ -20,7 +20,10 @@
 param(
     [string]$Salida = "$env:USERPROFILE\raidblox-qa",
     [int]$Jugadores = 5,
-    [int]$Timeout = 1500
+    [int]$Timeout = 1500,
+    # "Geometra": corre solo la suite multijugador del Geómetra (007 en PvP,
+    # 023 Simetría, 027 Ascensión). Sin -Solo: la del Paladín.
+    [string]$Solo = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -29,8 +32,18 @@ $rojo = Join-Path $repo "rojo.exe"
 if (-not (Test-Path $rojo)) { $rojo = "rojo" }
 New-Item -ItemType Directory -Force $Salida | Out-Null
 $place = Join-Path $Salida ("RaidBlox-QA-Multi-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".rbxl")
-& $rojo build (Join-Path $PSScriptRoot "qa-multi.project.json") -o $place
-if ($LASTEXITCODE -ne 0) { throw "rojo build fallo" }
+$proyecto = Join-Path $PSScriptRoot "qa-multi.project.json"
+if ($Solo) {
+    # Copia del proyecto con el atributo Solo en la marca (sin BOM: Rojo no lo acepta).
+    $json = Get-Content $proyecto -Raw | ConvertFrom-Json
+    $json.tree.ServerStorage.RaidBloxQA_Multi | Add-Member -NotePropertyName '$attributes' -NotePropertyValue @{ Solo = $Solo } -Force
+    $proyecto = Join-Path $PSScriptRoot "qa-multi-solo.project.json"
+    [IO.File]::WriteAllText($proyecto, ($json | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding $false))
+}
+& $rojo build $proyecto -o $place
+$rc = $LASTEXITCODE
+if ($Solo) { Remove-Item $proyecto -ErrorAction SilentlyContinue }
+if ($rc -ne 0) { throw "rojo build fallo" }
 
 $studio = (Get-ItemProperty "HKCU:\Software\Roblox\RobloxStudio" -ErrorAction SilentlyContinue).ContentFolder
 $exe = if ($studio) { Join-Path (Split-Path $studio) "RobloxStudioBeta.exe" } else { $null }

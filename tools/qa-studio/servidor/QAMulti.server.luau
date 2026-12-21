@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
+local CollectionService = game:GetService("CollectionService")
 
 if not RunService:IsStudio() or not ServerStorage:FindFirstChild("RaidBloxQA_Multi") then
 	return
@@ -37,7 +38,7 @@ local PaladinConfig = require(Configs.PaladinConfig)
 local B = PaladinConfig.Balance
 local CLASE = PaladinConfig.ClaseId
 
-print("[QA] VERSION|multi 7")
+print("[QA] VERSION|multi 8")
 
 local casos = {}
 local errores = {}
@@ -725,6 +726,750 @@ local function resurrecciones()
 end
 
 ------------------------------------------------------------------------
+-- Geómetra en multijugador (orden del 20/12 21:06: GEOMETER_007 en PvP,
+-- GEOMETER_023 y GEOMETER_027). Se corre aparte: ejecutar-multi.ps1 -Solo
+-- Geometra (marca RaidBloxQA_Multi con Solo = "Geometra"). Roles:
+--   A Player1  Paladín (Party)        B Player2  Chatarrero (fuera)
+--   C Player3  aliado que cae (Party) D Player4  Geómetra (Party)
+--   E Player5  compañero (Party); por momentos, segundo Geómetra
+------------------------------------------------------------------------
+
+local GeometraConfig = require(Configs.GeometraConfig)
+local GB = require(Configs.GeometraBalanceConfig)
+local GEO = GeometraConfig.ClaseId
+local GeometraManager = nil
+local PlanoGeometra = nil
+local MecanismosComun = nil
+
+local function equipar(p: Player, item: string): boolean
+	DataManager.AddItem(p, item, 1)
+	local dd = DataManager.GetData(p)
+	for _, it in dd.Inventario.Slots do
+		if it.ItemId == item then
+			cliente(p, "Equipar", it.Uid)
+			task.wait(0.6)
+			return true
+		end
+	end
+	return false
+end
+local function figurasDe(p: Player): number
+	local pl = GeometraManager.PlanoDe(p)
+	if not pl then
+		return 0
+	end
+	local _, _, f = PlanoGeometra.Contar(pl)
+	return f
+end
+local function pie(p: Player): Vector3
+	local x = cb(p)
+	return x.Raiz.Position - Vector3.new(0, 2.5, 0)
+end
+local function rapidaGeo(p: Player, forma: string, centro: Vector3, giro: number?)
+	cliente(p, "Accion", "GeoRapida", {
+		Forma = forma,
+		Centro = centro,
+		Giro = giro or 0,
+		Solicitud = HttpService:GenerateGUID(false),
+	})
+	task.wait(0.8)
+end
+-- Fija el maná del Geómetra en `costo + margen` (no al máximo): así un
+-- reembolso doble se vería (el máximo lo escondería).
+local function manaJusto(p: Player, costo: number)
+	local x = cb(p)
+	local max = x.Stats.ManaMax or 1
+	CombatManager.FijarRecurso(x, math.clamp((costo + 100) / max, 0, 1))
+end
+-- Lanza una técnica del Geómetra por el remote real. `esperarFin`: espera el
+-- casteo. Devuelve gasto neto (inicio − final), gasto máximo (inicio − mínimo
+-- visto), recarga y aviso.
+local function usarGeo(p: Player, id: string, objetivo: Player?, punto: Vector3?, op: any?): any
+	op = op or {}
+	local hab = ClassConfig.Clases[GEO].Habilidades[GeometraConfig.Indice(id)]
+	if not op.SinPreparar then
+		listo(p)
+		curar(p)
+		if op.ManaJusto then
+			manaJusto(p, hab.CostoMana)
+		end
+	end
+	avisos(p)
+	local x = cb(p)
+	local m0 = x.Mana
+	local minimo = m0
+	local vigia = RunService.Heartbeat:Connect(function()
+		minimo = math.min(minimo, x.Mana)
+	end)
+	local modelo = if objetivo and objetivo.Character then objetivo.Character else nil
+	cliente(p, "Usar", GeometraConfig.Indice(id), modelo, punto)
+	if op.Durante then
+		task.wait(op.EsperaDurante or 0.6)
+		op.Durante()
+	end
+	task.wait(0.4 + (hab.TiempoCasteo or 0))
+	esperar(function()
+		return x.Casteo == nil
+	end, 8)
+	task.wait(op.Despues or 0.4)
+	vigia:Disconnect()
+	return {
+		Neto = m0 - x.Mana,
+		Max = m0 - minimo,
+		Costo = hab.CostoMana,
+		Recarga = CombatManager.EnRecarga(p, id),
+		Aviso = avisos(p),
+	}
+end
+local function txtUso(r: any): string
+	return `maná −{math.floor(r.Max + 0.5)} (neto {math.floor(r.Neto + 0.5)}, ficha {r.Costo}), recarga {tostring(r.Recarga)}{if r.Aviso ~= ""
+		then ` · «{r.Aviso}»`
+		else ""}`
+end
+local function simetriaPublicada(p: Player): number?
+	local x = cb(p)
+	local e = x and x.Modelo:GetAttribute("Efectos")
+	if typeof(e) ~= "string" then
+		return nil
+	end
+	local n = string.match(e, "Simetría (%d+)")
+	return if n then tonumber(n) else nil
+end
+local function todosVivos(lista: { Player })
+	for _, p in lista do
+		reaparecer(p)
+		curar(p)
+	end
+end
+-- Máximo de personajes de un jugador visto mientras corre `fn`.
+local function vigilarPersonajes(lista: { Player }, segundos: number): { [Player]: number }
+	local maximo = {}
+	local t = os.clock()
+	while os.clock() - t < segundos do
+		for _, p in lista do
+			maximo[p] = math.max(maximo[p] or 0, personajes(p))
+		end
+		task.wait(0.1)
+	end
+	return maximo
+end
+
+local function geoPvP()
+	-- 8 y 9 de GEOMETER_007: jugador rival en PvP válido / fuera de PvP.
+	todosVivos({ D, Bj })
+	local okD = DataManager.SetFaccion(D, "Rojo")
+	local okB = DataManager.SetFaccion(Bj, "Azul")
+	llevar(Bj, cb(D).Raiz.CFrame * CFrame.new(0, 0, -7))
+	task.wait(0.5)
+	local p0 = cb(Bj).Raiz.Position
+	local r0 = usarGeo(D, "GEOMETER_007", Bj, nil)
+	local mov0 = (cb(Bj).Raiz.Position - p0).Magnitude
+	comprobar(
+		"GEOMETER_007-PVP-PROTEGIDO",
+		not r0.Recarga and math.abs(r0.Max) < 0.5 and mov0 < 1,
+		`Rojo ({tostring(okD)}) contra Azul ({tostring(okB)}) fuera de zona PvP: movido {string.format("%.1f", mov0)}; {txtUso(
+			r0
+		)}`
+	)
+	local zona = Instance.new("Part")
+	zona.Name = "QA_ZonaPvP"
+	zona.Anchored = true
+	zona.CanCollide = false
+	zona.CanQuery = false
+	zona.Transparency = 1
+	zona.Size = Vector3.new(200, 60, 200)
+	zona.CFrame = CFrame.new(cb(D).Raiz.Position)
+	zona.Parent = workspace
+	CollectionService:AddTag(zona, "ZonaPvP")
+	task.wait(0.3)
+	listo(D)
+	local p1 = cb(Bj).Raiz.Position
+	local r1 = usarGeo(D, "GEOMETER_007", Bj, nil, { Despues = 1 })
+	local mov1 = (cb(Bj).Raiz.Position - p1).Magnitude
+	comprobar(
+		"GEOMETER_007-PVP-VALIDO",
+		r1.Recarga and mov1 >= 4,
+		`En zona PvP: Rojo empuja a Azul {string.format("%.1f", mov1)} studs (ficha {GB.Fichas.GEOMETER_007.Fisico.Distancia}); {txtUso(
+			r1
+		)}`
+	)
+	zona:Destroy()
+end
+
+local function geoSimetria()
+	local F = GB.Fichas.GEOMETER_023
+	todosVivos({ C, D, E, Bj })
+	equipar(D, "EspadaHierro")
+	llevar(C, cb(D).Raiz.CFrame * CFrame.new(5, 0, 0))
+	task.wait(0.4)
+	local baseF = golpe(C, 50, "Fisico")
+	curar(C)
+	local baseM = golpe(C, 50, "Magico")
+	curar(C)
+	local baseD = golpe(D, 50, "Fisico")
+	curar(D)
+	local xd = cb(D)
+	local esperado = F.Fisico.Reserva.Base + F.Fisico.Reserva.Factor * (xd.Stats.Ataque or 0)
+	local r = usarGeo(D, "GEOMETER_023", C, nil)
+	local publicado = simetriaPublicada(C)
+	comprobar(
+		"GEOMETER_023-MP-PARTY",
+		r.Recarga and math.abs(r.Max - r.Costo) < 1 and publicado ~= nil,
+		`Física sobre C (Party): reserva publicada {tostring(publicado)} (base {F.Fisico.Reserva.Base} + {F.Fisico.Reserva.Factor}×Ataque {xd.Stats.Ataque} = {math.floor(
+			esperado
+		)}); {txtUso(r)}`
+	)
+	local total = publicado or esperado
+	local perdioF = golpe(C, 50, "Fisico")
+	curar(C)
+	local perdioM = golpe(C, 50, "Magico")
+	curar(C)
+	local perdioD = golpe(D, 50, "Fisico")
+	curar(D)
+	local absF, absD = baseF - perdioF, baseD - perdioD
+	comprobar(
+		"GEOMETER_023-MP-FISICO",
+		absF > 0 and math.abs(perdioM - baseM) <= 1,
+		`Golpe físico a C: perdió {math.floor(perdioF)} (sin reserva {math.floor(baseF)}) → absorbió {math.floor(
+			absF
+		)}; golpe mágico: perdió {math.floor(perdioM)} (sin reserva {math.floor(baseM)}): la física no toma magia`
+	)
+	comprobar(
+		"GEOMETER_023-MP-COMPARTIDA",
+		absD > 0,
+		`El Geómetra también usa la reserva: perdió {math.floor(perdioD)} (sin reserva {math.floor(baseD)})`
+	)
+	-- Agotamiento: golpes hasta que no absorba más; nunca más que el total.
+	local suma = absF + absD
+	local ultimo = 1
+	local golpes = 2
+	while ultimo > 0 and golpes < 40 do
+		local perdio = golpe(C, 50, "Fisico")
+		curar(C)
+		ultimo = baseF - perdio
+		suma += math.max(0, ultimo)
+		golpes += 1
+	end
+	comprobar(
+		"GEOMETER_023-MP-AGOTAMIENTO",
+		ultimo <= 0.5 and suma <= total + 1 and suma >= total - 50,
+		`{golpes} golpes de 50: absorbió en total {math.floor(suma)} de una reserva de {math.floor(total)}; el último absorbió {math.floor(
+			math.max(0, ultimo)
+		)}`
+	)
+	-- Varios golpes en el mismo instante.
+	local r2 = usarGeo(D, "GEOMETER_023", C, nil)
+	local antes = cb(C).Humanoid.Health
+	local n = 8
+	for _ = 1, n do
+		CombatManager.DanioDirecto(munieco, cb(C), 50, "Fisico", false)
+	end
+	local perdioJunto = antes - cb(C).Humanoid.Health
+	curar(C)
+	local absJunto = n * baseF - perdioJunto
+	comprobar(
+		"GEOMETER_023-MP-SIMULTANEOS",
+		r2.Recarga and absJunto <= total + 1 and absJunto >= math.min(total, n * baseF) - 2,
+		`{n} golpes de 50 en el mismo frame: perdió {math.floor(perdioJunto)} de {math.floor(n * baseF)} → absorbió {math.floor(
+			absJunto
+		)} (reserva {math.floor(total)})`
+	)
+	-- Mágica: toma las dos escuelas.
+	equipar(D, "BaculoRoble")
+	local esperadoM = F.Magico.Reserva.Base + F.Magico.Reserva.Factor * (cb(D).Stats.Poder or 0)
+	local rm = usarGeo(D, "GEOMETER_023", C, nil)
+	local pubM = simetriaPublicada(C)
+	local pm = golpe(C, 50, "Magico")
+	curar(C)
+	comprobar(
+		"GEOMETER_023-MP-MAGICA",
+		rm.Recarga and baseM - pm > 0,
+		`Mágica: reserva {tostring(pubM)} (esperada {math.floor(esperadoM)}); golpe mágico perdió {math.floor(pm)} (sin reserva {math.floor(
+			baseM
+		)}); {txtUso(rm)}`
+	)
+	equipar(D, "EspadaHierro")
+	-- Fuera de la Party.
+	llevar(Bj, cb(D).Raiz.CFrame * CFrame.new(-5, 0, 0))
+	local rb = usarGeo(D, "GEOMETER_023", Bj, nil)
+	comprobar("GEOMETER_023-MP-FUERA", not rb.Recarga and math.abs(rb.Max) < 0.5, `Sobre B (fuera de la Party): {txtUso(rb)}`)
+	-- Otra instancia.
+	MecanismosComun.AbrirInstancia("QA-geo-c", { [C] = true })
+	local ri = usarGeo(D, "GEOMETER_023", C, nil)
+	MecanismosComun.CerrarInstancia("QA-geo-c")
+	comprobar("GEOMETER_023-MP-INSTANCIA", not ri.Recarga and math.abs(ri.Max) < 0.5, `C en otra instancia: {txtUso(ri)}`)
+	-- Distancia máxima entre los dos.
+	usarGeo(D, "GEOMETER_023", C, nil)
+	llevar(C, cb(D).Raiz.CFrame * CFrame.new(F.Extra.DistanciaMax + 10, 0, 0))
+	local pl = golpe(C, 50, "Fisico")
+	curar(C)
+	comprobar(
+		"GEOMETER_023-MP-DISTANCIA",
+		math.abs(pl - baseF) <= 1,
+		`C a {F.Extra.DistanciaMax + 10} studs del Geómetra (máx {F.Extra.DistanciaMax}): perdió {math.floor(pl)} (sin reserva {math.floor(
+			baseF
+		)})`
+	)
+	llevar(C, cb(D).Raiz.CFrame * CFrame.new(5, 0, 0))
+	-- Dos Geómetras sobre el mismo aliado; muere el primero.
+	elegir(E, GEO)
+	equipar(E, "EspadaHierro")
+	llevar(E, cb(D).Raiz.CFrame * CFrame.new(0, 0, 5))
+	usarGeo(D, "GEOMETER_023", C, nil)
+	local r2g = usarGeo(E, "GEOMETER_023", C, nil)
+	local totalE = simetriaPublicada(C)
+	local p2 = golpe(C, 50, "Fisico")
+	curar(C)
+	matar(D)
+	task.wait(0.5)
+	local p3 = golpe(C, 50, "Fisico")
+	curar(C)
+	comprobar(
+		"GEOMETER_023-MP-DOS-GEOMETRAS",
+		r2g.Recarga and baseF - p2 > 0 and baseF - p3 > 0 and (totalE or 0) <= esperado + 200,
+		`D y después E sobre C: C publica una sola reserva ({tostring(totalE)}); absorbe {math.floor(baseF - p2)}; muere D y C sigue absorbiendo {math.floor(
+			baseF - p3
+		)} (la de E)`
+	)
+	reaparecer(D)
+	equipar(D, "EspadaHierro")
+	-- Muere el aliado: la reserva se va.
+	llevar(C, cb(D).Raiz.CFrame * CFrame.new(5, 0, 0))
+	usarGeo(D, "GEOMETER_023", C, nil)
+	matar(C)
+	reaparecer(C)
+	llevar(C, cb(D).Raiz.CFrame * CFrame.new(5, 0, 0))
+	local pm2 = golpe(C, 50, "Fisico")
+	curar(C)
+	comprobar(
+		"GEOMETER_023-MP-MUERTE",
+		math.abs(pm2 - baseF) <= 1 and simetriaPublicada(C) == nil,
+		`C murió con la reserva y reapareció: perdió {math.floor(pm2)} (sin reserva {math.floor(baseF)})`
+	)
+	-- Vencimiento a los 15 s.
+	usarGeo(D, "GEOMETER_023", C, nil)
+	task.wait(F.Duracion + 0.5)
+	local pv = golpe(C, 50, "Fisico")
+	curar(C)
+	comprobar("GEOMETER_023-MP-VENCE", math.abs(pv - baseF) <= 1, `A los {F.Duracion + 0.5} s: perdió {math.floor(pv)} (sin reserva {math.floor(baseF)})`)
+	-- Cambio de clase del Geómetra.
+	usarGeo(D, "GEOMETER_023", C, nil)
+	local otra = DataManager.GetData(A).Clase
+	elegir(D, otra)
+	task.wait(0.5)
+	local pc = golpe(C, 50, "Fisico")
+	curar(C)
+	comprobar(
+		"GEOMETER_023-MP-CLASE",
+		math.abs(pc - baseF) <= 1,
+		`D cambió a {otra}: C perdió {math.floor(pc)} (sin reserva {math.floor(baseF)})`
+	)
+	elegir(D, GEO)
+	equipar(D, "EspadaHierro")
+	elegir(E, DataManager.GetData(C).Clase)
+	return baseF
+end
+
+local function geoAscension()
+	local F = GB.Fichas.GEOMETER_027
+	local idPal = "PALADIN_013"
+	local fichaPal = B.Fichas[idPal]
+	local function escena(lista: { Player }, offset: Vector3?): Vector3
+		todosVivos({ A, C, D, E })
+		equipar(D, "EspadaHierro")
+		GeometraManager.Limpiar(D)
+		local base = cb(D).Raiz.CFrame
+		local centro = (base * CFrame.new(0, 0, -12)).Position
+		for i, p in lista do
+			llevar(p, CFrame.new(centro + (offset or Vector3.zero) + Vector3.new(i * 2 - 3, 0.5, 0)))
+		end
+		task.wait(0.5)
+		return Vector3.new(centro.X, base.Position.Y - 2.5, centro.Z)
+	end
+	-- 1, 3, 21, 22: un caído, hexágono válido.
+	local centro = escena({ C })
+	rapidaGeo(D, "Hexagono", centro)
+	local f0 = figurasDe(D)
+	matar(C)
+	local v = Resurrecciones.Coordinador():De(C)
+	local ventana = if v then math.floor(v.Vence - v.Muerte + 0.5) else -1
+	local r = usarGeo(D, "GEOMETER_027", nil, centro, { ManaJusto = true })
+	local maxPj = vigilarPersonajes({ C }, 4)
+	esperar(function()
+		return vivo(C)
+	end, 6)
+	comprobar(
+		"GEOMETER_027-MP-VALIDO",
+		r.Recarga and vivo(C) and personajes(C) == 1 and (maxPj[C] or 0) <= 1 and f0 == 1 and figurasDe(D) == 0 and math.abs(
+			r.Neto - r.Costo
+		) < 20,
+		`Hexágono con C caído (ventana {ventana} s): C vivo {tostring(vivo(C))}, personajes {personajes(C)} (máx visto {maxPj[C]}), figuras {f0}→{figurasDe(
+			D
+		)}; {txtUso(r)}`
+	)
+	comprobar("GEOMETER_027-MP-VENTANA", ventana == F.Extra.Ventana, `Ventana del coordinador: {ventana} s (ficha {F.Extra.Ventana})`)
+	-- 21: la recarga de 1200 s persiste al morir y al cambiar de clase.
+	local resta0 = (cb(D).Cooldowns.GEOMETER_027 or 0) - CombatManager.Ahora()
+	matar(D)
+	reaparecer(D)
+	local trasMorir = CombatManager.EnRecarga(D, "GEOMETER_027")
+	elegir(D, DataManager.GetData(A).Clase)
+	elegir(D, GEO)
+	local resta1 = (cb(D).Cooldowns.GEOMETER_027 or 0) - CombatManager.Ahora()
+	comprobar(
+		"GEOMETER_027-MP-RECARGA",
+		trasMorir and CombatManager.EnRecarga(D, "GEOMETER_027") and resta1 > resta0 - 60,
+		`Recarga tras usar {math.floor(resta0)} s; tras morir {tostring(trasMorir)}; tras cambiar de clase {math.floor(resta1)} s`
+	)
+	-- 2: hexágono inválido (triángulo).
+	centro = escena({ C })
+	rapidaGeo(D, "Triangulo", centro)
+	matar(C)
+	local ri = usarGeo(D, "GEOMETER_027", nil, centro)
+	comprobar(
+		"GEOMETER_027-MP-INVALIDO",
+		not ri.Recarga and math.abs(ri.Max) < 0.5 and not vivo(C),
+		`Solo un triángulo: C sigue caído {tostring(not vivo(C))}; {txtUso(ri)}`
+	)
+	-- 4, 23: varios caídos (C y E).
+	centro = escena({ C, E })
+	rapidaGeo(D, "Hexagono", centro)
+	matar(C)
+	matar(E)
+	local rv = usarGeo(D, "GEOMETER_027", nil, centro)
+	local maxV = vigilarPersonajes({ C, E }, 4)
+	esperar(function()
+		return vivo(C) and vivo(E)
+	end, 6)
+	comprobar(
+		"GEOMETER_027-MP-VARIOS",
+		rv.Recarga and vivo(C) and vivo(E) and personajes(C) == 1 and personajes(E) == 1 and (maxV[C] or 0) <= 1 and (maxV[E] or 0) <= 1,
+		`C y E caídos adentro: vivos {tostring(vivo(C))}/{tostring(vivo(E))}, personajes máx {maxV[C]}/{maxV[E]} (nunca dos cargas a la vez); {txtUso(
+			rv
+		)}`
+	)
+	-- 5: caído fuera del área.
+	centro = escena({ C }, Vector3.new(30, 0, 0))
+	centro = Vector3.new(centro.X - 0, centro.Y, centro.Z)
+	rapidaGeo(D, "Hexagono", centro)
+	matar(C)
+	local rf = usarGeo(D, "GEOMETER_027", nil, centro)
+	comprobar(
+		"GEOMETER_027-MP-FUERA",
+		not rf.Recarga and math.abs(rf.Max) < 0.5 and not vivo(C),
+		`C cayó a 30 studs del hexágono: sigue caído {tostring(not vivo(C))}; {txtUso(rf)}`
+	)
+	-- 6: Party diferente (B).
+	centro = escena({ Bj })
+	rapidaGeo(D, "Hexagono", centro)
+	matar(Bj)
+	local rp = usarGeo(D, "GEOMETER_027", nil, centro)
+	comprobar(
+		"GEOMETER_027-MP-PARTY",
+		not rp.Recarga and math.abs(rp.Max) < 0.5 and not vivo(Bj),
+		`B (fuera de la Party) caído adentro: sigue caído {tostring(not vivo(Bj))}; {txtUso(rp)}`
+	)
+	todosVivos({ Bj })
+	-- 7: instancia diferente.
+	centro = escena({ C })
+	MecanismosComun.AbrirInstancia("QA-geo-otra", { [C] = true })
+	rapidaGeo(D, "Hexagono", centro)
+	matar(C)
+	local rin = usarGeo(D, "GEOMETER_027", nil, centro)
+	MecanismosComun.CerrarInstancia("QA-geo-otra")
+	comprobar(
+		"GEOMETER_027-MP-INSTANCIA",
+		not rin.Recarga and math.abs(rin.Max) < 0.5 and not vivo(C),
+		`C cayó en otra instancia: sigue caído {tostring(not vivo(C))}; {txtUso(rin)}`
+	)
+	-- 8, 14: reserva del DeathId; el Paladín intenta la misma caída.
+	centro = escena({ C })
+	llevar(A, cb(D).Raiz.CFrame * CFrame.new(3, 0, -6))
+	rapidaGeo(D, "Hexagono", centro)
+	listo(A)
+	llenarFe(A, fichaPal.Fe)
+	matar(C)
+	local recPal = nil
+	local rr = usarGeo(D, "GEOMETER_027", nil, centro, {
+		Durante = function()
+			CombatManager.IntentarPorId(A, idPal)
+			task.wait(0.3)
+			recPal = CombatManager.EnRecarga(A, idPal)
+		end,
+	})
+	esperar(function()
+		return vivo(C)
+	end, 6)
+	comprobar(
+		"GEOMETER_027-MP-PALADIN",
+		rr.Recarga and recPal == false and vivo(C) and personajes(C) == 1,
+		`Durante la Ascensión el Paladín pide la misma caída: recarga del Paladín {tostring(recPal)} · «{avisos(A)}»; C vivo {tostring(
+			vivo(C)
+		)}, personajes {personajes(C)}; {txtUso(rr)}`
+	)
+	-- 15: el Chatarrero intenta la misma caída.
+	centro = escena({ C })
+	llevar(Bj, CFrame.new(centro + Vector3.new(3, 3, 0)))
+	rapidaGeo(D, "Hexagono", centro)
+	listo(Bj)
+	curar(Bj)
+	matar(C)
+	local recCh = nil
+	local rc = usarGeo(D, "GEOMETER_027", nil, centro, {
+		Durante = function()
+			CombatManager.IntentarPorId(Bj, "ResurreccionDesfibrilador")
+			task.wait(0.3)
+			recCh = CombatManager.EnRecarga(Bj, "ResurreccionDesfibrilador")
+		end,
+	})
+	esperar(function()
+		return vivo(C)
+	end, 6)
+	comprobar(
+		"GEOMETER_027-MP-CHATARRERO",
+		rc.Recarga and vivo(C) and personajes(C) == 1,
+		`Durante la Ascensión el Chatarrero pide la misma caída: recarga del desfibrilador {tostring(recCh)} · «{avisos(
+			Bj
+		)}»; C vivo {tostring(vivo(C))}, personajes {personajes(C)}; {txtUso(rc)}`
+	)
+	-- 11: reserva tomada antes del vencimiento (la ventana vence durante el casteo).
+	centro = escena({ C })
+	rapidaGeo(D, "Hexagono", centro)
+	matar(C)
+	local rl = usarGeo(D, "GEOMETER_027", nil, centro, {
+		EsperaDurante = 0.4,
+		Durante = function()
+			Resurrecciones.Acortar(C, 0.5)
+		end,
+	})
+	esperar(function()
+		return vivo(C)
+	end, 6)
+	comprobar(
+		"GEOMETER_027-MP-RESERVA-LIMITE",
+		rl.Recarga and vivo(C) and personajes(C) == 1,
+		`Ventana vencida a mitad del casteo de 3 s: C vivo {tostring(vivo(C))}; {txtUso(rl)}`
+	)
+	-- 9: ventana vencida antes de empezar.
+	centro = escena({ C })
+	rapidaGeo(D, "Hexagono", centro)
+	matar(C)
+	Resurrecciones.Acortar(C, 0.2)
+	task.wait(0.4)
+	local rw = usarGeo(D, "GEOMETER_027", nil, centro)
+	comprobar(
+		"GEOMETER_027-MP-VENCIDA",
+		not rw.Recarga and math.abs(rw.Max) < 0.5,
+		`Ventana ya vencida: {txtUso(rw)}`
+	)
+	todosVivos({ C })
+	-- 10: extensión a 150 s (Guardia de los Caídos: +30 s). Tiempo simulado:
+	-- la hora de la caída se corre 125 s hacia atrás (no se esperan 2 minutos).
+	local function caerHace(seg: number)
+		matar(C)
+		local caida = Resurrecciones.De(C)
+		if caida then
+			caida.Hora -= seg
+		end
+	end
+	centro = escena({ C })
+	rapidaGeo(D, "Hexagono", centro)
+	caerHace(125)
+	local rsin = usarGeo(D, "GEOMETER_027", nil, centro)
+	comprobar(
+		"GEOMETER_027-MP-SIN-EXTENSION",
+		not rsin.Recarga and math.abs(rsin.Max) < 0.5 and not vivo(C),
+		`Caída de hace 125 s sin extensión (tiempo simulado): {txtUso(rsin)}`
+	)
+	centro = escena({ C })
+	rapidaGeo(D, "Hexagono", centro)
+	Resurrecciones.ExtenderVentana(C, 30, 60)
+	caerHace(125)
+	local caidaExt = Resurrecciones.De(C)
+	local vExt = Resurrecciones.Coordinador():De(C)
+	local rext = usarGeo(D, "GEOMETER_027", nil, centro)
+	esperar(function()
+		return vivo(C)
+	end, 6)
+	comprobar(
+		"GEOMETER_027-MP-EXTENSION",
+		rext.Recarga and vivo(C) and personajes(C) == 1,
+		`Con +{caidaExt and caidaExt.VentanaExtra} s (ventana {if vExt then math.floor(vExt.Vence - vExt.Muerte + 0.5) else "?"} s), caída de hace 125 s (tiempo simulado): C vivo {tostring(
+			vivo(C)
+		)}; {txtUso(rext)}`
+	)
+	-- 12, 20: figura destruida durante el casteo → cancela y reembolsa una vez.
+	centro = escena({ C })
+	rapidaGeo(D, "Hexagono", centro)
+	matar(C)
+	local rd = usarGeo(D, "GEOMETER_027", nil, centro, {
+		ManaJusto = true,
+		EsperaDurante = 1,
+		Durante = function()
+			local pl = GeometraManager.PlanoDe(D)
+			for _, n in (if pl then PlanoGeometra.NodosVivos(pl) else {}) do
+				PlanoGeometra.DestruirNodo(pl, n.NodeId, "Destruido")
+				break
+			end
+		end,
+	})
+	local libre = Resurrecciones.De(C)
+	comprobar(
+		"GEOMETER_027-MP-FIGURA-ROTA",
+		not rd.Recarga and math.abs(rd.Neto) <= 30 and rd.Neto > -30 and not vivo(C) and libre ~= nil and libre.Estado ~= "Reservado",
+		`Nodo destruido a mitad del casteo: C sigue caído {tostring(not vivo(C))}, caída {libre and libre.Estado}; {txtUso(
+			rd
+		)} (un reembolso doble dejaría el neto en ≈ −{rd.Costo})`
+	)
+	-- 13, 20: Geómetra interrumpido.
+	centro = escena({ C })
+	rapidaGeo(D, "Hexagono", centro)
+	matar(C)
+	local cancelo = nil
+	local rint = usarGeo(D, "GEOMETER_027", nil, centro, {
+		ManaJusto = true,
+		EsperaDurante = 1,
+		Durante = function()
+			cancelo = CombatManager.CancelarCasteo(cb(D), "QA: interrumpido")
+		end,
+	})
+	local libre2 = Resurrecciones.De(C)
+	comprobar(
+		"GEOMETER_027-MP-INTERRUMPIDO",
+		cancelo == true and not rint.Recarga and math.abs(rint.Neto) <= 30 and not vivo(C) and libre2 ~= nil and libre2.Estado ~= "Reservado",
+		`Casteo cancelado ({tostring(cancelo)}): C sigue caído {tostring(not vivo(C))}, caída {libre2 and libre2.Estado}; {txtUso(
+			rint
+		)}`
+	)
+	-- 18: derrota definitiva de la mazmorra durante el casteo.
+	centro = escena({ C })
+	MecanismosComun.AbrirInstancia("QA-geo-mazmorra", { [C] = true, [D] = true })
+	task.wait(0.5)
+	rapidaGeo(D, "Hexagono", centro)
+	matar(C)
+	local rder = usarGeo(D, "GEOMETER_027", nil, centro, {
+		ManaJusto = true,
+		EsperaDurante = 1,
+		Durante = function()
+			Resurrecciones.DerrotaDeInstancia({ C }, "QA-geo-mazmorra")
+		end,
+		Despues = 1.5,
+	})
+	MecanismosComun.CerrarInstancia("QA-geo-mazmorra")
+	local vivoTrasDerrota = vivo(C)
+	comprobar(
+		"GEOMETER_027-MP-DERROTA",
+		math.abs(rder.Neto) <= 30 and personajes(C) <= 1,
+		`Derrota de la instancia durante el casteo: C vivo {tostring(vivoTrasDerrota)} (reaparición rápida, no resurrección), personajes {personajes(
+			C
+		)}; {txtUso(rder)}`
+	)
+	todosVivos({ C })
+	-- 16: dos Geómetras compiten por la misma caída.
+	elegir(A, GEO)
+	equipar(A, "EspadaHierro")
+	centro = escena({ C })
+	llevar(A, cb(D).Raiz.CFrame * CFrame.new(6, 0, 0))
+	task.wait(0.4)
+	rapidaGeo(D, "Hexagono", centro)
+	rapidaGeo(A, "Hexagono", centro, 30)
+	local fa = figurasDe(A)
+	matar(C)
+	listo(A)
+	curar(A)
+	local ra = nil
+	local rcomp = usarGeo(D, "GEOMETER_027", nil, centro, {
+		EsperaDurante = 0.05,
+		Durante = function()
+			ra = usarGeo(A, "GEOMETER_027", nil, centro, { SinPreparar = true })
+		end,
+	})
+	esperar(function()
+		return vivo(C)
+	end, 6)
+	local cobraron = (if rcomp.Recarga then 1 else 0) + (if ra and ra.Recarga then 1 else 0)
+	comprobar(
+		"GEOMETER_027-MP-DOS-GEOMETRAS",
+		fa == 1 and vivo(C) and personajes(C) == 1 and cobraron == 1,
+		`Dos Geómetras (D y A) con hexágono sobre C: C vivo {tostring(vivo(C))}, personajes {personajes(C)}; cobraron {cobraron}; D {txtUso(
+			rcomp
+		)}; A {if ra then txtUso(ra) else "?"}`
+	)
+	elegir(A, CLASE)
+	-- 17, 19, 20: desconexión de un caído durante el casteo (resultado parcial).
+	centro = escena({ C, E })
+	rapidaGeo(D, "Hexagono", centro)
+	matar(C)
+	matar(E)
+	local rdes = usarGeo(D, "GEOMETER_027", nil, centro, {
+		ManaJusto = true,
+		EsperaDurante = 0.8,
+		Durante = function()
+			E:Kick("QA: desconexión del caído durante la Ascensión")
+		end,
+		Despues = 2,
+	})
+	esperar(function()
+		return vivo(C)
+	end, 6)
+	comprobar(
+		"GEOMETER_027-MP-DESCONEXION",
+		rdes.Recarga and vivo(C) and personajes(C) == 1 and math.abs(rdes.Neto - rdes.Costo) < 20,
+		`E se desconecta caído a mitad del casteo: C vivo {tostring(vivo(C))} (resultado parcial: cobra una vez porque volvió uno); {txtUso(
+			rdes
+		)}`
+	)
+end
+
+local function geometraMulti()
+	GeometraManager = require(Systems.Combate.GeometraManager)
+	PlanoGeometra = require(Systems.Combate.PlanoGeometra)
+	MecanismosComun = require(Systems.Mecanismos.MecanismosComun)
+	elegir(D, GEO)
+	equipar(D, "EspadaHierro")
+	comprobar(
+		"GEO-MP-00",
+		DataManager.GetData(D).Clase == GEO and D:GetAttribute("GeoModo") == "PHYSICAL",
+		`D es {DataManager.GetData(D).Clase} con runa {tostring(D:GetAttribute("GeoModo"))}; Party A+C+D+E, B afuera`
+	)
+	local pasos = {
+		{ "GEOMETER_023-MP-X", geoSimetria },
+		{ "GEOMETER_027-MP-X", geoAscension },
+		{ "GEOMETER_007-PVP-X", geoPvP },
+	}
+	for _, paso in pasos do
+		local okP, errP = pcall(paso[2])
+		if not okP then
+			caso(paso[1], "FALLA", "Error en la prueba: " .. tostring(errP))
+		end
+	end
+	-- 023: el Geómetra se desconecta con la reserva puesta (al final: lo echa).
+	local okD, errD = pcall(function()
+		reaparecer(C)
+		reaparecer(D)
+		equipar(D, "EspadaHierro")
+		llevar(C, cb(D).Raiz.CFrame * CFrame.new(5, 0, 0))
+		local base = golpe(C, 50, "Fisico")
+		curar(C)
+		usarGeo(D, "GEOMETER_023", C, nil)
+		local con = golpe(C, 50, "Fisico")
+		curar(C)
+		D:Kick("QA: el Geómetra se desconecta con la Simetría puesta")
+		task.wait(2)
+		local sin = golpe(C, 50, "Fisico")
+		curar(C)
+		comprobar(
+			"GEOMETER_023-MP-DESCONEXION",
+			base - con > 0 and math.abs(sin - base) <= 1,
+			`Con la reserva C perdió {math.floor(con)}; el Geómetra se fue y C pierde {math.floor(sin)} (sin reserva {math.floor(base)})`
+		)
+	end)
+	if not okD then
+		caso("GEOMETER_023-MP-DESCONEXION-X", "FALLA", "Error en la prueba: " .. tostring(errD))
+	end
+end
+
+------------------------------------------------------------------------
 
 local ok, err = pcall(function()
 	local t = os.clock()
@@ -757,6 +1502,11 @@ local ok, err = pcall(function()
 	end
 	preparar()
 	diag("tras preparar", { A, Bj, C, D, E })
+	local marca = ServerStorage:FindFirstChild("RaidBloxQA_Multi")
+	if marca and marca:GetAttribute("Solo") == "Geometra" then
+		geometraMulti()
+		return
+	end
 	aliados()
 	redireccion()
 	prevencion()

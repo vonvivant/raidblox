@@ -2649,10 +2649,15 @@ end
 local function olvidarCombatiente(c: Combatiente)
 	reducciones[c] = nil
 	debilitados[c] = nil
+	-- Solo se borra la reserva de ESTE combatiente: si su compañero ya está
+	-- en otra (un segundo Geómetra le lanzó Simetría después), esa sigue.
 	local s = simetrias[c]
 	if s then
-		simetrias[s.A] = nil
-		simetrias[s.B] = nil
+		for _, x in { s.A, s.B } do
+			if simetrias[x] == s then
+				simetrias[x] = nil
+			end
+		end
 	end
 	for i = #refracciones, 1, -1 do
 		if refracciones[i].Fuente == c then
