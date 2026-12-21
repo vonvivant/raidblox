@@ -1788,6 +1788,19 @@ local function geometra()
 					rp.FilterType = Enum.RaycastFilterType.Exclude
 					rp.FilterDescendantsInstances = { x.Modelo }
 					local piso = workspace:Raycast(destino + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), rp)
+					-- El mismo barrido que Desplazamiento.LugarSeguro (caja 0,8 × 0,6
+					-- × 0,8 del cuerpo, ida y vuelta) para ver con qué choca.
+					local t = x.Modelo:GetExtentsSize()
+					local sec = Vector3.new(t.X * 0.8, t.Y * 0.6, t.Z * 0.8)
+					local ida = workspace:Blockcast(CFrame.new(posJ + Vector3.new(0, 0.5, 0)), sec, destino - posJ, rp)
+					local vuelta = workspace:Blockcast(CFrame.new(destino + Vector3.new(0, 0.5, 0)), sec, posJ - destino, rp)
+					local enInicio = workspace:GetPartBoundsInBox(CFrame.new(posJ), sec, op)
+					table.insert(
+						lista,
+						`cuerpo {tostring(t)}; ida {if ida then ida.Instance:GetFullName() .. " a " .. string.format("%.1f", ida.Distance) else "libre"}; vuelta {if vuelta
+							then vuelta.Instance:GetFullName() .. " a " .. string.format("%.1f", vuelta.Distance)
+							else "libre"}; en el origen {#enInicio}`
+					)
 					caso(
 						"GEO-DIAG-003" .. sufijo,
 						"OBSERVADO",
