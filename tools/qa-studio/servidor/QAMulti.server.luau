@@ -1561,7 +1561,8 @@ local function lanzarSum(id: string, espera: number?, punto: Vector3?): any
 	local x1 = cb(Bj)
 	local e1 = efectos(Bj)
 	local nuevos = {}
-	for nombre in string.gmatch(e1, "[^,%s]+") do
+	for nombre in string.gmatch(e1, "[^,]+") do
+		nombre = string.gsub(nombre, "^%s+", "")
 		if not string.find(", " .. e0 .. ",", ", " .. nombre .. ",", 1, true) then
 			table.insert(nuevos, nombre)
 		end
@@ -1715,11 +1716,39 @@ local function sumPvP()
 		local function debuff(r: any): boolean
 			return r.Nuevos ~= "" or r.Danio > 0
 		end
+		-- Plaga: copia los debuffs de su objetivo a los enemigos cercanos. Un
+		-- NPC debilitado de objetivo y Bj al lado: Bj recibe la copia.
+		escena(10, true)
+		local ent = inv()
+		munieco.Modelo:PivotTo(ent.Raiz.CFrame * CFrame.new(0, 0, -12))
+		task.wait(0.2)
+		listo(D)
+		cliente(D, "Usar", idxSum.ToqueFragilidad, munieco.Modelo, nil)
+		task.wait(0.8)
+		local debMunieco = (function()
+			local e = munieco.Modelo:GetAttribute("Efectos")
+			return if typeof(e) == "string" then e else ""
+		end)()
+		CombatManager.FijarRecurso(inv(), 1)
+		llevar(Bj, munieco.Raiz.CFrame * CFrame.new(3, 0, 0))
+		task.wait(0.3)
+		local eb0 = efectos(Bj)
+		cliente(D, "Usar", idxSum.PlagaCorrupcion, munieco.Modelo, nil)
+		task.wait(1)
+		local eb1 = efectos(Bj)
+		comprobar(
+			"SUM-PVP-PlagaCorrupcion",
+			string.find(debMunieco, "Defensa", 1, true) ~= nil and eb1 ~= eb0 and string.find(eb1, "Defensa", 1, true) ~= nil,
+			`Plaga sobre un NPC con Fragilidad ({string.match(debMunieco, "[^;]+") or "sin debuffs"}) con Bj al lado: Bj antes [{eb0}], después [{eb1}]; recarga {tostring(
+				CombatManager.EnRecarga(D, "PlagaCorrupcion")
+			)}`
+		)
 		ofensiva("ToqueFragilidad", debuff, "Toque de Fragilidad", 10)
-		ofensiva("MiasmaRalentizador", debuff, "Miasma Ralentizador", 10)
+		ofensiva("MiasmaRalentizador", function(r)
+			return r.Nuevos ~= ""
+		end, "Miasma Ralentizador", 10)
 		ofensiva("GritoSilenciador", debuff, "Grito Silenciador", 5)
 		ofensiva("VinculoTorpeza", debuff, "Vínculo de Torpeza", 10)
-		ofensiva("PlagaCorrupcion", debuff, "Plaga de Corrupción", 10, 2)
 		ofensiva("DominioAbismo", debuff, "Dominio del Abismo", 10)
 	else
 		caso("SUM-PVP-DEBUFFER", "FALLA", "No se pudo invocar la entidad debilitadora")
