@@ -341,6 +341,7 @@ local function factorCasteo(c: Combatiente): number
 end
 local desarmados: { [Combatiente]: number } = {}
 local inmunesEmpuje: { [Combatiente]: number } = {}
+local empujeJugador: ((Combatiente, Combatiente, number) -> ())? = nil
 local barreras: { Instance } = {}
 -- Campos que rechazan golpes cuerpo a cuerpo (Dominio de la Distancia):
 -- dicen si el ataque de `atacante` contra `objetivo` se rechaza.
@@ -1479,6 +1480,19 @@ local function aplicarEfecto(
 			objetivo.ProvocadoHasta = t + efecto.Duracion
 			CombatManager.Provocado:Fire(objetivo, fuente, efecto.Duracion)
 			emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Provocado")
+		elseif fuente.EsInvocacion then
+			-- PvP del Summoner (21/12): todo lo que la invocación le hace a un
+			-- NPC vale contra un jugador. Un jugador provocado dirige sus
+			-- habilidades a un enemigo hacia la invocación mientras dure
+			-- (`provocadorPvP`). Las demás clases no provocan jugadores.
+			if inmuneControl(objetivo) then
+				emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
+			else
+				objetivo.ProvocadoPor = fuente
+				objetivo.ProvocadoHasta = t + efecto.Duracion
+				emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Provocado")
+				publicarEfectos(objetivo)
+			end
 		end
 	elseif efecto.Tipo == "Aura" then
 		-- La misma habilidad no se acumula: renueva su propio buff.
@@ -1518,6 +1532,14 @@ local function aplicarEfecto(
 			local fuerza = efecto.Fuerza * CombatManager.FactorEmpuje(objetivo)
 			if plano.Magnitude > 0.1 and fuerza > 0 then
 				objetivo.Raiz.AssemblyLinearVelocity = plano.Unit * fuerza + Vector3.new(0, fuerza * 0.35, 0)
+			end
+		elseif objetivo.Player ~= nil and fuente.EsInvocacion and empujeJugador then
+			-- PvP del Summoner (21/12): a un jugador no se le puede poner
+			-- velocidad (su física es del cliente); se lo desplaza por el
+			-- camino validado de `Desplazamiento` (SummonerHabilidades).
+			local fuerza = efecto.Fuerza * CombatManager.FactorEmpuje(objetivo)
+			if fuerza > 0 and CombatManager.Desplazable(objetivo) then
+				empujeJugador(fuente, objetivo, fuerza)
 			end
 		end
 	elseif efecto.Tipo == "Interrumpir" then
@@ -2631,6 +2653,28 @@ local function apunteBalistico(c: Combatiente, hab: Habilidad, pedido: Combatien
 	return c.Raiz.Position + c.Raiz.CFrame.LookVector * math.max(rangoDe(c, hab), 10)
 end
 
+-- Rugido de una invocación sobre un jugador (PvP del Summoner): mientras
+-- dure, sus habilidades a UN enemigo (o un área sobre un enemigo) van al
+-- provocador. Vale solo si el provocador sigue vivo, atacable y al alcance.
+local function provocadorPvP(c: Combatiente, hab: Habilidad): Combatiente?
+	local prov = c.ProvocadoPor
+	if not c.Player or not prov or c.ProvocadoHasta <= ahora() or not prov.EsInvocacion then
+		return nil
+	end
+	local tipo: string = hab.Objetivo
+	local centro: string? = hab.Centro
+	if tipo ~= "Enemigo" and not (tipo == "AreaEnemigos" and centro == "Objetivo") then
+		return nil
+	end
+	if not CombatManager.PuedeAtacarA(c, prov) then
+		return nil
+	end
+	if distancia(c, prov) > rangoDe(c, hab) + ClassConfig.ToleranciaRango then
+		return nil
+	end
+	return prov
+end
+
 local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combatiente?, punto: Vector3?)
 	local player = c.Player
 	local datos = player and DataManager.GetData(player)
@@ -2748,6 +2792,13 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	if not EfectosCombate.PuedePagar(c.Mana, costoDe(c, hab)) then
 		avisar(player, `No tenés {nombreRecurso(c)} suficiente.`)
 		return
+	end
+	-- Provocado por una invocación en PvP: lo que va a un enemigo va al
+	-- provocador, si sigue atacable y al alcance (si no, nada cambia).
+	local provocador = provocadorPvP(c, hab)
+	if provocador then
+		pedido = provocador
+		punto = nil
 	end
 	local ok, objetivo, motivo, centro, lista
 	-- Disparo balístico: no se resuelve a quién le pega (eso lo decide el
@@ -3847,6 +3898,12 @@ end
 -- Ganchos del Summoner. Una sola vez, desde SummonerManager.Init.
 function CombatManager.SetBarrasDe(fn: (Player, Types.DatosJugador) -> { string })
 	barrasDe = fn
+end
+
+-- Empuje de una invocación a un jugador (PvP del Summoner): lo resuelve
+-- SummonerHabilidades con un desplazamiento validado.
+function CombatManager.SetEmpujeJugador(fn: (Combatiente, Combatiente, number) -> ())
+	empujeJugador = fn
 end
 
 function CombatManager.SetLanzadorInvocacion(fn: (Player, Habilidad) -> Combatiente?)

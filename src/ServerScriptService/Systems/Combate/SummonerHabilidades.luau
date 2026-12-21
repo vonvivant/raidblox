@@ -399,6 +399,36 @@ local function singularidad(c: Combatiente, hab: Habilidad, objetivo: Combatient
 	end
 end
 
+-- Empuje de una invocación (Nova) a un jugador en PvP: lo que a un NPC le
+-- da velocidad, a un jugador lo corre `EmpujeJugador` studs (escalado por la
+-- fuerza del efecto) lejos de la entidad, por un lugar seguro y con la gracia
+-- anclada del anti-cheat. Sin lugar seguro, no se mueve (el daño ya pasó).
+function SummonerHabilidades.EmpujeJugador(fuente: Combatiente, objetivo: Combatiente, fuerza: number): CFrame?
+	local desde = objetivo.Raiz.Position
+	local d = desde - fuente.Raiz.Position
+	local plano = Vector3.new(d.X, 0, d.Z)
+	if plano.Magnitude < 0.1 then
+		plano = fuente.Raiz.CFrame.LookVector
+		plano = Vector3.new(plano.X, 0, plano.Z)
+	end
+	if plano.Magnitude < 0.1 then
+		return nil
+	end
+	local studs = B.Nova.EmpujeJugador * math.clamp(fuerza / B.Nova.FuerzaReferencia, 0, 1.5)
+	if studs < 0.5 then
+		return nil
+	end
+	local punto = desde + plano.Unit * studs
+	return Desplazamiento.LugarSeguro(objetivo, desde, punto, nil)
+end
+
+local function empujarJugador(fuente: Combatiente, objetivo: Combatiente, fuerza: number)
+	local destino = SummonerHabilidades.EmpujeJugador(fuente, objetivo, fuerza)
+	if destino then
+		Desplazamiento.Mover(objetivo, destino)
+	end
+end
+
 ------------------------------------------------------------------------
 -- Buffer
 ------------------------------------------------------------------------
@@ -631,6 +661,7 @@ function SummonerHabilidades.Registrar()
 		end,
 	})
 	CombatManager.RegistrarEspecial("SingularidadAstral", { Puede = puedeSingularidad, Hacer = singularidad })
+	CombatManager.SetEmpujeJugador(empujarJugador)
 end
 
 return SummonerHabilidades

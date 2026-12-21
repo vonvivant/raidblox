@@ -908,6 +908,10 @@ local Balance = {
 	Sobrecarga = { Duracion = 10, Radio = 6, Fraccion = 0.5, MaxObjetivos = 6 },
 	Cadena = { Saltos = 2, Radio = 12, FactorSalto = 0.8 },
 	Singularidad = { Atraccion = 0.7 },
+	-- PvP (21/12, provisional): Nova corre a un jugador 6 studs con la fuerza
+	-- de la ficha (12); a un NPC le da velocidad, que la física no deja leer
+	-- como distancia fija.
+	Nova = { EmpujeJugador = 6, FuerzaReferencia = 12 },
 	-- Hito F. Del maestro: +35 % y 12 s (Cántico), 15 s (Bendición), 20 % de
 	-- la vida máxima (Onda), −30 % y 5 s (Miasma), −70 % y 10 s (Dominio).
 	-- Provisionales: maná de la Onda, escudo del Velo, regeneración de la

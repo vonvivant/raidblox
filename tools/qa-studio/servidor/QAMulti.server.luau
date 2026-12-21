@@ -38,7 +38,7 @@ local PaladinConfig = require(Configs.PaladinConfig)
 local B = PaladinConfig.Balance
 local CLASE = PaladinConfig.ClaseId
 
-print("[QA] VERSION|multi 8")
+print("[QA] VERSION|multi 9")
 
 local casos = {}
 local errores = {}
@@ -1490,6 +1490,273 @@ local function geometraMulti()
 	end
 end
 
+
+------------------------------------------------------------------------
+-- Summoner en PvP (orden del 21/12: todo lo que el Summoner y sus
+-- invocaciones le hacen a un NPC vale contra un jugador). Se corre aparte:
+-- ejecutar-multi.ps1 -Solo Summoner. Roles: D Summoner (Rojo), Bj rival
+-- (Azul, Chatarrero), C compañero de grupo de D (Rojo). Todo por el remote
+-- real de habilidades y de órdenes, contra los personajes de los clientes.
+------------------------------------------------------------------------
+
+local SummonerManager: any = nil
+local SUM = "Summoner"
+local idxSum: { [string]: number } = {}
+local fichaSum: { [string]: any } = {}
+
+local function inv(): any
+	return (SummonerManager.Activa(D))
+end
+
+local function vida(x: any): number
+	return if x and x.Humanoid then x.Humanoid.Health else -1
+end
+
+-- Deja a D, a la entidad y a Bj listos y a Bj a `dist` studs delante de la
+-- entidad (con C, si se pide, al costado de la entidad).
+local function escena(dist: number, conC: boolean?)
+	local e = inv()
+	listo(D)
+	curar(D)
+	curar(Bj)
+	curar(C)
+	if e then
+		e.Humanoid.Health = e.Humanoid.MaxHealth
+		CombatManager.FijarRecurso(e, 1)
+		CombatManager.ReiniciarCooldowns(e, function()
+			return true
+		end)
+		llevar(Bj, e.Raiz.CFrame * CFrame.new(0, 0, -dist) * CFrame.Angles(0, math.pi, 0))
+		if conC then
+			llevar(C, e.Raiz.CFrame * CFrame.new(4, 0, 0))
+		end
+	end
+	task.wait(0.3)
+end
+
+local function invocar(id: string): any
+	listo(D)
+	curar(D)
+	cliente(D, "Usar", idxSum[id], nil, nil)
+	task.wait(0.4 + (fichaSum[id].TiempoCasteo or 0))
+	esperar(function()
+		return inv() ~= nil and cb(D).Casteo == nil
+	end, 8)
+	task.wait(0.5)
+	cliente(D, "Accion", "Pasivo", nil)
+	task.wait(0.4)
+	return inv()
+end
+
+-- Lanza la habilidad `id` de la entidad sobre Bj (o hacia `punto`) y mide lo
+-- que le pasó a Bj y a C.
+local function lanzarSum(id: string, espera: number?, punto: Vector3?): any
+	local x = cb(Bj)
+	local h0, hc0 = vida(x), vida(cb(C))
+	local e0 = efectos(Bj)
+	local p0 = x.Raiz.Position
+	avisos(D)
+	cliente(D, "Usar", idxSum[id], if punto then nil else Bj.Character, punto)
+	task.wait(0.5 + (fichaSum[id].TiempoCasteo or 0) + (espera or 0.8))
+	local x1 = cb(Bj)
+	local e1 = efectos(Bj)
+	local nuevos = {}
+	for nombre in string.gmatch(e1, "[^,%s]+") do
+		if not string.find(", " .. e0 .. ",", ", " .. nombre .. ",", 1, true) then
+			table.insert(nuevos, nombre)
+		end
+	end
+	return {
+		Danio = h0 - vida(x1),
+		DanioC = hc0 - vida(cb(C)),
+		Efectos = e1,
+		Nuevos = table.concat(nuevos, " "),
+		Mov = (x1.Raiz.Position - p0).Magnitude,
+		Aviso = avisos(D),
+		Recarga = CombatManager.EnRecarga(D, id),
+	}
+end
+
+local function txtSum(r: any): string
+	return `daño a Bj {math.floor(r.Danio)}; efectos nuevos [{r.Nuevos}]; movido {string.format("%.1f", r.Mov)}; daño a C {math.floor(
+		r.DanioC
+	)}; recarga {tostring(r.Recarga)}{if r.Aviso ~= "" then "; aviso: " .. r.Aviso else ""}`
+end
+
+local function sumPvP()
+	local okD = DataManager.SetFaccion(D, "Rojo")
+	local okC = DataManager.SetFaccion(C, "Rojo")
+	local okB = DataManager.SetFaccion(Bj, "Azul")
+	todosVivos({ D, Bj, C })
+	llevar(D, cb(D).Raiz.CFrame * CFrame.new(-40, 0, 30))
+	llevar(C, cb(D).Raiz.CFrame * CFrame.new(6, 0, 0))
+	llevar(Bj, cb(D).Raiz.CFrame * CFrame.new(0, 0, -30))
+	task.wait(0.5)
+
+	-- Físico, sin zona PvP: protegido.
+	local e = invocar("InvocarFisica")
+	comprobar(
+		"SUM-PVP-00",
+		e ~= nil and okD and okB and okC and BandoManager.SonRivales(D, Bj) and not BandoManager.SonRivales(D, C),
+		`D Summoner Rojo, C Rojo (grupo de D), Bj Azul; entidad física {if e then "activa" else "NO"}`
+	)
+	if not e then
+		return
+	end
+	escena(5)
+	cliente(D, "Accion", "Atacar", Bj.Character)
+	task.wait(0.6)
+	local ordenFuera = e.Modelo:GetAttribute("Orden")
+	local r0 = lanzarSum("ZarpazoBrutal")
+	comprobar(
+		"SUM-PVP-PROTEGIDO",
+		ordenFuera ~= "Atacar" and r0.Danio < 0.5,
+		`Fuera de zona PvP: la orden Atacar sobre Bj queda en {tostring(ordenFuera)}; Zarpazo: {txtSum(r0)}`
+	)
+
+	local zona = Instance.new("Part")
+	zona.Name = "QA_ZonaPvP"
+	zona.Anchored = true
+	zona.CanCollide = false
+	zona.CanQuery = false
+	zona.Transparency = 1
+	zona.Size = Vector3.new(300, 80, 300)
+	zona.CFrame = CFrame.new(cb(D).Raiz.Position)
+	zona.Parent = workspace
+	CollectionService:AddTag(zona, "ZonaPvP")
+	task.wait(0.5)
+
+	-- Golpe básico de la entidad por la orden Atacar.
+	escena(5)
+	local hb = vida(cb(Bj))
+	cliente(D, "Accion", "Atacar", Bj.Character)
+	task.wait(4)
+	local basico = hb - vida(cb(Bj))
+	comprobar(
+		"SUM-PVP-BASICO",
+		e.Modelo:GetAttribute("Orden") == "Atacar" and basico > 0,
+		`En zona PvP la entidad física ataca a Bj por orden: orden {tostring(e.Modelo:GetAttribute("Orden"))}; daño en 4 s {math.floor(basico)}`
+	)
+	cliente(D, "Accion", "Pasivo", nil)
+	task.wait(0.4)
+
+	local function ofensiva(id: string, cond: (any) -> boolean, que: string, dist: number?, espera: number?, punto: (() -> Vector3)?)
+		escena(dist or 5, true)
+		local r = lanzarSum(id, espera, if punto then punto() else nil)
+		comprobar(`SUM-PVP-{id}`, cond(r) and r.DanioC < 0.5, `{que}: {txtSum(r)}`)
+		return r
+	end
+	local function danio(r: any): boolean
+		return r.Danio > 0
+	end
+
+	ofensiva("ZarpazoBrutal", danio, "Zarpazo (cono)", 4)
+	ofensiva("DesgarroProfundo", function(r)
+		return r.Danio > 0 or r.Nuevos ~= ""
+	end, "Desgarro (sangrado)", 4, 2)
+	ofensiva("EmbestidaSismica", function(r)
+		return r.Danio > 0 or r.Nuevos ~= ""
+	end, "Embestida (carga y aturdimiento)", 10)
+	ofensiva("CataclismoTelurico", danio, "Cataclismo (área)", 6)
+	ofensiva("FrenesiBestia", function(r)
+		return r.Recarga
+	end, "Frenesí (sobre la entidad: su básico contra Bj va al doble)", 5)
+
+	-- Rugido: Bj queda provocado y su habilidad contra D va a la entidad.
+	escena(4)
+	local rr = lanzarSum("RugidoIntimidante", 0.3)
+	local provocado = cb(Bj).ProvocadoPor == e
+	local hD, hE = vida(cb(D)), vida(e)
+	listo(Bj)
+	CombatManager.FijarRecurso(cb(Bj), 1)
+	llevar(D, e.Raiz.CFrame * CFrame.new(0, 0, 3))
+	cliente(Bj, "Usar", 1, D.Character, nil)
+	task.wait(1.2)
+	local aD, aE = hD - vida(cb(D)), hE - vida(e)
+	comprobar(
+		"SUM-PVP-RugidoIntimidante",
+		provocado and aE > 0 and aD < 0.5,
+		`Rugido: Bj provocado {tostring(provocado)} ({rr.Nuevos}); Bj usa su habilidad 1 contra D y le pega a la entidad: entidad −{math.floor(
+			aE
+		)}, D −{math.floor(aD)}`
+	)
+	comprobar(
+		"SUM-PVP-RIVAL-PEGA",
+		aE > 0,
+		`Un rival puede dañar a la invocación en PvP: −{math.floor(aE)} a la entidad`
+	)
+
+	-- Mágico.
+	e = invocar("InvocarMagica")
+	if e then
+		ofensiva("DescargaEterea", danio, "Descarga Etérea (40 studs)", 15)
+		ofensiva("ChispaCadena", danio, "Chispa en cadena", 12)
+		ofensiva("NovaElemental", function(r)
+			return r.Danio > 0 and r.Mov >= 3
+		end, "Nova (daño y empuje)", 4)
+		ofensiva("LluviaArcana", danio, "Lluvia Arcana (zona)", 12, 3)
+		ofensiva("SobrecargaMana", function(r)
+			return r.Recarga
+		end, "Sobrecarga de Maná (sobre la entidad)", 5)
+		ofensiva("SingularidadAstral", function(r)
+			return r.Danio > 0 and r.Mov >= 1.5
+		end, "Singularidad (daño y atracción hacia el centro)", 14, 0.8, function()
+			local ent = inv()
+			local pb = cb(Bj).Raiz.Position
+			return pb + (ent.Raiz.Position - pb).Unit * 7
+		end)
+	else
+		caso("SUM-PVP-MAGICA", "FALLA", "No se pudo invocar la entidad mágica")
+	end
+
+	-- Debuffer.
+	e = invocar("InvocarDebuffer")
+	if e then
+		local function debuff(r: any): boolean
+			return r.Nuevos ~= "" or r.Danio > 0
+		end
+		ofensiva("ToqueFragilidad", debuff, "Toque de Fragilidad", 10)
+		ofensiva("MiasmaRalentizador", debuff, "Miasma Ralentizador", 10)
+		ofensiva("GritoSilenciador", debuff, "Grito Silenciador", 5)
+		ofensiva("VinculoTorpeza", debuff, "Vínculo de Torpeza", 10)
+		ofensiva("PlagaCorrupcion", debuff, "Plaga de Corrupción", 10, 2)
+		ofensiva("DominioAbismo", debuff, "Dominio del Abismo", 10)
+	else
+		caso("SUM-PVP-DEBUFFER", "FALLA", "No se pudo invocar la entidad debilitadora")
+	end
+
+	-- Buffer: lo bueno es para el grupo, nunca para el rival.
+	e = invocar("InvocarBuffer")
+	if e then
+		escena(5, true)
+		local eb0, ec0 = efectos(Bj), efectos(C)
+		cliente(D, "Usar", idxSum.PulsoVigor, nil, nil)
+		task.wait(1)
+		local eb1, ec1 = efectos(Bj), efectos(C)
+		comprobar(
+			"SUM-PVP-BUFFER",
+			eb1 == eb0 and ec1 ~= ec0,
+			`Pulso de Vigor con Bj (rival) y C (grupo) a 5 studs: Bj [{eb1}] (antes [{eb0}]); C [{ec1}] (antes [{ec0}])`
+		)
+	end
+	SummonerManager.Retirar(D)
+	zona:Destroy()
+end
+
+local function summonerMulti()
+	SummonerManager = require(Systems.Combate.SummonerManager)
+	for i, h in ClassConfig.Clases[SUM].Habilidades do
+		idxSum[h.Id] = i
+		fichaSum[h.Id] = h
+	end
+	elegir(D, SUM)
+	comprobar("SUM-MP-00", DataManager.GetData(D).Clase == SUM, `D es {DataManager.GetData(D).Clase}`)
+	local okP, errP = pcall(sumPvP)
+	if not okP then
+		caso("SUM-PVP-X", "FALLA", "Error en la prueba: " .. tostring(errP))
+	end
+end
+
 ------------------------------------------------------------------------
 
 local ok, err = pcall(function()
@@ -1526,6 +1793,10 @@ local ok, err = pcall(function()
 	local marca = ServerStorage:FindFirstChild("RaidBloxQA_Multi")
 	if marca and marca:GetAttribute("Solo") == "Geometra" then
 		geometraMulti()
+		return
+	end
+	if marca and marca:GetAttribute("Solo") == "Summoner" then
+		summonerMulti()
 		return
 	end
 	aliados()

@@ -21,6 +21,7 @@ param(
     [string]$Salida = "$env:USERPROFILE\raidblox-qa",
     [int]$Jugadores = 5,
     [int]$Timeout = 1500,
+    # "Summoner": el Summoner en PvP (21/12).
     # "Geometra": corre solo la suite multijugador del Geómetra (007 en PvP,
     # 023 Simetría, 027 Ascensión). Sin -Solo: la del Paladín.
     [string]$Solo = "",
