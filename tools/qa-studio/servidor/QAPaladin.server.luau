@@ -1620,7 +1620,14 @@ local function geometra()
 			IF = infligido("Fisico"),
 			IM = infligido("Magico"),
 		}
-		local bFlecha, finFlecha = flecha()
+		-- La flecha puede errar (esquiva): hasta 4 intentos para la base.
+		local bFlecha, finFlecha = 0, "?"
+		for _ = 1, 4 do
+			bFlecha, finFlecha = flecha()
+			if bFlecha > 0 then
+				break
+			end
+		end
 		caso(
 			"GEO-BASE" .. sufijo,
 			if modoReal == modo then "OBSERVADO" else "FALLA",
@@ -1842,7 +1849,14 @@ local function geometra()
 				m.InfF = infligido("Fisico")
 				m.InfM = infligido("Magico")
 				if id == "GEOMETER_021" then
-					m.Flecha, m.FinFlecha = flecha()
+					-- Tres flechas (la Refracción frena 6/8): ninguna puede pasar.
+					local suma, fines = 0, {}
+					for _ = 1, 3 do
+						local dd, fin = flecha()
+						suma += math.max(0, dd)
+						table.insert(fines, fin)
+					end
+					m.Flecha, m.FinFlecha = suma, table.concat(fines, "/")
 				end
 				local efN, efJ = {}, {}
 				for n in m.EfN do
