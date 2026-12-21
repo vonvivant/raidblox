@@ -1554,6 +1554,8 @@ local function lanzarSum(id: string, espera: number?, punto: Vector3?): any
 	local x = cb(Bj)
 	local h0, hc0 = vida(x), vida(cb(C))
 	local e0 = efectos(Bj)
+	local crudo0 = x.Modelo:GetAttribute("Efectos")
+	local vel0 = x.Humanoid.WalkSpeed
 	local p0 = x.Raiz.Position
 	avisos(D)
 	cliente(D, "Usar", idxSum[id], if punto then nil else Bj.Character, punto)
@@ -1568,6 +1570,10 @@ local function lanzarSum(id: string, espera: number?, punto: Vector3?): any
 		end
 	end
 	return {
+		-- Aplicado o renovado: cambia el vencimiento publicado.
+		Renovado = x1.Modelo:GetAttribute("Efectos") ~= crudo0,
+		Vel0 = vel0,
+		Vel1 = x1.Humanoid.WalkSpeed,
 		Danio = h0 - vida(x1),
 		DanioC = hc0 - vida(cb(C)),
 		Efectos = e1,
@@ -1579,7 +1585,10 @@ local function lanzarSum(id: string, espera: number?, punto: Vector3?): any
 end
 
 local function txtSum(r: any): string
-	return `daño a Bj {math.floor(r.Danio)}; efectos nuevos [{r.Nuevos}]; movido {string.format("%.1f", r.Mov)}; daño a C {math.floor(
+	return `daño a Bj {math.floor(r.Danio)}; efectos nuevos [{r.Nuevos}]{if r.Renovado then " (lista renovada)" else ""}; velocidad {string.format(
+		"%.1f",
+		r.Vel0
+	)}→{string.format("%.1f", r.Vel1)}; movido {string.format("%.1f", r.Mov)}; daño a C {math.floor(
 		r.DanioC
 	)}; recarga {tostring(r.Recarga)}{if r.Aviso ~= "" then "; aviso: " .. r.Aviso else ""}`
 end
@@ -1714,7 +1723,7 @@ local function sumPvP()
 	e = invocar("InvocarDebuffer")
 	if e then
 		local function debuff(r: any): boolean
-			return r.Nuevos ~= "" or r.Danio > 0
+			return r.Nuevos ~= "" or r.Renovado or r.Danio > 0
 		end
 		-- Plaga: copia los debuffs de su objetivo a los enemigos cercanos. Un
 		-- NPC debilitado de objetivo y Bj al lado: Bj recibe la copia.
@@ -1745,8 +1754,8 @@ local function sumPvP()
 		)
 		ofensiva("ToqueFragilidad", debuff, "Toque de Fragilidad", 10)
 		ofensiva("MiasmaRalentizador", function(r)
-			return r.Nuevos ~= ""
-		end, "Miasma Ralentizador", 10)
+			return r.Vel1 < r.Vel0 - 0.5
+		end, "Miasma Ralentizador (−30 % de velocidad)", 10)
 		ofensiva("GritoSilenciador", debuff, "Grito Silenciador", 5)
 		ofensiva("VinculoTorpeza", debuff, "Vínculo de Torpeza", 10)
 		ofensiva("DominioAbismo", debuff, "Dominio del Abismo", 10)
