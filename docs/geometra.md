@@ -219,10 +219,11 @@ Cada técnica corre **dos veces** (espada → runa física, báculo → runa má
 **Cinco jugadores** (`ejecutar-multi.ps1 -Solo Geometra -SinMenu`; A Paladín, B Chatarrero
 fuera de la Party, C aliado que cae, D Geómetra, E compañero y por momentos segundo
 Geómetra): **38 de 38 aprobados** en tres corridas; la última con el código final `de2163d`
-(`raidblox-qa\informe-multi-20261220-232108.txt`). Regresión del motor compartido con el código
-final: suite completa del Paladín de un jugador 156/0 (una corrida anterior dio una falla
-intermitente en PALADIN_022-Inevitable, que pasó al repetirla) y la del Paladín con cinco
-jugadores 37/0.
+(`raidblox-qa\informe-multi-20261220-232108.txt`). Regresión del motor compartido: la suite del Paladín
+con cinco jugadores (la que ejercita Alas de Custodia, que usa `Desplazamiento`) dio 37/0
+con el código final; la completa de un jugador dio 156/0 con la versión intermedia del
+arreglo (`6901403`; una corrida anterior tuvo una falla intermitente en
+PALADIN_022-Inevitable, que pasó al repetirla) y no se repitió con `de2163d`.
 
 | Técnica | Casos aprobados |
 |---|---|
@@ -243,7 +244,7 @@ Hallazgos de esta QA, corregidos:
    que empiezan con «Sangrado» (`docs/combate.md`).
 3. **`Desplazamiento.LugarSeguro` rechazaba destinos llanos con cuerpos de 6 studs o
    más** (el Geómetra con báculo, según la pose): la caja del cuerpo se centraba en la raíz y
-   rozaba el piso. Ahora va centrada en la raíz, pero la parte que bajaría del suelo del destino se recorta (subconjunto de la caja anterior: nunca rechaza algo que antes se aceptaba). Un primer intento que la apoyaba en el suelo rompió Alas de Custodia del Paladín en la QA multijugador y se corrigió. Afectaba a todo desplazamiento validado; la suite completa del Paladín (156/0) y su multijugador (37/0) pasaron después.
+   rozaba el piso. Ahora va centrada en la raíz, pero la parte que bajaría del suelo del destino se recorta (subconjunto de la caja anterior: nunca rechaza algo que antes se aceptaba). Un primer intento que la apoyaba en el suelo rompió Alas de Custodia del Paladín en la QA multijugador y se corrigió. Afectaba a todo desplazamiento validado; la suite multijugador del Paladín (37/0) pasó con el arreglo final.
 
 ## 10. Limitaciones conocidas (clasificadas, cierre del 20/12)
 
