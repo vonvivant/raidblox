@@ -11,6 +11,20 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-21 · Summoner en PvP
+
+- Todo lo que el Summoner y sus invocaciones le hacen a un NPC vale contra un jugador en PvP (decisión del
+  dueño). Nuevo: Nova corre 6 studs a un jugador (provisional) y el Rugido provoca a un jugador: sus
+  habilidades a un enemigo van a la invocación mientras dure. Solo para lo que lanza una invocación.
+- En Studio (`ejecutar-multi.ps1 -Solo Summoner -SinMenu`): 26 de 26. Detalle en `docs/summoner.md` §8.2.
+
+### 2026-12-21 · Ventanas: un clic en el título ya no maximiza
+
+- El clic llegaba a la franja de agarre y al texto del título a la vez y contaba como doble clic: la ventana
+  se agrandaba y no se arrastraba. Ahora escucha solo la franja. El botón ⋮ se dibuja con tres puntos (el
+  carácter no está en la fuente), el contenido se recorta adentro de la ventana y el Chat de voz tiene un
+  mínimo en el que entra. Studio `-Solo Ventanas`: 28 aprobados, 0 fallas.
+
 ### 2026-12-21 · Ventanas: organización rápida para tablet, móvil y consola (validación con una persona pendiente)
 
 - Un solo botón **⋮** junto a la X (reemplaza a ✥ ▢ ⟲) con posiciones (izquierda, centro, derecha, original) y

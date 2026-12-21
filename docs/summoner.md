@@ -826,6 +826,38 @@ Lo que el revisor no pudo confirmar sin Studio: que Roblox mande `Cancel`
 a la acción de menor prioridad cuando el panel enlaza un botón que ya
 estaba apretado (es lo que deja limpio el estado del modificador).
 
+## 8.2 PvP (21/12, decisión del dueño)
+
+**Todo lo que el Summoner y sus invocaciones le hacen a un NPC, monstruo o
+RaidBoss vale contra un jugador**, con las reglas de PvP de siempre resueltas
+por el dueño (bando, zona PvP o Guerra, Neutral intocable). El Summoner sigue
+sin ataques personales: el daño es de sus invocaciones.
+
+- Ya lo hacía el motor: golpe básico de la entidad, daño de las 24
+  habilidades de entidad, sangrado, aturdimiento, silencio, inmovilizar,
+  ralentizar, auras negativas, Plaga (copia debuffs también a jugadores) y la
+  atracción de la Singularidad (desplazamiento validado con la gracia del
+  anti-cheat). Un rival también le puede pegar a la invocación.
+- Agregado el 21/12, solo para lo que lanza una invocación (las demás clases
+  no cambian):
+  - **Nova** a un jugador: no se le puede dar velocidad (su física es del
+    cliente), así que se lo corre `Balance.Nova.EmpujeJugador` = 6 studs
+    (provisional) por `Desplazamiento.LugarSeguro`. Sin lugar seguro no se
+    mueve; respeta la inmunidad al empuje y a control.
+  - **Rugido** a un jugador: mientras dure (4 s), sus habilidades a un
+    enemigo van a la invocación si sigue atacable y a su alcance. Respeta la
+    inmunidad a control.
+- Las auras del Buffer siguen siendo solo para el grupo: nunca un rival.
+
+**En el motor de Roblox** (`ejecutar-multi.ps1 -Solo Summoner -SinMenu`, D
+Summoner Rojo, Bj rival Azul, C del grupo de D): **26 de 26**. Fuera de zona
+PvP la orden Atacar y el Zarpazo no hacen nada; en zona PvP, básico, las 11
+ofensivas de Físico y Mágico, las 6 del Debuffer y la provocación con
+redirección pegan o se aplican a Bj; C nunca recibe daño; el Pulso de Vigor
+potencia a C y no a Bj. Nova movió a Bj 6,0 studs y la Singularidad 4,9.
+Pendiente con una persona: verlo con dos jugadores reales (efectos, cámara
+al ser empujado, aviso de provocación).
+
 ## 9. Riesgos conocidos
 
 - **Arte:** no hay modelos, animaciones, sonidos ni íconos. Todo será
@@ -921,7 +953,7 @@ Físico y Mágico (hito E):
     rechazada.
 23. Chispa: tres enemigos distintos, nunca el mismo dos veces, nunca a
     través de una pared.
-24. Nova: empuja comunes, no jefes ni jugadores.
+24. Nova: empuja comunes (no jefes); en zona PvP corre 6 studs a un jugador rival.
 25. Lluvia Arcana: zona de 5 s; ningún enemigo recibe más de 5 golpes.
 26. Sobrecarga de Maná: 10 s de básicos que estallan, con tope de 6.
 27. Singularidad: atrae comunes hacia el centro sin meterlos en paredes;
