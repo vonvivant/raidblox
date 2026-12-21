@@ -178,50 +178,95 @@ por pulso y de pulsos por objetivo; el control nunca se encadena superponiendo f
 | Catálogo | `tests/geometra-catalogo.spec.luau` | 30 ids en orden, 8/8/8/6, recargas exactas, fichas, manejadores, 027 única resurrección, talentos |
 | Servidor real con dobles | `tests/geometra-servidor.spec.luau` | registro, runas, colocación, conexiones, figuras, campos, construcción rápida (costo, solicitud repetida, sin maná, vértice inválido, cargas hostiles, máximo), Ascensión (éxito, fuera, figura rota, nadie vuelve, ninguna arranca, competencia con el Paladín, casteo cortado), limpieza, selección; **matriz con un caso por SkillId** y ninguna técnica con arma inválida |
 | Estática | `tests/estaticas.py`, regla 25 | manejadores registrados, sin `LoadCharacter`, sin vida a mano, sin persistencia, perfil solo leído, un caso por SkillId |
-| Mutaciones | `tools/mutaciones-geometra.py` | 13 mutantes: 12 muertos; «reembolso doble» es equivalente (la guarda `devuelto` es defensa en profundidad: ningún orden de `AlTerminar` reembolsa dos veces sin ella) |
+| Mutaciones | `tools/mutaciones-geometra.py` | 15 mutantes: 14 muertos (incluidos «Simetría ajena borrada» y «Simetría sin tope»); «reembolso doble» es equivalente (ver §10) |
 | Motor de Roblox | `tools/qa-studio/ejecutar.ps1 -Solo Geometra` | ver abajo |
 
 `CombatManager.CobrarCompuesto` no tiene prueba pura (el motor no carga fuera de Roblox):
 la cubre la QA en el motor (GEO-RAP-01…04).
 
-### Motor de Roblox (Studio, 20/12, un jugador)
+### Motor de Roblox — cierre funcional (Studio, 20/12, noche)
 
-Última corrida: 14:55, **39 aprobados, 1 falla (007, banco de QA), 2 pendientes
-(multijugador), 0 errores del servidor**, 76 s. Informe en la PC de QA
-(`raidblox-qa\informe-paladin-20261220-145520.txt`).
+Dos suites automáticas por los remotes reales del jugador (`UsarHabilidad`, `AccionClase`).
+Son ejecuciones reales en el motor; **no** reemplazan a una persona con mouse, dedo o mando.
 
-Por los remotes reales del jugador (`UsarHabilidad`, `AccionClase`), con un muñeco enemigo:
-cada técnica se lanzó y se midió el maná descontado (mínimo frame a frame), la recarga
-puesta, el daño al muñeco y el plano antes y después.
+**Un jugador** (`ejecutar.ps1 -Solo Geometra`, última corrida 22:39: **140 aprobados, 0 fallas,
+1 pendiente, 5 observados, 0 errores del servidor**; informe
+`raidblox-qa\informe-paladin-20261220-223939.txt` en la PC de QA). El objetivo ya no es un muñeco: es un
+enemigo **real** de `EnemyManager.Crear` (R15 con Humanoid, `HumanoidRootPart` colisionable,
+sin anclar, red del servidor; sin agro y con WalkSpeed 1 para que la ralentización se vea).
+Cada técnica corre **dos veces** (espada → runa física, báculo → runa mágica) y se mide:
 
-| Resultado | Técnicas / casos |
+- maná descontado (mínimo frame a frame) y recarga puesta contra la ficha;
+- el **efecto observable**: daño (mayor caída de vida vista), Sangrado/Inmóvil/Aturdido/
+  Silenciado/Descomposición en los `Efectos` del objetivo, ralentización en su `WalkSpeed`,
+  reducción del daño recibido (golpe de 100 por escuela contra una base), escudo, potencia
+  (daño de 100 infligido contra una base), desplazamiento del Geómetra o del objetivo,
+  nodos/conexiones/figuras/muros, Lectura publicada, flechas reales frenadas por la Refracción
+  y la Aceleración física en el motor.
+
+| Resultado | Casos |
 |---|---|
-| Aprobado: activación real, maná descontado = ficha y recarga puesta = ficha (2/3/120/600/1200 s, a ±0,1 s) | 001–006, 008–022, 024–026, 028–030 (28) |
-| Rechazo correcto sin cobro; activación válida pendiente (multijugador) | 023 («Elegí a un aliado de tu Party»), 027 («No hay ningún aliado de tu Party caído dentro de tu hexágono») |
-| Pendiente (limitación del banco de QA) | 007: anclado, el muñeco no es desplazable (rechazo correcto «No se lo puede mover»); suelto, su raíz sin colisión atraviesa la plataforma y no hay lugar seguro. Falta contra un cuerpo real |
-| Construcción rápida | costo 84 = 6 × (8 + 6), solicitud repetida sin cobro, cargas hostiles sin efecto, sin maná sin construir |
-| Arma | arco: sin runa y sin anclar; báculo: runa mágica |
-| Limpieza al morir | figura → 0/0/0 y ninguna pieza en el mundo |
-| Panel | visible, con runa, conteos y figura |
+| Las 30 × 2 runas: costo y recarga | 60 aprobados: 56 con maná y recarga = ficha (2/3/120/600/1200 s, a −0,05/+0,6 s) y 023/027 que rechazan sin cobro sin otro jugador (su activación va en la suite multijugador) |
+| Efecto observable por SkillId y variante | 55 aprobados (las 28 activables × 2, menos 024 mágica) |
+| 024 mágica (casteo más rápido) | **PENDIENTE**: el motor no expone la velocidad de casteo; la cubre la prueba pura |
+| GEOMETER_007 con el enemigo real | empuje físico 8,0 studs (ficha 8), atracción mágica 5,0 (= distancia − 2), pared detrás (rechazo «No hay lugar», sin cobro, no atraviesa), plataforma alta de 4×4 (rechazo, sigue arriba), inmune al empuje y jefe (rechazo «No se lo puede mover», sin cobro), otra instancia (rechazo sin cobro), sin maná y en recarga (nada se mueve ni se cobra), limpieza (quieto, sin anclar, sigue desplazable): 10 de 10 |
+| Construcción rápida | costo 84 = 6 × (8 + 6); solicitud repetida, cargas hostiles (forma inexistente, NaN, basura, giro infinito, fuera del mapa) y sin maná: nada se construye ni se cobra |
+| Seguridad | NodeId/ShapeId falsificados en la selección: sin efecto; dos pedidos del Colapso en el mismo instante: un cobro, una figura consumida |
+| Recargas largas | 600/1200 s siguen tras morir y tras cambiar de clase y volver |
+| Limpieza | morir y cambiar de clase: 0 nodos, 0 conexiones, 0 figuras, 0 piezas en el mundo |
+| Arma y panel | arco: sin runa; báculo: runa mágica; panel visible con conteos |
 
-Hallazgo corregido por la QA: anclar junto a un escalón de 1 stud (el SpawnLocation) daba
-«Ese punto está dentro de algo» (la caja de 1×1×1 tocaba el borde); ahora es de 0,8.
+**Cinco jugadores** (`ejecutar-multi.ps1 -Solo Geometra -SinMenu`; A Paladín, B Chatarrero
+fuera de la Party, C aliado que cae, D Geómetra, E compañero y por momentos segundo
+Geómetra): **38 de 38 aprobados**, dos corridas seguidas (la última después del arreglo de
+`Desplazamiento`; `raidblox-qa\informe-multi-20261220-223421.txt`).
 
-## 10. Limitaciones conocidas
+| Técnica | Casos aprobados |
+|---|---|
+| 023 Simetría | reserva publicada = base + factor × stat (227 física, 182 mágica); la física no toma magia y la mágica sí; el Geómetra comparte la reserva; agotamiento (228 absorbidos de 227, redondeo, y después 0); 8 golpes en el mismo frame: nunca más que la reserva; fuera de la Party y otra instancia: rechazo sin cobro; a más de 40 studs no absorbe; dos Geómetras sobre el mismo aliado (una sola reserva) y muere el primero: sigue la del segundo; muerte del aliado, vencimiento a los 15 s, cambio de clase y desconexión del Geómetra: la reserva se va |
+| 027 Ascensión | hexágono válido con un caído y con dos (un personaje cada uno, nunca dos cargas a la vez, la figura se consume, un cobro); ventana del coordinador 120 s; recarga de 1200 s tras morir y cambiar de clase; triángulo, caído fuera del área, otra Party, otra instancia y ventana vencida: rechazo sin cobro; el Paladín y el Chatarrero piden la misma caída durante el casteo: «Otro ya lo está resucitando», un solo personaje; la ventana vence a mitad del casteo y la reserva tomada antes termina; extensión a 150 s (+30, Guardia de los Caídos) con tiempo simulado: sin extensión rechaza, con extensión resucita; figura destruida, Geómetra interrumpido y derrota de la instancia durante el casteo: nadie vuelve, sin cobro neto, ningún reembolso doble (saltos de maná contados frame a frame); dos Geómetras compiten: cobra uno; un caído se desconecta a mitad del casteo: el otro vuelve y se cobra una vez |
+| 007 en PvP | Rojo contra Azul fuera de zona PvP: rechazo sin cobro; en zona PvP: empuja 8 studs |
 
-- **Muros sin vida estructural:** duran su tiempo y mientras exista su conexión; no se
-  rompen a golpes.
-- **Selección con el mando:** «elegir nodo» usa el centro de la pantalla.
-- **Sin rangos I–V, pasivas ni encantamientos** (fuera del alcance de esta orden).
-- **Balance provisional** en `GeometraBalanceConfig`.
-- **Aceleración del Continuo (física):** acelera los ataques que el motor reconoce como
-  ataques; las técnicas del Geómetra resuelven por su manejador, así que hoy acelera poco
-  al propio Geómetra. Decidir con balance real.
+Tiempo simulado: para la ventana de 120/150 s se corrió 125 s hacia atrás la hora de la
+caída (no se esperaron dos minutos); el resto corre en tiempo real.
+
+Hallazgos de esta QA, corregidos:
+
+1. **Simetría: la muerte de un Geómetra borraba la reserva de otro.** Si dos Geómetras la
+   lanzaban sobre el mismo aliado, al morir o irse el primero se borraba también la del
+   segundo. Ahora solo se borra la reserva que sigue siendo la suya. Prueba pura nueva (la
+   detecta) y caso multijugador.
+2. **El sangrado se veía como «Veneno».** `publicarEfectos` muestra como Sangrado los tipos
+   que empiezan con «Sangrado» (`docs/combate.md`).
+3. **`Desplazamiento.LugarSeguro` rechazaba destinos llanos con cuerpos de 6 studs o
+   más** (el Geómetra con báculo, según la pose): la caja del cuerpo se centraba en la raíz y
+   rozaba el piso. Ahora se apoya en el suelo. Afectaba a todo desplazamiento validado.
+
+## 10. Limitaciones conocidas (clasificadas, cierre del 20/12)
+
+| Tema | Clase | Detalle |
+|---|---|---|
+| Muros sin vida estructural | mejora futura | duran su tiempo y mientras exista su conexión; no se rompen a golpes. Funcionan: el físico es sólido, el mágico no frena cuerpos (QA: muro en el mundo en las dos runas) |
+| Aceleración del Continuo física | limitación de diseño, decidir con balance | acelera los ataques que el motor reconoce (`AceleracionAtaque` × 0,75 medido en Studio); las técnicas del Geómetra resuelven por su manejador, así que acelera poco al propio Geómetra |
+| Aceleración del Continuo mágica | pendiente de observación | `AcelerarCasteo` no tiene lectura pública; en el Geómetra solo la Ascensión (027) tiene casteo. Cubierta por la prueba pura |
+| Balance | provisional | `GeometraBalanceConfig`; no se tocó en este cierre |
+| VFX | mejora futura | piezas simples en `GeometraConstrucciones` (nodos, conexiones doradas/grises, muros, campos); sin partículas ni sonido. Lo mira una persona (T-020) |
+| Festín de los Mil Venenos | interacción entre clases, decide el dueño | el Sangrado Vectorial lleva tipo (para el tope de acumulación) y el Festín de un Asesino de la Party lo puede detonar, igual que el `Sangrado` del Summoner |
+| Selección con el mando | mejora futura | «elegir nodo» usa el centro de la pantalla |
+| Rangos I–V, pasivas, encantamientos | fuera del alcance | no se implementaron |
+| Mutante «reembolso doble» | equivalente, se conserva la defensa | sin la guarda `devuelto`, la Ascensión igual reembolsa una sola vez: el final del lanzamiento reembolsa solo si no quedó ninguna resurrección pendiente (`pendientes == 0`), y `AlTerminar` solo si ya terminó el lanzamiento y es la última; las dos condiciones se excluyen, y un `AlTerminar` repetido deja `pendientes` en −1. La QA multijugador lo confirmó con los saltos de maná (ningún reembolso doble en figura rota, interrupción, derrota y desconexión). La guarda queda por si cambia el contrato del coordinador |
+
+Ningún defecto funcional conocido queda abierto en el código del Geómetra.
 
 ## 11. Pendientes (validación funcional)
 
-- 023 y 027 con dos jugadores (`ejecutar-multi.ps1`), incluida la competencia con un
-  Paladín por la misma caída.
-- 007 contra un enemigo real desplazable (el muñeco de QA no es un cuerpo completo).
-- Una persona: vista previa con mouse, táctil y mando; legibilidad del panel; VFX de nodos,
-  conexiones, muros y campos; recargas persistidas tras reconectar en el place publicado.
+- **Una persona (T-020):** vista previa con mouse (clic, rueda, cancelar), construcción
+  manual y rápida a mano, táctil, mando, escala de la interfaz y resolución, nodos y
+  conexiones visibles, figuras suspendidas, muros y campos a la vista, selección y
+  cancelación, convivencia con el gestor de ventanas. La suite solo comprueba que el panel
+  existe y tiene datos.
+- **Persistencia con DataStore:** las recargas de 600 y 1200 s (medidas: 024, 028 y 027) sobreviven a la muerte y al
+  cambio de clase en la sesión (Studio). La reconexión y el cambio de servidor necesitan el
+  place publicado con DataStore (las suites usan almacenes `_Studio`). Las construcciones no se
+  persisten (regla estática 25, y la QA: morir o cambiar de clase deja 0 piezas).
+- **024 mágica**: ver §10.

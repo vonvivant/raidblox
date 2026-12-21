@@ -28,7 +28,7 @@ pendiente en una tarea nueva. La distinción entre los dos estados está en
 | T-018 Paladín con una persona | 🔵 pendiente | interfaz, mando, táctil, efectos y persistencia (lo automático ya corrió) |
 | T-019 facciones | 🔵 pendiente | lo visual con tus ojos: la lista de jugadores, el aura y el chat (la suite ya comprobó equipos, colores y la Guerra en el motor) |
 | T-021 ventanas con una persona | 🔵 pendiente | mouse, dedo y mando reales (lo automático ya corrió: 19 de 21) |
-| T-020 Geómetra con una persona | 🔵 pendiente | vista previa con mouse, táctil y mando; efectos; 023/027 con dos jugadores (lo automático ya corrió: 39 de 40) |
+| T-020 Geómetra con una persona | 🔵 pendiente | vista previa con mouse, táctil y mando; escala; VFX; reconexión con DataStore (lo automático ya corrió el 20/12 a la noche: un jugador con las 30 en las dos runas y su efecto, y 38 de 38 con cinco jugadores) |
 
 **Con T-011 aprobada, la auditoría del Workspace queda validada funcionalmente en Studio.** Los seis criterios de
 T-010 están cubiertos: los dos que ya estaban más los cuatro que dependían de que hubiera objetos.
@@ -499,7 +499,7 @@ Las anoto para que se vea qué viene, pero **no las hagas**: dependen de decisio
 | | |
 | --- | --- |
 | **Objetivo** | pasar el Geómetra de «código completo» a «validado en Studio» |
-| **Motivo** | 29 de las 30 técnicas, la construcción rápida, el arma, la limpieza y el panel ya corrieron en el motor con la suite automática (20/12, `ejecutar.ps1 -Solo Geometra`). Una suite no ve si la vista previa se entiende ni si el mando y el táctil responden, y la Simetría y la Ascensión necesitan dos jugadores |
+| **Motivo** | Las 30 técnicas ya corrieron en el motor en las dos runas con su efecto medido (`ejecutar.ps1 -Solo Geometra`), y la Simetría, la Ascensión y el Impulso en PvP con cinco jugadores (`ejecutar-multi.ps1 -Solo Geometra -SinMenu`, 38 de 38). Una suite no ve si la vista previa se entiende, si el mando y el táctil responden ni cómo se ven los muros y campos, y no reconecta contra un DataStore real |
 | **Place afectado** | cualquiera sincronizado con la rama `fase-4-economia` |
 
 **Pasos**
@@ -511,10 +511,15 @@ Las anoto para que se vea qué viene, pero **no las hagas**: dependen de decisio
 3. Con mando: R1 + ↓ abre la vista previa, A confirma, B cancela, ✚ ←/→ gira, X cambia la forma.
 4. En táctil (emulador de Studio): los botones del panel (Triángulo, Girar, Construir, Cancelar).
 5. Lanzá Convergencia (barra II) sobre un enemigo dentro del triángulo y Muralla de Vectores sobre una conexión.
-6. Con dos jugadores en Party: Simetría (023) al otro; que el otro muera dentro de un hexágono y lanzá la
-   Ascensión (027).
+6. Construí a mano: 001 en tres puntos y 004 entre ellos (el nodo de partida se elige con «elegir nodo» del panel, o Y en el mando); mirá que la
+   conexión se vuelve dorada al cerrar el triángulo. Lanzá Traslación (015) y caminá: el nodo te sigue y, si
+   deforma una figura, la figura se pone gris (suspendida).
+7. Personaje → «Interfaz: tamaño» al mínimo y al máximo, y cambiá el tamaño de la ventana de Studio: el panel
+   del Geómetra se lee y no tapa las ventanas; abrí Habilidades y la Mochila encima y movelas.
+8. En el place publicado: usá Fortaleza (020) o Dominio Absoluto (028), salí, volvé a entrar (y, si se puede, a
+   otro servidor): la recarga sigue corriendo. Las construcciones no vuelven.
 
-**Validación:** capturas de los pasos 2, 3 y 6 y una línea por paso: funcionó o qué viste.
+**Validación:** capturas de los pasos 2, 3, 6 y 7 y una línea por paso: funcionó o qué viste.
 
 **Resultado esperado:** todo como se describe. Sin esa evidencia, ninguna técnica pasa a validada.
 

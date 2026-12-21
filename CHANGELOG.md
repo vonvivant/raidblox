@@ -11,6 +11,23 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-20 · Geómetra: cierre funcional en Studio (validación con una persona pendiente)
+
+- **Simetría de Protección (023):** al morir o irse un Geómetra solo se borra la reserva que sigue siendo la
+  suya. Antes, con dos Geómetras sobre el mismo aliado, la muerte del primero borraba también la del segundo.
+- **Efectos:** un daño en el tiempo cuyo tipo empieza con «Sangrado» (el del Geómetra y el del Summoner) se ve
+  como Sangrado, no como Veneno.
+- **Desplazamiento:** el lugar del cuerpo en el destino se comprueba apoyado en el suelo. Antes, con un cuerpo
+  de 6 studs o más (el Geómetra con báculo) se rechazaban destinos llanos y libres; afectaba a todo
+  desplazamiento validado (dash, empujes, saltos).
+- **QA en Studio:** el Geómetra con un enemigo real (EnemyManager, R15 sin anclar): las 30 en las dos runas con
+  costo, recarga y efecto observable, el Impulso (007) en 10 casos, seguridad, recargas largas y limpieza; y una
+  suite de cinco jugadores (`ejecutar-multi.ps1 -Solo Geometra -SinMenu`, sin paso a mano) con la Simetría
+  (023), la Ascensión (027) y el Impulso en PvP: 38 de 38.
+- Pruebas puras nuevas para la Simetría (tope, vencimiento, dos Geómetras) y dos mutantes más (15, 14
+  detectados; «reembolso doble» sigue equivalente y está razonado en `docs/geometra.md`).
+- Falta lo que mira una persona y la reconexión con DataStore (T-020). Producción: NO-GO.
+
 ### 2026-12-20 · Gestor universal de ventanas (implementado; validación con una persona pendiente)
 
 - Toda ventana de contenido se mueve por el título, se redimensiona desde los cuatro bordes y las cuatro

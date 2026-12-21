@@ -44,6 +44,15 @@ versión). El script cierra ese primer servidor, levanta otro con 5 jugadores co
 opciones que usa Studio (`-task StartServer -localProjectFile … -numTestServerPlayersUponStartup 5`),
 espera `[QA] FIN` y deja `informe-multi-<fecha>.txt`.
 
+**Sin el paso a mano** (20/12): `-SinMenu` copia el place armado a la copia local que abre el
+servidor (`%LOCALAPPDATA%\Roblox\server.rbxl`) y lo lanza directo. La línea `[QA] VERSION|multi N`
+del informe confirma qué place corrió. **`-Solo Geometra`** corre solo la suite del Geómetra
+(Simetría 023, Ascensión 027 e Impulso 007 en PvP; roles en `QAMulti.server.luau`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\qa-studio\ejecutar-multi.ps1 -Solo Geometra -SinMenu
+```
+
 Para correr solo algunas habilidades en la suite de un jugador: atributo `Habilidades`
 (`"PALADIN_015,PALADIN_024"`) en `ServerStorage.RaidBloxQA_Auto` de una copia de `qa.project.json`.
 

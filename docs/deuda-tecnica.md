@@ -890,20 +890,35 @@ pendiente** (`docs/interfaz.md`, «Gestor de ventanas»).
 - **Ventanas por encima de otras capas:** al enfocarse, una ventana sube su ScreenGui dentro de la banda 50–89.
   Lo que vive en la misma ScreenGui que una ventana (atajos) sube con ella.
 
-## Geómetra (20/12)
+## Geómetra (20/12, cierre funcional)
 
-Estado: **CÓDIGO COMPLETO / VALIDACIÓN FUNCIONAL PENDIENTE** (`docs/geometra.md`).
+Estado: **VALIDACIÓN AUTOMÁTICA EN STUDIO CASI COMPLETA / VALIDACIÓN FUNCIONAL PENDIENTE**
+(`docs/geometra.md` §9–§11). Sin defectos funcionales abiertos conocidos.
 
-- **Muros sin vida estructural:** duran su tiempo y mientras exista su conexión.
-- **023 y 027 sin ejecutar con dos jugadores** (el rechazo sin cobro sí corrió en el motor).
-- **007 sin ejecutar contra un cuerpo real:** el muñeco de la QA no es desplazable.
-- **`CobrarCompuesto` sin prueba pura** (el motor no carga fuera de Roblox); lo cubre la QA en
-  el motor (GEO-RAP-01…04).
-- **Mutante equivalente:** la guarda `devuelto` de la Ascensión no se puede matar con
-  ningún orden de `AlTerminar`; queda como defensa en profundidad.
-- **Aceleración del Continuo física** acelera solo lo que el motor reconoce como ataque.
-- **Balance provisional** en `GeometraBalanceConfig`.
-- **Sin rangos I–V, pasivas ni encantamientos** (fuera del alcance).
+Pendiente de validación (no son defectos):
+
+- **Una persona (T-020):** mouse, táctil, mando, escala, VFX y convivencia con las ventanas.
+- **Reconexión y cambio de servidor con DataStore** (las suites usan almacenes `_Studio`).
+- **024 mágica:** el motor no expone la velocidad de casteo (`AcelerarCasteo` sin lectura).
+
+Decisiones del dueño:
+
+- **Festín de los Mil Venenos y sangrados con tipo:** el Sangrado Vectorial (y el `Sangrado`
+  del Summoner) lleva tipo para el tope de acumulación, así que el Festín lo puede detonar.
+- **Aceleración del Continuo física:** hoy acelera poco al propio Geómetra.
+
+Mejoras futuras: muros con vida estructural, VFX, selección de nodo con el mando, balance
+(provisional), rangos I–V, pasivas y encantamientos (fuera del alcance).
+
+Conservado a propósito: la guarda `devuelto` de la Ascensión (mutante equivalente, razón en
+`docs/geometra.md` §10). `CobrarCompuesto` sigue sin prueba pura; lo cubre la QA en el motor.
+
+## Desplazamiento (20/12)
+
+- **Resuelto:** la caja del cuerpo en el destino se centraba en la raíz y, con un cuerpo de
+  6 studs o más, rozaba el piso y rechazaba destinos llanos. Ahora se apoya en el suelo.
+- **Sigue:** el cuerpo sale de `GetExtentsSize` del modelo, que cambia con la pose y con lo
+  que lleva en la mano (un báculo lo agranda). Acotado a 2–12 × 4,5–20 × 2–12.
 
 ## Muerte y reaparición (14/12)
 
