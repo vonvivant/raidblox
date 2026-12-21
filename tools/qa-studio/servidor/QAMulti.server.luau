@@ -798,8 +798,20 @@ local function usarGeo(p: Player, id: string, objetivo: Player?, punto: Vector3?
 	local x = cb(p)
 	local m0 = x.Mana
 	local minimo = m0
+	-- Cobros y reembolsos: saltos de un frame a otro de casi todo el costo.
+	-- La regeneración (rápida con poco maná) sube de a poco y no cuenta.
+	local cobros, reembolsos = 0, 0
+	local previo = m0
+	local umbral = hab.CostoMana * 0.8
 	local vigia = RunService.Heartbeat:Connect(function()
-		minimo = math.min(minimo, x.Mana)
+		local m = x.Mana
+		minimo = math.min(minimo, m)
+		if m <= previo - umbral then
+			cobros += 1
+		elseif m >= previo + umbral then
+			reembolsos += 1
+		end
+		previo = m
 	end)
 	local modelo = if objetivo and objetivo.Character then objetivo.Character else nil
 	cliente(p, "Usar", GeometraConfig.Indice(id), modelo, punto)
@@ -817,12 +829,14 @@ local function usarGeo(p: Player, id: string, objetivo: Player?, punto: Vector3?
 		Neto = m0 - x.Mana,
 		Max = m0 - minimo,
 		Costo = hab.CostoMana,
+		Cobros = cobros,
+		Reembolsos = reembolsos,
 		Recarga = CombatManager.EnRecarga(p, id),
 		Aviso = avisos(p),
 	}
 end
 local function txtUso(r: any): string
-	return `maná −{math.floor(r.Max + 0.5)} (neto {math.floor(r.Neto + 0.5)}, ficha {r.Costo}), recarga {tostring(r.Recarga)}{if r.Aviso ~= ""
+	return `maná −{math.floor(r.Max + 0.5)} (neto {math.floor(r.Neto + 0.5)}, ficha {r.Costo}; cobros {r.Cobros}, reembolsos {r.Reembolsos}), recarga {tostring(r.Recarga)}{if r.Aviso ~= ""
 		then ` · «{r.Aviso}»`
 		else ""}`
 end
@@ -859,6 +873,9 @@ local function geoPvP()
 	todosVivos({ D, Bj })
 	local okD = DataManager.SetFaccion(D, "Rojo")
 	local okB = DataManager.SetFaccion(Bj, "Azul")
+	-- Lejos de los demás (los cuerpos de C y A frenarían el empuje).
+	GeometraManager.Limpiar(D)
+	llevar(D, cb(D).Raiz.CFrame * CFrame.new(-30, 0, 20))
 	llevar(Bj, cb(D).Raiz.CFrame * CFrame.new(0, 0, -7))
 	task.wait(0.5)
 	local p0 = cb(Bj).Raiz.Position
@@ -1100,9 +1117,7 @@ local function geoAscension()
 	end, 6)
 	comprobar(
 		"GEOMETER_027-MP-VALIDO",
-		r.Recarga and vivo(C) and personajes(C) == 1 and (maxPj[C] or 0) <= 1 and f0 == 1 and figurasDe(D) == 0 and math.abs(
-			r.Neto - r.Costo
-		) < 20,
+		r.Recarga and vivo(C) and personajes(C) == 1 and (maxPj[C] or 0) <= 1 and f0 == 1 and figurasDe(D) == 0 and r.Cobros == 1 and r.Reembolsos == 0,
 		`Hexágono con C caído (ventana {ventana} s): C vivo {tostring(vivo(C))}, personajes {personajes(C)} (máx visto {maxPj[C]}), figuras {f0}→{figurasDe(
 			D
 		)}; {txtUso(r)}`
@@ -1316,7 +1331,7 @@ local function geoAscension()
 	local libre = Resurrecciones.De(C)
 	comprobar(
 		"GEOMETER_027-MP-FIGURA-ROTA",
-		not rd.Recarga and math.abs(rd.Neto) <= 30 and rd.Neto > -30 and not vivo(C) and libre ~= nil and libre.Estado ~= "Reservado",
+		not rd.Recarga and rd.Cobros == rd.Reembolsos and rd.Reembolsos <= 1 and not vivo(C) and libre ~= nil and libre.Estado ~= "Reservado",
 		`Nodo destruido a mitad del casteo: C sigue caído {tostring(not vivo(C))}, caída {libre and libre.Estado}; {txtUso(
 			rd
 		)} (un reembolso doble dejaría el neto en ≈ −{rd.Costo})`
@@ -1333,13 +1348,19 @@ local function geoAscension()
 			cancelo = CombatManager.CancelarCasteo(cb(D), "QA: interrumpido")
 		end,
 	})
-	local libre2 = Resurrecciones.De(C)
+	-- Un casteo cortado no llega a Hacer: la reserva se suelta al vencer
+	-- (casteo + 4 s), no en el acto (docs/geometra.md §7).
+	local estado0 = Resurrecciones.De(C) and Resurrecciones.De(C).Estado
+	local suelta = esperar(function()
+		local cc = Resurrecciones.De(C)
+		return cc ~= nil and cc.Estado ~= "Reservado"
+	end, F.Casteo + F.Extra.Reserva + 2)
 	comprobar(
 		"GEOMETER_027-MP-INTERRUMPIDO",
-		cancelo == true and not rint.Recarga and math.abs(rint.Neto) <= 30 and not vivo(C) and libre2 ~= nil and libre2.Estado ~= "Reservado",
-		`Casteo cancelado ({tostring(cancelo)}): C sigue caído {tostring(not vivo(C))}, caída {libre2 and libre2.Estado}; {txtUso(
-			rint
-		)}`
+		cancelo == true and not rint.Recarga and rint.Cobros == rint.Reembolsos and not vivo(C) and suelta,
+		`Casteo cancelado ({tostring(cancelo)}): C sigue caído {tostring(not vivo(C))}; caída {estado0} al cancelar, suelta al vencer la reserva {tostring(
+			suelta
+		)}; {txtUso(rint)}`
 	)
 	-- 18: derrota definitiva de la mazmorra durante el casteo.
 	centro = escena({ C })
@@ -1359,7 +1380,7 @@ local function geoAscension()
 	local vivoTrasDerrota = vivo(C)
 	comprobar(
 		"GEOMETER_027-MP-DERROTA",
-		math.abs(rder.Neto) <= 30 and personajes(C) <= 1,
+		not rder.Recarga and rder.Cobros == rder.Reembolsos and rder.Reembolsos <= 1 and personajes(C) <= 1,
 		`Derrota de la instancia durante el casteo: C vivo {tostring(vivoTrasDerrota)} (reaparición rápida, no resurrección), personajes {personajes(
 			C
 		)}; {txtUso(rder)}`
@@ -1414,7 +1435,7 @@ local function geoAscension()
 	end, 6)
 	comprobar(
 		"GEOMETER_027-MP-DESCONEXION",
-		rdes.Recarga and vivo(C) and personajes(C) == 1 and math.abs(rdes.Neto - rdes.Costo) < 20,
+		rdes.Recarga and vivo(C) and personajes(C) == 1 and rdes.Cobros == 1 and rdes.Reembolsos == 0,
 		`E se desconecta caído a mitad del casteo: C vivo {tostring(vivo(C))} (resultado parcial: cobra una vez porque volvió uno); {txtUso(
 			rdes
 		)}`
