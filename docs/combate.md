@@ -521,6 +521,9 @@ Detalle completo en `docs/geometra.md`. Lo que cambió en el motor, y nada más:
   dueño, `docs/deuda-tecnica.md`).
 - La ralentización (`AplicarFactorVelocidad`) no se publica entre los `Efectos`: se ve en
   el `WalkSpeed`. La QA del Geómetra la mide ahí.
+- `Desplazamiento.LugarSeguro`: la caja del cuerpo en el destino sigue centrada en la raíz,
+  pero se recorta la parte que bajaría del suelo del destino (0,1 studs de holgura). Con un
+  cuerpo de 6 studs o más rozaba el piso y rechazaba destinos llanos.
 
 ## Muerte, resurrección y reaparición (14/12)
 

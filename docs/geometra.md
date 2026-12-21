@@ -189,9 +189,9 @@ la cubre la QA en el motor (GEO-RAP-01…04).
 Dos suites automáticas por los remotes reales del jugador (`UsarHabilidad`, `AccionClase`).
 Son ejecuciones reales en el motor; **no** reemplazan a una persona con mouse, dedo o mando.
 
-**Un jugador** (`ejecutar.ps1 -Solo Geometra`, última corrida 22:39: **140 aprobados, 0 fallas,
-1 pendiente, 5 observados, 0 errores del servidor**; informe
-`raidblox-qa\informe-paladin-20261220-223939.txt` en la PC de QA). El objetivo ya no es un muñeco: es un
+**Un jugador** (`ejecutar.ps1 -Solo Geometra`, última corrida 23:16 con el código final
+`de2163d`: **140 aprobados, 0 fallas, 1 pendiente, 5 observados, 0 errores del servidor**;
+informe `raidblox-qa\informe-paladin-20261220-231650.txt` en la PC de QA). El objetivo ya no es un muñeco: es un
 enemigo **real** de `EnemyManager.Crear` (R15 con Humanoid, `HumanoidRootPart` colisionable,
 sin anclar, red del servidor; sin agro y con WalkSpeed 1 para que la ralentización se vea).
 Cada técnica corre **dos veces** (espada → runa física, báculo → runa mágica) y se mide:
@@ -218,8 +218,11 @@ Cada técnica corre **dos veces** (espada → runa física, báculo → runa má
 
 **Cinco jugadores** (`ejecutar-multi.ps1 -Solo Geometra -SinMenu`; A Paladín, B Chatarrero
 fuera de la Party, C aliado que cae, D Geómetra, E compañero y por momentos segundo
-Geómetra): **38 de 38 aprobados**, dos corridas seguidas (la última después del arreglo de
-`Desplazamiento`; `raidblox-qa\informe-multi-20261220-223421.txt`).
+Geómetra): **38 de 38 aprobados** en tres corridas; la última con el código final `de2163d`
+(`raidblox-qa\informe-multi-20261220-232108.txt`). Regresión del motor compartido con el código
+final: suite completa del Paladín de un jugador 156/0 (una corrida anterior dio una falla
+intermitente en PALADIN_022-Inevitable, que pasó al repetirla) y la del Paladín con cinco
+jugadores 37/0.
 
 | Técnica | Casos aprobados |
 |---|---|
@@ -240,7 +243,7 @@ Hallazgos de esta QA, corregidos:
    que empiezan con «Sangrado» (`docs/combate.md`).
 3. **`Desplazamiento.LugarSeguro` rechazaba destinos llanos con cuerpos de 6 studs o
    más** (el Geómetra con báculo, según la pose): la caja del cuerpo se centraba en la raíz y
-   rozaba el piso. Ahora se apoya en el suelo. Afectaba a todo desplazamiento validado.
+   rozaba el piso. Ahora va centrada en la raíz, pero la parte que bajaría del suelo del destino se recorta (subconjunto de la caja anterior: nunca rechaza algo que antes se aceptaba). Un primer intento que la apoyaba en el suelo rompió Alas de Custodia del Paladín en la QA multijugador y se corrigió. Afectaba a todo desplazamiento validado; la suite completa del Paladín (156/0) y su multijugador (37/0) pasaron después.
 
 ## 10. Limitaciones conocidas (clasificadas, cierre del 20/12)
 

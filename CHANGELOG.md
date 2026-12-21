@@ -17,9 +17,9 @@ nada publicado desde la sesión de pruebas del 08/11.
   suya. Antes, con dos Geómetras sobre el mismo aliado, la muerte del primero borraba también la del segundo.
 - **Efectos:** un daño en el tiempo cuyo tipo empieza con «Sangrado» (el del Geómetra y el del Summoner) se ve
   como Sangrado, no como Veneno.
-- **Desplazamiento:** el lugar del cuerpo en el destino se comprueba apoyado en el suelo. Antes, con un cuerpo
-  de 6 studs o más (el Geómetra con báculo) se rechazaban destinos llanos y libres; afectaba a todo
-  desplazamiento validado (dash, empujes, saltos).
+- **Desplazamiento:** la caja del cuerpo en el destino ya no baja del suelo (se recorta abajo; nunca rechaza algo
+  que antes se aceptaba). Antes, con un cuerpo de 6 studs o más (el Geómetra con báculo) se rechazaban destinos
+  llanos y libres; afectaba a todo desplazamiento validado. Las suites del Paladín (156/0 y 37/0) pasaron después.
 - **QA en Studio:** el Geómetra con un enemigo real (EnemyManager, R15 sin anclar): las 30 en las dos runas con
   costo, recarga y efecto observable, el Impulso (007) en 10 casos, seguridad, recargas largas y limpieza; y una
   suite de cinco jugadores (`ejecutar-multi.ps1 -Solo Geometra -SinMenu`, sin paso a mano) con la Simetría

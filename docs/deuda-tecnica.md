@@ -916,7 +916,7 @@ Conservado a propósito: la guarda `devuelto` de la Ascensión (mutante equivale
 ## Desplazamiento (20/12)
 
 - **Resuelto:** la caja del cuerpo en el destino se centraba en la raíz y, con un cuerpo de
-  6 studs o más, rozaba el piso y rechazaba destinos llanos. Ahora se apoya en el suelo.
+  6 studs o más, rozaba el piso y rechazaba destinos llanos. Ahora la caja va centrada en la raíz, pero la parte que bajaría del suelo del destino se recorta (subconjunto de la caja anterior: nunca rechaza algo que antes se aceptaba). Un primer intento que la apoyaba en el suelo rompió Alas de Custodia del Paladín en la QA multijugador y se corrigió.
 - **Sigue:** el cuerpo sale de `GetExtentsSize` del modelo, que cambia con la pose y con lo
   que lleva en la mano (un báculo lo agranda). Acotado a 2–12 × 4,5–20 × 2–12.
 
