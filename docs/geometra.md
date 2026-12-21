@@ -5,11 +5,14 @@ con conexiones y, con figuras cerradas (triángulo, cuadrilátero, hexágono), l
 campos, muros, controles, escudos y una resurrección. Todo está en la rama
 `fase-4-economia`, **sin fusionar y sin publicar**.
 
-> **GEÓMETRA — CÓDIGO COMPLETO / VALIDACIÓN FUNCIONAL PENDIENTE. Producción: NO-GO.**
-> 29 de las 30 corrieron en el motor de Roblox (Studio, un jugador, suite automática
-> `ejecutar.ps1 -Solo Geometra`, §9). Faltan la Simetría (023) y la Ascensión (027) con
-> otro jugador, el Impulso (007) contra un cuerpo real y todo lo que necesita una persona:
-> interfaz, mando, táctil, VFX y persistencia con DataStore.
+> **GEÓMETRA — VALIDACIÓN AUTOMÁTICA EN STUDIO CASI COMPLETA / VALIDACIÓN FUNCIONAL
+> PENDIENTE. Producción: NO-GO.** Las 30 corrieron en el motor de Roblox (cierre funcional
+> del 20/12, §9): un jugador (`ejecutar.ps1 -Solo Geometra`, las dos runas con efecto
+> observable) y cinco jugadores (`ejecutar-multi.ps1 -Solo Geometra -SinMenu`: 007 en PvP,
+> 023 y 027, 38 de 38). **No es «validado en Studio»:** queda la carrera mágica (003, ver
+> §10), la velocidad de casteo de la Aceleración mágica (024, sin lectura en el motor) y todo
+> lo que necesita una persona: vista previa con mouse, táctil y mando, escala de la interfaz,
+> VFX y reconexión con DataStore (T-020).
 
 ## 1. Archivos
 

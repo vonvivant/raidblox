@@ -513,6 +513,14 @@ Detalle completo en `docs/geometra.md`. Lo que cambió en el motor, y nada más:
 - Todo lo demás del Geómetra entra por lo que ya existía: `RegistrarEspecial` con
   `ResuelveEspecial`, `AplicarEfecto`, `DarEscudo`, `RegistrarModificadores`,
   `RegistrarBarrera`, `Resurrecciones`.
+- Cierre funcional (20/12, noche): `publicarEfectos` muestra como **Sangrado** un daño en
+  el tiempo cuyo tipo (`Veneno`) empieza con «Sangrado» (el Sangrado Vectorial del
+  Geómetra, el `Sangrado` del Summoner). Antes salía «Veneno» en la lista de efectos. Solo
+  cambia la etiqueta: el tipo sigue sirviendo de tope de acumulación y, como todo daño con
+  tipo, el Festín de los Mil Venenos del Asesino lo puede detonar (decisión pendiente del
+  dueño, `docs/deuda-tecnica.md`).
+- La ralentización (`AplicarFactorVelocidad`) no se publica entre los `Efectos`: se ve en
+  el `WalkSpeed`. La QA del Geómetra la mide ahí.
 
 ## Muerte, resurrección y reaparición (14/12)
 

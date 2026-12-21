@@ -12,8 +12,8 @@
 --     mazmorra: todo es colisionable);
 --   * hay suelo debajo, a no más de `CAIDA` studs abajo ni `SUBIDA` arriba
 --     (no se sale del mapa ni se cae por un precipicio);
---   * entra el cuerpo (su tamaño real, acotado), a la misma altura sobre el
---     suelo que tenía.
+--   * entra el cuerpo (su tamaño real, acotado) apoyado en el suelo; la raíz
+--     queda a la misma altura sobre el suelo que tenía.
 --
 -- Mover: a un jugador por AntiCheat.MoverAnclado (gracia anclada al destino:
 -- en esa ventana no puede aparecer en otro lado); a un NPC, PivotTo del
@@ -34,6 +34,7 @@ local CAIDA = 6 -- studs que puede bajar el suelo en el destino
 local SUBIDA = 3 -- studs que puede subir
 local CUERPO_MINIMO = Vector3.new(2, 4.5, 2)
 local CUERPO_MAXIMO = Vector3.new(12, 20, 12)
+local HOLGURA_PISO = 0.1 -- la caja del destino empieza apenas arriba del suelo
 
 local paramsEscena = RaycastParams.new()
 paramsEscena.FilterType = Enum.RaycastFilterType.Exclude
@@ -121,7 +122,12 @@ function Desplazamiento.LugarSeguro(
 			return nil
 		end
 	end
-	if #Workspace:GetPartBoundsInBox(CFrame.new(centro), cuerpo, paramsCaja) > 0 then
+	-- El cuerpo entero tiene que entrar, apoyado en el suelo (no centrado en
+	-- la raíz: la raíz de un R15 está a 3 studs del piso y un cuerpo de 6 o más
+	-- de alto —un báculo en la mano lo alcanza— rozaba el piso y se rechazaba
+	-- un destino llano; lo encontró la QA del Geómetra, 20/12).
+	local apoyado = suelo.Position + Vector3.new(0, cuerpo.Y / 2 + HOLGURA_PISO, 0)
+	if #Workspace:GetPartBoundsInBox(CFrame.new(apoyado), cuerpo, paramsCaja) > 0 then
 		return nil
 	end
 	local hacia = mirar or (centro + camino)

@@ -1555,10 +1555,15 @@ local function geometra()
 		local o = ponerNpc(centro)
 		x = c()
 		listoParaLanzar(x)
-		CombatManager.FijarRecurso(x, 0)
+		-- Con poco maná la regeneración es rápida: se lo deja en 0 mientras dura
+		-- el pedido (si no, en el viaje del remote ya alcanza para 12).
+		local sinRecurso = RunService.Heartbeat:Connect(function()
+			CombatManager.FijarRecurso(x, 0)
+		end)
 		local p0 = o.Raiz.Position
 		usar("GEOMETER_007", o, nil)
 		task.wait(1)
+		sinRecurso:Disconnect()
 		local sinMana = not CombatManager.EnRecarga(jugador, "GEOMETER_007") and (o.Raiz.Position - p0).Magnitude < 0.5
 		local avSin = avisos()
 		CombatManager.FijarRecurso(x, 1)
@@ -2058,9 +2063,12 @@ local function geometra()
 		fAntes == 1 and math.abs((manaAntes - minimo) - GB.Fichas.GEOMETER_026.Mana) < 1 and fAntes - fDesp == 1,
 		`Dos pedidos del Colapso (consume la figura) en el mismo instante: maná −{math.floor(manaAntes - minimo + 0.5)} (ficha {GB.Fichas.GEOMETER_026.Mana}), figuras {fAntes}→{fDesp}`
 	)
-	CombatManager.FijarRecurso(x, 0)
 	listoParaLanzar(x)
+	local sinRecurso = RunService.Heartbeat:Connect(function()
+		CombatManager.FijarRecurso(x, 0)
+	end)
 	rapida("Triangulo", suelo(-8, 0))
+	sinRecurso:Disconnect()
 	local _, _, f2 = contar()
 	comprobar("GEO-RAP-04", f2 == fDesp, `Sin maná: {f2} figuras (antes {fDesp}) · aviso «{avisos()}»`)
 	CombatManager.FijarRecurso(x, 1)
