@@ -1178,6 +1178,14 @@ local function ventanas()
 			`{idc} en compacto ({cu and cu.Tam}): debajo del título {cu and cu.Debajo} objetos de la ventana y {cu and cu.Receptores} receptor del clic; el mismo clic entregado dos veces no maximiza ({tostring(cu and cu.Max == false)}) ni cambia tamaño ni lugar ({tostring(cu and cu.Igual)}); botón de tres puntos dibujado ({cu and cu.Puntos} puntos, texto «{cu and cu.TextoBoton}»); contenido recortado {tostring(cu and cu.Recorta)}; con el mismo objeto de entrada en 3 clics separados (como el mouse de Roblox) empezaron {cu and cu.Reusados} arrastres de 3`
 		)
 	end
+	local bk = cliente("BarrasK")
+	if typeof(bk) == "table" and bk.Pasos then
+		for _, p in bk.Pasos do
+			comprobar("BAR-K-" .. p.Nombre, p.Ok == true, `Arrastrar entre K y la barra: {p.Detalle}`)
+		end
+	else
+		caso("BAR-K", "FALLA", "No se pudo probar: " .. tostring(bk and bk.Error))
+	end
 	local dc = cliente("VentanaDobleClic", "Personaje")
 	comprobar(
 		"VEN-DOBLECLIC",

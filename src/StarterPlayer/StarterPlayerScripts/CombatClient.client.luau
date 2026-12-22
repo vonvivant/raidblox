@@ -714,6 +714,7 @@ local marcarSeleccion: () -> ()
 -- último (el clic que sigue a soltar no cuenta como elegir).
 local presionarTarjeta: (Ranura, InputObject) -> () = function() end
 local quitarTarjeta: (Ranura) -> () = function() end
+local presionarCatalogo: (string, InputObject) -> () = function() end
 local cancelarArrastre: () -> () = function() end
 local ultimoSoltado = 0
 -- Pinta la barra activa del mando (definida en la sección «Mando»).
@@ -1817,6 +1818,7 @@ local function dibujarHabilidades()
 			orden += 1
 			local fila = Instance.new("TextButton")
 			fila.Name = "HabilidadCatalogo"
+			fila:SetAttribute("SkillId", hab.Id)
 			fila.Text = ""
 			fila.AutoButtonColor = false
 			fila.Active = editando
@@ -1860,7 +1862,14 @@ local function dibujarHabilidades()
 			-- Si se abrió K desde un +, tocar cualquier parte de la fila
 			-- coloca la habilidad en ese hueco y cierra el catálogo.
 			fila.Activated:Connect(function()
-				elegirFilaCatalogo(id)
+				if os.clock() - ultimoSoltado > 0.25 then
+					elegirFilaCatalogo(id)
+				end
+			end)
+			-- Arrastrar la fila hasta una casilla de las barras (candado
+			-- abierto): la misma regla y el mismo pedido que una tarjeta.
+			fila.InputBegan:Connect(function(input: InputObject)
+				presionarCatalogo(id, input)
 			end)
 			local colocar = UIKit.Boton(
 				fila,
@@ -2038,6 +2047,15 @@ end
 -- de AbsolutePosition). Las de las filas extra cuentan solo si se ven dentro
 -- del contenedor desplazable.
 local function tarjetaEn(x: number, y: number): Ranura?
+	-- Lo que está debajo de la ventana Habilidades (K) no es una casilla: K
+	-- tapa la barra. Soltar una tarjeta de la barra sobre K la devuelve
+	-- (vacía su casilla); soltar una del catálogo sobre K no hace nada.
+	if ventanaHab.Visible then
+		local pk, tk = ventanaHab.AbsolutePosition, ventanaHab.AbsoluteSize
+		if ArrastreTarjetas.Dentro(x, y, pk.X, pk.Y, tk.X, tk.Y) then
+			return nil
+		end
+	end
 	local pc, tc = barrasExtra.AbsolutePosition, barrasExtra.AbsoluteSize
 	for _, r in tarjetasDeBarras() do
 		local b = r.Boton
@@ -2133,6 +2151,7 @@ local function limpiarArrastre()
 	desmarcar(MARCA_ENCIMA)
 	desmarcar(MARCA_ORIGEN)
 	barrasExtra.ScrollingEnabled = true
+	listaHab.ScrollingEnabled = true
 end
 cancelarArrastre = limpiarArrastre
 
@@ -2186,6 +2205,7 @@ local function empezarVisual(origen: OrigenArrastre)
 	-- Ni la lista del catálogo ni el contenedor de las barras se desplazan con
 	-- el dedo mientras se arrastra (el contenedor lo mueve el código, abajo).
 	barrasExtra.ScrollingEnabled = false
+	listaHab.ScrollingEnabled = false
 	-- Desplazamiento automático del contenedor al acercarse a sus bordes.
 	table.insert(
 		conexionesArrastre,
@@ -2303,13 +2323,30 @@ end
 
 -- Empieza a seguir una presión (tarjeta o catálogo). Las conexiones globales
 -- viven solo mientras dura y se cortan en limpiarArrastre.
-local function presionar(origen: OrigenArrastre, input: InputObject)
+-- Empieza a seguir una presión: la condición de siempre (candado abierto,
+-- sin operación del gestor de ventanas) y el estado de ArrastreTarjetas.
+local function iniciarArrastre(origen: OrigenArrastre, x: number, y: number, entrada: any): boolean
 	-- Mover o redimensionar una ventana (Habilidades incluida) nunca arrastra
 	-- una tarjeta: mientras el gestor tiene una operación, no se empieza otra.
-	if not editando or not esPuntero(input) or VentanaManager.Ocupado() then
-		return
+	if not editando or VentanaManager.Ocupado() then
+		return false
 	end
-	if not ArrastreTarjetas.Presionar(arrastre, origen, input.Position.X, input.Position.Y, input) then
+	return ArrastreTarjetas.Presionar(arrastre, origen, x, y, entrada)
+end
+
+-- El puntero se movió: pasado el umbral aparece la tarjeta flotante.
+local function pasoArrastre(origen: OrigenArrastre, x: number, y: number)
+	local paso = ArrastreTarjetas.Mover(arrastre, x, y)
+	if paso == "Empezo" then
+		empezarVisual(origen)
+	end
+	if ArrastreTarjetas.Activo(arrastre) then
+		moverVisual(origen, x, y)
+	end
+end
+
+local function presionar(origen: OrigenArrastre, input: InputObject)
+	if not esPuntero(input) or not iniciarArrastre(origen, input.Position.X, input.Position.Y, input) then
 		return
 	end
 	local tactil = input.UserInputType == Enum.UserInputType.Touch
@@ -2320,13 +2357,7 @@ local function presionar(origen: OrigenArrastre, input: InputObject)
 			if not mismo then
 				return
 			end
-			local paso = ArrastreTarjetas.Mover(arrastre, i.Position.X, i.Position.Y)
-			if paso == "Empezo" then
-				empezarVisual(origen)
-			end
-			if ArrastreTarjetas.Activo(arrastre) then
-				moverVisual(origen, i.Position.X, i.Position.Y)
-			end
+			pasoArrastre(origen, i.Position.X, i.Position.Y)
 		end)
 	)
 	table.insert(
@@ -2346,6 +2377,12 @@ presionarTarjeta = function(r: Ranura, input: InputObject)
 		return -- casilla vacía o fila 1 del Summoner: no hay nada que arrastrar
 	end
 	presionar({ Tipo = "Tarjeta", Fila = r.Fila, Slot = r.Slot, SkillId = r.SkillId }, input)
+end
+
+-- Una fila del catálogo K: se arrastra como una tarjeta sin casilla de
+-- origen (soltarla afuera de las barras no hace nada).
+presionarCatalogo = function(id: string, input: InputObject)
+	presionar({ Tipo = "Catalogo", SkillId = id }, input)
 end
 
 quitarTarjeta = function(r: Ranura)
@@ -2917,3 +2954,113 @@ task.spawn(function()
 		end
 	end
 end)
+
+------------------------------------------------------------------------
+-- QA en Studio (22/12): arrastrar entre Habilidades (K) y las barras por el
+-- MISMO camino del código (iniciarArrastre → pasoArrastre → soltarArrastre,
+-- con la geometría real de la pantalla y el pedido real al servidor). No
+-- existe fuera de Studio. Lo único que no cubre es el puntero físico.
+------------------------------------------------------------------------
+if RunService:IsStudio() then
+	local function centro(g: GuiObject): (number, number)
+		local p, t = g.AbsolutePosition, g.AbsoluteSize
+		return p.X + t.X / 2, p.Y + t.Y / 2
+	end
+	local function casilla(fila: number, slot: number): Ranura?
+		for _, r in tarjetasDeBarras() do
+			if r.Fila == fila and r.Slot == slot then
+				return r
+			end
+		end
+		return nil
+	end
+	-- Recorrido de 8 pasos desde (x0, y0) hasta (x1, y1) y soltar.
+	local function gesto(origen: OrigenArrastre, x0: number, y0: number, x1: number, y1: number): boolean
+		if not iniciarArrastre(origen, x0, y0, "QA") then
+			return false
+		end
+		for i = 1, 8 do
+			pasoArrastre(origen, x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8)
+			task.wait()
+		end
+		soltarArrastre(x1, y1, false)
+		return true
+	end
+	local qa = Instance.new("BindableFunction")
+	qa.Name = "QABarras"
+	qa.OnInvoke = function(accion: string, a: any, b: any, c: any): any
+		if accion == "Preparar" then
+			abrirEditor()
+			ventanaHab.Visible = true
+			task.wait(0.3)
+			-- Compacta y centrada: K no tapa la barra de abajo.
+			VentanaManager.Accion("Habilidades", "Preset:Compacto")
+			task.wait(0.3)
+			return { Editando = editando, K = ventanaHab.Visible }
+		elseif accion == "Bloquear" then
+			cerrarEditor()
+			return { Editando = editando }
+		elseif accion == "Abrir" then
+			abrirEditor()
+			ventanaHab.Visible = true
+			task.wait(0.3)
+			VentanaManager.Accion("Habilidades", "Preset:Compacto")
+			task.wait(0.3)
+			return { Editando = editando }
+		elseif accion == "Casillas" then
+			-- Las casillas de la fila 1 que se ven y no quedan bajo K.
+			local lista = {}
+			for _, r in tarjetasDeBarras() do
+				if r.Fila == 1 and r.Boton.Visible then
+					local x, y = centro(r.Boton)
+					table.insert(lista, { Slot = r.Slot, SkillId = r.SkillId or "", BajoK = tarjetaEn(x, y) == nil })
+				end
+			end
+			return lista
+		elseif accion == "Casilla" then
+			local r = casilla(a, b)
+			return if r then (r.SkillId or "") else nil
+		elseif accion == "Catalogo" then
+			local ids = {}
+			for _, f in listaHab:GetChildren() do
+				local id = f:GetAttribute("SkillId")
+				if typeof(id) == "string" then
+					table.insert(ids, id)
+				end
+			end
+			table.sort(ids)
+			return ids
+		elseif accion == "CatalogoA" or accion == "CatalogoAK" then
+			-- a = SkillId; b, c = fila y casilla de destino (CatalogoA).
+			local fila: GuiObject? = nil
+			for _, f in listaHab:GetChildren() do
+				if f:IsA("GuiObject") and f:GetAttribute("SkillId") == a then
+					fila = f
+				end
+			end
+			if not fila then
+				return { Error = "sin fila en K" }
+			end
+			local x0, y0 = centro(fila)
+			local x1, y1 = centro(ventanaHab)
+			if accion == "CatalogoA" then
+				local r = casilla(b, c)
+				if not r then
+					return { Error = "sin casilla" }
+				end
+				x1, y1 = centro(r.Boton)
+			end
+			return { Empezo = gesto({ Tipo = "Catalogo", SkillId = a }, x0, y0, x1, y1) }
+		elseif accion == "TarjetaAK" then
+			local r = casilla(a, b)
+			if not r or not r.SkillId then
+				return { Error = "casilla vacía" }
+			end
+			local x0, y0 = centro(r.Boton)
+			local x1, y1 = centro(ventanaHab)
+			return { Empezo = gesto({ Tipo = "Tarjeta", Fila = a, Slot = b, SkillId = r.SkillId }, x0, y0, x1, y1) }
+		end
+		return nil
+	end
+	qa.Parent = jugador
+end

@@ -1748,8 +1748,12 @@ CONTRATOS: list[tuple[str, str, list[str], list[str], str]] = [
      "soltar pide al servidor lo que valida la regla pura; nunca guarda solo en el cliente ni lanza una habilidad"),
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "limpiarArrastre", ["ArrastreTarjetas.Cancelar(arrastre)", "c:Disconnect()", "table.clear(conexionesArrastre)", "f:Destroy()", "desmarcar("], [],
      "cancelar un arrastre corta conexiones, destruye la tarjeta flotante y quita los velos"),
-    ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "presionar", ["if not editando", "ArrastreTarjetas.Presionar(", "UserInputService.InputChanged:Connect", "UserInputService.InputEnded:Connect"], ["UsarHabilidad", "usarHabilidad"],
-     "el arrastre solo existe editando y sus conexiones globales viven mientras dura"),
+    # 22/12: la condición y el estado de inicio viven en iniciarArrastre, que
+    # usan presionar (mouse, dedo) y la QA de Studio; ninguno la saltea.
+    ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "iniciarArrastre", ["if not editando", "VentanaManager.Ocupado()", "ArrastreTarjetas.Presionar("], ["UsarHabilidad", "usarHabilidad"],
+     "el arrastre solo existe editando y nunca durante una operación de ventana"),
+    ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "presionar", ["iniciarArrastre(", "UserInputService.InputChanged:Connect", "UserInputService.InputEnded:Connect"], ["UsarHabilidad", "usarHabilidad", "ArrastreTarjetas.Presionar("],
+     "el arrastre pasa por iniciarArrastre y sus conexiones globales viven mientras dura"),
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "cerrarEditor", ["limpiarArrastre()", "editando = false"], [],
      "cerrar el editor cancela el arrastre"),
     ("../../StarterPlayer/StarterPlayerScripts/CombatClient.client.luau", "armarBarra", ["cancelarArrastre()"], [],

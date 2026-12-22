@@ -547,6 +547,78 @@ function acciones.VentanaClicUnico(id)
 	}
 end
 
+-- Arrastrar entre Habilidades (K) y la barra (22/12), por el camino real
+-- del cliente (enganche QABarras, solo Studio) y del servidor.
+function acciones.BarrasK()
+	local qa = jugador:FindFirstChild("QABarras") :: BindableFunction?
+	if not qa then
+		return { Error = "sin QABarras" }
+	end
+	local function q(...)
+		return qa:Invoke(...)
+	end
+	local function esperarCasilla(slot, valor)
+		local t0 = os.clock()
+		while os.clock() - t0 < 4 do
+			if q("Casilla", 1, slot) == valor then
+				return true
+			end
+			task.wait(0.1)
+		end
+		return false
+	end
+	local r = { Pasos = {} }
+	local function paso(nombre, ok, detalle)
+		table.insert(r.Pasos, { Nombre = nombre, Ok = ok, Detalle = detalle })
+	end
+	q("Preparar")
+	-- Una casilla de la fila 1 ocupada y que K no tape.
+	local slot, original
+	for _, c in q("Casillas") do
+		if c.SkillId ~= "" and not c.BajoK then
+			slot, original = c.Slot, c.SkillId
+			break
+		end
+	end
+	if not slot then
+		q("Bloquear")
+		return { Error = "ninguna casilla ocupada fuera de K" }
+	end
+	local otra
+	for _, id in q("Catalogo") do
+		if id ~= original then
+			otra = id
+			break
+		end
+	end
+	r.Slot, r.Original, r.Otra = slot, original, otra
+	-- 1. Barra → K: se quita la tarjeta (la habilidad sigue en K).
+	q("TarjetaAK", 1, slot)
+	paso("BarraAK", esperarCasilla(slot, ""), `casilla 1.{slot} vacía después de soltar {original} sobre K`)
+	-- 2. K → casilla vacía.
+	q("CatalogoA", original, 1, slot)
+	paso("KAVacia", esperarCasilla(slot, original), `{original} arrastrada desde K a 1.{slot}`)
+	-- 3. K → casilla ocupada: la reemplaza.
+	q("CatalogoA", otra, 1, slot)
+	paso("KAOcupada", esperarCasilla(slot, otra), `{otra} sobre 1.{slot} ocupada: la reemplaza`)
+	q("CatalogoA", original, 1, slot)
+	paso("Restaurar", esperarCasilla(slot, original), `{original} de vuelta en 1.{slot}`)
+	-- 4. K → soltar sobre K: nada cambia.
+	q("CatalogoAK", otra)
+	task.wait(1)
+	paso("KSobreK", q("Casilla", 1, slot) == original, `soltar {otra} sobre K no toca 1.{slot}`)
+	-- 5. Candado cerrado: arrastrar no hace nada.
+	q("Bloquear")
+	local bloqueado = q("CatalogoA", otra, 1, slot)
+	task.wait(1)
+	paso(
+		"Candado",
+		bloqueado and bloqueado.Empezo == false and q("Casilla", 1, slot) == original,
+		`con el candado cerrado el arrastre no empieza ({tostring(bloqueado and bloqueado.Empezo)}) y 1.{slot} sigue {original}`
+	)
+	return r
+end
+
 function acciones.VentanaResoluciones(ids)
 	local fallas = {}
 	for _, id in ids do
