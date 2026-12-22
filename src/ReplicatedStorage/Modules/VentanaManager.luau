@@ -78,7 +78,7 @@ type Ventana = {
 	AlCambiar: ((number, number) -> ())?,
 	Ayuda: TextLabel?,
 	BotonMenu: GuiButton?,
-	UltimoClic: { T: number, X: number, Y: number, Input: any }?,
+	UltimoClic: { T: number, X: number, Y: number }?,
 	Agarre: GuiObject?,
 }
 
@@ -917,8 +917,16 @@ local function alApretarTitulo(v: Ventana, input: InputObject)
 	end
 	local ahora = os.clock()
 	local u = v.UltimoClic
-	-- El mismo aviso repetido no cuenta (ni para doble clic ni para arrastrar).
-	if u and u.Input == input then
+	-- Un aviso repetido en el mismo instante y lugar no cuenta. OJO: no se
+	-- compara el InputObject, porque Roblox REUSA el mismo objeto en cada clic
+	-- del mouse (así se rompió el arrastre el 21/12: tras el primer clic se
+	-- ignoraban todos los demás).
+	if
+		u
+		and ahora - u.T < ReglasVentanas.DobleClic.MinSegundos
+		and math.abs(input.Position.X - u.X) <= 1
+		and math.abs(input.Position.Y - u.Y) <= 1
+	then
 		return
 	end
 	if u and ReglasVentanas.EsDobleClic(u.T, u.X, u.Y, ahora, input.Position.X, input.Position.Y) then
@@ -927,7 +935,7 @@ local function alApretarTitulo(v: Ventana, input: InputObject)
 		alternarMaximizar(v)
 		return
 	end
-	v.UltimoClic = { T = ahora, X = input.Position.X, Y = input.Position.Y, Input = input }
+	v.UltimoClic = { T = ahora, X = input.Position.X, Y = input.Position.Y }
 	empezarOp(v, "Mover", input)
 end
 
@@ -1449,6 +1457,33 @@ function VentanaManager.ClicTitulo(id: string, x: number, y: number, repetir: bo
 	end
 	cancelarOp()
 	return true
+end
+
+-- Para la QA: varias pulsaciones separadas con UN MISMO objeto de entrada,
+-- como hace Roblox con el mouse. Devuelve cuántas empezaron un arrastre.
+local entradaReusada = {
+	UserInputType = Enum.UserInputType.MouseButton1,
+	UserInputState = Enum.UserInputState.Begin,
+	Position = Vector3.new(0, 0, 0),
+}
+function VentanaManager.ArrastresConEntradaReusada(id: string, veces: number, x: number, y: number): number
+	local v = ventanas[id]
+	if not v then
+		return -1
+	end
+	local empezados = 0
+	for i = 1, veces do
+		entradaReusada.Position = Vector3.new(x + i * 40, y, 0)
+		alApretarTitulo(v, entradaReusada :: any)
+		local o = op
+		if o ~= nil and o.Ventana == v.Id then
+			empezados += 1
+		end
+		cancelarOp()
+		v.UltimoClic = nil
+		task.wait(0.1)
+	end
+	return empezados
 end
 
 -- Para la QA: cuántos objetos del gestor escuchan el clic del título en ese

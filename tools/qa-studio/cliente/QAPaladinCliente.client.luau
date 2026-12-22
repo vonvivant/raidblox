@@ -510,6 +510,11 @@ function acciones.VentanaClicUnico(id)
 	task.wait(0.5)
 	VentanaManager.ClicTitulo(id, 300, 120, true)
 	local despues = estado(id)
+	-- Roblox reusa el MISMO InputObject en cada clic del mouse: tres
+	-- pulsaciones separadas con un solo objeto tienen que empezar tres
+	-- arrastres (el 21/12 solo empezaba el primero).
+	task.wait(0.4)
+	local reusados = VentanaManager.ArrastresConEntradaReusada(id, 3, 300, 120)
 	local boton = marco:FindFirstChild("BotonOrganizar") :: TextButton?
 	local puntos = 0
 	if boton then
@@ -538,6 +543,7 @@ function acciones.VentanaClicUnico(id)
 		TextoBoton = boton and boton.Text or "sin botón",
 		Puntos = puntos,
 		Recorta = contenido ~= nil and contenido.ClipsDescendants,
+		Reusados = reusados,
 	}
 end
 
