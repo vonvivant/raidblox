@@ -1,10 +1,7 @@
 --!strict
 -- ClassConfig: las clases jugables, sus estadísticas por nivel y sus habilidades
--- (7 clases con 4 habilidades; el Chatarrero, el Asesino, el Arquero, el
--- Summoner y el Bardo y Bufón con 30, ver ChatarreroConfig, AsesinoConfig,
--- ArqueroConfig, SummonerConfig y BardoBufonConfig; el Mago Elemental con 80,
--- diez por elemento, de las que solo usa las de su elemento consagrado:
--- MagoElementalConfig).
+-- Las clases con catálogos ampliados los declaran en sus módulos de config.
+-- El Mago Elemental solo usa habilidades del elemento consagrado.
 -- El servidor calcula todo a partir de esta tabla; el cliente la lee solo para
 -- mostrar nombres, costos y tiempos de recarga.
 --
@@ -24,6 +21,7 @@ local BardoBufonConfig = require(script.Parent.BardoBufonConfig)
 local MagoElementalConfig = require(script.Parent.MagoElementalConfig)
 local PaladinConfig = require(script.Parent.PaladinConfig)
 local GeometraConfig = require(script.Parent.GeometraConfig)
+local HealerConfig = require(script.Parent.HealerConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -338,60 +336,15 @@ local Clases: { [string]: DefinicionClase } = {
 	},
 
 	Healer = {
-		Nombre = "Healer",
+		Nombre = "Sanador",
 		Rol = "Sanador",
-		Descripcion = "Cura heridas al instante y mantiene vivo al grupo.",
+		Descripcion = "Restaura vida y maná, purifica y protege a su Party.",
 		Base = stats(85, 160, 6, 4, 16, 6, 0.05),
 		PorNivel = stats(9, 12, 0.35, 0.3, 2.8, 0.8, 0),
 		MultiplicadorAmenaza = 1,
-		Habilidades = {
-			{
-				Id = "Castigo",
-				Nombre = "Castigo",
-				Descripcion = "Rayo de luz que daña al enemigo.",
-				CostoMana = 3,
-				Cooldown = 1.5,
-				Rango = 35,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Magico", Base = 8, Escala = "Poder", Factor = 0.6 } },
-			},
-			{
-				Id = "Sanar",
-				Nombre = "Sanar",
-				Descripcion = "Cura directa a un aliado (o a vos sin objetivo).",
-				CostoMana = 15,
-				Cooldown = 2,
-				Rango = 40,
-				TiempoCasteo = 1.2,
-				Objetivo = "Aliado",
-				Efectos = { { Tipo = "Cura", Base = 25, Factor = 1.4 } },
-			},
-			{
-				Id = "Renovar",
-				Nombre = "Renovar",
-				Descripcion = "Curación cada 2 s durante 10 s.",
-				CostoMana = 15,
-				Cooldown = 6,
-				Rango = 40,
-				TiempoCasteo = 0,
-				Objetivo = "Aliado",
-				Efectos = { { Tipo = "CuraTiempo", Base = 6, Factor = 0.4, Duracion = 10, Intervalo = 2 } },
-			},
-			{
-				Id = "Plegaria",
-				Nombre = "Plegaria",
-				Descripcion = "Cura a todos los aliados cercanos.",
-				CostoMana = 40,
-				Cooldown = 18,
-				Rango = 0,
-				TiempoCasteo = 1.5,
-				Objetivo = "AreaAliados",
-				Centro = "Propio",
-				Radio = 25,
-				Efectos = { { Tipo = "Cura", Base = 20, Factor = 1.0 } },
-			},
-		},
+		Barras = 4,
+		Categorias = HealerConfig.Categorias,
+		Habilidades = HealerConfig.Habilidades,
 	},
 
 	Druida = {

@@ -27,7 +27,8 @@
 
 -- Genérico en el tipo del stat: el motor usa una unión de literales
 -- (CombatManager.Buff) y las pruebas, texto; así no hace falta ningún cast.
-export type AuraDe<S> = { Fuente: string, Stat: S, Porcentaje: number, Hasta: number }
+export type Disipacion = { Nivel: number, Disipable: boolean, Orden: number }
+export type AuraDe<S> = { Fuente: string, Stat: S, Porcentaje: number, Hasta: number, Disipacion: Disipacion? }
 export type Aura = AuraDe<string>
 export type Politica = "Sumar" | "MayorPorEfecto"
 

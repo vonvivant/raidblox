@@ -501,3 +501,7 @@ activá **Permitir solicitudes HTTP** en Configuración del juego → Seguridad.
   rescata): no va en atributos, que verían todos. Componentes de `UIKit`; con mando, el foco
   arranca en «Espectar Party» y en la confirmación, en «Esperar».
 - Sin probar en Studio (guion en `docs/combate.md`).
+
+## Marcos de Party del Sanador
+
+Los marcos muestran profesión, vida y recurso efectivos, estado de caída, estados y caducidad. Clic o toque selecciona un miembro. En mando, R1 + ↓ enfoca los marcos, la cruceta cambia el foco, A selecciona y B cancela. El mismo botón limpia una selección ya activa. Se usa el HUD compartido y la ruta de targeting local de combate. [Controles y verificación del Sanador](sanador.md#marcos-y-controles).

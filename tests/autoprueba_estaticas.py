@@ -348,7 +348,7 @@ if e.revisar_mago_elemental({"src/StarterPlayer/X.client.luau": 'local e = jugad
 if not e.revisar_mago_elemental({"src/ReplicatedStorage/Modules/NetworkBridge.luau": "\tCambiarElemento = { Tipo = \"Event\" },"}):
     fallas.append("mago: un remote para cambiar el elemento tendría que fallar")
 # Regla 22: una sola autoridad de carga (sobre el código real + una mutación).
-_BASE = {str(a.relative_to(e.RAIZ)): a.read_text(encoding="utf-8") for a in (e.RAIZ / "src").rglob("*.luau")}
+_BASE = {a.relative_to(e.RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (e.RAIZ / "src").rglob("*.luau")}
 def _con(extra=None, **reemplazos):
     copia = dict(_BASE)
     for fin, (viejo, nuevo) in reemplazos.items():
@@ -385,7 +385,7 @@ if e.revisar_reaparicion(_con({"src/ServerScriptService/Systems/Otro.luau": "-- 
 
 # Regla 22 (orden del 15/12): contratos del ciclo de vida sobre los archivos reales.
 import pathlib as _pl
-_REAL = {str(a.relative_to(e.RAIZ)): a.read_text(encoding="utf-8") for a in (e.RAIZ / "src").rglob("*.luau")}
+_REAL = {a.relative_to(e.RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (e.RAIZ / "src").rglob("*.luau")}
 if e.revisar_reaparicion(_REAL):
     fallas.append("reaparición: el código real tendría que pasar")
 

@@ -2259,6 +2259,26 @@ end
 local ok, err = pcall(function()
 	jugador = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
 	local marcaSolo = game:GetService("ServerStorage"):FindFirstChild("RaidBloxQA_Auto")
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Sanador" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		require(script.Parent.QASanador).Ejecutar({
+			Combatiente = c,
+			Comprobar = comprobar,
+			Combate = CombatManager,
+			Datos = DataManager,
+			Jugador = jugador,
+			Cliente = cliente,
+			Elegir = elegir,
+			CrearMunieco = crearMunieco,
+			Listo = listoParaLanzar,
+			Esperar = esperar,
+		})
+		return
+	end
 	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Ventanas" then
 		esperar(function()
 			return DataManager.GetData(jugador) ~= nil and c() ~= nil

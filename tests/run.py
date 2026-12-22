@@ -34,6 +34,7 @@ CARPETAS = [
 # demás: solo corren si una prueba los requiere.
 ARCHIVOS_SERVIDOR = [
     "ServerScriptService/Systems/Combate/PaladinManager",
+    "ServerScriptService/Systems/Combate/HealerManager",
     "ServerScriptService/Systems/BandoManager",
     "ServerScriptService/Systems/MigracionesDatos",
     "ServerScriptService/Systems/FaccionesManager",

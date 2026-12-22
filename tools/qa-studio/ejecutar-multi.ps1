@@ -21,6 +21,7 @@ param(
     [string]$Salida = "$env:USERPROFILE\raidblox-qa",
     [int]$Jugadores = 5,
     [int]$Timeout = 1500,
+    # "Sanador": soporte de Party y resurrecciones concurrentes.
     # "Summoner": el Summoner en PvP (21/12).
     # "Geometra": corre solo la suite multijugador del Geómetra (007 en PvP,
     # 023 Simetría, 027 Ascensión). Sin -Solo: la del Paladín.
@@ -80,7 +81,7 @@ try {
     $archivo = $place -replace '\\', '/'
     $argumentos = "-creatorId 0 -placeVersion 0 -task StartServer -localProjectFile $archivo -placeId 0 -universeId 0 -port 0 -creatorType 0 -numTestServerPlayersUponStartup $Jugadores -baseUrl https://www.roblox.com -channel production -instanceId StudioServer"
     $lanzado = Get-Date
-    Start-Process $exe -ArgumentList $argumentos | Out-Null
+    Start-Process $exe -WindowStyle Hidden -ArgumentList $argumentos | Out-Null
     $fin = $false
     $logServidor = $null
     while (((Get-Date) - $inicio).TotalSeconds -lt $Timeout -and -not $fin) {

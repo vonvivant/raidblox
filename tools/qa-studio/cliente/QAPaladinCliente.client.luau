@@ -52,9 +52,22 @@ function acciones.Equipar(uid)
 	return NetworkBridge.Client.Invoke("EquiparItem", uid)
 end
 
-function acciones.Usar(indice, objetivo, punto)
-	NetworkBridge.Client.Fire("UsarHabilidad", indice, objetivo, punto)
+function acciones.Usar(indice, objetivo, punto, caido)
+	NetworkBridge.Client.Fire("UsarHabilidad", indice, objetivo, punto, caido)
 	return { Enviado = true }
+end
+
+function acciones.CaidaEnParty()
+	local gui = jugador:WaitForChild("PlayerGui"):FindFirstChild("GrupoUI")
+	local marcos = gui and gui:FindFirstChild("MarcosGrupo", true)
+	if marcos then
+		for _, texto in marcos:GetDescendants() do
+			if texto:IsA("TextLabel") and string.match(texto.Text, "^Caído · %d+ s$") then
+				return { Visible = true }
+			end
+		end
+	end
+	return { Visible = false }
 end
 
 function acciones.UI()

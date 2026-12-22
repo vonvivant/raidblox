@@ -219,6 +219,7 @@ local Habilidades: { Habilidad } = {
 				Duracion = 6,
 				Intervalo = 1,
 				Veneno = "Toxina",
+				Disipacion = { Nivel = 1, Disipable = true },
 				MaxStacks = 3,
 			},
 		},

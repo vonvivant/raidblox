@@ -57,6 +57,7 @@ local ALCANCE_TAB = 60
 ------------------------------------------------------------------------
 
 local objetivo: Model? = nil
+local companeroSeleccionado: number? = nil
 local relacionObjetivo: "Enemigo" | "Aliado" | "Neutral" = "Enemigo"
 local cooldowns: { [number]: number } = {} -- índice -> listo en (tiempo de servidor); 0 = parry
 local gcdHasta = 0
@@ -128,6 +129,8 @@ icono.Font = Enum.Font.GothamBlack
 icono.Parent = flecha
 
 local function seleccionar(modelo: Model?)
+	companeroSeleccionado = nil
+	jugador:SetAttribute("ObjetivoPartyLocal", nil)
 	if modelo and not combatienteVivo(modelo) then
 		modelo = nil
 	end
@@ -165,6 +168,13 @@ local function seleccionar(modelo: Model?)
 		flecha.Parent = nil
 	end
 end
+
+EventosCliente.SeleccionarCompanero:Connect(function(userId: number?)
+	local otro = if userId then Players:GetPlayerByUserId(userId) else nil
+	seleccionar(if otro then otro.Character else nil)
+	companeroSeleccionado = if otro then userId else nil
+	jugador:SetAttribute("ObjetivoPartyLocal", companeroSeleccionado)
+end)
 
 -- Enemigos vivos cercanos, ordenados por distancia.
 local function enemigosCercanos(): { Model }
@@ -277,6 +287,14 @@ end
 local function soltarHabilidad(indice: number)
 	-- Modo apuntado: va el punto bajo la mira y el servidor decide a quién le pega.
 	local punto = if Apuntado.Activo then Apuntado.Punto() else nil
+	local def = claseActual()
+	local h = def and def.Habilidades[indice]
+	if h and (h.ObjetivoAliadoEstricto or h.SeleccionCaido) then
+		local otro = if companeroSeleccionado then Players:GetPlayerByUserId(companeroSeleccionado) else nil
+		local modelo = if companeroSeleccionado then (if otro then otro.Character else nil) else objetivo
+		NetworkBridge.Client.Fire("UsarHabilidad", indice, modelo, nil, companeroSeleccionado)
+		return
+	end
 	NetworkBridge.Client.Fire("UsarHabilidad", indice, if punto then nil else objetivo, punto)
 end
 

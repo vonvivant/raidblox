@@ -121,3 +121,13 @@ ajuste (`VEN-AJUSTE`) y restablecer (`VEN-REST`). Mouse, dedo y mando reales que
 - Un place sin publicar no tiene DataStore: `ParcelaManager` no arranca y la Subasta queda sin handlers. Los perfiles son de memoria: no se toca ningún perfil real.
 - La interfaz táctil, el mando, las resoluciones y lo visual (VFX, animaciones) necesitan una persona.
 - La memoria que se informa es la del proceso de Studio: no sirve como cifra de producción.
+
+## Sanador
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/qa-studio/ejecutar.ps1 -Solo Sanador
+```
+
+Usa el cliente real del place temporal para probar Clase Healer, Castigo, Sanar con y sin objetivo explícito, pulso de Renovar, disipación normal frente a protección Raid Boss, escudo y prevención letal. La suite usa datos en memoria.
+
+Para correr el bloque de cinco clientes, usar `powershell -ExecutionPolicy Bypass -File tools/qa-studio/ejecutar-multi.ps1 -Solo Sanador`. El caso multijugador verifica objetivo fuera de Party, maná y stamina, salida de un campo, plazo de caída y resurrecciones concurrentes con éxito parcial. Los resultados y las pruebas manuales están en [Sanador](../../docs/sanador.md#verificación).

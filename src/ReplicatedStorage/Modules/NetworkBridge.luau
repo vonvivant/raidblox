@@ -57,6 +57,7 @@ local DEFINICIONES: { [string]: Definicion } = {
 	RecoleccionGolpe = { Tipo = "Event", Critico = true }, -- (token, horaServidorVistaPorElCliente)
 	-- Fase 5: grupos
 	GrupoEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado|nil)
+	GrupoCaida = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (grupoId, userId, hasta?)
 	GrupoInvitacion = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (deUserId, nombre)
 	GrupoInvitar = { Tipo = "Function", Critico = false }, -- (userId)
 	GrupoResponder = { Tipo = "Function", Critico = false }, -- (deUserId, acepta)
@@ -230,7 +231,7 @@ local DEFINICIONES: { [string]: Definicion } = {
 	ComercioInvitacion = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (jugador)
 	ComercioEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado)
 	-- Fase 3: combate y botín
-	UsarHabilidad = { Tipo = "Event", Critico = true }, -- (indice en las habilidades de la clase, modeloObjetivo?, punto?)
+	UsarHabilidad = { Tipo = "Event", Critico = true }, -- (indice del catálogo, modeloObjetivo?, punto?, userIdCaido?)
 	Parry = { Tipo = "Event", Critico = true },
 	-- Acciones de clase que no son habilidades del catálogo (el sigilo básico
 	-- del Asesino). Genérico a propósito: la próxima clase que necesite una

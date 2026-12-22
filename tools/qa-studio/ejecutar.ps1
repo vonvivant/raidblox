@@ -20,6 +20,7 @@ param(
     # "Geometra": corre solo el bloque del Geómetra (30 técnicas, construcción
     # rápida, arma, limpieza, panel).
     # "Ventanas": corre solo el bloque del gestor de ventanas.
+    # "Sanador": prueba remotes, curas y protección contra daño letal.
     [string]$Solo = ""
 )
 
@@ -57,7 +58,7 @@ if (-not $exe -or -not (Test-Path $exe)) {
 
 try {
     $inicio = Get-Date
-    $proc = Start-Process $exe -ArgumentList "`"$place`"" -PassThru
+    $proc = Start-Process $exe -WindowStyle Hidden -ArgumentList "`"$place`"" -PassThru
     $log = $null
     $fin = $false
     while (((Get-Date) - $inicio).TotalSeconds -lt $Timeout -and -not $fin) {

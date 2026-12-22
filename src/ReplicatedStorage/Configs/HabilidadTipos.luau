@@ -20,6 +20,8 @@ export type Stat = "Ataque" | "Poder" | "Defensa"
 -- solo lugar del motor (EfectosCombate.FactorElemental).
 export type Elemento = "Fuego" | "Hielo" | "Electrico" | "Veneno" | "Aire" | "Tierra" | "Agua" | "Vida" | "Muerte"
 
+export type Disipacion = { Nivel: number, Disipable: boolean }
+
 export type Efecto =
 	{ Tipo: "Danio", Escuela: "Fisico" | "Magico", Base: number, Escala: Stat, Factor: number, Elemento: Elemento? }
 	| { Tipo: "Cura", Base: number, Factor: number }
@@ -38,11 +40,12 @@ export type Efecto =
 		Veneno: string?,
 		MaxStacks: number?,
 		Elemento: Elemento?,
+		Disipacion: Disipacion?,
 	}
 	| { Tipo: "Aturdir", Duracion: number, Elemento: Elemento? }
 	| { Tipo: "Provocar", Duracion: number }
 	-- Porcentaje negativo = debilita (se muestra como debuff).
-	| { Tipo: "Aura", Stat: Stat, Porcentaje: number, Duracion: number }
+	| { Tipo: "Aura", Stat: Stat, Porcentaje: number, Duracion: number, Disipacion: Disipacion? }
 	-- Opcionales (CombatManager.OpcionesSigilo): Vanish es una invisibilidad
 	-- con nombre, que deja a los jefes con parte de su amenaza y no se detecta.
 	| {
@@ -67,13 +70,13 @@ export type Efecto =
 	-- No puede usar habilidades (los jefes no lanzan sus ataques especiales).
 	-- Opcionales: jefes a la mitad, rendimientos decrecientes en PvP
 	-- (CombatManager.Silenciar). Sin ellos, la regla de siempre.
-	| { Tipo: "Silenciar", Duracion: number, ReduccionJefes: boolean?, Rendimientos: boolean? }
+	| { Tipo: "Silenciar", Duracion: number, ReduccionJefes: boolean?, Rendimientos: boolean?, Disipacion: Disipacion? }
 	-- El NPC (no jefe) deja de perseguir a quien lanza.
 	| { Tipo: "PerderAgro", Duracion: number }
 	-- No se puede mover (sí atacar).
 	| { Tipo: "Inmovilizar", Duracion: number, Elemento: Elemento? }
 	-- Camina `Porcentaje` % más lento (35 = al 65 % de su velocidad).
-	| { Tipo: "Ralentizar", Porcentaje: number, Duracion: number }
+	| { Tipo: "Ralentizar", Porcentaje: number, Duracion: number, Disipacion: Disipacion? }
 	-- Los golpes directos del cegado fallan con alta probabilidad. No son
 	-- partículas: se resuelve donde se resuelven el fallo por nivel y la esquiva.
 	| { Tipo: "Cegar", Duracion: number }
@@ -174,6 +177,9 @@ export type Habilidad = {
 	-- La mecánica propia resuelve a quién afecta (Ráfaga de Mil Soles: cono con
 	-- línea de visión y altura): el motor no aplica `Efectos` al lanzar.
 	ResuelveEspecial: boolean?,
+	ObjetivoAliadoEstricto: boolean?,
+	SeleccionCaido: boolean?,
+	RevalidarEspecial: boolean?,
 	-- Summoner (docs/summoner.md): quién la lanza. "Invocacion" = la entidad
 	-- activa (fuente del daño), con la recarga del jugador. Sin el campo, el
 	-- jugador, como en todas las clases.

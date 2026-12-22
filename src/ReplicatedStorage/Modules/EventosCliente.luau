@@ -7,6 +7,7 @@ local Signal = require(ReplicatedStorage.Modules.Signal)
 
 local EventosCliente = {
 	AbrirSelectorClase = Signal.new() :: Signal.Signal<>,
+	SeleccionarCompanero = Signal.new() :: Signal.Signal<number?>,
 	-- El botón "M" del minimapa (y la tecla M) abren o cierran el mapa del mundo.
 	AlternarMapa = Signal.new() :: Signal.Signal<>,
 	-- El Banquero de Clan abre la ventana de hermandad en la pestaña Banco.

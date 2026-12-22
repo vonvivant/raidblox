@@ -3,14 +3,19 @@
 --
 -- * Botón "Grupo" (al lado de "Personaje"): tu grupo (expulsar, pasar el
 --   liderazgo, salir) y los jugadores del servidor para invitar.
--- * Marcos de los compañeros a la izquierda, con su vida (leída del Humanoid).
+-- * Marcos de Party con vida, recurso, efectos y selección para habilidades de apoyo.
 -- * Aviso de invitación con Aceptar / Rechazar (vence a los 30 s).
 
 local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
+local ContextActionService = game:GetService("ContextActionService")
+local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
+local ClassConfig = require(ReplicatedStorage.Configs.ClassConfig)
+local EventosCliente = require(ReplicatedStorage.Modules.EventosCliente)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local MenuLateral = require(ReplicatedStorage.Modules.MenuLateral)
@@ -18,7 +23,7 @@ local MenuLateral = require(ReplicatedStorage.Modules.MenuLateral)
 local jugador = Players.LocalPlayer
 local CFG = GameConfig.Grupos
 
-type Estado = { Id: string, Lider: number, Miembros: { { UserId: number, Nombre: string } } }
+type Estado = { Id: string, Lider: number, Miembros: { { UserId: number, Nombre: string, CaidaHasta: number? } } }
 
 local gui = UIKit.Gui("GrupoUI", 61)
 local estado: Estado? = nil
@@ -173,60 +178,148 @@ end)
 -- Marcos de los compañeros
 ------------------------------------------------------------------------
 
-local marcos = Instance.new("Frame")
+local marcos = Instance.new("ScrollingFrame")
 marcos.Name = "MarcosGrupo"
-marcos.Position = UDim2.fromScale(0.11, 0.68)
-marcos.Size = UDim2.fromScale(0.16, 0.2)
+marcos.Position = UDim2.fromScale(0.02, 0.42)
+marcos.Size = UDim2.fromScale(0.25, 0.26)
 marcos.BackgroundTransparency = 1
+marcos.BorderSizePixel = 0
+marcos.CanvasSize = UDim2.fromScale(0, 0)
+marcos.AutomaticCanvasSize = Enum.AutomaticSize.Y
+marcos.ScrollBarThickness = 4
+marcos.SelectionGroup = true
+marcos.Visible = false
 marcos.Parent = gui
+local limites = Instance.new("UISizeConstraint")
+limites.MinSize = Vector2.new(142, 80)
+limites.MaxSize = Vector2.new(315, 285)
+limites.Parent = marcos
 local layoutMarcos = Instance.new("UIListLayout")
 layoutMarcos.Padding = UDim.new(0, 4)
+layoutMarcos.SortOrder = Enum.SortOrder.LayoutOrder
 layoutMarcos.Parent = marcos
 
-type Marco = { UserId: number, Relleno: Frame, Texto: TextLabel }
+type Marco = {
+	UserId: number,
+	Nombre: string,
+	Boton: TextButton,
+	Titulo: TextLabel,
+	Vida: TextLabel,
+	Recurso: TextLabel,
+	Efectos: TextLabel,
+	Relleno: Frame,
+}
 local marcosActivos: { Marco } = {}
+local caidasHasta: { [number]: number } = {}
 
-local function redibujarMarcos()
-	UIKit.Limpiar(marcos)
-	table.clear(marcosActivos)
-	local e = estado
-	if not e then
+local function quitarFoco()
+	local seleccionado = GuiService.SelectedObject
+	if seleccionado and seleccionado:IsDescendantOf(marcos) then
+		GuiService.SelectedObject = nil
+	end
+end
+
+ContextActionService:BindActionAtPriority("CancelarMarcosGrupo", function(_, fase)
+	local foco = GuiService.SelectedObject
+	if not foco or not foco:IsDescendantOf(marcos) then
+		return Enum.ContextActionResult.Pass
+	end
+	if fase == Enum.UserInputState.Begin then
+		quitarFoco()
+	end
+	return Enum.ContextActionResult.Sink
+end, false, Enum.ContextActionPriority.High.Value + 10, Enum.KeyCode.ButtonB)
+
+EventosCliente.AlternarInterfazClase:Connect(function(panel: string)
+	if panel ~= "MarcosGrupo" or #marcosActivos == 0 then
 		return
 	end
-	for i, m in e.Miembros do
-		if m.UserId == jugador.UserId then
-			continue
-		end
-		local f = Instance.new("Frame")
-		f.Size = UDim2.new(1, 0, 0, 30)
-		f.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
-		f.BackgroundTransparency = 0.3
-		f.LayoutOrder = i
-		UIKit.Esquinas(f, 4)
-		local fondo = Instance.new("Frame")
-		fondo.Position = UDim2.new(0, 4, 0.55, 0)
-		fondo.Size = UDim2.new(1, -8, 0.35, 0)
-		fondo.BackgroundColor3 = Color3.fromRGB(40, 20, 20)
-		fondo.BorderSizePixel = 0
-		fondo.Parent = f
-		local relleno = Instance.new("Frame")
-		relleno.Size = UDim2.fromScale(1, 1)
-		relleno.BackgroundColor3 = Color3.fromRGB(60, 190, 80)
-		relleno.BorderSizePixel = 0
-		relleno.Parent = fondo
-		local texto = Instance.new("TextLabel")
-		texto.Position = UDim2.fromOffset(4, 0)
-		texto.Size = UDim2.new(1, -8, 0.55, 0)
-		texto.BackgroundTransparency = 1
-		texto.Font = Enum.Font.GothamBold
-		texto.TextScaled = true
-		texto.TextXAlignment = Enum.TextXAlignment.Left
-		texto.TextColor3 = Color3.new(1, 1, 1)
-		texto.Text = `{if m.UserId == e.Lider then "👑 " else ""}{m.Nombre}`
-		texto.Parent = f
-		f.Parent = marcos
-		table.insert(marcosActivos, { UserId = m.UserId, Relleno = relleno, Texto = texto })
+	local foco = GuiService.SelectedObject
+	if foco and foco:IsDescendantOf(marcos) then
+		quitarFoco()
+	else
+		GuiService.SelectedObject = marcosActivos[1].Boton
 	end
+end)
+
+local function etiqueta(padre: Instance, y: number, color: Color3): TextLabel
+	local texto = Instance.new("TextLabel")
+	texto.Position = UDim2.fromOffset(5, y)
+	texto.Size = UDim2.new(1, -10, 0, 14)
+	texto.BackgroundTransparency = 1
+	texto.Font = Enum.Font.Gotham
+	texto.TextSize = 11
+	texto.Text = ""
+	texto.TextXAlignment = Enum.TextXAlignment.Left
+	texto.TextTruncate = Enum.TextTruncate.AtEnd
+	texto.TextColor3 = color
+	texto.Parent = padre
+	return texto
+end
+
+local function redibujarMarcos()
+	quitarFoco()
+	for _, marco in marcosActivos do
+		marco.Boton:Destroy()
+	end
+	table.clear(marcosActivos)
+	local elegido = jugador:GetAttribute("ObjetivoPartyLocal")
+	local e = estado
+	local sigue = false
+	if e then
+		for i, m in e.Miembros do
+			if m.UserId == jugador.UserId then
+				continue
+			end
+			sigue = sigue or m.UserId == elegido
+			local boton = Instance.new("TextButton")
+			boton.Name = "Companero"
+			boton.Text = ""
+			boton.Selectable = true
+			boton.Size = UDim2.new(1, -5, 0, 56)
+			boton.LayoutOrder = i
+			boton.BackgroundColor3 = Color3.fromRGB(20, 25, 33)
+			UIKit.Esquinas(boton, 5)
+			local relleno = Instance.new("Frame")
+			relleno.Position = UDim2.fromOffset(0, 15)
+			relleno.Size = UDim2.new(1, 0, 0, 13)
+			relleno.BackgroundTransparency = 0.64
+			relleno.BorderSizePixel = 0
+			relleno.Parent = boton
+			local blanco = Color3.fromRGB(250, 251, 252)
+			local titulo = etiqueta(boton, 1, blanco)
+			local vida = etiqueta(boton, 14, blanco)
+			local recurso = etiqueta(boton, 27, Color3.fromRGB(158, 212, 255))
+			local efectos = etiqueta(boton, 40, Color3.fromRGB(241, 222, 156))
+			local nombre = (if m.UserId == e.Lider then "★ " else "") .. m.Nombre
+			titulo.Text = nombre
+			boton.Activated:Connect(function()
+				local actual = jugador:GetAttribute("ObjetivoPartyLocal")
+				EventosCliente.SeleccionarCompanero:Fire(if actual == m.UserId then nil else m.UserId)
+				quitarFoco()
+			end)
+			local anterior = marcosActivos[#marcosActivos]
+			if anterior then
+				boton.NextSelectionUp = anterior.Boton
+				anterior.Boton.NextSelectionDown = boton
+			end
+			boton.Parent = marcos
+			table.insert(marcosActivos, {
+				UserId = m.UserId,
+				Nombre = nombre,
+				Boton = boton,
+				Titulo = titulo,
+				Relleno = relleno,
+				Vida = vida,
+				Recurso = recurso,
+				Efectos = efectos,
+			})
+		end
+	end
+	if elegido ~= nil and not sigue then
+		EventosCliente.SeleccionarCompanero:Fire(nil)
+	end
+	marcos.Visible = #marcosActivos > 0
 end
 
 local acumulado = 0
@@ -236,16 +329,46 @@ RunService.Heartbeat:Connect(function(dt: number)
 		return
 	end
 	acumulado = 0
+	local t = Workspace:GetServerTimeNow()
+	local seleccionado = jugador:GetAttribute("ObjetivoPartyLocal")
 	for _, marco in marcosActivos do
 		local otro = Players:GetPlayerByUserId(marco.UserId)
 		local personaje = otro and otro.Character
 		local h = personaje and personaje:FindFirstChildOfClass("Humanoid")
 		local fraccion = if h and h.MaxHealth > 0 then math.clamp(h.Health / h.MaxHealth, 0, 1) else 0
-		marco.Relleno.Size = UDim2.fromScale(fraccion, 1)
+		local seleccionadoAhora = seleccionado == marco.UserId
+		local clase = otro and otro:GetAttribute("Clase")
+		local def = if typeof(clase) == "string" then ClassConfig.Clases[clase] else nil
+		marco.Titulo.Text = marco.Nombre .. (if def then " · " .. def.Nombre else "")
+		marco.Boton.BackgroundColor3 = if seleccionadoAhora
+			then Color3.fromRGB(38, 65, 61)
+			else Color3.fromRGB(20, 25, 33)
+		marco.Relleno.Size = UDim2.new(fraccion, 0, 0, 13)
 		marco.Relleno.BackgroundColor3 = if fraccion > 0.5
 			then Color3.fromRGB(60, 190, 80)
 			elseif fraccion > 0.25 then Color3.fromRGB(230, 180, 50)
 			else Color3.fromRGB(210, 60, 50)
+		local vence = caidasHasta[marco.UserId]
+		marco.Vida.Text = if h and h.Health > 0
+			then ("PV %d/%d · %d%%"):format(h.Health, h.MaxHealth, fraccion * 100)
+			elseif typeof(vence) == "number" and vence > t then ("Caído · %d s"):format(math.ceil(vence - t))
+			else "Sin personaje vivo"
+		local recurso, maximo = otro and otro:GetAttribute("Mana"), otro and otro:GetAttribute("ManaMax")
+		marco.Recurso.Text = if typeof(recurso) == "number" and typeof(maximo) == "number"
+			then ("%s %d/%d"):format(if def and def.Recurso then def.Recurso else "Maná", recurso, maximo)
+			else ""
+		local texto = personaje and personaje:GetAttribute("Efectos")
+		local efectos: { string } = {}
+		if h and h.Health > 0 and typeof(texto) == "string" then
+			for entrada in string.gmatch(texto, "[^;]+") do
+				local nombre, hasta = string.match(entrada, "^([^|]+)|([^|]+)|")
+				local fin = tonumber(hasta)
+				if nombre and fin and fin > t then
+					table.insert(efectos, ("%s %ds"):format(nombre, math.ceil(fin - t)))
+				end
+			end
+		end
+		marco.Efectos.Text = table.concat(efectos, " · ")
 	end
 end)
 
@@ -307,8 +430,28 @@ end)
 
 NetworkBridge.Client.OnEvent("GrupoEstado", function(nuevo: any)
 	estado = if typeof(nuevo) == "table" then nuevo :: Estado else nil
+	table.clear(caidasHasta)
+	local actual = estado
+	if actual then
+		for _, m in actual.Miembros do
+			if m.CaidaHasta then
+				caidasHasta[m.UserId] = m.CaidaHasta
+			end
+		end
+	end
 	redibujarMarcos()
 	if ventana.Visible then
 		redibujarPanel()
+	end
+end)
+
+NetworkBridge.Client.OnEvent("GrupoCaida", function(grupoId: string, userId: number, vence: number?)
+	local actual = estado
+	if actual and grupoId == actual.Id then
+		if vence then
+			caidasHasta[userId] = vence
+		else
+			caidasHasta[userId] = nil
+		end
 	end
 end)

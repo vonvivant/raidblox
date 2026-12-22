@@ -870,7 +870,7 @@ def revisar_sin_posturas(archivos: dict[str, str]) -> list[str]:
 
 def regla_sin_posturas() -> list[str]:
     archivos = {
-        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+        a.relative_to(RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
     }
     return revisar_sin_posturas(archivos)
 
@@ -902,7 +902,7 @@ def revisar_composicion_bardo(archivos: dict[str, str]) -> list[str]:
 
 def regla_composicion_bardo() -> list[str]:
     archivos = {
-        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+        a.relative_to(RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
     }
     return revisar_composicion_bardo(archivos)
 
@@ -952,7 +952,7 @@ def revisar_mago_elemental(archivos: dict[str, str]) -> list[str]:
 
 def regla_mago_elemental() -> list[str]:
     archivos = {
-        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+        a.relative_to(RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
     }
     return revisar_mago_elemental(archivos)
 
@@ -1014,7 +1014,7 @@ def revisar_matriz_paladin(config: str, banco: str) -> list[str]:
 
 def regla_paladin() -> list[str]:
     archivos = {
-        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+        a.relative_to(RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
     }
     config = next((t for r, t in archivos.items() if r.endswith("Configs/PaladinConfig.luau")), "")
     banco_ruta = RAIZ / "tests" / "paladin-servidor.spec.luau"
@@ -1309,7 +1309,7 @@ PRESENCIAS_VIDA: list[tuple[str, list[tuple[str, int]], str]] = [
 
 def regla_reaparicion() -> list[str]:
     archivos = {
-        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+        a.relative_to(RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
     }
     return revisar_reaparicion(archivos)
 
@@ -2212,7 +2212,7 @@ def revisar_sin_violeta(archivos: dict[str, str]) -> list[str]:
 
 def regla_sin_violeta() -> list[str]:
     archivos = {
-        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+        a.relative_to(RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
     }
     return revisar_sin_violeta(archivos)
 
@@ -2249,7 +2249,7 @@ def revisar_equipos(archivos: dict[str, str]) -> list[str]:
 
 def regla_equipos() -> list[str]:
     archivos = {
-        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+        a.relative_to(RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
     }
     return revisar_equipos(archivos)
 
@@ -2303,7 +2303,7 @@ def revisar_geometra(archivos: dict[str, str], banco: str) -> list[str]:
 
 def regla_geometra() -> list[str]:
     archivos = {
-        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+        a.relative_to(RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
     }
     banco_ruta = RAIZ / "tests" / "geometra-servidor.spec.luau"
     banco = banco_ruta.read_text(encoding="utf-8") if banco_ruta.exists() else ""
@@ -2368,7 +2368,7 @@ def revisar_ventanas(archivos: dict[str, str]) -> list[str]:
 
 def regla_ventanas() -> list[str]:
     archivos = {
-        str(a.relative_to(RAIZ)): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
+        a.relative_to(RAIZ).as_posix(): a.read_text(encoding="utf-8") for a in (RAIZ / "src").rglob("*.luau")
     }
     return revisar_ventanas(archivos)
 

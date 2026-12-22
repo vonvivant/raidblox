@@ -262,7 +262,10 @@ local Habilidades: { Habilidad } = {
 		RequiereArma = ARCOS,
 		Balistica = { Municion = 1, MovilEnTension = true },
 		Especial = "Disparo",
-		Efectos = { danio(8, 0.6), { Tipo = "Ralentizar", Porcentaje = 40, Duracion = 3 } },
+		Efectos = {
+			danio(8, 0.6),
+			{ Tipo = "Ralentizar", Porcentaje = 40, Duracion = 3, Disipacion = { Nivel = 1, Disipable = true } },
+		},
 	},
 	{
 		Numero = 4,
@@ -547,7 +550,11 @@ local Habilidades: { Habilidad } = {
 		RequiereArma = ARCOS,
 		Balistica = { Municion = 1, MovilEnTension = true },
 		Especial = "Disparo",
-		Efectos = { danio(6, 0.4), { Tipo = "Interrumpir" }, { Tipo = "Silenciar", Duracion = 3 } },
+		Efectos = {
+			danio(6, 0.4),
+			{ Tipo = "Interrumpir" },
+			{ Tipo = "Silenciar", Duracion = 3, Disipacion = { Nivel = 3, Disipable = true } },
+		},
 	},
 
 	-- CATEGORÍA III — LLUVIAS DE FLECHAS Y PERFORACIÓN MASIVA (600 s exactos)

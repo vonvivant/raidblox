@@ -50,10 +50,12 @@ export type Bando = "Jugadores" | "Enemigos"
 export type Estado = "Idle" | "Casting" | "Attacking" | "Stunned" | "Dead"
 type Escuela = "Fisico" | "Magico"
 
-type Buff = { Fuente: string, Stat: Stat, Porcentaje: number, Hasta: number }
+type Disipacion = AcumulacionAuras.Disipacion
+type Buff = AcumulacionAuras.AuraDe<Stat>
 type Periodico = {
 	-- Copia de otro (Plaga de Corrupción): no se vuelve a copiar (sin cadena).
 	Copia: boolean?,
+	Disipacion: Disipacion?,
 	Tipo: "Cura" | "Danio",
 	Cantidad: number,
 	Escuela: Escuela,
@@ -73,6 +75,8 @@ type Casteo = {
 	Indice: number,
 	Objetivo: Combatiente?,
 	Punto: Vector3?, -- modo apuntado: hacia dónde apuntaba la mira
+	Apunte: Vector3?,
+	JugadorObjetivo: Player?,
 	PosInicio: Vector3,
 	Fin: number,
 	-- Mago Elemental: generación de la consagración al empezar. Si cambió al
@@ -175,9 +179,16 @@ type ModificadorGolpe = (fuente: Combatiente, objetivo: Combatiente, hab: Habili
 -- después de cobrar el recurso y aplicar los efectos normales. `apunte`: el
 -- punto del mundo hacia donde se apuntó (solo habilidades con `Balistica`;
 -- es la intención del cliente, ya con números finitos, no un impacto).
+type ValidarEspecial = (
+	c: Combatiente,
+	hab: Habilidad,
+	objetivo: Combatiente?,
+	apunte: Vector3?,
+	jugadorObjetivo: Player?
+) -> string?
 export type Especial = {
-	Puede: ((c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?) -> string?)?,
-	Hacer: (c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?) -> (),
+	Puede: ValidarEspecial?,
+	Hacer: (c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunte: Vector3?, jugadorObjetivo: Player?) -> (),
 }
 
 -- Modificadores de clase por escuela y por recurso (Bardo y Bufón, hito B).
@@ -199,7 +210,7 @@ export type Especial = {
 --   Recarga      ≤ 1: factor de la recarga (nunca en `RecargaExacta`)
 --   RegenMana    ≥ 1: factor de la regeneración de maná
 --   VidaMaxima   ≥ 1: factor de la vida máxima (RecalcularJugador)
---   CuraRecibida 0..1: factor de las curas que recibe
+--   CuraRecibida 0..1.35: factor de las curas que recibe
 --   Empuje       0..1: factor del empuje que recibe
 --   Restriccion  motivo por el que no puede lanzar esa habilidad (antes de cobrar)
 --   Efectos      estados extra para el marco de objetivo
@@ -220,6 +231,8 @@ export type Modificadores = {
 	RegenMana: ((c: Combatiente) -> number)?,
 	VidaMaxima: ((c: Combatiente) -> number)?,
 	CuraRecibida: ((c: Combatiente) -> number)?,
+	DuracionDebuff: ((c: Combatiente, nivel: number) -> number)?,
+	ResisteInterrupcion: ((c: Combatiente) -> number)?,
 	Empuje: ((c: Combatiente) -> number)?,
 	Restriccion: ((c: Combatiente, hab: Habilidad) -> string?)?,
 	-- Bloqueo (Paladín): cuánto del golpe para un bloqueo legítimo (escudo
@@ -283,9 +296,13 @@ CombatManager.GolpeResuelto = Signal.new() :: Signal.Signal<Combatiente, Combati
 CombatManager.SigiloTerminado = Signal.new() :: Signal.Signal<Combatiente, string>
 
 local especiales: { [string]: Especial } = {}
+local revalidacionesEspeciales: { [string]: ValidarEspecial } = {}
 -- Prevención de muerte: (objetivo, fuente, daño letal) -> vida nueva o nil.
 type PrevencionMuerte = (Combatiente, Combatiente?, number) -> number?
 local prevencionesMuerte: { PrevencionMuerte } = {}
+local ordenDisipacion = 0
+local ultimaPrevencion: { [Combatiente]: number } = {}
+local pausaPrevencion: { [Combatiente]: number } = {}
 local modificadoresGolpe: { ModificadorGolpe } = {}
 local modificadores: { Modificadores } = {}
 
@@ -369,9 +386,10 @@ type Velocidad = {
 	Base: number,
 	Aplicada: number, -- lo último que escribimos, para notar si otro sistema la cambió
 	Producto: number, -- el producto de factores con el que se escribió `Aplicada`
-	Factores: { [string]: { Factor: number, Hasta: number } },
+	Factores: { [string]: { Factor: number, Hasta: number, Disipacion: Disipacion? } },
 }
 local velocidades: { [Combatiente]: Velocidad } = {}
+local silenciosDisipables: { [Combatiente]: Disipacion } = {}
 -- Recargas largas (ClassConfig.CooldownLargo o más): sobreviven a morir.
 local cooldownsLargos: { [Player]: { [string]: number } } = {}
 -- Paredes que cortan las habilidades a distancia.
@@ -630,7 +648,13 @@ end
 -- Bajar la velocidad de un jugador no necesita al anti-cheat: solo lo
 -- necesita subirla. Contra un cliente modificado que ignore la velocidad del
 -- servidor, esto no protege: el movimiento del personaje es del cliente.
-function CombatManager.AplicarFactorVelocidad(c: Combatiente, nombre: string, factor: number, duracion: number)
+function CombatManager.AplicarFactorVelocidad(
+	c: Combatiente,
+	nombre: string,
+	factor: number,
+	duracion: number,
+	disipacion: Disipacion?
+)
 	if not vivo(c) then
 		return
 	end
@@ -640,7 +664,7 @@ function CombatManager.AplicarFactorVelocidad(c: Combatiente, nombre: string, fa
 		v = { Base = actual, Aplicada = actual, Producto = 1, Factores = {} }
 		velocidades[c] = v
 	end
-	v.Factores[nombre] = { Factor = math.max(0, factor), Hasta = ahora() + duracion }
+	v.Factores[nombre] = { Factor = math.max(0, factor), Hasta = ahora() + duracion, Disipacion = disipacion }
 	recalcularVelocidad(c)
 end
 
@@ -798,19 +822,21 @@ local function morir(c: Combatiente, asesino: Combatiente?)
 	CombatManager.Murio:Fire(c, asesino)
 end
 
-local function curar(fuente: Combatiente, objetivo: Combatiente, cantidad: number, critico: boolean)
-	if not vivo(objetivo) then
+local function curar(fuente: Combatiente, objetivo: Combatiente, cantidad: number, critico: boolean, tope: number?)
+	if not vivo(objetivo) or not (cantidad >= 1 and cantidad < math.huge) then
 		return
 	end
 	-- Curas bloqueadas o recortadas (Banquete del Bufón).
+	local factor = 1
 	for _, m in modificadores do
 		local fn = m.CuraRecibida
 		if fn then
-			cantidad *= numeroMod(fn, 1, 0, 1, objetivo)
+			factor *= numeroMod(fn, 1, 0, 1.35, objetivo)
 		end
 	end
+	cantidad *= math.min(factor, 1.35)
 	local h = objetivo.Humanoid
-	local real = math.min(math.floor(cantidad), math.floor(h.MaxHealth - h.Health))
+	local real = math.min(math.floor(cantidad), math.floor(h.MaxHealth - h.Health), math.floor(tope or math.huge))
 	if real <= 0 then
 		return
 	end
@@ -986,14 +1012,17 @@ aplicarDanio = function(
 	-- Legado del Asesino, el del Arquero). Corren en el mismo paso, sin ceder el hilo: el
 	-- Humanoid nunca llega a 0 y no hay nada que revivir. Uno solo actúa.
 	local intentos: { () -> number? } = {}
-	for i, prevenir in prevencionesMuerte do
-		intentos[i] = function(): number?
-			return prevenir(objetivo, fuente, final)
+	if (pausaPrevencion[objetivo] or 0) <= t then
+		for i, prevenir in prevencionesMuerte do
+			intentos[i] = function(): number?
+				return prevenir(objetivo, fuente, final)
+			end
 		end
 	end
 	local vidaNueva, prevenido = EfectosCombate.ResolverGolpe(h.Health, h.MaxHealth, final, intentos)
 	h.Health = vidaNueva
 	if prevenido then
+		ultimaPrevencion[objetivo] = t
 		marcarCombate(objetivo)
 		if fuente then
 			marcarCombate(fuente)
@@ -1284,15 +1313,18 @@ end
 local function publicarEfectos(c: Combatiente)
 	local t = ahora()
 	local partes: { string } = {}
-	local function agregar(nombre: string, hasta: number, bueno: boolean)
+	local function agregar(nombre: string, hasta: number, bueno: boolean, meta: Disipacion?)
 		if hasta > t then
+			if meta and meta.Disipable then
+				nombre ..= " · Disipable " .. tostring(meta.Nivel)
+			end
 			table.insert(partes, `{nombre}|{math.floor(hasta * 10 + 0.5) / 10}|{if bueno then "B" else "D"}`)
 		end
 	end
 	agregar("Aturdido", c.AturdidoHasta, false)
 	agregar("Provocado", if c.ProvocadoPor then c.ProvocadoHasta else 0, false)
 	agregar("Invisible", c.InvisibleHasta, true)
-	agregar("Silenciado", c.SilenciadoHasta, false)
+	agregar("Silenciado", c.SilenciadoHasta, false, silenciosDisipables[c])
 	agregar("Cegado", c.CegadoHasta, false)
 	agregar("Escudo", if c.Escudo > 0 then c.EscudoHasta else 0, true)
 	agregar("Perforante", c.IgnoraArmaduraHasta, true)
@@ -1301,7 +1333,7 @@ local function publicarEfectos(c: Combatiente)
 	agregar("Inmóvil", if inmovil then inmovil.Hasta else 0, false)
 	for _, b in c.Buffs do
 		local signo = if b.Porcentaje >= 0 then "+" else ""
-		agregar(`{signo}{b.Porcentaje}% {NOMBRES_STAT[b.Stat] or b.Stat}`, b.Hasta, b.Porcentaje >= 0)
+		agregar(`{signo}{b.Porcentaje}% {NOMBRES_STAT[b.Stat] or b.Stat}`, b.Hasta, b.Porcentaje >= 0, b.Disipacion)
 	end
 	for _, b in c.Bonos do
 		agregar(`+{b.Puntos} {NOMBRES_STAT[b.Stat] or b.Stat}`, b.Hasta, true)
@@ -1312,11 +1344,19 @@ local function publicarEfectos(c: Combatiente)
 		elseif p.Veneno and string.sub(p.Veneno, 1, 8) == "Sangrado" then
 			-- Sangrados con nombre (para tope de acumulación: el del Geómetra,
 			-- el del Summoner): se ven como Sangrado, no como Veneno.
-			agregar("Sangrado", p.Hasta, false)
+			agregar("Sangrado", p.Hasta, false, p.Disipacion)
 		elseif p.Veneno then
-			agregar(if p.Dosis > 1 then `Veneno x{p.Dosis}` else "Veneno", p.Hasta, false)
+			agregar(if p.Dosis > 1 then `Veneno x{p.Dosis}` else "Veneno", p.Hasta, false, p.Disipacion)
 		else
-			agregar(if p.Escuela == "Magico" then "Quemadura" else "Sangrado", p.Hasta, false)
+			agregar(if p.Escuela == "Magico" then "Quemadura" else "Sangrado", p.Hasta, false, p.Disipacion)
+		end
+	end
+	local v = velocidades[c]
+	if v then
+		for nombre, x in v.Factores do
+			if EfectosCombate.EsRalentizacion(nombre) and x.Disipacion then
+				agregar("Ralentizado", x.Hasta, false, x.Disipacion)
+			end
 		end
 	end
 	local duenio = c.Player
@@ -1345,6 +1385,32 @@ end
 ------------------------------------------------------------------------
 -- Efectos de habilidades
 ------------------------------------------------------------------------
+
+-- El rango se fija al crear el debilitamiento, aunque su fuente desaparezca.
+local function marcarDisipacion(fuente: Combatiente, ficha: { Nivel: number, Disipable: boolean }?): Disipacion?
+	if not ficha then
+		return nil
+	end
+	ordenDisipacion += 1
+	return {
+		Nivel = ficha.Nivel,
+		Disipable = ficha.Disipable and jerarquiaDe(fuente) ~= "RaidBoss",
+		Orden = ordenDisipacion,
+	}
+end
+
+local function duracionDebuff(c: Combatiente, meta: Disipacion?, segundos: number): number
+	if not meta or not meta.Disipable then
+		return segundos
+	end
+	local factor = 1
+	for _, m in modificadores do
+		if m.DuracionDebuff then
+			factor = math.min(factor, numeroMod(m.DuracionDebuff, 1, 0.5, 1, c, meta.Nivel))
+		end
+	end
+	return segundos * factor
+end
 
 local function aplicarEfecto(
 	fuente: Combatiente,
@@ -1441,6 +1507,8 @@ local function aplicarEfecto(
 			* (1 - defensa / (defensa + 100))
 		local intervalo = math.max(0.05, efecto.Intervalo) -- ver CuraTiempo, arriba
 		local veneno = efecto.Veneno
+		local disipacion = marcarDisipacion(fuente, efecto.Disipacion)
+		local duracion = duracionDebuff(objetivo, disipacion, efecto.Duracion)
 		-- Un veneno con nombre de la misma fuente suma una dosis: más daño por
 		-- tick, la duración se renueva y no pasa del máximo. Sigue con su
 		-- calendario de ticks: renovar no regala un tick inmediato.
@@ -1457,7 +1525,8 @@ local function aplicarEfecto(
 			existente.Dosis = EfectosCombate.SumarDosis(existente.Dosis, efecto.MaxStacks or 1)
 			existente.PorDosis = porTick
 			existente.Cantidad = porTick * existente.Dosis
-			existente.Hasta = t + efecto.Duracion + 0.05
+			existente.Disipacion = disipacion
+			existente.Hasta = t + duracion + 0.05
 		else
 			table.insert(objetivo.Periodicos, {
 				Tipo = "Danio",
@@ -1465,9 +1534,10 @@ local function aplicarEfecto(
 				Escuela = efecto.Escuela,
 				Fuente = fuente,
 				Siguiente = t + intervalo,
-				Hasta = t + efecto.Duracion + 0.05,
+				Hasta = t + duracion + 0.05,
 				Intervalo = intervalo,
 				Veneno = veneno,
+				Disipacion = disipacion,
 				Dosis = 1,
 				PorDosis = porTick,
 			})
@@ -1501,11 +1571,13 @@ local function aplicarEfecto(
 				table.remove(objetivo.Buffs, i)
 			end
 		end
+		local disipacion = if efecto.Porcentaje < 0 then marcarDisipacion(fuente, efecto.Disipacion) else nil
 		table.insert(objetivo.Buffs, {
 			Fuente = idHabilidad,
 			Stat = efecto.Stat,
 			Porcentaje = efecto.Porcentaje,
-			Hasta = t + efecto.Duracion,
+			Hasta = t + duracionDebuff(objetivo, disipacion, efecto.Duracion),
+			Disipacion = disipacion,
 		})
 		emitir(
 			objetivo.Raiz.Position,
@@ -1546,6 +1618,16 @@ local function aplicarEfecto(
 		if inmuneControl(objetivo) then
 			emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
 		elseif objetivo.Estado == "Casting" then
+			local resistencia = 0
+			for _, m in modificadores do
+				if m.ResisteInterrupcion then
+					resistencia = math.max(resistencia, numeroMod(m.ResisteInterrupcion, 0, 0, 0.35, objetivo))
+				end
+			end
+			if resistencia > 0 and math.random() < resistencia then
+				emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Resistido")
+				return
+			end
 			objetivo.Casteo = nil
 			objetivo.Estado = "Idle"
 			emitir(objetivo.Raiz.Position, "CasteoFin", objetivo.Modelo, nil)
@@ -1568,10 +1650,11 @@ local function aplicarEfecto(
 	elseif efecto.Tipo == "Silenciar" then
 		-- Sin opciones, la regla de siempre (la usa el Chatarrero). Dominio del
 		-- Silencio pide jefes a la mitad y rendimientos decrecientes en PvP.
-		CombatManager.Silenciar(objetivo, efecto.Duracion, {
+		local disipacion = marcarDisipacion(fuente, efecto.Disipacion)
+		CombatManager.Silenciar(objetivo, duracionDebuff(objetivo, disipacion, efecto.Duracion), {
 			ReduccionJefes = efecto.ReduccionJefes,
 			Rendimientos = efecto.Rendimientos,
-		})
+		}, disipacion)
 	elseif efecto.Tipo == "PerderAgro" then
 		if objetivo.Player == nil then
 			CombatManager.AgroPerdido:Fire(objetivo, fuente, efecto.Duracion)
@@ -1583,13 +1666,15 @@ local function aplicarEfecto(
 	elseif (efecto.Tipo == "Ralentizar" or efecto.Tipo == "Cegar") and inmuneControl(objetivo) then
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
 	elseif efecto.Tipo == "Ralentizar" then
+		local disipacion = marcarDisipacion(fuente, efecto.Disipacion)
 		-- Cada habilidad renueva su propia ralentización; dos distintas se
 		-- multiplican, como cualquier factor de velocidad.
 		CombatManager.AplicarFactorVelocidad(
 			objetivo,
 			EfectosCombate.PrefijoRalentizar .. idHabilidad,
 			EfectosCombate.FactorRalentizar(efecto.Porcentaje),
-			efecto.Duracion
+			duracionDebuff(objetivo, disipacion, efecto.Duracion),
+			disipacion
 		)
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Ralentizado")
 	elseif efecto.Tipo == "Cegar" then
@@ -1776,9 +1861,64 @@ function CombatManager.PurificarUno(c: Combatiente, conservar: string): boolean
 	return false
 end
 
+-- Quita solo estados etiquetados. Las protecciones y los estados sin metadata conservan su comportamiento.
 -- Probabilidad de crítico actual de `c` (estadística, bonos y modificadores de
 -- clase), ya con el tope. Solo lectura: la usa el Mago Elemental para que sus
 -- críticos extra no pasen de ClassConfig.CriticoMaximo.
+function CombatManager.DisiparSelectivo(c: Combatiente, nivel: number, limite: number, soloContar: boolean?): number
+	local t = ahora()
+	local candidatos: { { Orden: number, Quitar: () -> () } } = {}
+	local function agregar(meta: Disipacion?, hasta: number, quitar: () -> ())
+		if meta and meta.Disipable and meta.Nivel <= nivel and hasta > t then
+			table.insert(candidatos, { Orden = meta.Orden, Quitar = quitar })
+		end
+	end
+	for _, p in c.Periodicos do
+		if p.Tipo == "Danio" then
+			agregar(p.Disipacion, p.Hasta, function()
+				local indice = table.find(c.Periodicos, p)
+				if indice then
+					table.remove(c.Periodicos, indice)
+				end
+			end)
+		end
+	end
+	for _, b in c.Buffs do
+		if b.Porcentaje < 0 then
+			agregar(b.Disipacion, b.Hasta, function()
+				local indice = table.find(c.Buffs, b)
+				if indice then
+					table.remove(c.Buffs, indice)
+				end
+			end)
+		end
+	end
+	local v = velocidades[c]
+	if v then
+		for nombre, x in v.Factores do
+			agregar(x.Disipacion, x.Hasta, function()
+				CombatManager.QuitarFactorVelocidad(c, nombre)
+			end)
+		end
+	end
+	agregar(silenciosDisipables[c], c.SilenciadoHasta, function()
+		c.SilenciadoHasta = 0
+		silenciosDisipables[c] = nil
+	end)
+	table.sort(candidatos, function(a, b)
+		return a.Orden < b.Orden
+	end)
+	local cantidad = math.min(#candidatos, limite)
+	if not soloContar and cantidad > 0 then
+		for i = 1, cantidad do
+			candidatos[i].Quitar()
+		end
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Purificado")
+		publicarEfectos(c)
+	end
+	return cantidad
+end
+
 function CombatManager.ProbabilidadCritico(c: Combatiente, escuela: Escuela): number
 	return probabilidad(c, "Critico", criticoExtra(c, escuela))
 end
@@ -1818,9 +1958,12 @@ function CombatManager.FijarRecurso(c: Combatiente, fraccion: number)
 	sincronizarMana(c)
 end
 
-function CombatManager.DarEscudo(c: Combatiente, cantidad: number, duracion: number)
+function CombatManager.DarEscudo(c: Combatiente, cantidad: number, duracion: number, conservarMayor: boolean?)
 	local t = ahora()
 	local actual = if c.EscudoHasta > t then c.Escudo else 0
+	if conservarMayor and actual > 0 and actual >= cantidad then
+		return
+	end
 	c.Escudo = math.max(actual, math.floor(cantidad))
 	c.EscudoHasta = t + duracion
 	emitir(c.Raiz.Position, "Estado", c.Modelo, `Escudo {c.Escudo}`)
@@ -1854,7 +1997,12 @@ export type OpcionesControl = {
 -- es la regla de siempre; Dominio del Silencio pide jefes a la mitad y
 -- rendimientos decrecientes en PvP. Nunca es permanente: dura `duracion`.
 -- Devuelve si el silencio entró (false: muerto, inmune o por rendimientos).
-function CombatManager.Silenciar(c: Combatiente, duracion: number, opciones: OpcionesControl?): boolean
+function CombatManager.Silenciar(
+	c: Combatiente,
+	duracion: number,
+	opciones: OpcionesControl?,
+	disipacion: Disipacion?
+): boolean
 	if not vivo(c) then
 		return false
 	end
@@ -1878,7 +2026,20 @@ function CombatManager.Silenciar(c: Combatiente, duracion: number, opciones: Opc
 			return false
 		end
 	end
-	c.SilenciadoHasta = math.max(c.SilenciadoHasta, t + d)
+	-- Si dos silencios comparten el estado, una duración protegida conserva prioridad.
+	local anterior = c.SilenciadoHasta
+	if anterior <= t then
+		if disipacion then
+			silenciosDisipables[c] = disipacion
+		else
+			silenciosDisipables[c] = nil
+		end
+	elseif not disipacion or not disipacion.Disipable then
+		silenciosDisipables[c] = nil
+	elseif silenciosDisipables[c] and anterior <= t + d then
+		silenciosDisipables[c] = disipacion
+	end
+	c.SilenciadoHasta = math.max(anterior, t + d)
 	if o.Rendimientos and c.Player then
 		c.SilenciadoInmuneHasta = c.SilenciadoHasta + ClassConfig.InmunidadAturdir
 	end
@@ -1931,8 +2092,13 @@ function CombatManager.Silenciado(c: Combatiente): boolean
 	return c.SilenciadoHasta > ahora()
 end
 
-function CombatManager.RegistrarEspecial(nombre: string, especial: Especial)
+function CombatManager.RegistrarEspecial(nombre: string, especial: Especial, revalidar: ValidarEspecial?)
 	especiales[nombre] = especial
+	if revalidar then
+		revalidacionesEspeciales[nombre] = revalidar
+	else
+		revalidacionesEspeciales[nombre] = nil
+	end
 end
 
 -- Una pared: las habilidades a distancia no la atraviesan mientras exista.
@@ -2058,7 +2224,16 @@ local function resolverObjetivo(c: Combatiente, hab: Habilidad, pedido: Combatie
 	local alcance = rango + ClassConfig.ToleranciaRango
 	local centro: string? = hab.Centro
 	local tipo: string = hab.Objetivo
-	if tipo == "Propio" then
+	if hab.ObjetivoAliadoEstricto then
+		local aliado = pedido or c
+		if not CombatManager.PuedeAsistir(c, aliado) or distancia(c, aliado) > rango then
+			return false, nil, "Ese aliado no está disponible o está fuera de alcance."
+		end
+		if not CombatManager.LineaDeVision(c.Raiz.Position, aliado.Raiz.Position) then
+			return false, nil, "Hay una pared en el medio."
+		end
+		return true, aliado, nil
+	elseif tipo == "Propio" then
 		return true, c, nil
 	elseif tipo == "Aliado" or (tipo == "AreaAliados" and centro == "Objetivo") then
 		if pedido == nil or pedido.Bando ~= c.Bando or sonRivales(c, pedido) or not vivo(pedido) then
@@ -2074,7 +2249,12 @@ local function resolverObjetivo(c: Combatiente, hab: Habilidad, pedido: Combatie
 		end
 		return true, pedido, nil
 	elseif tipo == "Enemigo" or (tipo == "AreaEnemigos" and centro == "Objetivo") then
-		if pedido == nil or not puedeAtacar(c, pedido) or not vivo(pedido) then
+		if
+			pedido == nil
+			or not puedeAtacar(c, pedido)
+			or not vivo(pedido)
+			or (hab.MismaInstancia and not CombatManager.MismaInstancia(c, pedido))
+		then
 			if hab.ObjetivoOpcional then
 				return true, nil, nil
 			end
@@ -2159,7 +2339,7 @@ local function resolverApuntado(
 		local masCerca: Combatiente? = nil
 		local menor = math.huge
 		for _, o in enemigosEnRadio(c, c.Raiz.Position, alcance) do
-			if CombatManager.EsInvisible(o) then
+			if CombatManager.EsInvisible(o) or (hab.MismaInstancia and not CombatManager.MismaInstancia(c, o)) then
 				continue
 			end
 			local v = o.Raiz.Position - c.Raiz.Position
@@ -2198,7 +2378,11 @@ local function resolverApuntado(
 	local elegido: Combatiente? = nil
 	local menor = math.huge
 	for _, o in candidatos do
-		if o == c or (tipo == "Enemigo" and CombatManager.EsInvisible(o)) then
+		if
+			o == c
+			or (tipo == "Enemigo" and CombatManager.EsInvisible(o))
+			or (hab.MismaInstancia and not CombatManager.MismaInstancia(c, o))
+		then
 			continue
 		end
 		local v = o.Raiz.Position - ojo
@@ -2361,7 +2545,8 @@ local function ejecutar(
 	objetivo: Combatiente?,
 	centroForzado: Vector3?,
 	listaForzada: { Combatiente }?,
-	apunte: Vector3?
+	apunte: Vector3?,
+	jugadorObjetivo: Player?
 )
 	local t = ahora()
 	local m = mods(c, hab.Id)
@@ -2494,7 +2679,7 @@ local function ejecutar(
 	if especial then
 		local hacer = especial.Hacer
 		local okEspecial, err = pcall(function(): nil
-			hacer(c, hab, objetivo, apunte)
+			hacer(c, hab, objetivo, apunte, jugadorObjetivo)
 			return nil
 		end)
 		if not okEspecial then
@@ -2610,7 +2795,20 @@ local function completarCasteo(c: Combatiente, id: number, hab: Habilidad, _play
 		cancelarCasteo(c, cancelar)
 		return nil
 	end
-	ejecutar(c, hab, casteo.Indice, casteo.Objetivo, centro, lista, if hab.Balistica then casteo.Punto else nil)
+	if hab.RevalidarEspecial and hab.Especial then
+		local especial = especiales[hab.Especial]
+		local validar: ValidarEspecial? = revalidacionesEspeciales[hab.Especial]
+		if not validar and especial then
+			validar = especial.Puede
+		end
+		local motivo = if validar then validar(c, hab, casteo.Objetivo, casteo.Apunte, casteo.JugadorObjetivo) else nil
+		if motivo then
+			cancelarCasteo(c, motivo)
+			return nil
+		end
+	end
+	local apunteFinal = if hab.Balistica then casteo.Punto else casteo.Apunte
+	ejecutar(c, hab, casteo.Indice, casteo.Objetivo, centro, lista, apunteFinal, casteo.JugadorObjetivo)
 	return nil
 end
 
@@ -2675,7 +2873,14 @@ local function provocadorPvP(c: Combatiente, hab: Habilidad): Combatiente?
 	return prov
 end
 
-local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combatiente?, punto: Vector3?)
+local function intentarHabilidad(
+	c: Combatiente,
+	indice: number,
+	pedido: Combatiente?,
+	punto: Vector3?,
+	pidio: boolean?,
+	jugadorObjetivo: Player?
+)
 	local player = c.Player
 	local datos = player and DataManager.GetData(player)
 	local def = datos and ClassConfig.Clases[datos.Clase]
@@ -2689,6 +2894,10 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	end
 	-- Una habilidad del catálogo cuya mecánica todavía no está escrita: se
 	-- rechaza con su motivo antes de cobrar nada.
+	if hab.ObjetivoAliadoEstricto and pidio and not pedido then
+		avisar(player, "Ese objetivo ya no está disponible.")
+		return
+	end
 	local deshabilitada = hab.Deshabilitada
 	if deshabilitada then
 		avisar(player, deshabilitada)
@@ -2825,6 +3034,10 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 			ok = true
 		end
 		punto = apunte
+	elseif hab.ObjetivoAliadoEstricto or hab.UsaApunte and hab.RevalidarEspecial then
+		apunte = punto
+		punto = nil
+		ok, objetivo, motivo = resolverObjetivo(c, hab, pedido)
 	elseif punto then
 		ok, objetivo, motivo, centro, lista = resolverApuntado(c, hab, punto, nil)
 	else
@@ -2832,7 +3045,7 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	end
 	-- Mecánicas que necesitan la mira sin ser disparos (el gancho): el punto
 	-- ya llega finito y acotado por el remote; sin mira, el frente a su alcance.
-	if hab.UsaApunte and not apunte then
+	if hab.UsaApunte and not hab.RevalidarEspecial and not apunte then
 		apunte = punto or (c.Raiz.Position + c.Raiz.CFrame.LookVector * math.max(rangoDe(c, hab), 1))
 	end
 	if not ok then
@@ -2841,7 +3054,8 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	end
 	local especial = if hab.Especial then especiales[hab.Especial] else nil
 	if especial and especial.Puede then
-		local impedimento = especial.Puede(c, hab, objetivo, apunte)
+		local impedimento =
+			especial.Puede(c, hab, objetivo, apunte, if hab.SeleccionCaido then jugadorObjetivo else nil)
 		if impedimento then
 			avisar(player, impedimento)
 			return
@@ -2849,7 +3063,7 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 	end
 
 	if hab.TiempoCasteo <= 0 then
-		ejecutar(c, hab, indice, objetivo, centro, lista, apunte)
+		ejecutar(c, hab, indice, objetivo, centro, lista, apunte, if hab.SeleccionCaido then jugadorObjetivo else nil)
 		return
 	end
 	-- Velocidad de casteo (Cántico de Celeridad): acorta el tiempo, con piso.
@@ -2864,6 +3078,8 @@ local function intentarHabilidad(c: Combatiente, indice: number, pedido: Combati
 		Indice = indice,
 		Objetivo = objetivo,
 		Punto = punto,
+		Apunte = if hab.RevalidarEspecial then apunte else nil,
+		JugadorObjetivo = if hab.SeleccionCaido then jugadorObjetivo else nil,
 		PosInicio = c.Raiz.Position,
 		Fin = t + tiempoCasteo,
 		GenElemental = genElemental,
@@ -3007,6 +3223,9 @@ function CombatManager.Quitar(modelo: Model)
 		conexion:Disconnect()
 	end
 	combatientes[modelo] = nil
+	ultimaPrevencion[c] = nil
+	pausaPrevencion[c] = nil
+	silenciosDisipables[c] = nil
 	inmoviles[c] = nil
 	velocidades[c] = nil
 	desarmados[c] = nil
@@ -3333,6 +3552,59 @@ end
 -- maná y recarga, con los mismos talentos y consumibles que el cobro normal.
 -- Devuelve false si ya no alcanza el maná o la habilidad sigue en recarga (y
 -- entonces no se debe confirmar nada).
+function CombatManager.UsaMana(c: Combatiente): boolean
+	local recurso = nombreRecurso(c)
+	return c.Player ~= nil and (recurso == "maná" or recurso == "mana")
+end
+
+function CombatManager.RestaurarMana(c: Combatiente, cantidad: number): number
+	if not vivo(c) or not CombatManager.UsaMana(c) or not (cantidad > 0 and cantidad < math.huge) then
+		return 0
+	end
+	local real = math.min(cantidad, math.max(0, c.Stats.ManaMax - c.Mana))
+	c.Mana += real
+	sincronizarMana(c)
+	return real
+end
+
+-- Devuelve lo que realmente cabe y se puede ceder después de prever el costo de activación.
+function CombatManager.ManaTransferible(c: Combatiente, o: Combatiente, limite: number, antesDe: Habilidad?): number
+	if
+		c == o
+		or not CombatManager.PuedeAsistir(c, o)
+		or not CombatManager.UsaMana(c)
+		or not CombatManager.UsaMana(o)
+	then
+		return 0
+	end
+	local costo = if antesDe then costoDe(c, antesDe) else 0
+	return math.max(0, math.min(limite, c.Mana - costo, o.Stats.ManaMax - o.Mana))
+end
+
+-- Escrituras de ambos saldos antes de publicar. Esta sección no cede el hilo.
+function CombatManager.TransferirMana(c: Combatiente, o: Combatiente, limite: number): number
+	local real = CombatManager.ManaTransferible(c, o, limite)
+	if real > 0 then
+		c.Mana -= real
+		o.Mana += real
+		sincronizarMana(c)
+		sincronizarMana(o)
+	end
+	return real
+end
+
+function CombatManager.PoderEfectivo(c: Combatiente): number
+	return statEfectivo(c, "Poder")
+end
+
+function CombatManager.PrevencionReciente(c: Combatiente, ventana: number): boolean
+	return (ultimaPrevencion[c] or -math.huge) + ventana > ahora()
+end
+
+function CombatManager.PausarPrevencion(c: Combatiente, segundos: number)
+	pausaPrevencion[c] = math.max(pausaPrevencion[c] or 0, ahora() + segundos)
+end
+
 function CombatManager.CobrarDiferido(c: Combatiente, id: string): boolean
 	local player = c.Player
 	if not player or not vivo(c) then
@@ -3572,12 +3844,18 @@ function CombatManager.AcelerarAtaques(c: Combatiente, factor: number, duracion:
 end
 
 -- Cura sin pasar la vida máxima. Devuelve cuánto curó de verdad.
-function CombatManager.Curar(fuente: Combatiente, objetivo: Combatiente, cantidad: number): number
+function CombatManager.Curar(
+	fuente: Combatiente,
+	objetivo: Combatiente,
+	cantidad: number,
+	critico: boolean?,
+	tope: number?
+): number
 	if not vivo(objetivo) or cantidad < 1 then
 		return 0
 	end
 	local antes = objetivo.Humanoid.Health
-	curar(fuente, objetivo, cantidad, false)
+	curar(fuente, objetivo, cantidad, critico == true, tope)
 	return objetivo.Humanoid.Health - antes
 end
 
@@ -3836,6 +4114,14 @@ end
 -- ¿Puede `c` pegarle a `o` ahora? Vivo, atacable (bando, PvP por el dueño,
 -- condición propia del objetivo), visible y en la misma instancia. Lo usa la
 -- IA de las invocaciones para elegir y revalidar objetivos.
+function CombatManager.PuedeAsistir(c: Combatiente, o: Combatiente): boolean
+	return vivo(c) and vivo(o) and c.Bando == o.Bando and not sonRivales(c, o) and CombatManager.MismaInstancia(c, o)
+end
+
+function CombatManager.LineaDeVision(desde: Vector3, hasta: Vector3): boolean
+	return not hayObstaculo(desde, hasta)
+end
+
 function CombatManager.PuedeAtacarA(c: Combatiente, o: Combatiente): boolean
 	return c ~= o
 		and vivo(c)
@@ -4314,7 +4600,7 @@ function CombatManager.Init()
 	-- Remotes
 	NetworkBridge.Server.OnEvent(
 		"UsarHabilidad",
-		function(player: Player, indice: unknown, objetivo: unknown, punto: unknown)
+		function(player: Player, indice: unknown, objetivo: unknown, punto: unknown, usuarioCaido: unknown)
 			local n = NetworkBridge.Guard.Integer(indice, 1, 40)
 			local c = porJugador[player]
 			if not n or not c or not vivo(c) then
@@ -4333,7 +4619,9 @@ function CombatManager.Init()
 					apuntado = v
 				end
 			end
-			intentarHabilidad(c, n, pedido, apuntado)
+			local userId = NetworkBridge.Guard.Integer(usuarioCaido, -2147483648, 2 ^ 53 - 1)
+			local caido = if userId then Players:GetPlayerByUserId(userId) else nil
+			intentarHabilidad(c, n, pedido, apuntado, objetivo ~= nil or usuarioCaido ~= nil, caido)
 		end
 	)
 

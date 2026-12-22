@@ -40,6 +40,9 @@ ControlesGamepad.AccionesClase = {
 	},
 	-- Geómetra (20/12): R1 + ↓ abre la vista previa de la construcción rápida
 	-- (GeometraUI); R1 + → suelta el nodo seleccionado.
+	Healer = {
+		[1] = { Interfaz = "MarcosGrupo", Nombre = "Elegir compañero" },
+	},
 	Geometra = {
 		[1] = { Interfaz = "Construccion", Nombre = "Construcción rápida" },
 		[2] = { Accion = "GeoCancelar", Nombre = "Soltar selección" },

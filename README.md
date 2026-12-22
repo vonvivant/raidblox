@@ -24,6 +24,7 @@ el cliente solo pide y muestra; el servidor valida y decide.
 | + | Paladín (30 habilidades, Fe, redirección, resurrecciones) | 🟢 **Cerrado técnicamente**, probado en el motor de Roblox con suites automáticas; falta la parte con una persona ([QA](docs/qa-paladin-studio.md)) |
 | + | Ventanas flotantes: movibles, redimensionables, persistentes y siempre dentro de la pantalla | 🟡 Implementado; 19 de 21 casos ejecutados en el motor de Roblox; falta probarlo con mouse, dedo y mando reales ([doc](docs/interfaz.md)) |
 | + | Geómetra (30 técnicas, nodos y figuras, construcción rápida) | 🟡 **Código completo**; 29 de 30 ejecutadas en el motor de Roblox con la suite automática; validación funcional pendiente ([doc](docs/geometra.md)) |
+| + | Sanador (30 técnicas, campos de Party y uso del coordinador de vida) | 🟡 Implementado sin verificar en Studio ([doc](docs/sanador.md)) |
 | + | Muerte, resurrección y reaparición | 🟡 Completo en código; una parte ejecutada en el motor ([doc](docs/combate.md)) |
 
 Las 7 fases del diseño están programadas y pasan `./tools/verificar.sh`: formato, tipos estrictos, linter,

@@ -259,6 +259,7 @@ local function QUEMA(base: number, factor: number): Efecto
 		Intervalo = 1,
 		Veneno = B.Quemadura,
 		MaxStacks = B.DosisQuemadura,
+		Disipacion = { Nivel = 2, Disipable = true },
 		Elemento = "Fuego",
 	}
 end
@@ -274,6 +275,7 @@ local function TOX(base: number, factor: number, duracion: number?): Efecto
 		Intervalo = 1,
 		Veneno = B.Toxina,
 		MaxStacks = B.DosisToxina,
+		Disipacion = { Nivel = 2, Disipable = true },
 		Elemento = "Veneno",
 	}
 end
@@ -287,6 +289,7 @@ local function NECRO(base: number, factor: number, duracion: number): Efecto
 		Factor = factor,
 		Duracion = duracion,
 		Intervalo = 1,
+		Disipacion = { Nivel = 3, Disipable = true },
 		Elemento = "Muerte",
 	}
 end
@@ -1788,7 +1791,16 @@ agregar({
 	Centro = "Objetivo",
 	Rango = 35,
 	Radio = 10,
-	Efectos = { { Tipo = "Aura", Stat = "Defensa", Porcentaje = -25, Duracion = 8 } :: Efecto, D(10, 0.5, "Muerte") },
+	Efectos = {
+		{
+			Tipo = "Aura",
+			Stat = "Defensa",
+			Porcentaje = -25,
+			Duracion = 8,
+			Disipacion = { Nivel = 3, Disipable = true },
+		} :: Efecto,
+		D(10, 0.5, "Muerte"),
+	},
 	Ficha = {
 		Tipo = "AoE Debuff",
 		Mecanica = "Debuff de defensa del motor en área (la defensa del motor cubre ambas escuelas).",

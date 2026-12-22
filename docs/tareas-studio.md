@@ -558,3 +558,6 @@ Las anoto para que se vea qué viene, pero **no las hagas**: dependen de decisio
 
 **Resultado esperado:** todo como se describe.
 
+## Sanador
+
+Ejecutar la suite de humo con `tools/qa-studio/ejecutar.ps1 -Solo Sanador` en un place local. Completar la matriz funcional con dos a cinco clientes según [criterios del Sanador](sanador.md#verificación). Probar selección de Party con mouse, táctil y mando, los límites en distintas resoluciones, recuperación y pérdida de recursos, protección letal compartida y las reservas concurrentes del coordinador.

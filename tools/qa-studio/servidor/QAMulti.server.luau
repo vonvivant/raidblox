@@ -38,7 +38,7 @@ local PaladinConfig = require(Configs.PaladinConfig)
 local B = PaladinConfig.Balance
 local CLASE = PaladinConfig.ClaseId
 
-print("[QA] VERSION|multi 9")
+print("[QA] VERSION|multi 10")
 
 local casos = {}
 local errores = {}
@@ -1796,7 +1796,133 @@ local function summonerMulti()
 end
 
 ------------------------------------------------------------------------
+local function sanadorMulti()
+	elegir(A, "Healer")
+	elegir(D, "Healer")
+	elegir(E, "Chatarrero")
+	comprobar(
+		"HE-MP-00",
+		DataManager.GetData(A).Clase == "Healer" and DataManager.GetData(D).Clase == "Healer",
+		"Dos Sanadores en Party"
+	)
+	local function lanzar(p, i, objetivo, caido)
+		return cliente(p, "Usar", i, objetivo and objetivo.Character, nil, caido and caido.UserId)
+	end
+	local function prepararUso(p)
+		listo(p)
+		CombatManager.FijarRecurso(cb(p), 1)
+	end
 
+	prepararUso(A)
+	cb(Bj).Humanoid.Health = cb(Bj).Humanoid.MaxHealth * 0.25
+	local ajeno = 0
+	local curaAjena = CombatManager.CuraAplicada:Connect(function(fuente, objetivo)
+		if fuente == cb(A) and objetivo.Player == Bj then
+			ajeno += 1
+		end
+	end)
+	lanzar(A, 2, Bj)
+	task.wait(0.4)
+	comprobar(
+		"HE-MP-01",
+		ajeno == 0 and not CombatManager.EnRecarga(A, "Sanar"),
+		"Sanar rechaza otro grupo antes del cobro"
+	)
+	curaAjena:Disconnect()
+
+	CombatManager.FijarRecurso(cb(D), 0)
+	CombatManager.FijarRecurso(cb(E), 0)
+	local manaD = cb(D).Mana
+	lanzar(A, 13, D)
+	local pago = esperar(function()
+		return CombatManager.EnRecarga(A, "HEALER_013")
+	end, 2)
+	comprobar("HE-MP-02", pago and cb(D).Mana >= manaD + 30, "Sacrificio de Esencia transfiere maná a un Sanador")
+	prepararUso(A)
+	lanzar(A, 13, E)
+	task.wait(0.4)
+	comprobar(
+		"HE-MP-03",
+		not CombatManager.UsaMana(cb(E)) and not CombatManager.EnRecarga(A, "HEALER_013"),
+		"Stamina excluida de Sacrificio de Esencia"
+	)
+
+	prepararUso(A)
+	cb(C).Humanoid.Health = cb(C).Humanoid.MaxHealth * 0.23
+	local curasCampo = 0
+	local observador = CombatManager.CuraAplicada:Connect(function(fuente, objetivo)
+		if fuente == cb(A) and objetivo.Player == C then
+			curasCampo += 1
+		end
+	end)
+	lanzar(A, 16)
+	local pulso = esperar(function()
+		return curasCampo > 0
+	end, 4)
+	local base = cb(A).Raiz.CFrame
+	llevar(C, base * CFrame.new(38, 0, 0))
+	local antes = curasCampo
+	task.wait(2.3)
+	comprobar(
+		"HE-MP-04",
+		pulso and curasCampo == antes,
+		"Círculo de Recuperación se aplica dentro y deja de curar al salir"
+	)
+	observador:Disconnect()
+	llevar(C, base * CFrame.new(6, 0, 3))
+
+	prepararUso(A)
+	prepararUso(D)
+	matar(C)
+	local caida = Resurrecciones.De(C)
+	local plazoVisible = esperar(function()
+		return cliente(A, "CaidaEnParty").Visible == true
+	end, 4)
+	local ajenoVe = cliente(Bj, "CaidaEnParty")
+	comprobar("HE-MP-08", plazoVisible and ajenoVe.Visible == false, "El plazo de caída se muestra en Party")
+	lanzar(A, 14, nil, C)
+	local reservado = esperar(function()
+		return caida and caida.Token ~= nil
+	end, 1.5)
+	lanzar(D, 14, nil, C)
+	local vive = esperar(function()
+		return vivo(C)
+	end, 19)
+	comprobar(
+		"HE-MP-05",
+		reservado and vive and personajes(C) == 1,
+		"Resurrección individual recupera un solo personaje"
+	)
+	comprobar(
+		"HE-MP-06",
+		vive and CombatManager.EnRecarga(A, "HEALER_014") and not CombatManager.EnRecarga(D, "HEALER_014"),
+		"El segundo Sanador respeta la reserva"
+	)
+	if not vive then
+		reaparecer(C)
+	end
+
+	prepararUso(A)
+	matar(C)
+	matar(E)
+	lanzar(A, 26)
+	local x = Resurrecciones.De(C)
+	local y = Resurrecciones.De(E)
+	local dos = esperar(function()
+		return x and x.Token ~= nil and y and y.Token ~= nil
+	end, 2)
+	if dos then
+		GrupoManager.Formar(E, {})
+	end
+	local volvio = esperar(function()
+		return vivo(C)
+	end, 19)
+	comprobar(
+		"HE-MP-07",
+		dos and volvio and not vivo(E) and CombatManager.EnRecarga(A, "HEALER_026"),
+		"Éxito parcial conserva el cobro y no revive al que salió de Party"
+	)
+end
 local ok, err = pcall(function()
 	local t = os.clock()
 	while #Players:GetPlayers() < 5 and os.clock() - t < 120 do
@@ -1829,6 +1955,10 @@ local ok, err = pcall(function()
 	preparar()
 	diag("tras preparar", { A, Bj, C, D, E })
 	local marca = ServerStorage:FindFirstChild("RaidBloxQA_Multi")
+	if marca and marca:GetAttribute("Solo") == "Sanador" then
+		sanadorMulti()
+		return
+	end
 	if marca and marca:GetAttribute("Solo") == "Geometra" then
 		geometraMulti()
 		return

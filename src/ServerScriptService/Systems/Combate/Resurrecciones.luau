@@ -117,6 +117,8 @@ local function publicar(player: Player, v: ReglasVida.Vida)
 		return
 	end
 	local caido = v.Estado == "Caido"
+	-- Estado informativo para los marcos de Party. El token se queda en el coordinador.
+	GrupoManager.PublicarCaida(player, if caido and v.Revivible then v.Vence else nil)
 	if not caido then
 		dejarDeEspectar(player) -- revive o reaparece: el foco vuelve a él
 	end

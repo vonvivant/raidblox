@@ -34,6 +34,7 @@ local grupoDe: { [Player]: Grupo } = {}
 -- invitado -> (quién invita -> vence en)
 local invitaciones: { [Player]: { [Player]: number } } = {}
 local ultimaInvitacion: { [Player]: number } = {}
+local caidasHasta: { [Player]: number } = {}
 local iniciado = false
 
 local function avisar(player: Player, texto: string, tipo: string?)
@@ -43,7 +44,7 @@ end
 local function estadoPara(grupo: Grupo): { [string]: any }
 	local miembros: { { [string]: any } } = {}
 	for _, m in grupo.Miembros do
-		table.insert(miembros, { UserId = m.UserId, Nombre = m.DisplayName })
+		table.insert(miembros, { UserId = m.UserId, Nombre = m.DisplayName, CaidaHasta = caidasHasta[m] })
 	end
 	return { Id = grupo.Id, Lider = grupo.Lider.UserId, Miembros = miembros }
 end
@@ -52,6 +53,24 @@ local function difundir(grupo: Grupo)
 	local estado = estadoPara(grupo)
 	for _, m in grupo.Miembros do
 		NetworkBridge.Server.FireClient("GrupoEstado", m, estado)
+	end
+end
+
+-- La Party recibe solo el plazo visual. La identidad de la caída y su permiso se resuelven en el coordinador.
+function GrupoManager.PublicarCaida(player: Player, hasta: number?)
+	if caidasHasta[player] == hasta then
+		return
+	end
+	if hasta then
+		caidasHasta[player] = hasta
+	else
+		caidasHasta[player] = nil
+	end
+	local grupo = grupoDe[player]
+	if grupo then
+		for _, miembro in grupo.Miembros do
+			NetworkBridge.Server.FireClient("GrupoCaida", miembro, grupo.Id, player.UserId, hasta)
+		end
 	end
 end
 
@@ -280,6 +299,7 @@ function GrupoManager.Init()
 		quitar(player, nil)
 		invitaciones[player] = nil
 		ultimaInvitacion[player] = nil
+		caidasHasta[player] = nil
 		for _, deInvitado in invitaciones do
 			deInvitado[player] = nil
 		end

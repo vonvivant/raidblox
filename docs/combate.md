@@ -7,7 +7,7 @@ objetivo" o "parry"; el servidor valida estado, cooldown, maná, rango y aplica 
 
 | Módulo | Lado | Responsabilidad |
 | --- | --- | --- |
-| `ClassConfig` | Compartido | 14 clases. Seis con 4 habilidades (Tanque, Guerrero, Mago, Healer, Druida, Buffer); siete de 30 en cuatro barras, cada una con su config: [Asesino](asesino.md), [Arquero](arquero.md), [Chatarrero](chatarrero.md), [Summoner](summoner.md), [Bardo y Bufón](bardo-bufon.md), [Paladín](paladin.md) y [Geómetra](geometra.md); y el [Mago Elemental](mago-elemental.md), con 80 (diez por elemento) |
+| `ClassConfig` | Compartido | 14 clases. Cinco con cuatro habilidades (Tanque, Guerrero, Mago, Druida y Buffer). Ocho con 30 en cuatro barras: [Asesino](asesino.md), [Arquero](arquero.md), [Chatarrero](chatarrero.md), [Summoner](summoner.md), [Bardo y Bufón](bardo-bufon.md), [Paladín](paladin.md), [Geómetra](geometra.md) y [Sanador](sanador.md). El [Mago Elemental](mago-elemental.md) tiene 80, diez por elemento. |
 | `ItemRarityConfig` | Compartido | Rarezas, efectos secundarios y pasivas |
 | `EnemigosConfig` / `RaidBloxConfig` | Compartido | Enemigos, spawns, jefes y tablas de botín |
 | `Estadisticas` | Servidor | Stats de combate: clase + nivel + equipo |
@@ -168,7 +168,7 @@ hostil (controles incluidos). Hoy ningún encuentro lo usa.
 | Mago | Daño mágico a distancia | Proyectil Arcano · Bola de Fuego · Nova de Escarcha · Meteoro | Casteos largos, área |
 | Arquero | Daño físico a distancia | **30 habilidades en cuatro barras**, las 30 habilitadas e «Implementado sin verificar» (Disparo Preciso, Trampa de Red Raíz, Lluvia de Flechas, Gran Bombardeo, Legado del Bosque Eterno…): [arquero.md](arquero.md) | Flechas balísticas del servidor, munición, tensión del arco |
 | Asesino | Sigilo y ejecución | **30 habilidades en cuatro barras** (Estocada Rápida, Paso Sombra, Vanish, UNLOCK, UNTRAP, Danza de Sombras, Legado…): [asesino.md](asesino.md) | Sigilo básico (B), combos, espalda, cerraduras y trampas |
-| Healer | Sanador | Castigo · Sanar · Renovar · Plegaria | Cura directa y en el tiempo |
+| Healer | Sanador | [30 técnicas](sanador.md) | Cura, maná, purificación, protección y resurrección de Party |
 | Druida | Sanador natural | Espinas · Rejuvenecer · Raíces · Florecer | Curas sostenidas, inmoviliza |
 | Buffer | Apoyo | Golpe Rúnico · Aura de Fuerza · Aura de Protección · Inspiración | Auras de grupo |
 | Summoner | Invocador | **30 habilidades**: 6 personales y 6 por cada una de sus cuatro entidades; no ataca en persona; las barras las arma la entidad invocada: [summoner.md](summoner.md) | Una invocación a la vez, órdenes, IA con rutas del servidor |
@@ -1070,3 +1070,7 @@ Guerra la muerte es rápida.
 | 49 | Derrota con una reserva activa | A empieza a revivir a C y se acaba el tiempo de la mazmorra: aviso a A, devolución una vez, C reaparece a los 5 s fuera |
 | 50 | Grupo entero caído con intentos | A reserva a C y muere: C reaparece a los 5 s en la entrada de la sala, sin esperar la reserva |
 | 51 | Derrota con la resurrección cargando | `Invoke("@C", "Carga", "10")`, A revive a C y la mazmorra cae durante la carga: sin otra carga, C no aparece adentro, A recupera el costo una vez |
+
+## Soporte del Sanador
+
+La curación del Sanador usa `CombatManager.Curar` y `CuraAplicada` en el motor compartido. Los campos reutilizan `ZonasCombate`, y las resurrecciones adquieren tokens en `Resurrecciones` antes de terminar por sus callbacks. El catálogo y los criterios por técnica están en [Sanador](sanador.md).

@@ -964,3 +964,9 @@ Conservado a propósito: la guarda `devuelto` de la Ascensión (mutante equivale
 - **Guion de Studio:** 51 casos (35 + 11 de las 18:31 + 5 de las 19:37), todos PENDIENTES.
 - **Filtro de Party del Chatarrero:** sigue reviviendo a cualquiera que no sea rival (decisión
   vigente; la orden del 14/12 pidió conservarla).
+
+## Sanador
+
+- Verificar las 30 habilidades y su balance provisional en Studio con varios jugadores. Cubrir coexistencia de campos, HoTs y enlaces de dos Sanadores y restricciones de facción e instancia.
+- La reserva simultánea entre dos Sanadores y el éxito parcial pasaron en Studio. Completar la certificación cruzada con Paladín, Geómetra y Chatarrero. Registrar derrota, cambio de instancia, desconexión y expiración de reservas.
+- Validar marcos con entradas físicas de PC, móvil, tableta y mando. Medir rendimiento, legibilidad de estados y persistencia real de recargas largas. [Catálogo y criterios](sanador.md).

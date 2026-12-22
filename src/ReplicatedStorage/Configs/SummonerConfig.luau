@@ -253,6 +253,7 @@ local Habilidades: { Habilidad } = {
 				Duracion = 6,
 				Intervalo = 1,
 				Veneno = "Sangrado",
+				Disipacion = { Nivel = 2, Disipable = true },
 				MaxStacks = 5,
 			},
 		},

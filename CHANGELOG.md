@@ -11,6 +11,12 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### Sanador
+
+- Catálogo de 30 técnicas con los cuatro identificadores históricos del perfil, recargas exactas de categoría y soporte de Party en el motor compartido.
+- Los marcos muestran vida, recurso y efectos con selección por clic, toque o mando. Se sumaron pruebas locales y una suite de humo en Studio.
+- Las 30 técnicas quedan **Implementado sin verificar** hasta completar su validación en Studio. [Sanador](docs/sanador.md).
+
 ### 2026-12-21 · Summoner en PvP
 
 - Todo lo que el Summoner y sus invocaciones le hacen a un NPC vale contra un jugador en PvP (decisión del
