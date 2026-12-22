@@ -180,6 +180,15 @@ export type Habilidad = {
 	ObjetivoAliadoEstricto: boolean?,
 	SeleccionCaido: boolean?,
 	RevalidarEspecial: boolean?,
+	-- Arcanista (22/12): el objetivo puede ser CUALQUIER combatiente vivo
+	-- seleccionado (también un enemigo o un Neutral) o uno mismo sin
+	-- selección; el motor valida vida, alcance, línea de visión e instancia y
+	-- la mecánica decide el resto. Ninguna regla de bando lo frena: no es
+	-- ofensiva.
+	ObjetivoCualquiera: boolean?,
+	-- El objetivo lo valida SOLO la mecánica (la transferencia de maná, que
+	-- tiene que poner la recarga aun cuando falla por rango o vida).
+	ObjetivoLibre: boolean?,
 	-- Summoner (docs/summoner.md): quién la lanza. "Invocacion" = la entidad
 	-- activa (fuente del daño), con la recarga del jugador. Sin el campo, el
 	-- jugador, como en todas las clases.

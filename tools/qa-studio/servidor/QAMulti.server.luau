@@ -1923,6 +1923,381 @@ local function sanadorMulti()
 		"Éxito parcial conserva el cobro y no revive al que salió de Party"
 	)
 end
+
+------------------------------------------------------------------------
+-- Arcanista (orden del 22/12). Se corre aparte: ejecutar-multi.ps1 -Solo
+-- Arcanista. D Arcanista (Rojo); A del grupo (maná); C del grupo (después
+-- Arcanista, para el 120 % invariable); Bj rival Azul, Sanador (usa maná y
+-- castea); todo por los remotes reales contra los personajes de los clientes.
+------------------------------------------------------------------------
+
+local ArcanistaManager: any = nil
+local ARC = "Arcanista"
+local idxArc: { [string]: number } = {}
+
+local function manaC(p: Player): number
+	local x = cb(p)
+	return if x then math.floor(x.Mana * 100 + 0.5) else -1
+end
+local function fijarMana(p: Player, valor: number)
+	local x = cb(p)
+	if x then
+		CombatManager.FijarManaExacto(x, valor)
+	end
+end
+local function usarArc(id: string, objetivo: Player?, espera: number?)
+	listo(D)
+	cliente(D, "Usar", idxArc[id], if objetivo then objetivo.Character else nil, nil)
+	task.wait(espera or 0.6)
+end
+
+local function arcanistaMulti()
+	ArcanistaManager = require(Systems.Combate.ArcanistaManager)
+	for i, h in ClassConfig.Clases[ARC].Habilidades do
+		idxArc[h.Id] = i
+	end
+	elegir(D, ARC)
+	elegir(Bj, "Healer")
+	DataManager.SetFaccion(D, "Rojo")
+	DataManager.SetFaccion(A, "Rojo")
+	DataManager.SetFaccion(Bj, "Azul")
+	todosVivos({ A, Bj, C, D })
+	local cats = { 0, 0, 0, 0 }
+	for _, h in ClassConfig.Clases[ARC].Habilidades do
+		cats[h.Categoria] += 1
+	end
+	local nivel = cb(D).Nivel
+	comprobar(
+		"ARC-00",
+		DataManager.GetData(D).Clase == ARC and #ClassConfig.Clases[ARC].Habilidades == 30 and table.concat(cats, "/") == "8/8/8/6",
+		`D es {DataManager.GetData(D).Clase}, nivel {nivel}; 30 habilidades {table.concat(cats, "/")}; maná máx {cb(D).Stats.ManaMax}`
+	)
+	local base = cb(D).Raiz.CFrame * CFrame.new(-60, 0, 40)
+	llevar(D, base)
+	llevar(A, base * CFrame.new(0, 0, -10))
+	llevar(Bj, base * CFrame.new(10, 0, -10))
+	llevar(C, base * CFrame.new(-10, 0, -10))
+	task.wait(0.5)
+	local nominal = nivel * 100
+
+	-- Transferencia normal: 1 por nivel, cuesta 120 %.
+	curar(D)
+	fijarMana(A, 0)
+	local d0 = manaC(D)
+	usarArc("ARC_001", A)
+	local entregado, costo = manaC(A), d0 - manaC(D)
+	comprobar(
+		"ARC-TR-NORMAL",
+		entregado == nominal and costo == math.floor(nominal * 1.2 + 0.5) and CombatManager.EnRecarga(D, "ARC_001"),
+		`nivel {nivel}: A recibió {entregado / 100}, D pagó {costo / 100} (120 % = {nominal * 1.2 / 100}); recarga 3 s {tostring(
+			CombatManager.EnRecarga(D, "ARC_001")
+		)}`
+	)
+
+	-- Receptor parcial: solo lo que falta, costo sobre eso.
+	curar(D)
+	local maxA = math.floor(cb(A).Stats.ManaMax * 100 + 0.5)
+	fijarMana(A, (maxA - 250) / 100)
+	d0 = manaC(D)
+	usarArc("ARC_001", A)
+	comprobar(
+		"ARC-TR-PARCIAL",
+		manaC(A) == maxA and d0 - manaC(D) == 300,
+		`A tenía 2,50 de lugar: recibió {(manaC(A) - (maxA - 250)) / 100}, D pagó {(d0 - manaC(D)) / 100} (esperado 3,00)`
+	)
+
+	-- Receptor lleno: cobra el nominal íntegro, entrega 0, recarga.
+	curar(D)
+	curar(A)
+	d0 = manaC(D)
+	usarArc("ARC_001", A)
+	comprobar(
+		"ARC-TR-LLENO",
+		manaC(A) == maxA and d0 - manaC(D) == math.floor(nominal * 1.2 + 0.5) and CombatManager.EnRecarga(D, "ARC_001"),
+		`A lleno: D pagó {(d0 - manaC(D)) / 100} sin entregar; recarga {tostring(CombatManager.EnRecarga(D, "ARC_001"))}`
+	)
+
+	-- Sin maná para el costo entero: no entrega ni cobra, pero recarga.
+	fijarMana(D, nominal * 1.2 / 100 - 0.01)
+	fijarMana(A, 0)
+	d0 = manaC(D)
+	usarArc("ARC_001", A)
+	comprobar(
+		"ARC-TR-SINMANA",
+		manaC(A) == 0 and manaC(D) == d0 and CombatManager.EnRecarga(D, "ARC_001"),
+		`D con {d0 / 100} (le falta 0,01): A {manaC(A) / 100}, D {manaC(D) / 100}; recarga {tostring(CombatManager.EnRecarga(D, "ARC_001"))}`
+	)
+
+	-- Fuera de alcance y detrás de una pared: sin cobrar, con recarga.
+	curar(D)
+	fijarMana(A, 0)
+	llevar(A, base * CFrame.new(0, 0, -60))
+	d0 = manaC(D)
+	usarArc("ARC_001", A)
+	local lejos = manaC(A) == 0 and manaC(D) == d0 and CombatManager.EnRecarga(D, "ARC_001")
+	llevar(A, base * CFrame.new(0, 0, -14))
+	local muro = Instance.new("Part")
+	muro.Name = "QA_Muro"
+	muro.Anchored = true
+	muro.Size = Vector3.new(30, 20, 2)
+	muro.CFrame = cb(D).Raiz.CFrame * CFrame.new(0, 0, -7)
+	muro.Parent = workspace
+	task.wait(0.2)
+	d0 = manaC(D)
+	usarArc("ARC_001", A)
+	local pared = manaC(A) == 0 and manaC(D) == d0 and CombatManager.EnRecarga(D, "ARC_001")
+	muro:Destroy()
+	llevar(A, base * CFrame.new(0, 0, -10))
+	comprobar(
+		"ARC-TR-INVALIDO",
+		lejos and pared,
+		`a 60 studs: sin cobro y con recarga {tostring(lejos)}; detrás de un muro: sin cobro y con recarga {tostring(pared)}`
+	)
+
+	-- Sin objetivo: no se lanza (ni recarga).
+	listo(D)
+	cliente(D, "Usar", idxArc.ARC_001, nil, nil)
+	task.wait(0.5)
+	comprobar("ARC-TR-SINOBJETIVO", not CombatManager.EnRecarga(D, "ARC_001"), `sin objetivo: no hay recarga; aviso: {avisos(D)}`)
+
+	-- A un enemigo (rival Azul, fuera de zona PvP): también.
+	curar(D)
+	fijarMana(Bj, 0)
+	usarArc("ARC_001", Bj)
+	comprobar("ARC-TR-ENEMIGO", manaC(Bj) == nominal, `Bj (Azul, Sanador) recibió {manaC(Bj) / 100}`)
+
+	-- Sobrecarga: manual al 100 %, 80 % a no Arcanistas, 15 s, vuelve a 0.
+	local okFijar = ArcanistaManager.QAFijarEnergia(D, 100)
+	task.wait(0.4)
+	local lista = D:GetAttribute("EnergiaArcanaEstado")
+	usarArc("ARC_008", nil, 0.5)
+	local enSobre = D:GetAttribute("EnergiaArcanaEstado") == "Sobrecarga"
+	local aura = cb(D).Raiz:FindFirstChild("AuraSobrecargaArcana") ~= nil
+	curar(D)
+	fijarMana(A, 0)
+	d0 = manaC(D)
+	usarArc("ARC_001", A)
+	local costoSobre = d0 - manaC(D)
+	comprobar(
+		"ARC-SOBRECARGA",
+		okFijar and lista == "Lista" and enSobre and aura and costoSobre == math.floor(nominal * 0.8 + 0.5),
+		`energía fijada {tostring(okFijar)} → {tostring(lista)}; activada {tostring(enSobre)}, aura visible {tostring(aura)}; a A costó {costoSobre / 100} (80 % = {nominal * 0.8 / 100})`
+	)
+
+	-- A otro Arcanista: 120 % aun en Sobrecarga.
+	elegir(C, ARC)
+	task.wait(0.5)
+	todosVivos({ C })
+	llevar(C, base * CFrame.new(-10, 0, -10))
+	curar(D)
+	fijarMana(C, 0)
+	d0 = manaC(D)
+	usarArc("ARC_001", C)
+	local costoArc = d0 - manaC(D)
+	comprobar(
+		"ARC-TR-ARCANISTA",
+		D:GetAttribute("EnergiaArcanaEstado") == "Sobrecarga" and costoArc == math.floor(nominal * 1.2 + 0.5) and manaC(C) == nominal,
+		`en Sobrecarga, a C (Arcanista): costó {costoArc / 100} (120 % = {nominal * 1.2 / 100}); C recibió {manaC(C) / 100}`
+	)
+	esperar(function()
+		return D:GetAttribute("EnergiaArcanaEstado") ~= "Sobrecarga"
+	end, 17)
+	comprobar(
+		"ARC-SOBRECARGA-FIN",
+		D:GetAttribute("EnergiaArcanaEstado") == "Inactiva" and D:GetAttribute("EnergiaArcana") == 0 and cb(D).Raiz:FindFirstChild("AuraSobrecargaArcana") == nil,
+		`al terminar: {tostring(D:GetAttribute("EnergiaArcanaEstado"))} {tostring(D:GetAttribute("EnergiaArcana"))} %, aura quitada`
+	)
+
+	-- Energía caminando de verdad (el cliente mueve su personaje).
+	local e0 = D:GetAttribute("EnergiaArcana") or 0
+	cliente(D, "Caminar", 9, 30)
+	local e1 = D:GetAttribute("EnergiaArcana") or 0
+	comprobar(
+		"ARC-ENERGIA-CAMINAR",
+		e1 - e0 >= 6 and e1 - e0 <= 11,
+		`9 s caminando: energía {e0} → {e1} % (90 s = 100 %: esperado ~10 %)`
+	)
+
+	-- Zona PvP para lo ofensivo y el control sobre Bj.
+	local zona = Instance.new("Part")
+	zona.Name = "QA_ZonaPvP"
+	zona.Anchored = true
+	zona.CanCollide = false
+	zona.CanQuery = false
+	zona.Transparency = 1
+	zona.Size = Vector3.new(300, 80, 300)
+	zona.CFrame = CFrame.new(cb(D).Raiz.Position)
+	zona.Parent = workspace
+	CollectionService:AddTag(zona, "ZonaPvP")
+	llevar(Bj, cb(D).Raiz.CFrame * CFrame.new(0, 0, -12))
+	task.wait(0.5)
+
+	-- Control: lentitud −20 % sin sumar, raíz, energía por control logrado.
+	local v0 = cb(Bj).Humanoid.WalkSpeed
+	local en0 = D:GetAttribute("EnergiaArcana") or 0
+	usarArc("ARC_005", Bj)
+	local v1 = cb(Bj).Humanoid.WalkSpeed
+	usarArc("ARC_005", Bj)
+	local v2 = cb(Bj).Humanoid.WalkSpeed
+	local en1 = D:GetAttribute("EnergiaArcana") or 0
+	comprobar(
+		"ARC-LENTITUD",
+		math.abs(v1 - v0 * 0.8) < 0.05 and math.abs(v2 - v1) < 0.05 and en1 > en0,
+		`velocidad de Bj {v0} → {v1} (−20 %), relanzada {v2} (no suma); energía {en0} → {en1}`
+	)
+	usarArc("ARC_006", Bj)
+	comprobar("ARC-RAIZ", CombatManager.Inmovil(cb(Bj)), `Bj inmovilizado {tostring(CombatManager.Inmovil(cb(Bj)))}`)
+	task.wait(2.2)
+
+	-- Interrupción: Bj castea Sanar (1,2 s); D lo corta: Sanar en recarga
+	-- completa y 1 s sin poder empezar otro hechizo con casteo.
+	curar(Bj)
+	listo(Bj)
+	local idxSanar = 0
+	for i, h in ClassConfig.Clases.Healer.Habilidades do
+		if h.Id == "Sanar" then
+			idxSanar = i
+		end
+	end
+	cliente(Bj, "Usar", idxSanar, nil, nil)
+	task.wait(0.3)
+	local casteaba = cb(Bj).Estado == "Casting"
+	usarArc("ARC_007", Bj, 0.3)
+	local cortado = cb(Bj).Estado ~= "Casting" and CombatManager.EnRecarga(Bj, "Sanar")
+	local bloqueo = (cb(Bj).BloqueoCasteoHasta or 0) - CombatManager.Ahora()
+	comprobar(
+		"ARC-INTERRUPCION",
+		casteaba and cortado and bloqueo > 0.3 and bloqueo <= 1,
+		`Bj casteaba {tostring(casteaba)}; cortado y Sanar en recarga {tostring(cortado)}; bloqueo de casteo restante {string.format("%.2f", bloqueo)} s`
+	)
+	usarArc("ARC_007", Bj)
+	comprobar(
+		"ARC-INTERRUPCION-VACIA",
+		not CombatManager.EnRecarga(D, "ARC_007"),
+		`Bj sin casteo: no se gasta la interrupción; aviso: {avisos(D)}`
+	)
+
+	-- Proyectil esquivable con daño: quieto pega, corriéndose no.
+	curar(Bj)
+	local h0 = cb(Bj).Humanoid.Health
+	usarArc("ARC_002", Bj, 1.2)
+	local quieto = h0 - cb(Bj).Humanoid.Health
+	curar(Bj)
+	h0 = cb(Bj).Humanoid.Health
+	listo(D)
+	cliente(D, "Usar", idxArc.ARC_002, Bj.Character, nil)
+	llevar(Bj, cb(Bj).Raiz.CFrame * CFrame.new(14, 0, 0))
+	task.wait(1.2)
+	local esquivo = h0 - cb(Bj).Humanoid.Health
+	comprobar(
+		"ARC-PROYECTIL",
+		quieto > 0 and esquivo < 0.5,
+		`Proyectil de Afinidad: quieto {math.floor(quieto)} de daño; corriéndose a un lado {math.floor(esquivo)}`
+	)
+	llevar(Bj, cb(D).Raiz.CFrame * CFrame.new(0, 0, -12))
+
+	-- Drenaje: destruye maná enemigo, D no gana.
+	curar(Bj)
+	curar(D)
+	local b0, dd0 = manaC(Bj), manaC(D)
+	usarArc("ARC_010", Bj)
+	local quitado, ganado = b0 - manaC(Bj), manaC(D) - dd0
+	comprobar(
+		"ARC-DRENAJE",
+		math.abs(quitado - math.floor(cb(Bj).Stats.ManaMax * 0.15 * 100 + 0.5)) <= 1 and ganado < 0,
+		`Bj perdió {quitado / 100} (15 % del máximo); D cambió {ganado / 100} (solo el costo)`
+	)
+
+	-- Curación (20 % de Sanar del Sanador) y HoT en t=2/t=6.
+	local poder = CombatManager.PoderEfectivo(cb(D))
+	local esperado = math.floor((25 + 1.4 * poder) * 0.2 + 0.5)
+	cb(A).Humanoid.Health = cb(A).Humanoid.MaxHealth * 0.3
+	local a0 = cb(A).Humanoid.Health
+	usarArc("ARC_003", A, 1.6)
+	local curado = cb(A).Humanoid.Health - a0
+	comprobar(
+		"ARC-CURA",
+		math.abs(curado - esperado) <= 1,
+		`Curación Arcana sobre A: {math.floor(curado)} (esperado {esperado} = 20 % de Sanar con Poder {math.floor(poder)})`
+	)
+	cb(A).Humanoid.Health = cb(A).Humanoid.MaxHealth * 0.3
+	a0 = cb(A).Humanoid.Health
+	usarArc("ARC_004", A, 1.5)
+	local t1 = cb(A).Humanoid.Health - a0
+	task.wait(1)
+	local t2 = cb(A).Humanoid.Health - a0
+	task.wait(4.2)
+	local t6 = cb(A).Humanoid.Health - a0
+	comprobar(
+		"ARC-HOT",
+		t1 < 0.5 and t2 > 0 and t6 > t2 and math.abs(t6 - math.floor(esperado * 0.25 + 0.5)) <= 1,
+		`HoT sobre A: a 1,5 s +{math.floor(t1)}, a 2,5 s +{math.floor(t2)}, a 6,7 s +{math.floor(t6)} (total esperado {math.floor(esperado * 0.25 + 0.5)})`
+	)
+
+	-- Mitigación (Guarda Arcana −25 %) medida con golpes reales.
+	curar(A)
+	local g0 = golpe(A, 100, "Magico")
+	curar(A)
+	usarArc("ARC_016", A)
+	local g1 = golpe(A, 100, "Magico")
+	comprobar(
+		"ARC-MITIGACION",
+		g0 > 0 and math.abs(g1 / g0 - 0.75) < 0.05,
+		`golpe de 100 a A: {math.floor(g0)} sin Guarda, {math.floor(g1)} con Guarda (×{string.format("%.2f", g1 / math.max(g0, 1))})`
+	)
+
+	-- Purificación de un debilitamiento leve.
+	CombatManager.AplicarEfecto(munieco, cb(A), {
+		Tipo = "Ralentizar",
+		Porcentaje = 30,
+		Duracion = 10,
+		Disipacion = { Nivel = 1, Disipable = true },
+	} :: any, "QA_Lento")
+	local antesP = efectos(A)
+	usarArc("ARC_011", A)
+	comprobar(
+		"ARC-PURIFICAR",
+		string.find(antesP, "Ralentizado", 1, true) ~= nil and string.find(efectos(A), "Ralentizado", 1, true) == nil,
+		`A antes [{antesP}], después [{efectos(A)}]`
+	)
+
+	-- Ahorro de Conjuros: A gasta 20 % menos maná.
+	curar(A)
+	usarArc("ARC_013", A)
+	comprobar("ARC-AHORRO", string.find(efectos(A), "Ahorro", 1, true) ~= nil, `efectos de A: [{efectos(A)}]`)
+
+	-- Paso Ligero: +25 % de velocidad propia.
+	local vd0 = cb(D).Humanoid.WalkSpeed
+	usarArc("ARC_014", nil)
+	local vd1 = cb(D).Humanoid.WalkSpeed
+	comprobar("ARC-VELOCIDAD", math.abs(vd1 - vd0 * 1.25) < 0.1, `velocidad de D {vd0} → {vd1}`)
+
+	-- Jefe inmune a los controles.
+	munieco.Modelo:SetAttribute("Rango", "RaidBoss")
+	munieco.Modelo:PivotTo(cb(D).Raiz.CFrame * CFrame.new(0, 0, -10))
+	task.wait(0.3)
+	local jefe = CombatManager.EsJefe(munieco)
+	listo(D)
+	cliente(D, "Usar", idxArc.ARC_006, munieco.Modelo, nil)
+	task.wait(0.5)
+	comprobar(
+		"ARC-JEFE",
+		jefe and not CombatManager.Inmovil(munieco) and not CombatManager.EnRecarga(D, "ARC_006"),
+		`jefe {tostring(jefe)}: no inmovilizado y sin gastar la recarga; aviso: {avisos(D)}`
+	)
+	munieco.Modelo:SetAttribute("Rango", nil)
+
+	-- Morir deja la energía en 0.
+	ArcanistaManager.QAFijarEnergia(D, 60)
+	task.wait(0.3)
+	matar(D)
+	reaparecer(D)
+	todosVivos({ D })
+	task.wait(0.6)
+	comprobar("ARC-MUERTE", (D:GetAttribute("EnergiaArcana") or 0) == 0, `energía tras morir: {tostring(D:GetAttribute("EnergiaArcana"))} %`)
+	zona:Destroy()
+end
+
 local ok, err = pcall(function()
 	local t = os.clock()
 	while #Players:GetPlayers() < 5 and os.clock() - t < 120 do
@@ -1965,6 +2340,13 @@ local ok, err = pcall(function()
 	end
 	if marca and marca:GetAttribute("Solo") == "Summoner" then
 		summonerMulti()
+		return
+	end
+	if marca and marca:GetAttribute("Solo") == "Arcanista" then
+		local okA, errA = pcall(arcanistaMulti)
+		if not okA then
+			caso("ARC-X", "FALLA", "Error en la prueba: " .. tostring(errA))
+		end
 		return
 	end
 	aliados()

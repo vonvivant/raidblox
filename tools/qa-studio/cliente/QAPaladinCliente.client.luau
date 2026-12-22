@@ -40,6 +40,30 @@ function acciones.Avisos()
 	return { Lista = lista }
 end
 
+-- Arcanista (22/12): caminar DE VERDAD con el personaje (MoveTo del propio
+-- cliente, el que tiene la física) ida y vuelta entre dos puntos, `segundos`.
+function acciones.Caminar(segundos, largo)
+	local personaje = jugador.Character
+	local h = personaje and personaje:FindFirstChildOfClass("Humanoid")
+	local raiz = personaje and personaje:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not h or not raiz then
+		return { Error = "sin personaje" }
+	end
+	local origen = raiz.Position
+	local fin = origen + raiz.CFrame.LookVector * (largo or 24)
+	local t0 = os.clock()
+	local hacia = fin
+	while os.clock() - t0 < segundos do
+		h:MoveTo(hacia)
+		task.wait(0.2)
+		if (raiz.Position - hacia).Magnitude < 3 then
+			hacia = if hacia == fin then origen else fin
+		end
+	end
+	h:MoveTo(raiz.Position)
+	return { Recorrido = (raiz.Position - origen).Magnitude }
+end
+
 function acciones.Hola()
 	return { Hola = true }
 end

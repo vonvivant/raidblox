@@ -341,6 +341,19 @@ Config.Arbol = {
 		},
 		{ Id = "AxiomaSobrio", Nombre = "Axioma sobrio", Habilidad = "*", Nivel = 3, Por = { Costo = -0.06 } },
 	} :: { Talento },
+	-- Arcanista (22/12): solo costo y alcance de habilidades concretas. Ningún
+	-- talento toca la Transferencia de Maná (ARC_001): su costo lo fija la
+	-- regla firme del 120 % / 80 % y no pasa por CostoMana.
+	Arcanista = {
+		{ Id = "ChispaAfin", Nombre = "Chispa afín", Habilidad = "ARC_002", Nivel = 1, Por = { Costo = -0.05 } },
+		{ Id = "ManoSerena", Nombre = "Mano serena", Habilidad = "ARC_003", Nivel = 1, Por = { Costo = -0.05 } },
+		{ Id = "PulsoLargo", Nombre = "Pulso largo", Habilidad = "ARC_004", Nivel = 1, Por = { Rango = 0.05 } },
+		{ Id = "BrumaLejana", Nombre = "Bruma lejana", Habilidad = "ARC_005", Nivel = 1, Por = { Rango = 0.05 } },
+		{ Id = "GrilleteFino", Nombre = "Grillete fino", Habilidad = "ARC_006", Nivel = 2, Por = { Costo = -0.05 } },
+		{ Id = "CorteLimpio", Nombre = "Corte limpio", Habilidad = "ARC_007", Nivel = 2, Por = { Costo = -0.05 } },
+		{ Id = "LanzaSobria", Nombre = "Lanza sobria", Habilidad = "ARC_009", Nivel = 2, Por = { Costo = -0.05 } },
+		{ Id = "VeloSereno", Nombre = "Velo sereno", Habilidad = "ARC_012", Nivel = 3, Por = { Costo = -0.06 } },
+	} :: { Talento },
 	-- Mago Elemental (13/12): talentos sobre las básicas (Cat I) de cada
 	-- elemento; ninguno toca recargas (las de Cat II–IV son exactas). Solo
 	-- valen para el elemento que se use: un talento de Fuego no autoriza nada.

@@ -693,8 +693,19 @@ local function flechaBalistica(habilidad: string, extra: any)
 	local color = if visual and visual.Balistico then visual.Balistico else Color3.fromRGB(240, 245, 255)
 	quitarBalistico(id)
 	local virote = extra.Estilo == "Virote"
-	local cuerpo = parteFx(if virote then Vector3.new(0.2, 0.2, 1.6) else Vector3.new(0.15, 0.15, 2.4), color)
-	cuerpo.Material = Enum.Material.SmoothPlastic
+	-- Orbe arcano (Arcanista): esfera brillante, más visible para esquivarla.
+	local orbe = extra.Estilo == "Arcano"
+	local cuerpo = parteFx(
+		if orbe
+			then Vector3.new(0.9, 0.9, 0.9)
+			elseif virote then Vector3.new(0.2, 0.2, 1.6)
+			else Vector3.new(0.15, 0.15, 2.4),
+		color
+	)
+	cuerpo.Material = if orbe then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	if orbe then
+		cuerpo.Shape = Enum.PartType.Ball
+	end
 	cuerpo.CFrame = CFrame.lookAt(origen, origen + v0)
 	cuerpo.Parent = carpeta
 	local a0 = Instance.new("Attachment")

@@ -22,6 +22,7 @@ local MagoElementalConfig = require(script.Parent.MagoElementalConfig)
 local PaladinConfig = require(script.Parent.PaladinConfig)
 local GeometraConfig = require(script.Parent.GeometraConfig)
 local HealerConfig = require(script.Parent.HealerConfig)
+local ArcanistaConfig = require(script.Parent.ArcanistaConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -538,6 +539,24 @@ Clases.Geometra = {
 	Habilidades = GeometraConfig.Habilidades,
 }
 
+-- Decimoquinta clase: el Arcanista (ArcanistaConfig, docs/arcanista.md).
+-- Soporte arcano de maná: transferencia individual, curación secundaria,
+-- tres ataques individuales y control de un objetivo. Regeneración de maná
+-- estándar, sin bonus de clase (decisión firme del 22/12): la misma base y
+-- crecimiento de maná que las demás clases mágicas.
+Clases.Arcanista = {
+	Nombre = "Arcanista",
+	Rol = "Soporte Arcano de Maná",
+	Descripcion = "Transfiere maná a cualquier jugador, cura en segundo plano, controla a un enemigo y ataca con proyectiles de su afinidad.",
+	Base = stats(95, 150, 5, 4, 14, 6, 0.05),
+	PorNivel = stats(10, 12, 0.3, 0.3, 2.4, 0.8, 0),
+	MultiplicadorAmenaza = 1,
+	Recurso = "Maná",
+	Barras = 4,
+	Categorias = ArcanistaConfig.Categorias,
+	Habilidades = ArcanistaConfig.Habilidades,
+}
+
 local ClassConfig = {
 	Clases = Clases,
 	-- Orden de presentación en el selector.
@@ -556,6 +575,7 @@ local ClassConfig = {
 		"MagoElemental",
 		"Paladin",
 		"Geometra",
+		"Arcanista",
 	},
 	-- Cooldowns desde este valor (segundos) sobreviven a morir y a desconectarse.
 	CooldownLargo = 60,

@@ -28,6 +28,7 @@ local COLOR_FISICO = Color3.fromRGB(255, 245, 210)
 local COLOR_MAGICO = Color3.fromRGB(150, 130, 255)
 local COLOR_CRITICO = Color3.fromRGB(255, 205, 40)
 local COLOR_CURA = Color3.fromRGB(80, 255, 110)
+local COLOR_MANA = Color3.fromRGB(110, 170, 255)
 local COLOR_ESTADO = Color3.fromRGB(255, 170, 70)
 local COLOR_FALLO = Color3.fromRGB(190, 190, 200)
 
@@ -93,6 +94,10 @@ NetworkBridge.Client.OnEvent("CombateEvento", function(tipo: any, modelo: any, v
 		flotante(modelo, if critico then `{valor}!` else tostring(valor), color, critico)
 	elseif tipo == "Cura" and typeof(valor) == "number" then
 		flotante(modelo, `+{valor}`, COLOR_CURA, extra == true)
+	elseif tipo == "Mana" and typeof(valor) == "number" then
+		-- Transferencia del Arcanista: solo la ven el emisor y el receptor
+		-- (el servidor manda el evento únicamente a ellos). Dos decimales.
+		flotante(modelo, ("+%.2f maná"):format(valor), COLOR_MANA, false)
 	elseif tipo == "Estado" and typeof(valor) == "string" then
 		local fallo = valor == "Fallo" or valor == "Esquivado"
 		flotante(

@@ -289,6 +289,11 @@ local function soltarHabilidad(indice: number)
 	local punto = if Apuntado.Activo then Apuntado.Punto() else nil
 	local def = claseActual()
 	local h = def and def.Habilidades[indice]
+	-- Arcanista: va al objetivo SELECCIONADO aunque la mira esté prendida.
+	if h and (h.ObjetivoCualquiera or h.ObjetivoLibre) then
+		NetworkBridge.Client.Fire("UsarHabilidad", indice, objetivo, nil)
+		return
+	end
 	if h and (h.ObjetivoAliadoEstricto or h.SeleccionCaido) then
 		local otro = if companeroSeleccionado then Players:GetPlayerByUserId(companeroSeleccionado) else nil
 		local modelo = if companeroSeleccionado then (if otro then otro.Character else nil) else objetivo

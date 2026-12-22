@@ -43,6 +43,11 @@ ControlesGamepad.AccionesClase = {
 	Healer = {
 		[1] = { Interfaz = "MarcosGrupo", Nombre = "Elegir compañero" },
 	},
+	-- Arcanista (22/12): R1 + ↓ pide activar la Sobrecarga Arcana (la misma
+	-- habilidad ARC_008 por el remote normal; ArcanistaUI). R1 + → libre.
+	Arcanista = {
+		[1] = { Interfaz = "SobrecargaArcana", Nombre = "Sobrecarga Arcana" },
+	},
 	Geometra = {
 		[1] = { Interfaz = "Construccion", Nombre = "Construcción rápida" },
 		[2] = { Accion = "GeoCancelar", Nombre = "Soltar selección" },

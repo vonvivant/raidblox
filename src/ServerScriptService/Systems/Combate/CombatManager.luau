@@ -110,6 +110,9 @@ export type Combatiente = {
 	ReduccionAturdir: number,
 	TransparenciasOriginales: { [Instance]: number }?,
 	Casteo: Casteo?,
+	-- Hasta cuándo no puede EMPEZAR un hechizo con tiempo de lanzamiento (la
+	-- interrupción del Arcanista: 1 s). Los instantáneos no se frenan.
+	BloqueoCasteoHasta: number?,
 	Cooldowns: { [string]: number },
 	Buffs: { Buff },
 	-- Bonos en puntos porcentuales a probabilidades (crítico, esquiva): +30 es
@@ -2224,7 +2227,32 @@ local function resolverObjetivo(c: Combatiente, hab: Habilidad, pedido: Combatie
 	local alcance = rango + ClassConfig.ToleranciaRango
 	local centro: string? = hab.Centro
 	local tipo: string = hab.Objetivo
-	if hab.ObjetivoAliadoEstricto then
+	if hab.ObjetivoLibre then
+		-- La mecánica valida el objetivo (y pone la recarga aunque falle).
+		return true, pedido, nil
+	elseif hab.ObjetivoCualquiera then
+		-- Cualquier combatiente vivo (aliado, Neutral, enemigo, invocación) o
+		-- uno mismo sin selección. No es ofensiva: ninguna regla de bando.
+		local o = pedido or c
+		if not vivo(o) then
+			return false, nil, "Ese objetivo no está disponible."
+		end
+		if o ~= c then
+			if CombatManager.EsInvisible(o) and sonRivales(c, o) then
+				return false, nil, "No podés ver a ese objetivo."
+			end
+			if not CombatManager.MismaInstancia(c, o) then
+				return false, nil, "Ese objetivo no está disponible."
+			end
+			if distancia(c, o) > alcance then
+				return false, nil, "Fuera de alcance."
+			end
+			if not CombatManager.LineaDeVision(c.Raiz.Position, o.Raiz.Position) then
+				return false, nil, "Hay una pared en el medio."
+			end
+		end
+		return true, o, nil
+	elseif hab.ObjetivoAliadoEstricto then
 		local aliado = pedido or c
 		if not CombatManager.PuedeAsistir(c, aliado) or distancia(c, aliado) > rango then
 			return false, nil, "Ese aliado no está disponible o está fuera de alcance."
@@ -2903,6 +2931,12 @@ local function intentarHabilidad(
 		avisar(player, deshabilitada)
 		return
 	end
+	-- Interrumpido hace un instante: no empieza otro hechizo con tiempo de
+	-- lanzamiento hasta que pase el bloqueo (los instantáneos sí).
+	if hab.TiempoCasteo > 0 and (c.BloqueoCasteoHasta or 0) > ahora() then
+		avisar(player, "Te cortaron el hechizo: esperá un instante.")
+		return
+	end
 	-- Mago Elemental: solo las diez del elemento consagrado del PERFIL (nunca
 	-- lo que diga el cliente, un atributo o una tarjeta de la barra). Falla
 	-- cerrada y antes de cobrar nada: sin consagración, ninguna.
@@ -3034,6 +3068,10 @@ local function intentarHabilidad(
 			ok = true
 		end
 		punto = apunte
+	elseif hab.ObjetivoLibre or hab.ObjetivoCualquiera then
+		-- Van al objetivo SELECCIONADO aunque la mira esté prendida.
+		punto = nil
+		ok, objetivo, motivo = resolverObjetivo(c, hab, pedido)
 	elseif hab.ObjetivoAliadoEstricto or hab.UsaApunte and hab.RevalidarEspecial then
 		apunte = punto
 		punto = nil
@@ -3591,6 +3629,115 @@ function CombatManager.TransferirMana(c: Combatiente, o: Combatiente, limite: nu
 		sincronizarMana(o)
 	end
 	return real
+end
+
+-- ¿Es inmune a los controles ahora (Bendición del Nexo, inmunidad tras un
+-- aturdimiento)? Para quien necesita saber si un control entró.
+function CombatManager.InmuneAControl(c: Combatiente): boolean
+	return inmuneControl(c)
+end
+
+-- ¿Tiene maná de verdad? Un jugador cuya clase gasta maná, o una
+-- invocación de un jugador con maná máximo (las del Summoner). Nunca un NPC
+-- salvaje, un comerciante ni un jefe sin invocador.
+function CombatManager.TieneMana(c: Combatiente): boolean
+	if not vivo(c) or not (c.Stats.ManaMax > 0) then
+		return false
+	end
+	if c.EsInvocacion then
+		return jugadorDe(c) ~= nil
+	end
+	return CombatManager.UsaMana(c)
+end
+
+-- Fija el maná exacto (el Arcanista lo calcula en centésimas). Acota a
+-- [0, ManaMax], rechaza lo no finito y publica. No cede el hilo: dos
+-- escrituras seguidas (emisor y receptor) son atómicas para el servidor.
+function CombatManager.FijarManaExacto(c: Combatiente, valor: number): boolean
+	if not (valor == valor and valor > -math.huge and valor < math.huge) then
+		return false
+	end
+	c.Mana = math.clamp(valor, 0, c.Stats.ManaMax)
+	sincronizarMana(c)
+	return true
+end
+
+-- Destruye maná de `c` (Drenaje de Reserva): no va a ningún lado. Devuelve
+-- lo quitado de verdad.
+function CombatManager.DestruirMana(c: Combatiente, cantidad: number): number
+	if not CombatManager.TieneMana(c) or not (cantidad > 0 and cantidad < math.huge) then
+		return 0
+	end
+	local real = math.min(cantidad, math.max(0, c.Mana))
+	c.Mana -= real
+	sincronizarMana(c)
+	return real
+end
+
+-- Interrumpe un HECHIZO con tiempo de lanzamiento en curso (Arcanista).
+-- Solo casteos: un canal, un instantáneo o un ataque básico no están en
+-- «Casting». Si corta: el hechizo cortado queda en su recarga COMPLETA
+-- normal (como si hubiera salido; sin costo) y el objetivo no puede empezar
+-- otro hechizo con casteo por `bloqueo` s. Devuelve "Interrumpido",
+-- "NoCasteaba", "Resistido" o "Inmune".
+function CombatManager.InterrumpirHechizo(
+	objetivo: Combatiente,
+	fuente: Combatiente,
+	bloqueo: number,
+	ignorarResistencia: boolean?
+): string
+	local casteo = objetivo.Casteo
+	if objetivo.Estado ~= "Casting" or not casteo then
+		return "NoCasteaba"
+	end
+	if inmuneControl(objetivo) then
+		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
+		return "Inmune"
+	end
+	if not ignorarResistencia then
+		local resistencia = 0
+		for _, m in modificadores do
+			if m.ResisteInterrupcion then
+				resistencia = math.max(resistencia, numeroMod(m.ResisteInterrupcion, 0, 0, 0.35, objetivo))
+			end
+		end
+		if resistencia > 0 and math.random() < resistencia then
+			emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Resistido")
+			return "Resistido"
+		end
+	end
+	local hab = casteo.Habilidad
+	local t = ahora()
+	objetivo.Casteo = nil
+	objetivo.Estado = "Idle"
+	objetivo.BloqueoCasteoHasta = t + math.max(0, bloqueo)
+	marcarCombate(objetivo)
+	marcarCombate(fuente)
+	-- Recarga completa normal del hechizo cortado (sin cobrar maná).
+	local titular = titularRecarga(objetivo)
+	local duenio = jugadorDe(objetivo)
+	local m = mods(objetivo, hab.Id)
+	local recarga =
+		EfectosCombate.Recarga(hab.Cooldown, m.Recarga, if duenio then prisaDe(duenio) else 0, hab.RecargaExacta)
+	titular.Cooldowns[hab.Id] = math.max(titular.Cooldowns[hab.Id] or 0, t + recarga)
+	if duenio and hab.Cooldown >= ClassConfig.CooldownLargo then
+		local largos = cooldownsLargos[duenio] or {}
+		cooldownsLargos[duenio] = largos
+		largos[hab.Id] = titular.Cooldowns[hab.Id]
+		DataManager.SetCooldownLargo(duenio, hab.Id, titular.Cooldowns[hab.Id])
+	end
+	emitir(objetivo.Raiz.Position, "CasteoFin", objetivo.Modelo, nil)
+	emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Interrumpido")
+	if duenio then
+		NetworkBridge.Server.FireClient("HabilidadEstado", duenio, { Cancelado = true })
+		local indice = casteo.Indice
+		NetworkBridge.Server.FireClient("HabilidadEstado", duenio, {
+			Indice = indice,
+			ListoEn = titular.Cooldowns[hab.Id],
+		})
+		avisar(duenio, "Te cortaron el hechizo.")
+	end
+	return "Interrumpido"
 end
 
 function CombatManager.PoderEfectivo(c: Combatiente): number

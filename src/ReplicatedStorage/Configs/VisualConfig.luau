@@ -302,4 +302,34 @@ for _, h in PaladinConfig.Habilidades do
 	VisualConfig[h.Id] = v
 end
 
+-- Arcanista (22/12): morado y azul arcano. La intensidad sube con la
+-- categoría (I: destello; II: impacto; III–IV: aura u onda). Proyectiles:
+-- el orbe que simula el servidor (Balistico). Provisional, no arte final.
+local ArcanistaConfig = require(script.Parent.ArcanistaConfig)
+local MORADO_ARC = Color3.fromRGB(150, 80, 255)
+local AZUL_ARC = Color3.fromRGB(80, 150, 255)
+for _, h in ArcanistaConfig.Habilidades do
+	local cat = h.Categoria or 1
+	local color = if cat % 2 == 0 then AZUL_ARC else MORADO_ARC
+	local v: Visual = {
+		AnimCasteo = if h.TiempoCasteo > 0 then "Conjurar" else nil,
+		Casteo = if h.TiempoCasteo > 0 then color else nil,
+	}
+	if h.Especial == "ARC_Proyectil" then
+		v.Anim = "Lanzar"
+		v.Balistico = color
+	elseif h.Objetivo == "Enemigo" then
+		v.Anim = "Lanzar"
+		v.Impacto = { Estilo = if cat >= 3 then "Explosion" else "Chispas", Color = color }
+	elseif h.Especial == "ARC_Cura" or h.Especial == "ARC_HoT" or h.Especial == "ARC_Transferir" then
+		v.Anim = "Bendecir"
+		v.Haz = color
+		v.Impacto = { Estilo = "Curacion", Color = color }
+	else
+		v.Anim = if cat >= 3 then "Grito" else "Guardia"
+		v.Area = { Estilo = if cat >= 4 then "Onda" else "Aura", Color = color }
+	end
+	VisualConfig[h.Id] = v
+end
+
 return VisualConfig
