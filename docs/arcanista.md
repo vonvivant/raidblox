@@ -82,6 +82,7 @@ de los proyectiles, ritmo de la energía por acción, decaimiento) es **provisio
 
 ## Estado
 
-Studio `-Solo Arcanista` (22/12, `4365fbb`): 27 de 28; el caso «a otro Arcanista» medía la regeneración
-natural del receptor (arreglo de la prueba en `46da818`, a confirmar). Producción: **NO-GO** hasta cerrar la QA
-manual de interfaz (barra, sonido, aura) y la medición del balance provisional.
+Studio `-Solo Arcanista` (22/12, `7060116`): **28 de 28**. Las fallas de las corridas anteriores eran de la
+prueba (regeneración natural del maná y de la vida durante las mediciones, el muro de prueba sin registrar
+como obstáculo y la caminata medida con intervalos fijos). Producción: **NO-GO** hasta cerrar la QA manual de
+interfaz (barra, sonido, aura, mando) y la medición del balance provisional.

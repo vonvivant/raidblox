@@ -17,14 +17,13 @@ nada publicado desde la sesión de pruebas del 08/11.
   reales con vida (cupo 2, 4 en Avatar, reemplazo del más viejo en una decisión), maldiciones sobre estadísticas
   derivadas, controles del motor en PvE y PvP, y legendarias (Avatar, Apocalipsis, Congelar, Juicio, Cúpula,
   Legado con escudo desde el daño evitado medido). Extensiones genéricas del motor (modificadores nuevos,
-  confusión, penalización de recarga). Studio `-Solo Chaman`: 33 de 34 (la falla, un crítico al azar en la
-  prueba, corregida). [Chamán](docs/chaman.md).
+  confusión, penalización de recarga). Studio `-Solo Chaman`: 34 de 34. [Chamán](docs/chaman.md).
 - **Sanador**: ya no da, restaura, regenera ni transfiere maná (orden de separación con el Arcanista). 008, 010,
   013 y 018 reconvertidas (Impulso Vital, Manto de Consuelo, Juramento de Rescate, Manantial de Vida); 024, 025,
   028 y 030 sin su parte de maná; las resurrecciones devuelven sin recurso. Studio `-Solo Sanador`: 11 de 11.
 - **Arcanista** (clase nueva): transferencia de maná con las reglas firmes (120 % / 80 % en Sobrecarga / 120 %
   a otro Arcanista), Energía Arcana y Sobrecarga, controles y tres proyectiles de afinidad. Studio
-  `-Solo Arcanista`: 27 de 28 (caminata medida con el intervalo real, corregida). [Arcanista](docs/arcanista.md).
+  `-Solo Arcanista`: 28 de 28. [Arcanista](docs/arcanista.md).
 
 ### 2026-12-22 · Barras: arrastrar desde Habilidades (K) · Ventanas: el arrastre vuelve a andar
 

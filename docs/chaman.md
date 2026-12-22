@@ -96,7 +96,7 @@ Estado «Studio» = caso aprobado en `ejecutar-multi.ps1 -Solo Chaman` (22/12); 
 | CHAMAN_025 | Avatar del Chamán del Caos | Legendaria | IV | 1200 | 80 | Propio | — | 20 s | Cupo 4, tótems sin recarga, radios ×2 | Studio (CH-AVATAR, CH-AVATAR-FIN) |
 | CHAMAN_026 | Apocalipsis de las Plagas Ancestrales | Legendaria | IV | 1200 | 95 | Encuentro | 120 | 15 s | Parálisis (una vez) y defensas −80 % | Studio (CH-APOCALIPSIS) |
 | CHAMAN_027 | Dominio Absoluto del Tiempo y el Espacio | Legendaria | IV | 1200 | 90 | Propio | 40 | 8 s | Congela; ignora la resistencia común, no la fase | Studio (CH-CONGELAR) |
-| CHAMAN_028 | El Juicio de los Espíritus Ancestrales | Legendaria | IV | 1200 | 85 | Jefe, 40, casteo 6 s | — | 12 s | Defensas y resistencias efectivas en 0 | Studio pendiente (prueba corregida) |
+| CHAMAN_028 | El Juicio de los Espíritus Ancestrales | Legendaria | IV | 1200 | 85 | Jefe, 40, casteo 6 s | — | 12 s | Defensas y resistencias efectivas en 0 | Studio (CH-JUICIO) |
 | CHAMAN_029 | Cúpula de Anulación Universal | Legendaria | IV | 1200 | 90 | Propio | 35 | 12 s | Sin habilidades ni hechizos, movimiento al 10 % | Studio (CH-CUPULA) |
 | CHAMAN_030 | El Legado del Primer Chamán | Legendaria | IV | 1200 | 80 | Propio | Party | 15 s | Escudo desde el daño evitado real | Studio (CH-LEGADO) |
 
@@ -120,12 +120,16 @@ Estado «Studio» = caso aprobado en `ejecutar-multi.ps1 -Solo Chaman` (22/12); 
 - Puras: `tests/chaman-reglas.spec.luau` (7) y `tests/chaman-servidor.spec.luau` (11, con el servidor real y el
   motor de mentira: cupos, destrucción, Avatar, maldiciones, Legado con UserId negativo, restricciones, canal,
   congelar y «ninguna cura ni da maná»).
-- Studio: `tools/qa-studio/ejecutar-multi.ps1 -Solo Chaman` (VERSION multi 11). 22/12 en `d83e568`: 33 de 34;
-  la falla (Juicio) era un crítico al azar en la medición, ya sacado de la prueba.
+- Studio: `tools/qa-studio/ejecutar-multi.ps1 -Solo Chaman` (VERSION multi 11). 22/12 en `7060116` y otra vez
+  en `26297e6` (línea de visión al colocar): **34 de 34**. Antes, en `46da818`, la QA encontró que el Legado descartaba los UserId negativos de los jugadores de
+  prueba de Studio (corregido en `d83e568`) y tres mediciones propias de la prueba (ritmo entre tótems, muñeco
+  sin defensa, crítico al azar).
+- Regresión en el mismo HEAD: Arcanista 28/28, Sanador 11/11, Paladín con cinco jugadores 37/0 (9 observados de
+  siempre) y Paladín de un jugador 156/0.
 
 ## Pendiente (NO-GO a producción)
 
-- Studio: Cadena (010) y Cataclismo (017) solo con pruebas puras; Juicio con la prueba corregida.
+- Studio: Cadena (010) y Cataclismo (017) solo con pruebas puras.
 - QA manual de interfaz y efectos: línea de estado, oscuridad de las Tinieblas, aura del Avatar, tótems vistos
   por otros clientes y con StreamingEnabled.
 - Rendimiento con decenas de Chamanes y tótems (sin medición todavía).
