@@ -1830,21 +1830,31 @@ local function sanadorMulti()
 	)
 	curaAjena:Disconnect()
 
+	-- 22/12: el Sanador no da maná. Juramento de Rescate (013) sobre D, que
+	-- está sin maná y sin regeneración: se coloca, D sigue en 0 y, al caer
+	-- bajo el 35 %, recibe una sola cura de vida.
+	local regenD = cb(D).Stats.RegenMana
+	cb(D).Stats.RegenMana = 0
 	CombatManager.FijarRecurso(cb(D), 0)
-	CombatManager.FijarRecurso(cb(E), 0)
-	local manaD = cb(D).Mana
 	lanzar(A, 13, D)
-	local pago = esperar(function()
+	local puesto = esperar(function()
 		return CombatManager.EnRecarga(A, "HEALER_013")
 	end, 2)
-	comprobar("HE-MP-02", pago and cb(D).Mana >= manaD + 30, "Sacrificio de Esencia transfiere maná a un Sanador")
-	prepararUso(A)
-	lanzar(A, 13, E)
-	task.wait(0.4)
+	local curasD = 0
+	local obsD = CombatManager.CuraAplicada:Connect(function(fuente, objetivo)
+		if fuente == cb(A) and objetivo.Player == D then
+			curasD += 1
+		end
+	end)
+	golpe(D, cb(D).Humanoid.Health - cb(D).Humanoid.MaxHealth * 0.3)
+	task.wait(0.3)
+	golpe(D, 5)
+	task.wait(0.3)
+	obsD:Disconnect()
 	comprobar(
-		"HE-MP-03",
-		not CombatManager.UsaMana(cb(E)) and not CombatManager.EnRecarga(A, "HEALER_013"),
-		"Stamina excluida de Sacrificio de Esencia"
+		"HE-MP-02",
+		puesto and curasD == 1 and cb(D).Mana < 1,
+		`Juramento de Rescate: colocado {tostring(puesto)}, curas al bajar del 35 % {curasD} (esperado 1), maná de D {cb(D).Mana} (esperado 0)`
 	)
 
 	prepararUso(A)
@@ -1922,6 +1932,40 @@ local function sanadorMulti()
 		dos and volvio and not vivo(E) and CombatManager.EnRecarga(A, "HEALER_026"),
 		"Éxito parcial conserva el cobro y no revive al que salió de Party"
 	)
+
+	-- Las 30 técnicas, ninguna sube el maná de un aliado sin regeneración.
+	todosVivos({ C, D })
+	prepararUso(A)
+	local regenC = cb(C).Stats.RegenMana
+	local regenD = cb(D).Stats.RegenMana
+	cb(D).Stats.RegenMana = 0
+	cb(C).Stats.RegenMana = 0
+	CombatManager.FijarRecurso(cb(C), 0)
+	CombatManager.FijarRecurso(cb(D), 0)
+	local maxSubida = 0
+	for i = 2, 30 do
+		listo(A)
+		CombatManager.FijarRecurso(cb(A), 1)
+		CombatManager.Curar(cb(A), cb(C), 1)
+		lanzar(A, i, C, nil)
+		task.wait(0.25)
+		maxSubida = math.max(maxSubida, cb(C).Mana, cb(D).Mana)
+	end
+	task.wait(2.5)
+	maxSubida = math.max(maxSubida, cb(C).Mana, cb(D).Mana)
+	cb(C).Stats.RegenMana = regenC
+	cb(D).Stats.RegenMana = regenD
+	comprobar(
+		"HE-MP-09",
+		maxSubida < 1,
+		`Las 29 técnicas del Sanador sobre la Party: maná máximo alcanzado por C y D {maxSubida} (esperado 0)`
+	)
+	CombatManager.FijarRecurso(cb(C), 1)
+	CombatManager.FijarRecurso(cb(D), 1)
+	listo(A)
+	CombatManager.ReiniciarCooldowns(cb(A), function()
+		return true
+	end)
 end
 
 ------------------------------------------------------------------------
@@ -2076,7 +2120,8 @@ local function arcanistaMulti()
 	muro.Name = "QA_Muro"
 	muro.Anchored = true
 	muro.Size = Vector3.new(30, 20, 2)
-	muro.CFrame = cb(D).Raiz.CFrame * CFrame.new(0, 0, -7)
+	local pd, pa = cb(D).Raiz.Position, cb(A).Raiz.Position
+	muro.CFrame = CFrame.lookAt((pd + pa) / 2, pa)
 	muro.Parent = workspace
 	task.wait(0.2)
 	d0 = manaC(D)
@@ -2149,12 +2194,33 @@ local function arcanistaMulti()
 	-- combate a propósito (no importa: caminar carga igual).
 	enCombate = false
 	local e0 = D:GetAttribute("EnergiaArcana") or 0
+	-- El servidor mide por su cuenta cuánto se movió de verdad D (las vueltas
+	-- del cliente y el arranque comen tiempo): la energía tiene que ser
+	-- movido / 90 s, ± 1,5 puntos.
+	local midiendo = true
+	local movido = 0
+	task.spawn(function()
+		local x = cb(D)
+		local prev = x and x.Raiz.Position
+		while midiendo and x and prev do
+			task.wait(0.25)
+			local pos = x.Raiz.Position
+			local v = Vector3.new(pos.X - prev.X, 0, pos.Z - prev.Z).Magnitude / 0.25
+			if v >= 4 then
+				movido += 0.25
+			end
+			prev = pos
+		end
+	end)
 	cliente(D, "Caminar", 9, 30)
+	midiendo = false
+	task.wait(0.3)
 	local e1 = D:GetAttribute("EnergiaArcana") or 0
+	local esperado = movido / 90 * 100
 	comprobar(
 		"ARC-ENERGIA-CAMINAR",
-		e1 - e0 >= 6 and e1 - e0 <= 11,
-		`9 s caminando: energía {e0} → {e1} % (90 s = 100 %: esperado ~10 %)`
+		movido >= 3 and math.abs((e1 - e0) - esperado) <= 1.5,
+		`caminando ({movido} s en movimiento medidos por el servidor): energía {e0} → {e1} %, esperado {string.format("%.2f", esperado)} % (90 s = 100 %)`
 	)
 
 	mantenerEnCombate({ A, Bj, C, D })

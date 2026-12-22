@@ -1,5 +1,9 @@
 --!strict
 -- Valores provisionales. Cada posición corresponde a la referencia HEALER del catálogo.
+-- 22/12 (orden «el Sanador no restaura ni transfiere maná»): ninguna ficha
+-- tiene campos de maná. Las reconvertidas (008, 010, 013, 018) y las que
+-- perdieron su parte de maná (024, 025, 028, 030) tienen valores
+-- PROVISIONALES nuevos; las demás no cambiaron.
 export type Ficha = {
 	Costo: number,
 	Alcance: number,
@@ -12,10 +16,11 @@ export type Ficha = {
 	Duracion: number?,
 	Intervalo: number?,
 	Pulsos: number?,
-	Mana: number?,
-	PorPulso: number?,
+	PorPulso: number?, -- presupuesto por ventana del Vínculo
 	Presupuesto: number?,
-	ManaTotal: number?,
+	Escudo: number?, -- escudo por pulso de un campo (Paraíso)
+	PresupuestoEscudo: number?, -- escudo total del campo
+	Resistencia: number?, -- fracción que acorta los debilitamientos disipables
 	Nivel: number?,
 	Limite: number?,
 	Vida: number?,
@@ -33,25 +38,13 @@ local fichas: { Ficha } = {
 	{ Costo = 9, Alcance = 35, Casteo = 0, Recarga = 3, Nivel = 1, Limite = 1 },
 	{ Costo = 22, Alcance = 35, Casteo = 0, Recarga = 3, Base = 18, Factor = 0.85 },
 	{ Costo = 12, Alcance = 35, Casteo = 0, Recarga = 2.5, Base = 4, Factor = 0.25, Intervalo = 1, Pulsos = 3 },
-	{ Costo = 11, Alcance = 35, Casteo = 0, Recarga = 3, Mana = 8 },
+	{ Costo = 11, Alcance = 35, Casteo = 0, Recarga = 3, Duracion = 10, Fraccion = 1.3 },
 	{ Costo = 45, Alcance = 30, Casteo = 1.4, Recarga = 120, Base = 45, Factor = 1.5, Max = 4 },
-	{
-		Costo = 38,
-		Alcance = 35,
-		Casteo = 1,
-		Recarga = 120,
-		Radio = 17,
-		Intervalo = 2,
-		Pulsos = 6,
-		Max = 6,
-		Mana = 7,
-		PorPulso = 24,
-		Presupuesto = 100,
-	},
+	{ Costo = 38, Alcance = 30, Casteo = 0, Recarga = 120, Duracion = 8, Mitigacion = 0.85, Max = 6 },
 	{ Costo = 35, Alcance = 28, Casteo = 0, Recarga = 120, Max = 4, Nivel = 2, Limite = 2 },
 	{ Costo = 32, Alcance = 40, Casteo = 0, Recarga = 120, Base = 13, Factor = 0.6, Intervalo = 2, Pulsos = 6 },
-	{ Costo = 10, Alcance = 35, Casteo = 0, Recarga = 120, Mana = 30 },
-	{ Costo = 50, Alcance = 35, Casteo = 2.6, Recarga = 120, Max = 1, Vida = 0.35, Recurso = 0.2 },
+	{ Costo = 10, Alcance = 35, Casteo = 0, Recarga = 120, Duracion = 20, Vida = 0.35, Base = 40, Factor = 1.2 },
+	{ Costo = 50, Alcance = 35, Casteo = 2.6, Recarga = 120, Max = 1, Vida = 0.35, Recurso = 0 },
 	{ Costo = 30, Alcance = 38, Casteo = 0, Recarga = 120, Base = 30, Factor = 0.7, Duracion = 8, Vida = 0.25 },
 	{
 		Costo = 42,
@@ -67,7 +60,17 @@ local fichas: { Ficha } = {
 		Presupuesto = 350,
 	},
 	{ Costo = 60, Alcance = 35, Casteo = 1.6, Recarga = 600, Base = 75, Factor = 1.7, Max = 6 },
-	{ Costo = 50, Alcance = 33, Casteo = 0, Recarga = 600, Max = 6, Mana = 26, Presupuesto = 115 },
+	{
+		Costo = 50,
+		Alcance = 33,
+		Casteo = 0,
+		Recarga = 600,
+		Max = 6,
+		Base = 14,
+		Factor = 0.6,
+		Intervalo = 2,
+		Pulsos = 5,
+	},
 	{ Costo = 38, Alcance = 40, Casteo = 0, Recarga = 600, Nivel = 3, Limite = 3 },
 	{
 		Costo = 42,
@@ -97,19 +100,27 @@ local fichas: { Ficha } = {
 	},
 	{ Costo = 46, Alcance = 38, Casteo = 0, Recarga = 600, Duracion = 12, Vida = 0.18 },
 	{ Costo = 48, Alcance = 42, Casteo = 0.8, Recarga = 600, Base = 86, Factor = 1.85, Vida = 0.3 },
-	{ Costo = 47, Alcance = 32, Casteo = 0, Recarga = 600, Duracion = 16, Fraccion = 1.15, Mana = 1.25, Max = 6 },
+	{
+		Costo = 47,
+		Alcance = 32,
+		Casteo = 0,
+		Recarga = 600,
+		Duracion = 16,
+		Fraccion = 1.15,
+		Resistencia = 0.25,
+		Max = 6,
+	},
 	{
 		Costo = 50,
 		Alcance = 0,
 		Casteo = 0,
 		Recarga = 1200,
 		Duracion = 22,
-		Fraccion = 1.25,
-		Mana = 1.2,
+		Fraccion = 1.3,
 		VelCasteo = 1.2,
 		Nivel = 2,
 	},
-	{ Costo = 85, Alcance = 40, Casteo = 3.2, Recarga = 1200, Max = 5, Vida = 0.45, Recurso = 0.25 },
+	{ Costo = 85, Alcance = 40, Casteo = 3.2, Recarga = 1200, Max = 5, Vida = 0.45, Recurso = 0 },
 	{ Costo = 85, Alcance = 37, Casteo = 1.4, Recarga = 1200, Max = 6 },
 	{
 		Costo = 80,
@@ -119,15 +130,14 @@ local fichas: { Ficha } = {
 		Radio = 24,
 		Base = 18,
 		Factor = 0.65,
-		Mana = 9,
 		Intervalo = 2,
 		Pulsos = 8,
 		Max = 6,
 		Nivel = 2,
 		Limite = 1,
-		PorPulso = 36,
 		Presupuesto = 900,
-		ManaTotal = 165,
+		Escudo = 20,
+		PresupuestoEscudo = 360,
 	},
 	{ Costo = 82, Alcance = 36, Casteo = 0, Recarga = 1200, Max = 6, Duracion = 14, Vida = 0.2 },
 	{
@@ -138,7 +148,6 @@ local fichas: { Ficha } = {
 		Max = 6,
 		Duracion = 18,
 		Fraccion = 1.18,
-		Mana = 1.3,
 		Mitigacion = 0.86,
 		Base = 28,
 		Factor = 0.45,

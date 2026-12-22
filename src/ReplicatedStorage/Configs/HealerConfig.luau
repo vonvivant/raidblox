@@ -57,10 +57,10 @@ local entradas: { Entrada } = {
 	},
 	{
 		Id = "HEALER_008",
-		Nombre = "Chispa de Maná",
-		Descripcion = "Restaura una cantidad pequeña de maná.",
+		Nombre = "Impulso Vital",
+		Descripcion = "La próxima curación que reciba el aliado le cura un 30 % más (10 s, una sola vez).",
 		Objetivo = "Aliado",
-		Handler = "Mana",
+		Handler = "Impulso",
 	},
 	{
 		Id = "HEALER_009",
@@ -71,10 +71,10 @@ local entradas: { Entrada } = {
 	},
 	{
 		Id = "HEALER_010",
-		Nombre = "Fuente de Maná",
-		Descripcion = "Campo que recupera maná en pulsos acotados.",
-		Objetivo = "Propio",
-		Handler = "Zona",
+		Nombre = "Manto de Consuelo",
+		Descripcion = "Tu Party cercana recibe un 15 % menos de daño durante 8 s.",
+		Objetivo = "AreaAliados",
+		Handler = "Aura",
 	},
 	{
 		Id = "HEALER_011",
@@ -92,10 +92,10 @@ local entradas: { Entrada } = {
 	},
 	{
 		Id = "HEALER_013",
-		Nombre = "Sacrificio de Esencia",
-		Descripcion = "Transfiere parte de tu maná real a un compañero.",
+		Nombre = "Juramento de Rescate",
+		Descripcion = "Durante 20 s, si la vida del compañero baja del 35 %, recibe una curación una sola vez.",
 		Objetivo = "Aliado",
-		Handler = "Transferir",
+		Handler = "Rescate",
 	},
 	{
 		Id = "HEALER_014",
@@ -127,10 +127,10 @@ local entradas: { Entrada } = {
 	},
 	{
 		Id = "HEALER_018",
-		Nombre = "Manantial de Maná",
-		Descripcion = "Restaura maná de varios compañeros con un presupuesto común.",
+		Nombre = "Manantial de Vida",
+		Descripcion = "Regeneración potente de vida para tu Party cercana, en cinco pulsos.",
 		Objetivo = "AreaAliados",
-		Handler = "ManaGrupo",
+		Handler = "HoTGrupo",
 	},
 	{
 		Id = "HEALER_019",
@@ -170,14 +170,14 @@ local entradas: { Entrada } = {
 	{
 		Id = "HEALER_024",
 		Nombre = "Bendición de la Aurora",
-		Descripcion = "Mejora la sanación recibida y la regeneración de maná.",
+		Descripcion = "Mejora la sanación recibida y acorta los debilitamientos disipables de tu Party.",
 		Objetivo = "AreaAliados",
 		Handler = "Aura",
 	},
 	{
 		Id = "HEALER_025",
 		Nombre = "Avatar de la Gracia",
-		Descripcion = "Potencia tu apoyo, tu casteo y la resistencia a interrupciones elegibles.",
+		Descripcion = "Potencia tus curaciones, tu casteo y la resistencia a interrupciones elegibles.",
 		Objetivo = "Propio",
 		Handler = "Avatar",
 	},
@@ -198,7 +198,7 @@ local entradas: { Entrada } = {
 	{
 		Id = "HEALER_028",
 		Nombre = "Paraíso de Rejuvenecimiento",
-		Descripcion = "Campo de curación, maná y purificación selectiva.",
+		Descripcion = "Campo de curación, purificación selectiva y escudos pequeños con presupuesto.",
 		Objetivo = "Propio",
 		Handler = "Zona",
 	},
@@ -212,7 +212,7 @@ local entradas: { Entrada } = {
 	{
 		Id = "HEALER_030",
 		Nombre = "El Legado del Primer Sanador",
-		Descripcion = "Bendición de Party con curación, maná, escudo, purificación y mitigación.",
+		Descripcion = "Bendición de Party con curación, escudo, purificación y mitigación.",
 		Objetivo = "AreaAliados",
 		Handler = "Legado",
 	},

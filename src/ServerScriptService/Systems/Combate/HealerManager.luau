@@ -44,6 +44,11 @@ local prevenciones: { [Combatiente]: Estado } = {}
 local enlaces: { [Combatiente]: Enlace } = {}
 local campos: { [Combatiente]: { Campo } } = {}
 local reservas: { [Combatiente]: Lanzamiento } = {}
+-- 22/12: Impulso Vital (próxima cura +%, una vez) y Juramento de Rescate
+-- (una cura al bajar del umbral de vida). Por objetivo.
+local impulsos: { [Combatiente]: Estado } = {}
+type Rescate = { Estado: Estado, Potencia: number }
+local rescates: { [Combatiente]: Rescate } = {}
 local iniciado = false
 
 local function ahora(): number
@@ -108,11 +113,7 @@ local function vida(o: Combatiente): number
 	return if h.MaxHealth > 0 then h.Health / h.MaxHealth else 1
 end
 
-local function nivelMana(o: Combatiente): number
-	return if o.Stats.ManaMax > 0 then o.Mana / o.Stats.ManaMax else 1
-end
-
-local function aliados(c: Combatiente, centro: Vector3, f: Ficha, ordenarMana: boolean?): { Combatiente }
+local function aliados(c: Combatiente, centro: Vector3, f: Ficha): { Combatiente }
 	local lista: { Combatiente } = {}
 	local p = c.Player
 	if not p then
@@ -129,8 +130,7 @@ local function aliados(c: Combatiente, centro: Vector3, f: Ficha, ordenarMana: b
 		end
 	end
 	table.sort(lista, function(a, b)
-		local x = if ordenarMana then nivelMana(a) else vida(a)
-		local y = if ordenarMana then nivelMana(b) else vida(b)
+		local x, y = vida(a), vida(b)
 		return ReglasSanador.Antes(x, (a.Player :: Player).UserId, y, (b.Player :: Player).UserId)
 	end)
 	return lista
@@ -164,12 +164,6 @@ end
 
 local function potencia(c: Combatiente, f: Ficha): number
 	return (f.Base or 0) + (f.Factor or 0) * CombatManager.PoderEfectivo(c)
-end
-
-local function mana(c: Combatiente, o: Combatiente, pedido: number, restante: number): number
-	local avatar = avatares[c]
-	local escala = if avatar and activo(avatar, c, ahora()) then avatar.Ficha.Mana or 1 else 1
-	return CombatManager.RestaurarMana(o, math.min(restante, pedido * escala))
 end
 
 local function propagar(c: Combatiente, original: Combatiente, real: number)
@@ -285,7 +279,7 @@ local function zona(c: Combatiente, h: Habilidad, _o: Combatiente?, apunte: Vect
 		return
 	end
 	local curaRestante = if f.Base then f.Presupuesto or 0 else 0
-	local manaRestante = if f.Mana then f.ManaTotal or f.Presupuesto or 0 else 0
+	local escudoRestante = f.PresupuestoEscudo or 0
 	local centroZona = centro + Vector3.new(0, 1, 0)
 	local realizados = 0
 	local z = ZonasCombate.Crear({
@@ -305,18 +299,20 @@ local function zona(c: Combatiente, h: Habilidad, _o: Combatiente?, apunte: Vect
 				return
 			end
 			realizados += 1
-			local manaPulso = f.PorPulso or 0
-			for i, o in aliados(c, centroZona, f, f.Base == nil) do
+			for i, o in aliados(c, centroZona, f) do
 				if i > (f.Max or 6) then
 					break
 				end
 				if f.Base and curaRestante > 0 then
 					curaRestante -= curar(c, o, potencia(c, f), false, curaRestante)
 				end
-				if f.Mana and manaRestante > 0 and manaPulso > 0 then
-					local real = mana(c, o, f.Mana, math.min(manaPulso, manaRestante))
-					manaRestante -= real
-					manaPulso -= real
+				-- Paraíso: escudo chico por pulso, dentro de un presupuesto total
+				-- del campo (conserva el mayor: no se apila por quedarse).
+				local escudo = f.Escudo
+				if escudo and escudoRestante > 0 then
+					local cantidad = math.min(escudo, escudoRestante)
+					CombatManager.DarEscudo(o, cantidad, intervalo + 0.5, true)
+					escudoRestante -= cantidad
 				end
 				if f.Limite then
 					CombatManager.DisiparSelectivo(o, f.Nivel or 1, f.Limite)
@@ -341,22 +337,6 @@ local function disipar(c: Combatiente, h: Habilidad, o: Combatiente?)
 		if CombatManager.DisiparSelectivo(o, f.Nivel or 1, f.Limite or 1) == 0 then
 			reembolsar(c, h, "El aliado ya no tiene debilitamientos elegibles.", CombatManager.UltimoCobro(c, h.Id))
 		end
-	end
-end
-
-local function restaurarGrupo(c: Combatiente, h: Habilidad)
-	local f = ficha(h)
-	local saldo, afectados = f.Presupuesto or 0, 0
-	for _, o in aliados(c, c.Raiz.Position, f, true) do
-		if saldo <= 0 or afectados >= (f.Max or 6) then
-			break
-		end
-		local real = mana(c, o, f.Mana or 0, saldo)
-		saldo -= real
-		afectados += if real > 0 then 1 else 0
-	end
-	if afectados == 0 then
-		reembolsar(c, h, "Tu Party no tiene maná por recuperar.", CombatManager.UltimoCobro(c, h.Id))
 	end
 end
 
@@ -395,7 +375,7 @@ local function aura(c: Combatiente, h: Habilidad, legado: boolean)
 	end
 end
 
-local function auraFactor(o: Combatiente, campo: "Cura" | "Mana" | "Mitigacion"): number
+local function auraFactor(o: Combatiente, campo: "Cura" | "Mitigacion" | "Resistencia"): number
 	local mejor = 1
 	local t = ahora()
 	local lista: { Estado } = auras[o] or {}
@@ -403,8 +383,11 @@ local function auraFactor(o: Combatiente, campo: "Cura" | "Mana" | "Mitigacion")
 		if activo(e, o, t) and (o.Raiz.Position - e.Fuente.C.Raiz.Position).Magnitude <= e.Ficha.Alcance then
 			if campo == "Mitigacion" then
 				mejor = math.min(mejor, e.Ficha.Mitigacion or 1)
+			elseif campo == "Resistencia" then
+				-- Aurora: acorta los debilitamientos disipables (factor ≤ 1).
+				mejor = math.min(mejor, 1 - math.clamp(e.Ficha.Resistencia or 0, 0, 0.5))
 			else
-				mejor = math.max(mejor, if campo == "Cura" then e.Ficha.Fraccion or 1 else e.Ficha.Mana or 1)
+				mejor = math.max(mejor, e.Ficha.Fraccion or 1)
 			end
 		end
 	end
@@ -596,6 +579,18 @@ local function revisar(t: number)
 			CombatManager.PublicarEfectos(o)
 		end
 	end
+	for o, e in impulsos do
+		if not activo(e, o, t) then
+			impulsos[o] = nil
+			CombatManager.PublicarEfectos(o)
+		end
+	end
+	for o, x in rescates do
+		if not activo(x.Estado, o, t) then
+			rescates[o] = nil
+			CombatManager.PublicarEfectos(o)
+		end
+	end
 	for c, e in avatares do
 		if not activo(e, c, t) then
 			avatares[c] = nil
@@ -673,38 +668,41 @@ function Manager.Init()
 			end
 		end,
 	})
-	R("HE_Mana", {
-		Puede = function(c, h, o)
-			local motivo = puedeAliado(c, h, o)
-			if motivo then
-				return motivo
-			end
-			return if o
-					and CombatManager.UsaMana(o)
-					and nivelMana(o) < 1
-				then nil
-				else "El aliado no tiene maná por recuperar."
-		end,
+	R("HE_Impulso", {
+		Puede = puedeAliado,
 		Hacer = function(c, h, o)
-			if o then
-				mana(c, o, ficha(h).Mana or 0, math.huge)
+			local e = estado(c, h, ficha(h).Duracion or 1)
+			if o and e then
+				-- Uno por objetivo: el nuevo reemplaza al anterior (no se apila).
+				impulsos[o] = e
+				CombatManager.PublicarEfectos(o)
 			end
 		end,
 	})
-	R("HE_ManaGrupo", { Hacer = restaurarGrupo })
-	R("HE_Transferir", {
-		Puede = function(c, h, o)
-			local motivo = puedeAliado(c, h, o)
-			if motivo then
-				return motivo
-			end
-			return if o and CombatManager.ManaTransferible(c, o, ficha(h).Mana or 0, h) > 0
-				then nil
-				else "No hay maná transferible a otro compañero."
-		end,
+	R("HE_Rescate", {
+		Puede = puedeAliado,
 		Hacer = function(c, h, o)
-			if not o or CombatManager.TransferirMana(c, o, ficha(h).Mana or 0) <= 0 then
-				reembolsar(c, h, "No se pudo transferir maná.", CombatManager.UltimoCobro(c, h.Id))
+			local f = ficha(h)
+			local e = estado(c, h, f.Duracion or 1)
+			if o and e then
+				rescates[o] = { Estado = e, Potencia = potencia(c, f) }
+				CombatManager.PublicarEfectos(o)
+			end
+		end,
+	})
+	R("HE_HoTGrupo", {
+		Hacer = function(c, h)
+			local f = ficha(h)
+			local n = 0
+			for i, o in aliados(c, c.Raiz.Position, f) do
+				if i > (f.Max or 6) then
+					break
+				end
+				aplicarHot(c, h, o)
+				n += 1
+			end
+			if n == 0 then
+				reembolsar(c, h, "No hay compañeros cerca para regenerar.", CombatManager.UltimoCobro(c, h.Id))
 			end
 		end,
 	})
@@ -815,10 +813,13 @@ function Manager.Init()
 	CombatManager.RegistrarPrevencionMuerte(prevenir)
 	CombatManager.RegistrarModificadores({
 		CuraRecibida = function(c)
-			return auraFactor(c, "Cura")
-		end,
-		RegenMana = function(c)
-			return if CombatManager.UsaMana(c) then auraFactor(c, "Mana") else 1
+			local f = auraFactor(c, "Cura")
+			local imp = impulsos[c]
+			if imp and activo(imp, c, ahora()) then
+				-- No se multiplican: vale el mayor (el motor acota igual).
+				f = math.max(f, imp.Ficha.Fraccion or 1)
+			end
+			return f
 		end,
 		Recibido = function(c)
 			return auraFactor(c, "Mitigacion")
@@ -832,7 +833,7 @@ function Manager.Init()
 		end,
 		DuracionDebuff = function(o, nivel)
 			local t = ahora()
-			local factor = 1
+			local factor = auraFactor(o, "Resistencia")
 			for c, lista in campos do
 				for _, campo in lista do
 					local e, z = campo.Estado, campo.Zona
@@ -869,12 +870,42 @@ function Manager.Init()
 			end
 			mostrar(avatares[o])
 			mostrar(prevenciones[o])
+			mostrar(impulsos[o])
+			mostrar(if rescates[o] then rescates[o].Estado else nil)
 			mostrar(if enlaces[o] then enlaces[o].Estado else nil)
 			return salida
 		end,
 	})
+	-- Impulso Vital: se consume con la PRIMERA curación efectiva que recibe.
+	CombatManager.CuraAplicada:Connect(function(_fuente, o, real)
+		if real > 0 and impulsos[o] then
+			impulsos[o] = nil
+			CombatManager.PublicarEfectos(o)
+		end
+	end)
+	-- Juramento de Rescate: una sola cura cuando la vida baja del umbral
+	-- estando vivo. Se quita ANTES de curar (idempotente: un segundo golpe
+	-- en el mismo paso no vuelve a curar). Una cura no dispara daño.
+	CombatManager.DanioAplicado:Connect(function(_fuente, o)
+		local x = rescates[o]
+		if not x then
+			return
+		end
+		if not activo(x.Estado, o, ahora()) then
+			rescates[o] = nil
+			CombatManager.PublicarEfectos(o)
+			return
+		end
+		if CombatManager.EstaVivo(o) and vida(o) < (x.Estado.Ficha.Vida or 0.35) then
+			rescates[o] = nil
+			curar(x.Estado.Fuente.C, o, x.Potencia, false)
+			CombatManager.PublicarEfectos(o)
+		end
+	end)
 	CombatManager.Murio:Connect(function(c)
 		liberar(c)
+		impulsos[c] = nil
+		rescates[c] = nil
 		revisar(ahora())
 	end)
 	CombatManager.RegistrarCambioClase(function(_p, c)

@@ -117,34 +117,33 @@ local function ejecutar(casos)
 			c.ProtegidoHasta = mundo.t + d
 		end,
 		UsaMana = esMana,
+		CuraAplicada = senal(),
+		DanioAplicado = senal(),
 	}
 	function CM.Curar(c, o, pedido, _critico, tope)
 		local real = if vivo(o) then math.min(math.floor(pedido), tope or math.huge, 100 - o.Humanoid.Health) else 0
 		if real > 0 then
 			o.Humanoid.Health += real
 			table.insert(mundo.curas, { C = c, O = o, Vida = real })
+			CM.CuraAplicada:Fire(c, o, real)
 		end
 		return real
 	end
-	function CM.RestaurarMana(o, pedido)
-		if not esMana(o) then
-			return 0
-		end
-		local real = math.min(pedido, 100 - o.Mana)
-		o.Mana += real
-		return real
+	-- 22/12: el Sanador no restaura ni transfiere maná. Si alguna técnica
+	-- llamara a estas rutas del motor, la prueba falla acá.
+	function CM.RestaurarMana()
+		error("el Sanador no restaura maná")
 	end
-	function CM.ManaTransferible(c, o, max, hab)
-		if c == o or not esMana(o) then
-			return 0
-		end
-		return math.max(0, math.min(max, c.Mana - (hab and hab.CostoMana or 0), 100 - o.Mana))
+	function CM.ManaTransferible()
+		error("el Sanador no transfiere maná")
 	end
-	function CM.TransferirMana(c, o, max)
-		local real = CM.ManaTransferible(c, o, max)
-		c.Mana -= real
-		o.Mana += real
-		return real
+	function CM.TransferirMana()
+		error("el Sanador no transfiere maná")
+	end
+	function CM.FijarRecurso(_o, fraccion)
+		if fraccion > 0 then
+			error("el Sanador no da maná")
+		end
 	end
 	function CM.DisiparSelectivo(o, n, max, consulta)
 		local cantidad = 0
@@ -317,14 +316,28 @@ prueba("sanador servidor: Renovar refresca por fuente y expira con la generació
 	end)
 end)
 
-prueba("sanador servidor: maná conservado en transferencia y stamina excluida", function()
-	ejecutar(function(_, jugador, usar)
+prueba("sanador servidor: Juramento de Rescate cura una sola vez bajo el umbral y no da maná", function()
+	ejecutar(function(m, jugador, usar)
 		local c = jugador(1, "Healer", 100, 100, "grupo")
-		local a = jugador(2, "Druida", 50, 90, "grupo")
-		local g = jugador(3, "Chatarrero", 20, 50, "grupo")
-		exigir(not usar(13, c, c) and not usar(8, c, g), "destinos incompatibles")
-		exigir(usar(13, c, a) and c.Mana == 80 and a.Mana == 100, "solo cede el espacio disponible")
-		exigir(not usar(13, c, a) and c.Mana == 80, "maná lleno no cobra")
+		local a = jugador(2, "Druida", 90, 40, "grupo")
+		local CM = CACHE["ServerScriptService/Systems/Combate/CombatManager"]
+		exigir(usar(13, c, a) and #m.curas == 0, "se coloca sin curar")
+		a.Humanoid.Health = 50
+		CM.DanioAplicado:Fire(nil, a, 40, 40)
+		exigir(#m.curas == 0, "por encima del 35 % no dispara")
+		a.Humanoid.Health = 30
+		CM.DanioAplicado:Fire(nil, a, 20, 20)
+		exigir(#m.curas == 1 and a.Humanoid.Health > 30, "bajo el umbral cura")
+		a.Humanoid.Health = 20
+		CM.DanioAplicado:Fire(nil, a, 10, 10)
+		exigir(#m.curas == 1, "una sola vez")
+		exigir(a.Mana == 40, "no toca el maná")
+		usar(13, c, a)
+		m.t = 125
+		m.heartbeat:Fire()
+		a.Humanoid.Health = 10
+		CM.DanioAplicado:Fire(nil, a, 10, 10)
+		exigir(#m.curas == 1, "vencido a los 20 s no dispara")
 	end)
 end)
 
@@ -376,21 +389,52 @@ prueba("sanador servidor: reservas concurrentes y fallo parcial sin doble compen
 	end)
 end)
 
-prueba("sanador servidor: Chispa, Fuente y Manantial tienen topes y respetan el tipo de recurso", function()
-	ejecutar(function(m, jugador, usar)
+prueba("sanador servidor: Impulso Vital, Manto de Consuelo y Manantial de Vida, sin maná", function()
+	ejecutar(function(m, jugador, usar, mod)
 		local c = jugador(1, "Healer", 100, 40, "grupo")
-		local a = jugador(2, "Druida", 70, 10, "grupo")
-		local b = jugador(3, "Chatarrero", 40, 0, "grupo")
-		exigir(usar(8, c, c) and c.Mana == 37, "Chispa no gana maná propio")
+		local a = jugador(2, "Druida", 30, 10, "grupo")
+		exigir(usar(8, c, a) and mod.CuraRecibida(a) == 1.3, "Impulso: +30 % a la próxima cura")
+		usar(2, c, a)
+		exigir(mod.CuraRecibida(a) == 1, "se consume con la primera cura efectiva")
+		exigir(c.Mana == 40 - 11 - 15 and a.Mana == 10, "nadie gana maná")
 		c.Mana = 100
-		exigir(usar(10, c), "Fuente colocada")
-		local z = m.zonas[1]
-		for _ = 1, 10 do
-			z.Parametros.AlPulso({}, z)
+		exigir(
+			usar(10, c) and mod.Recibido(a) == 0.85 and mod.Recibido(c) == 0.85,
+			"Manto: −15 % de daño a la Party"
+		)
+		c.Mana = 100
+		local antes = #m.curas
+		a.Humanoid.Health = 20
+		exigir(usar(18, c), "Manantial lanzado")
+		m.t = 102.5
+		m.heartbeat:Fire()
+		exigir(#m.curas > antes and a.Mana == 10, "Manantial cura vida en pulsos, no maná")
+		m.t = 109
+		m.heartbeat:Fire()
+		m.heartbeat:Fire()
+		exigir(mod.Recibido(a) == 1, "el Manto vence a los 8 s")
+	end)
+end)
+
+prueba("sanador servidor: ninguna de las 30 técnicas da, restaura ni transfiere maná", function()
+	ejecutar(function(m, jugador, usar, mod)
+		local c = jugador(1, "Healer", 100, 100, "grupo")
+		local a = jugador(2, "Druida", 30, 10, "grupo")
+		-- La 1 (Castigo) es daño del motor común, sin técnica especial.
+		for i = 2, 30 do
+			c.Mana = 100
+			local ok, err = pcall(usar, i, c, if H.Habilidades[i].Objetivo == "Aliado" then a else nil, a.Raiz.Position)
+			exigir(ok, H.Habilidades[i].Id .. ": " .. tostring(err))
+			for _, z in m.zonas do
+				local okZ, errZ = pcall(z.Parametros.AlPulso, {}, z)
+				exigir(okZ, H.Habilidades[i].Id .. " (pulso): " .. tostring(errZ))
+			end
+			m.t += 3
+			m.heartbeat:Fire()
+			exigir(a.Mana == 10, H.Habilidades[i].Id .. " le dio maná a un aliado")
+			exigir(c.Mana <= 100, H.Habilidades[i].Id .. " le dio maná al Sanador")
 		end
-		exigir(a.Mana == 52 and b.Mana == 0, "seis pulsos de siete, stamina excluida")
-		c.Mana = 100
-		exigir(usar(18, c) and a.Mana == 78 and b.Mana == 0, "Manantial restaura solo maná")
+		exigir(mod.RegenMana == nil, "sin modificador de regeneración de maná")
 	end)
 end)
 
@@ -451,7 +495,10 @@ prueba("sanador servidor: Purificación de Grupo, Superior y Paraíso respetan m
 		usar(28, c)
 		local z = m.zonas[1]
 		z.Parametros.AlPulso({}, z)
-		exigir(a.Humanoid.Health > 20 and a.Mana > 40 and a.Debuffs[2].Quitado, "Paraíso cura, restaura y disipa")
+		exigir(
+			a.Humanoid.Health > 20 and a.Mana == 40 and a.Debuffs[2].Quitado and a.Escudo == 20,
+			"Paraíso cura, disipa y da un escudo chico, sin maná"
+		)
 	end)
 end)
 
@@ -477,7 +524,10 @@ prueba("sanador servidor: Aurora, Avatar y Legado expiran y aplican topes por ef
 	ejecutar(function(m, jugador, usar, mod)
 		local c = jugador(1, "Healer", 100, 100, "grupo")
 		local a = jugador(2, "Druida", 20, 70, "grupo")
-		exigir(usar(24, c) and mod.RegenMana(a) == 1.25 and mod.CuraRecibida(a) == 1.15, "Aurora")
+		exigir(
+			usar(24, c) and mod.DuracionDebuff(a, 1) == 0.75 and mod.CuraRecibida(a) == 1.15 and mod.RegenMana == nil,
+			"Aurora: cura recibida y resistencia a debilitamientos, sin regeneración de maná"
+		)
 		c.Mana = 100
 		exigir(usar(25, c) and mod.Casteo(c) == 1.2 and mod.ResisteInterrupcion(c) == 0.25, "Avatar")
 		c.Mana = 100
@@ -487,6 +537,6 @@ prueba("sanador servidor: Aurora, Avatar y Legado expiran y aplican topes por ef
 		)
 		m.t = 123
 		m.heartbeat:Fire()
-		exigir(mod.RegenMana(a) == 1 and mod.Recibido(a) == 1 and mod.Casteo(c) == 1, "vencimiento")
+		exigir(mod.DuracionDebuff(a, 1) == 1 and mod.Recibido(a) == 1 and mod.Casteo(c) == 1, "vencimiento")
 	end)
 end)
