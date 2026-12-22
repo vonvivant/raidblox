@@ -2123,6 +2123,9 @@ local function arcanistaMulti()
 	local pd, pa = cb(D).Raiz.Position, cb(A).Raiz.Position
 	muro.CFrame = CFrame.lookAt((pd + pa) / 2, pa)
 	muro.Parent = workspace
+	-- La línea de visión del combate solo mira las paredes registradas
+	-- (CombatManager.RegistrarObstaculo), como las de los mapas.
+	CombatManager.RegistrarObstaculo(muro)
 	task.wait(0.2)
 	d0 = manaC(D)
 	usarArc("ARC_001", A)
