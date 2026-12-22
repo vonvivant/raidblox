@@ -354,6 +354,36 @@ Config.Arbol = {
 		{ Id = "LanzaSobria", Nombre = "Lanza sobria", Habilidad = "ARC_009", Nivel = 2, Por = { Costo = -0.05 } },
 		{ Id = "VeloSereno", Nombre = "Velo sereno", Habilidad = "ARC_012", Nivel = 3, Por = { Costo = -0.06 } },
 	} :: { Talento },
+	-- Chamán (22/12): costo y alcance de maldiciones de Cat I. Ningún talento
+	-- toca recargas (las de Cat II–IV son exactas), tótems ni el Legado.
+	Chaman = {
+		{
+			Id = "SusurroFragil",
+			Nombre = "Susurro frágil",
+			Habilidad = "CHAMAN_002",
+			Nivel = 1,
+			Por = { Costo = -0.05 },
+		},
+		{ Id = "PulsoTorpe", Nombre = "Pulso torpe", Habilidad = "CHAMAN_003", Nivel = 1, Por = { Costo = -0.05 } },
+		{ Id = "HexLejano", Nombre = "Hex lejano", Habilidad = "CHAMAN_005", Nivel = 1, Por = { Rango = 0.05 } },
+		{ Id = "MalaSombra", Nombre = "Mala sombra", Habilidad = "CHAMAN_006", Nivel = 1, Por = { Rango = 0.05 } },
+		{ Id = "OndaSobria", Nombre = "Onda sobria", Habilidad = "CHAMAN_007", Nivel = 2, Por = { Costo = -0.05 } },
+		{
+			Id = "OjoEspiritu",
+			Nombre = "Ojo del espíritu",
+			Habilidad = "CHAMAN_008",
+			Nivel = 2,
+			Por = { Rango = 0.05 },
+		},
+		{ Id = "EslabonFino", Nombre = "Eslabón fino", Habilidad = "CHAMAN_010", Nivel = 2, Por = { Costo = -0.05 } },
+		{
+			Id = "RaizProfunda",
+			Nombre = "Raíz profunda",
+			Habilidad = "CHAMAN_011",
+			Nivel = 3,
+			Por = { Costo = -0.06 },
+		},
+	} :: { Talento },
 	-- Mago Elemental (13/12): talentos sobre las básicas (Cat I) de cada
 	-- elemento; ninguno toca recargas (las de Cat II–IV son exactas). Solo
 	-- valen para el elemento que se use: un talento de Fuego no autoriza nada.

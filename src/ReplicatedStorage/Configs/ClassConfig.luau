@@ -23,6 +23,7 @@ local PaladinConfig = require(script.Parent.PaladinConfig)
 local GeometraConfig = require(script.Parent.GeometraConfig)
 local HealerConfig = require(script.Parent.HealerConfig)
 local ArcanistaConfig = require(script.Parent.ArcanistaConfig)
+local ChamanConfig = require(script.Parent.ChamanConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -557,6 +558,22 @@ Clases.Arcanista = {
 	Habilidades = ArcanistaConfig.Habilidades,
 }
 
+-- Decimosexta clase: el Chamán (ChamanConfig, docs/chaman.md). Control,
+-- maldiciones y tótems destructibles; no es DPS, no cura ni da maná. Maná
+-- y regeneración estándar de las clases mágicas, sin bonus de clase.
+Clases.Chaman = {
+	Nombre = "Chamán",
+	Rol = "Maestro de Maldiciones",
+	Descripcion = "Maldice, controla y debilita con tótems destructibles. Protege a su Party sin curar: el daño que sus maldiciones evitan se vuelve escudo.",
+	Base = stats(100, 150, 5, 5, 12, 6, 0.05),
+	PorNivel = stats(10, 12, 0.3, 0.35, 2.2, 0.8, 0),
+	MultiplicadorAmenaza = 1,
+	Recurso = "Maná",
+	Barras = 4,
+	Categorias = ChamanConfig.Categorias,
+	Habilidades = ChamanConfig.Habilidades,
+}
+
 local ClassConfig = {
 	Clases = Clases,
 	-- Orden de presentación en el selector.
@@ -576,6 +593,7 @@ local ClassConfig = {
 		"Paladin",
 		"Geometra",
 		"Arcanista",
+		"Chaman",
 	},
 	-- Cooldowns desde este valor (segundos) sobreviven a morir y a desconectarse.
 	CooldownLargo = 60,

@@ -103,7 +103,9 @@ end)
 local function refrescar()
 	local esArcanista = jugador:GetAttribute("Clase") == CLASE
 	fondo.Visible = esArcanista
-	marco.Size = UDim2.fromOffset(310, if esArcanista then ALTO_ARCANISTA else ALTO_NORMAL)
+	-- El Chamán usa la misma línea extra para su estado (ChamanUI).
+	local conLinea = esArcanista or jugador:GetAttribute("Clase") == "Chaman"
+	marco.Size = UDim2.fromOffset(310, if conLinea then ALTO_ARCANISTA else ALTO_NORMAL)
 	if not esArcanista then
 		estadoAnterior = ""
 		return

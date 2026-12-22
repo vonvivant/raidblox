@@ -211,13 +211,28 @@ export type Especial = {
 --   Casteo       ≥ 1: velocidad de casteo
 --   Costo        ≤ 1: factor del costo de esa habilidad
 --   Recarga      ≤ 1: factor de la recarga (nunca en `RecargaExacta`)
---   RegenMana    ≥ 1: factor de la regeneración de maná
+--   RegenMana    0,5..3: factor de la regeneración de maná (< 1: Supresión
+--                Mágica del Chamán)
 --   VidaMaxima   ≥ 1: factor de la vida máxima (RecalcularJugador)
 --   CuraRecibida 0..1.35: factor de las curas que recibe
 --   Empuje       0..1: factor del empuje que recibe
 --   Restriccion  motivo por el que no puede lanzar esa habilidad (antes de cobrar)
 --   Efectos      estados extra para el marco de objetivo
 --   Purificar    quita sus debilitamientos (CombatManager.Purificar); cuántos
+-- Del Chamán (22/12), genéricos como todos:
+--   DefensaFactor  0..1: factor de la defensa EFECTIVA contra esa escuela,
+--                después de todo (topes incluidos). Vale el menor. 0 = sin
+--                defensa (Juicio de los Espíritus). La base no se toca.
+--   NeutralizarDefensa  ¿se ignoran sus mejoras POSITIVAS de defensa (auras y
+--                defensa por escuela)? Las negativas siguen.
+--   CriticoRecibido ≥ 1: × al daño de un golpe CRÍTICO de `fuente` a `objetivo`
+--   BloqueaCura  ¿se bloquea esta cura de `fuente` a `objetivo`? (externa)
+--   CasteoLento  0,25..1: factor de velocidad de casteo (< 1 = más lento);
+--                vale el menor y multiplica al de las aceleraciones
+--   SinRecarga   ¿esta habilidad no pone recarga ni la espera ahora? (Avatar)
+--   IgnorarResistenciaElemental  ¿se ignora la resistencia elemental?
+--   BloqueaSigilo motivo por el que no puede entrar en sigilo (o nil)
+--   Fallo también lo usa la Confusión del Chamán en PvP.
 export type Modificadores = {
 	Stat: ((c: Combatiente, stat: Stat) -> number)?,
 	Defensa: ((objetivo: Combatiente, escuela: Escuela) -> number)?,
@@ -244,6 +259,14 @@ export type Modificadores = {
 	Bloqueo: ((objetivo: Combatiente, fuente: Combatiente, escuela: Escuela, cantidad: number) -> number)?,
 	Efectos: ((c: Combatiente) -> { { Nombre: string, Hasta: number, Bueno: boolean } })?,
 	Purificar: ((c: Combatiente) -> number)?,
+	DefensaFactor: ((objetivo: Combatiente, escuela: Escuela) -> number)?,
+	NeutralizarDefensa: ((objetivo: Combatiente) -> boolean)?,
+	CriticoRecibido: ((fuente: Combatiente, objetivo: Combatiente) -> number)?,
+	BloqueaCura: ((fuente: Combatiente, objetivo: Combatiente) -> boolean)?,
+	CasteoLento: ((c: Combatiente) -> number)?,
+	SinRecarga: ((c: Combatiente, hab: Habilidad) -> boolean)?,
+	IgnorarResistenciaElemental: ((objetivo: Combatiente) -> boolean)?,
+	BloqueaSigilo: ((c: Combatiente) -> string?)?,
 }
 
 local CombatManager = {}
@@ -262,6 +285,10 @@ export type Impacto = {
 	Objetivo: Combatiente,
 	Escuela: Escuela,
 	Entrante: number,
+	-- Lo que quedó después de los modificadores de daño infligido y recibido
+	-- (antes de bloqueos y absorciones). Lo usa el Legado del Chamán para
+	-- medir el daño que evitó una maldición (contrafáctico, sin re-aplicar).
+	Modificado: number?,
 	Bloqueado: number,
 	Absorbido: number,
 	Redirigido: number,
@@ -345,9 +372,18 @@ local function factorCasteo(c: Combatiente): number
 			mejor = math.max(mejor, numeroMod(fn, 1, 1, 2, c))
 		end
 	end
+	-- Lentitud de casteo (Fatiga Extrema del Chamán): vale la peor y
+	-- multiplica a la mejor aceleración.
+	local lento = 1
+	for _, m in modificadores do
+		local fn = m.CasteoLento
+		if fn then
+			lento = math.min(lento, numeroMod(fn, 1, 0.25, 1, c))
+		end
+	end
 	local lista = velocidadesCasteo[c]
 	if not lista then
-		return mejor
+		return mejor * lento
 	end
 	local t = Workspace:GetServerTimeNow()
 	for fuente, v in lista do
@@ -357,7 +393,7 @@ local function factorCasteo(c: Combatiente): number
 			mejor = v.Factor
 		end
 	end
-	return mejor
+	return mejor * lento
 end
 local desarmados: { [Combatiente]: number } = {}
 local inmunesEmpuje: { [Combatiente]: number } = {}
@@ -400,6 +436,8 @@ local obstaculos: { Instance } = {}
 -- Inmovilizados y hasta cuándo (para mostrarlo). La velocidad la maneja el
 -- sistema de factores de abajo, con un factor 0.
 local inmoviles: { [Combatiente]: { Hasta: number } } = {}
+-- Confundidos (Hex de Desorientación del Chamán) y hasta cuándo.
+local confundidos: { [Combatiente]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local combatientes: { [Model]: Combatiente } = {}
 local porJugador: { [Player]: Combatiente } = {}
@@ -457,8 +495,34 @@ local function statEfectivo(c: Combatiente, stat: Stat, escuela: Escuela?): numb
 	-- La suma de auras la decide AcumulacionAuras: entre auras idénticas del
 	-- Buffer de varios Summoners cuenta solo la mayor (política aprobada el
 	-- 12/12); todo lo demás se suma como siempre.
+	-- Inversión de Estadísticas (Chamán): sus mejoras POSITIVAS de defensa no
+	-- cuentan mientras dure; los buffs siguen ahí y vuelven a valer solos.
+	local neutralizar = false
+	if stat == "Defensa" then
+		for _, m in modificadores do
+			local fn = m.NeutralizarDefensa
+			if fn then
+				local ok, si = pcall(fn, c)
+				if ok and si == true then
+					neutralizar = true
+					break
+				end
+			end
+		end
+	end
+	local buffs = c.Buffs
+	if neutralizar then
+		local negativos = {}
+		for _, b in buffs do
+			if b.Stat ~= "Defensa" or b.Porcentaje < 0 then
+				table.insert(negativos, b)
+			end
+		end
+		buffs = negativos
+		extra = math.min(extra, 0)
+	end
 	extra += AcumulacionAuras.Total(
-		c.Buffs,
+		buffs,
 		stat,
 		t,
 		ClassConfig.PoliticaAurasRepetidas,
@@ -468,13 +532,25 @@ local function statEfectivo(c: Combatiente, stat: Stat, escuela: Escuela?): numb
 		extra = math.max(extra, -ClassConfig.ReduccionDefensaMaxima)
 		-- Defensa contra una escuela (Cantos del Bardo): se suma después del
 		-- tope de reducción, así no compensa a medias un debuff ajeno.
-		if escuela then
+		if escuela and not neutralizar then
 			for _, m in modificadores do
 				local fn = m.Defensa
 				if fn then
 					extra += numeroMod(fn, 0, 0, 200, c, escuela)
 				end
 			end
+		end
+		-- Maldiciones del Chamán sobre la defensa EFECTIVA contra esa escuela:
+		-- vale el menor factor (no se multiplican entre sí) y va al final.
+		if escuela then
+			local factor = 1
+			for _, m in modificadores do
+				local fn = m.DefensaFactor
+				if fn then
+					factor = math.min(factor, numeroMod(fn, 1, 0, 1, c, escuela))
+				end
+			end
+			return valor * (1 + extra / 100) * factor
 		end
 	end
 	return valor * (1 + extra / 100)
@@ -741,6 +817,18 @@ function CombatManager.EntrarSigilo(c: Combatiente, duracion: number, opciones: 
 	if not vivo(c) then
 		return
 	end
+	-- Marcado (Marca del Cazador de Espíritus): no puede volver al sigilo.
+	for _, m in modificadores do
+		local fn = m.BloqueaSigilo
+		if fn then
+			local ok, motivo = pcall(fn, c)
+			if ok and typeof(motivo) == "string" then
+				avisar(c.Player, motivo)
+				emitir(c.Raiz.Position, "Estado", c.Modelo, "Marcado")
+				return
+			end
+		end
+	end
 	local o: OpcionesSigilo = opciones or {}
 	local t = ahora()
 	c.InvisibleHasta = math.max(c.InvisibleHasta, t + duracion)
@@ -828,6 +916,19 @@ end
 local function curar(fuente: Combatiente, objetivo: Combatiente, cantidad: number, critico: boolean, tope: number?)
 	if not vivo(objetivo) or not (cantidad >= 1 and cantidad < math.huge) then
 		return
+	end
+	-- Cura externa bloqueada (Dominio del Vacío del Chamán): la propia sí.
+	if fuente ~= objetivo then
+		for _, m in modificadores do
+			local fn = m.BloqueaCura
+			if fn then
+				local ok, si = pcall(fn, fuente, objetivo)
+				if ok and si == true then
+					emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Cura bloqueada")
+					return
+				end
+			end
+		end
 	end
 	-- Curas bloqueadas o recortadas (Banquete del Bufón).
 	local factor = 1
@@ -945,6 +1046,7 @@ aplicarDanio = function(
 				cantidad *= numeroMod(rec, 1, 0, 3, objetivo, escuela)
 			end
 		end
+		imp.Modificado = cantidad
 		-- Bloqueo legítimo (Paladín con escudo físico): después de las
 		-- reducciones y antes de las absorciones.
 		if fuente then
@@ -1187,6 +1289,16 @@ local function calcularDanio(
 	end
 	if critico then
 		mult *= ClassConfig.MultiplicadorCritico
+		-- Vulnerabilidad crítica (Chamán): solo críticos de quien el
+		-- modificador autoriza (su Party). Vale el mayor.
+		local extraCritico = 1
+		for _, m in modificadores do
+			local fn = m.CriticoRecibido
+			if fn then
+				extraCritico = math.max(extraCritico, numeroMod(fn, 1, 1, 2, fuente, objetivo))
+			end
+		end
+		mult *= extraCritico
 	end
 	local pasivas = fuente.Stats.Pasivas
 	if pasivas.Ejecutor and objetivo.Humanoid.Health < objetivo.Humanoid.MaxHealth * 0.3 then
@@ -1208,7 +1320,10 @@ end
 -- Control
 ------------------------------------------------------------------------
 
-function CombatManager.Aturdir(c: Combatiente, duracion: number)
+-- `ignorarResistencia` (Dominio del Tiempo del Chamán): ni la reducción de
+-- los jefes ni la ventana de rendimientos. La protección de fase
+-- (`Invulnerable`) y la inmunidad a control otorgada siguen valiendo.
+function CombatManager.Aturdir(c: Combatiente, duracion: number, ignorarResistencia: boolean?)
 	if not vivo(c) then
 		return
 	end
@@ -1219,11 +1334,12 @@ function CombatManager.Aturdir(c: Combatiente, duracion: number)
 	local t = ahora()
 	-- Rendimientos decrecientes: tras un aturdimiento hay una ventana de inmunidad,
 	-- así nadie (ni un jefe) puede quedar aturdido para siempre.
-	if t < c.InmuneAturdirHasta and t >= c.AturdidoHasta then
+	if not ignorarResistencia and t < c.InmuneAturdirHasta and t >= c.AturdidoHasta then
 		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
 		return
 	end
-	c.AturdidoHasta = math.max(c.AturdidoHasta, t + duracion * c.ReduccionAturdir)
+	local factor = if ignorarResistencia then 1 else c.ReduccionAturdir
+	c.AturdidoHasta = math.max(c.AturdidoHasta, t + duracion * factor)
 	c.InmuneAturdirHasta = c.AturdidoHasta + ClassConfig.InmunidadAturdir
 	c.Estado = "Stunned"
 	c.Casteo = nil -- el aturdimiento interrumpe el casteo
@@ -1329,6 +1445,7 @@ local function publicarEfectos(c: Combatiente)
 	agregar("Invisible", c.InvisibleHasta, true)
 	agregar("Silenciado", c.SilenciadoHasta, false, silenciosDisipables[c])
 	agregar("Cegado", c.CegadoHasta, false)
+	agregar("Confundido", confundidos[c] or 0, false)
 	agregar("Escudo", if c.Escudo > 0 then c.EscudoHasta else 0, true)
 	agregar("Perforante", c.IgnoraArmaduraHasta, true)
 	agregar("Blindado", c.ReduccionHasta, true)
@@ -1452,7 +1569,20 @@ local function aplicarEfecto(
 	-- inmunidad a su elemento; una resistencia parcial no acorta el control.
 	local elemento = if EfectosCombate.AdmiteElemento(efecto.Tipo) then (efecto :: any).Elemento else nil
 	if elemento then
-		local factor = EfectosCombate.FactorElemental(objetivo.Modelo:GetAttribute(`Resistencia{elemento}`))
+		local resistencia = objetivo.Modelo:GetAttribute(`Resistencia{elemento}`)
+		-- Juicio de los Espíritus (Chamán): resistencia elemental efectiva en
+		-- cero mientras dure. El atributo del modelo no se toca.
+		for _, m in modificadores do
+			local fn = m.IgnorarResistenciaElemental
+			if fn then
+				local ok, si = pcall(fn, objetivo)
+				if ok and si == true then
+					resistencia = nil
+					break
+				end
+			end
+		end
+		local factor = EfectosCombate.FactorElemental(resistencia)
 		if factor <= 0 then
 			emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
 			return
@@ -2095,6 +2225,33 @@ function CombatManager.Silenciado(c: Combatiente): boolean
 	return c.SilenciadoHasta > ahora()
 end
 
+-- Confusión (Hex de Desorientación del Chamán): un monstruo confundido elige
+-- objetivos al azar y no sigue su tabla de amenaza (EnemyManager); un
+-- jugador falla golpes directos (modificador `Fallo` del Chamán). No toca la
+-- entrada de nadie. Vence sola; la inmunidad a control y la fase protegida
+-- la rechazan. Devuelve si entró.
+function CombatManager.Confundir(c: Combatiente, duracion: number): boolean
+	if not vivo(c) or not (duracion > 0 and duracion < 60) then
+		return false
+	end
+	if inmuneControl(c) or c.Modelo:GetAttribute("Invulnerable") == true then
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
+		return false
+	end
+	local d = EfectosCombate.DuracionControl(
+		duracion,
+		EfectosCombate.FactorControlPorRango(jerarquiaDe(c), ClassConfig.ReduccionControlJefe)
+	)
+	confundidos[c] = math.max(confundidos[c] or 0, ahora() + d)
+	emitir(c.Raiz.Position, "Estado", c.Modelo, "Confundido")
+	publicarEfectos(c)
+	return true
+end
+
+function CombatManager.Confundido(c: Combatiente): boolean
+	return (confundidos[c] or 0) > ahora()
+end
+
 function CombatManager.RegistrarEspecial(nombre: string, especial: Especial, revalidar: ValidarEspecial?)
 	especiales[nombre] = especial
 	if revalidar then
@@ -2496,6 +2653,25 @@ end
 -- Cobra maná y recarga. Talentos y consumibles (prisa) acortan la recarga
 -- (salvo `RecargaExacta`); las
 -- largas sobreviven a morir y se guardan en el perfil.
+-- ¿Esta habilidad no pone ni espera recarga ahora? (Avatar del Chamán: sus
+-- tótems). Una excepción temporal: no escribe nada en las recargas guardadas.
+local function sinRecarga(c: Combatiente, hab: Habilidad): boolean
+	for _, m in modificadores do
+		local fn = m.SinRecarga
+		if fn then
+			local ok, si = pcall(fn, c, hab)
+			if ok and si == true then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Torpeza (Chamán): la PRÓXIMA recarga que empiece mientras dure la marca se
+-- alarga una vez. Se consume al cobrar (o en el próximo ataque de un NPC).
+local penalizacionesRecarga: { [Combatiente]: { Factor: number, Hasta: number } } = setmetatable({}, { __mode = "k" }) :: any
+
 local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 	local m = mods(c, hab.Id)
 	local costo = costoDe(c, hab)
@@ -2539,6 +2715,30 @@ local function cobrar(c: Combatiente, hab: Habilidad, t: number)
 		if f < 1 then
 			recarga = math.max(ClassConfig.GCDMinimo, recarga * f)
 		end
+	end
+	-- Avatar del Chamán: sus tótems no ponen recarga (la que ya corría sigue
+	-- corriendo, intacta). Se cobra todo lo demás.
+	if sinRecarga(c, hab) then
+		local libroS = cobrados[c]
+		if not libroS then
+			libroS = LibroCobros.Nuevo()
+			cobrados[c] = libroS
+		end
+		local datosS = if duenio then DataManager.GetData(duenio) else nil
+		LibroCobros.Anotar(
+			libroS,
+			hab.Id,
+			costo,
+			if datosS then datosS.Clase else nil,
+			if duenio then generacionClase[duenio] or 0 else 0,
+			titular.Cooldowns[hab.Id] or 0,
+			t
+		)
+		return
+	end
+	-- Torpeza: solo recargas cortas (no las largas guardadas), una vez.
+	if hab.Cooldown < ClassConfig.CooldownLargo then
+		recarga *= CombatManager.ConsumirPenalizacionRecarga(titular)
 	end
 	titular.Cooldowns[hab.Id] = t + recarga
 	if duenio and hab.Cooldown >= ClassConfig.CooldownLargo then
@@ -3027,7 +3227,7 @@ local function intentarHabilidad(
 		avisar(player, "Estás silenciado.")
 		return
 	end
-	if t < (titularRecarga(c).Cooldowns[hab.Id] or 0) then
+	if t < (titularRecarga(c).Cooldowns[hab.Id] or 0) and not sinRecarga(c, hab) then
 		return
 	end
 	-- Costo EFECTIVO (talentos y modificadores), el mismo que se cobra: con
@@ -3888,6 +4088,38 @@ end
 -- Lentitud de ataque: −`porcentaje` % de velocidad por `duracion` s
 -- (Miasma Ralentizador). Alarga la cadencia de los NPC y la recarga de los
 -- ataques de los jugadores. La misma fuente renueva; vale la peor.
+-- Torpeza (Chamán): la próxima recarga corta de `c` que empiece antes de
+-- `duracion` se multiplica por `factor` (1..2), una sola vez. Se renueva, no
+-- se acumula: vale el mayor factor vigente.
+function CombatManager.PenalizarProximaRecarga(c: Combatiente, factor: number, duracion: number)
+	if not vivo(c) or not (factor == factor and duracion == duracion) then
+		return
+	end
+	local t = ahora()
+	local previa = penalizacionesRecarga[c]
+	local f = math.clamp(factor, 1, 2)
+	if previa and previa.Hasta > t then
+		f = math.max(f, previa.Factor)
+	end
+	penalizacionesRecarga[c] = { Factor = f, Hasta = t + math.clamp(duracion, 0, 60) }
+end
+
+-- La consume (devuelve 1 si no hay ninguna vigente).
+function CombatManager.ConsumirPenalizacionRecarga(c: Combatiente): number
+	local p = penalizacionesRecarga[c]
+	if not p then
+		return 1
+	end
+	penalizacionesRecarga[c] = nil
+	return if p.Hasta > ahora() then p.Factor else 1
+end
+
+-- ¿Tiene una penalización de recarga pendiente? (para mostrarla)
+function CombatManager.PenalizacionRecargaHasta(c: Combatiente): number
+	local p = penalizacionesRecarga[c]
+	return if p then p.Hasta else 0
+end
+
 function CombatManager.RalentizarAtaques(c: Combatiente, fuente: string, porcentaje: number, duracion: number)
 	if not vivo(c) or inmuneControl(c) then
 		return
@@ -4669,7 +4901,7 @@ local function tick(dt: number): nil
 				for _, m in modificadores do
 					local fn = m.RegenMana
 					if fn then
-						regen *= numeroMod(fn, 1, 1, 3, c)
+						regen *= numeroMod(fn, 1, 0.5, 3, c)
 					end
 				end
 				c.Mana = math.min(c.Stats.ManaMax, c.Mana + regen)

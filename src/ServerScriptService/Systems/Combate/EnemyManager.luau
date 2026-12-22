@@ -60,6 +60,10 @@ export type Npc = {
 	Muerto: boolean,
 	Ignora: { [Combatiente]: number }, -- a quién no persigue, y hasta cuándo
 	DemoraCadaver: number?, -- segundos que queda el cuerpo al morir (por defecto 3)
+	-- Confusión (Chamán): a quién le pega ahora, elegido al azar, y hasta
+	-- cuándo vale esa elección (se vuelve a sortear cada segundo).
+	Confuso: Combatiente?,
+	ConfusoHasta: number,
 	-- Callbacks opcionales (jefes)
 	AlTick: ((npc: Npc) -> ())?,
 	AlMorir: ((npc: Npc) -> ())?,
@@ -245,8 +249,33 @@ local function reiniciar(npc: Npc)
 	end
 end
 
+-- Confundido (Hex del Chamán): cada segundo sortea a quién pegarle entre lo
+-- atacable cerca, sin mirar la amenaza. Puede no haber nadie.
+local RADIO_CONFUSION = 20
+local function objetivoConfuso(npc: Npc): Combatiente?
+	local c = npc.Combatiente
+	local t = ahora()
+	local actual = npc.Confuso
+	if actual and npc.ConfusoHasta > t and CombatManager.PuedeAtacarA(c, actual) then
+		return actual
+	end
+	local candidatos = {}
+	for _, o in CombatManager.EnemigosEnRadio(c, c.Raiz.Position, RADIO_CONFUSION) do
+		if CombatManager.PuedeAtacarA(c, o) then
+			table.insert(candidatos, o)
+		end
+	end
+	local elegido = if #candidatos > 0 then candidatos[math.random(1, #candidatos)] else nil
+	npc.Confuso = elegido
+	npc.ConfusoHasta = t + 1
+	return elegido
+end
+
 local function elegirObjetivo(npc: Npc): Combatiente?
 	local c = npc.Combatiente
+	if CombatManager.Confundido(c) then
+		return objetivoConfuso(npc)
+	end
 	local provocador = c.ProvocadoPor
 	if provocador and CombatManager.EstaVivo(provocador) then
 		return provocador
@@ -292,8 +321,13 @@ local function pensar(npc: Npc): nil
 	end
 
 	limpiarAmenaza(npc)
-	detectarOcultos(npc)
-	if next(npc.Amenaza) == nil and p.RadioAgro > 0 then
+	-- Cegado (Tinieblas del Chamán y demás cegueras): no detecta ocultos ni
+	-- descubre gente nueva; sigue con lo que ya tenía en la tabla.
+	local ciego = c.CegadoHasta > ahora()
+	if not ciego then
+		detectarOcultos(npc)
+	end
+	if not ciego and next(npc.Amenaza) == nil and p.RadioAgro > 0 then
 		-- Detecta al jugador visible más cercano dentro del radio de agro.
 		local cercano: Combatiente? = nil
 		local mejor = p.RadioAgro
@@ -309,6 +343,11 @@ local function pensar(npc: Npc): nil
 	end
 
 	local objetivo = elegirObjetivo(npc)
+	if not objetivo and CombatManager.Confundido(c) then
+		-- Confundido sin nadie a mano: se queda dando vueltas, no se reinicia.
+		detenerse(npc)
+		return nil
+	end
 	if not objetivo then
 		-- Perdió a todos (murieron o se volvieron invisibles): si estaba peleando,
 		-- se reinicia por completo (vida, furia y aportes). Así un jefe no se
@@ -343,7 +382,9 @@ local function pensar(npc: Npc): nil
 	local t = ahora()
 	if t >= npc.ProximoAtaque then
 		-- Lentitud de ataque (Miasma del Summoner): la cadencia se estira.
-		npc.ProximoAtaque = t + p.CadenciaAtaque * CombatManager.FactorCadencia(c)
+		-- Torpeza del Chamán: el próximo ataque tarda más, una vez.
+		npc.ProximoAtaque = t
+			+ p.CadenciaAtaque * CombatManager.FactorCadencia(c) * CombatManager.ConsumirPenalizacionRecarga(c)
 		-- Aviso visible antes del golpe: es la señal para hacer parry.
 		CombatManager.Anunciar(c, "¡!")
 		task.delay(EnemigosConfig.AvisoAtaque, function()
@@ -400,6 +441,8 @@ function EnemyManager.Crear(params: ParametrosNpc): Npc?
 		Muerto = false,
 		Ignora = {},
 		DemoraCadaver = nil,
+		Confuso = nil,
+		ConfusoHasta = 0,
 		AlTick = nil,
 		AlMorir = nil,
 		AlReiniciar = nil,

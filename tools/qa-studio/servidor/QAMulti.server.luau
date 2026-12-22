@@ -38,7 +38,7 @@ local PaladinConfig = require(Configs.PaladinConfig)
 local B = PaladinConfig.Balance
 local CLASE = PaladinConfig.ClaseId
 
-print("[QA] VERSION|multi 10")
+print("[QA] VERSION|multi 11")
 
 local casos = {}
 local errores = {}
@@ -1995,8 +1995,12 @@ local congelados: { [any]: number } = {}
 local function congelar(lista: { Player })
 	for _, p in lista do
 		local x = cb(p)
-		if x and congelados[x] == nil then
-			congelados[x] = x.Stats.RegenMana
+		if x then
+			-- Siempre a 0 (el motor puede recalcular las estadísticas al
+			-- cambiar de clase); el valor original se guarda una sola vez.
+			if congelados[x] == nil then
+				congelados[x] = x.Stats.RegenMana
+			end
 			x.Stats.RegenMana = 0
 		end
 	end
@@ -2175,6 +2179,7 @@ local function arcanistaMulti()
 	congelar({ C })
 	llevar(C, base * CFrame.new(-10, 0, -10))
 	curar(D)
+	congelar({ C, D })
 	fijarMana(C, 0)
 	d0 = manaC(D)
 	usarArc("ARC_001", C)
@@ -2409,6 +2414,413 @@ local function arcanistaMulti()
 	zona:Destroy()
 end
 
+------------------------------------------------------------------------
+-- Chamán (orden del 22/12): tótems reales, maldiciones en la tubería,
+-- controles del motor, PvP sobre Bj (Azul) y legendarias.
+------------------------------------------------------------------------
+local ChamanManager: any = nil
+local CH = "Chaman"
+local idxCh: { [string]: number } = {}
+
+local function usarCh(id: string, objetivo: Instance?, punto: Vector3?, espera: number?)
+	listo(D)
+	curar(D)
+	cliente(D, "Usar", idxCh[id], objetivo, punto)
+	task.wait(espera or 0.5)
+end
+
+local function efectosModelo(m: Model): string
+	local e = m:GetAttribute("Efectos")
+	local l = {}
+	if typeof(e) == "string" then
+		for parte in string.gmatch(e, "[^;]+") do
+			table.insert(l, string.match(parte, "^([^|]+)") or parte)
+		end
+	end
+	table.sort(l)
+	return table.concat(l, ", ")
+end
+
+local function totemsEnMundo(): { Model }
+	local lista = {}
+	local f = workspace:FindFirstChild("TotemsChaman")
+	if f then
+		for _, m in f:GetChildren() do
+			if m:IsA("Model") and CombatManager.Obtener(m) then
+				table.insert(lista, m)
+			end
+		end
+	end
+	return lista
+end
+
+-- Daño de prueba sin azar (sin crítico ni escala): base 100 de `fuente`.
+local function danioDe(fuente: any, objetivo: any, escuela: string): number
+	local antes = objetivo.Humanoid.Health
+	CombatManager.AplicarEfecto(
+		fuente,
+		objetivo,
+		{ Tipo = "Danio", Escuela = escuela, Base = 100, Escala = "Ataque", Factor = 0 } :: any,
+		"QA"
+	)
+	return antes - objetivo.Humanoid.Health
+end
+
+local function chamanMulti()
+	ChamanManager = require(Systems.Combate.ChamanManager)
+	for i, h in ClassConfig.Clases[CH].Habilidades do
+		idxCh[h.Id] = i
+	end
+	elegir(D, CH)
+	elegir(Bj, "Healer")
+	DataManager.SetFaccion(D, "Rojo")
+	DataManager.SetFaccion(A, "Rojo")
+	DataManager.SetFaccion(Bj, "Azul")
+	todosVivos({ A, Bj, C, D })
+	local cats = { 0, 0, 0, 0 }
+	for _, h in ClassConfig.Clases[CH].Habilidades do
+		cats[h.Categoria] += 1
+	end
+	comprobar(
+		"CH-00",
+		DataManager.GetData(D).Clase == CH and table.concat(cats, "/") == "8/8/8/6",
+		`D es {DataManager.GetData(D).Clase}; 30 habilidades {table.concat(cats, "/")}; maná máx {cb(D).Stats.ManaMax}`
+	)
+	local base = cb(D).Raiz.CFrame * CFrame.new(-60, 0, -60)
+	llevar(D, base)
+	llevar(A, base * CFrame.new(-6, 0, 0))
+	-- El muñeco: un NPC del motor, sin jefe al principio.
+	munieco.Modelo:SetAttribute("Rango", nil)
+	munieco.Modelo:PivotTo(base * CFrame.new(0, 0, -10))
+	munieco.Humanoid.Health = munieco.Humanoid.MaxHealth
+	task.wait(0.4)
+	local pm = munieco.Raiz.Position
+
+	-- 001: tótem real (combatiente con vida) y lentitud real por pulso.
+	local v0 = munieco.Humanoid.WalkSpeed
+	usarCh("CHAMAN_001", nil, pm + Vector3.new(3, 0, 0), 0.6)
+	local tot = totemsEnMundo()
+	local ent = if #tot > 0 then CombatManager.Obtener(tot[1]) else nil
+	local v1 = munieco.Humanoid.WalkSpeed
+	comprobar(
+		"CH-TOTEM",
+		ent ~= nil and math.abs(ent.Humanoid.MaxHealth - math.floor(cb(D).Humanoid.MaxHealth * 0.25)) <= 1 and v1 < v0 * 0.75,
+		`tótems en el mundo {#tot}; vida {if ent then ent.Humanoid.MaxHealth else "-"}; velocidad del muñeco {v0} → {v1} (−30 %)`
+	)
+	-- Cupo 2: el tercero saca al más viejo.
+	usarCh("CHAMAN_004", nil, pm + Vector3.new(-3, 0, 0), 0.9)
+	usarCh("CHAMAN_013", nil, pm + Vector3.new(0, 0, 3), 0.9)
+	local n = ChamanManager.Totems(D)
+	comprobar(
+		"CH-CUPO",
+		n == 2 and #totemsEnMundo() == 2 and (ent == nil or not CombatManager.EstaVivo(ent) or ent.Modelo.Parent == nil),
+		`activos {n} (cupo 2), en el mundo {#totemsEnMundo()}; el primero se fue {tostring(ent == nil or ent.Modelo.Parent == nil)}`
+	)
+	comprobar(
+		"CH-DESARME",
+		CombatManager.Desarmado(munieco),
+		`muñeco desarmado por el tótem {tostring(CombatManager.Desarmado(munieco))}`
+	)
+	-- 004: −15 % daño mágico y regeneración del muñeco (en sus efectos).
+	comprobar(
+		"CH-SUPRESION",
+		string.find(efectosModelo(munieco.Modelo), "Daño mágico reducido", 1, true) ~= nil,
+		`efectos del muñeco [{efectosModelo(munieco.Modelo)}]`
+	)
+	-- Destruir un tótem: sale del cupo y no pulsa más.
+	local vivos = totemsEnMundo()
+	local victima = if #vivos > 0 then CombatManager.Obtener(vivos[1]) else nil
+	if victima then
+		CombatManager.DanioDirecto(munieco, victima, 1e7, "Fisico" :: any, false)
+	end
+	task.wait(0.6)
+	comprobar(
+		"CH-DESTRUIR",
+		ChamanManager.Totems(D) == 1 and #totemsEnMundo() == 1,
+		`tras destruir uno: activos {ChamanManager.Totems(D)}, en el mundo {#totemsEnMundo()}`
+	)
+	-- 021: gemelos, dos entidades, −60 % velocidad de ataque.
+	usarCh("CHAMAN_021", nil, pm + Vector3.new(0, 0, 4), 0.9)
+	comprobar(
+		"CH-GEMELOS",
+		ChamanManager.Totems(D) == 2 and CombatManager.FactorCadencia(munieco) > 2,
+		`activos {ChamanManager.Totems(D)}; cadencia del muñeco ×{string.format("%.2f", CombatManager.FactorCadencia(munieco))} (−60 % = ×2,5)`
+	)
+
+	-- 002 Fragilidad: defensa física efectiva −20 % (daño medido).
+	local xa = cb(A)
+	local critico = xa.Stats.Critico
+	xa.Stats.Critico = 0
+	munieco.Humanoid.Health = munieco.Humanoid.MaxHealth
+	local sin = danioDe(xa, munieco, "Fisico")
+	usarCh("CHAMAN_002", munieco.Modelo, nil)
+	local con = danioDe(xa, munieco, "Fisico")
+	comprobar(
+		"CH-FRAGILIDAD",
+		con > sin,
+		`golpe de 100 de A al muñeco: {string.format("%.1f", sin)} sin maldición, {string.format("%.1f", con)} con −20 % de defensa física`
+	)
+
+	-- 006 + 030 Legado: el muñeco pega 15 % menos y lo evitado es escudo.
+	usarCh("CHAMAN_006", munieco.Modelo, nil)
+	usarCh("CHAMAN_030", nil, nil)
+	GrupoManager.Formar(D, { A })
+	task.wait(0.3)
+	curar(A)
+	xa.Escudo, xa.EscudoHasta = 0, 0
+	local h0 = xa.Humanoid.Health
+	CombatManager.DanioDirecto(munieco, xa, 100, "Fisico" :: any, false)
+	local perdio = h0 - xa.Humanoid.Health
+	local escudo = if xa.EscudoHasta > CombatManager.Ahora() then xa.Escudo else 0
+	local acreditado = ChamanManager.Legado(cb(D))
+	comprobar(
+		"CH-LEGADO",
+		math.abs(perdio - 85) <= 1 and escudo >= 6 and escudo <= 8 and math.abs(acreditado - 15) <= 1,
+		`golpe de 100 a A: perdió {perdio} (−15 %); evitado acreditado {acreditado}; escudo {escudo} (×0,5)`
+	)
+
+	-- Inversión: un común no; un élite sí.
+	listo(D)
+	cliente(D, "Usar", idxCh.CHAMAN_015, munieco.Modelo, nil)
+	task.wait(0.4)
+	local rechazo = not CombatManager.EnRecarga(D, "CHAMAN_015")
+	munieco.Modelo:SetAttribute("Rango", "Elite")
+	usarCh("CHAMAN_015", munieco.Modelo, nil)
+	comprobar(
+		"CH-INVERSION",
+		rechazo and CombatManager.EnRecarga(D, "CHAMAN_015"),
+		`común rechazado {tostring(rechazo)}; élite: aplicada {tostring(CombatManager.EnRecarga(D, "CHAMAN_015"))}; aviso: {avisos(D)}`
+	)
+	munieco.Modelo:SetAttribute("Rango", nil)
+
+	-- Hex, Conmoción (cono al frente), Vórtice, Prisión no aplica a anclado.
+	usarCh("CHAMAN_005", munieco.Modelo, nil)
+	comprobar("CH-HEX", CombatManager.Confundido(munieco), `muñeco confundido {tostring(CombatManager.Confundido(munieco))}`)
+	llevar(D, CFrame.lookAt(base.Position, Vector3.new(pm.X, base.Position.Y, pm.Z)))
+	munieco.InmuneAturdirHasta = 0
+	munieco.AturdidoHasta = 0
+	usarCh("CHAMAN_016", nil, nil)
+	comprobar(
+		"CH-CONMOCION",
+		munieco.AturdidoHasta > CombatManager.Ahora(),
+		`muñeco al frente aturdido {tostring(munieco.AturdidoHasta > CombatManager.Ahora())}`
+	)
+	usarCh("CHAMAN_012", nil, pm, 0.6)
+	comprobar(
+		"CH-VORTICE",
+		string.find(efectosModelo(munieco.Modelo), "Defensa mágica reducida", 1, true) ~= nil,
+		`efectos del muñeco [{efectosModelo(munieco.Modelo)}]`
+	)
+
+	-- Vulnerabilidad: crítico forzado de A (Party) contra el de Bj (no).
+	usarCh("CHAMAN_024", nil, nil)
+	CombatManager.OtorgarEstado(xa, "CriticoGarantizado", 3)
+	munieco.Humanoid.Health = munieco.Humanoid.MaxHealth
+	local critA = danioDe(xa, munieco, "Magico")
+	local xb = cb(Bj)
+	local critB0 = xb.Stats.Critico
+	CombatManager.OtorgarEstado(xb, "CriticoGarantizado", 3)
+	llevar(Bj, base * CFrame.new(4, 0, -6))
+	local critB = danioDe(xb, munieco, "Magico")
+	comprobar(
+		"CH-VULNERABILIDAD",
+		critB > 0 and critA / critB > 1.3 and critA / critB < 1.5,
+		`crítico de A (Party) {string.format("%.1f", critA)} vs de Bj {string.format("%.1f", critB)}: ×{string.format("%.2f", critA / math.max(critB, 1))} (esperado ×1,4)`
+	)
+	xb.Stats.Critico = critB0
+	xa.Stats.Critico = critico
+	CombatManager.OtorgarEstado(xa, "CriticoGarantizado", 0)
+	CombatManager.OtorgarEstado(xb, "CriticoGarantizado", 0)
+
+	-- PvP sobre Bj (Azul) en una zona PvP.
+	local zona = Instance.new("Part")
+	zona.Name = "QA_ZonaPvP"
+	zona.Anchored = true
+	zona.CanCollide = false
+	zona.CanQuery = false
+	zona.Transparency = 1
+	zona.Size = Vector3.new(300, 80, 300)
+	zona.CFrame = CFrame.new(base.Position)
+	zona.Parent = workspace
+	CollectionService:AddTag(zona, "ZonaPvP")
+	llevar(Bj, base * CFrame.new(0, 0, 8))
+	task.wait(0.5)
+	local pb = cb(Bj).Raiz.Position
+	-- Torpeza: la próxima recarga de Bj es un 30 % más larga.
+	usarCh("CHAMAN_003", nil, nil)
+	listo(Bj)
+	local idxCastigo = 0
+	for i, h in ClassConfig.Clases.Healer.Habilidades do
+		if h.Id == "Castigo" then
+			idxCastigo = i
+		end
+	end
+	munieco.Modelo:PivotTo(cb(Bj).Raiz.CFrame * CFrame.new(0, 0, -8))
+	task.wait(0.2)
+	cliente(Bj, "Usar", idxCastigo, munieco.Modelo, nil)
+	task.wait(0.3)
+	local resta = (cb(Bj).Cooldowns.Castigo or 0) - CombatManager.Ahora()
+	local castigo = ClassConfig.Clases.Healer.Habilidades[idxCastigo].Cooldown
+	comprobar(
+		"CH-TORPEZA",
+		resta > castigo * 1.15,
+		`recarga de Castigo de Bj: {string.format("%.2f", resta + 0.3)} s (normal {castigo}; +30 % = {castigo * 1.3})`
+	)
+	munieco.Modelo:PivotTo(base * CFrame.new(0, 0, -10))
+	-- Onda: a un jugador se lo corre por un lugar seguro.
+	llevar(Bj, base * CFrame.new(0, 0, 6))
+	local antesB = cb(Bj).Raiz.Position
+	usarCh("CHAMAN_007", nil, nil, 0.8)
+	local movido = (cb(Bj).Raiz.Position - antesB).Magnitude
+	comprobar("CH-ONDA", movido > 3, `Bj desplazado {string.format("%.1f", movido)} studs`)
+	-- Marca: revela y no deja volver al sigilo.
+	llevar(Bj, base * CFrame.new(0, 0, 8))
+	CombatManager.EntrarSigilo(cb(Bj), 10)
+	local oculto = CombatManager.EsInvisible(cb(Bj))
+	usarCh("CHAMAN_008", nil, cb(Bj).Raiz.Position)
+	local revelado = not CombatManager.EsInvisible(cb(Bj))
+	CombatManager.EntrarSigilo(cb(Bj), 10)
+	local bloqueado = not CombatManager.EsInvisible(cb(Bj))
+	comprobar(
+		"CH-MARCA",
+		oculto and revelado and bloqueado,
+		`oculto {tostring(oculto)} → revelado {tostring(revelado)}; volver al sigilo bloqueado {tostring(bloqueado)}`
+	)
+	-- Silencio por tótem, Fatiga, Prisión, Tinieblas.
+	usarCh("CHAMAN_009", nil, cb(Bj).Raiz.Position + Vector3.new(2, 0, 0), 0.6)
+	comprobar("CH-SILENCIO", CombatManager.Silenciado(cb(Bj)), `Bj silenciado {tostring(CombatManager.Silenciado(cb(Bj)))}`)
+	local vb0 = cb(Bj).Humanoid.WalkSpeed
+	usarCh("CHAMAN_014", nil, nil)
+	local vb1 = cb(Bj).Humanoid.WalkSpeed
+	comprobar("CH-FATIGA", vb1 <= vb0 * 0.55, `velocidad de Bj {vb0} → {vb1} (−50 %)`)
+	usarCh("CHAMAN_011", nil, cb(Bj).Raiz.Position)
+	comprobar("CH-PRISION", CombatManager.Inmovil(cb(Bj)), `Bj inmovilizado {tostring(CombatManager.Inmovil(cb(Bj)))}`)
+	usarCh("CHAMAN_019", nil, nil)
+	comprobar(
+		"CH-TINIEBLAS",
+		cb(Bj).CegadoHasta > CombatManager.Ahora() and typeof(Bj:GetAttribute("CegueraChamanHasta")) == "number",
+		`Bj cegado {tostring(cb(Bj).CegadoHasta > CombatManager.Ahora())}; aviso solo a Bj {tostring(Bj:GetAttribute("CegueraChamanHasta") ~= nil)}`
+	)
+	-- Vacío: la cura de otro a Bj no entra; la propia sí.
+	usarCh("CHAMAN_018", nil, cb(Bj).Raiz.Position, 0.6)
+	local xbj = cb(Bj)
+	xbj.Humanoid.Health = xbj.Humanoid.MaxHealth * 0.5
+	local hb0 = xbj.Humanoid.Health
+	CombatManager.Curar(cb(C), xbj, 50)
+	local externa = xbj.Humanoid.Health - hb0
+	CombatManager.Curar(xbj, xbj, 50)
+	local propia = xbj.Humanoid.Health - hb0 - externa
+	comprobar(
+		"CH-VACIO",
+		externa == 0 and propia > 0,
+		`cura de C a Bj: +{externa} (bloqueada); cura propia de Bj: +{propia}`
+	)
+	-- Rompe-Escudos sobre el escudo común.
+	CombatManager.DarEscudo(xbj, 100, 10)
+	usarCh("CHAMAN_022", nil, nil)
+	comprobar("CH-ROMPE", xbj.Escudo == 0, `escudo de Bj 100 → {xbj.Escudo}`)
+	-- Éxtasis: moverse dentro paraliza (no cada cuadro).
+	task.wait(3.2) -- que venza la raíz y la ventana de rendimientos
+	usarCh("CHAMAN_023", nil, cb(Bj).Raiz.Position, 0.6)
+	llevar(Bj, cb(Bj).Raiz.CFrame * CFrame.new(3, 0, 0))
+	task.wait(0.7)
+	comprobar(
+		"CH-EXTASIS",
+		cb(Bj).AturdidoHasta > CombatManager.Ahora() - 0.5,
+		`Bj se movió dentro del campo: paralizado {tostring(cb(Bj).AturdidoHasta > CombatManager.Ahora() - 0.5)}`
+	)
+	-- Cúpula: Bj no lanza nada y va al 10 %.
+	task.wait(1.5)
+	usarCh("CHAMAN_029", nil, nil, 0.7)
+	listo(Bj)
+	cliente(Bj, "Usar", idxCastigo, munieco.Modelo, nil)
+	task.wait(0.4)
+	comprobar(
+		"CH-CUPULA",
+		not CombatManager.EnRecarga(Bj, "Castigo") and cb(Bj).Humanoid.WalkSpeed <= 16 * 0.12,
+		`Bj intentó Castigo: lanzado {tostring(CombatManager.EnRecarga(Bj, "Castigo"))}; velocidad {cb(Bj).Humanoid.WalkSpeed}; aviso: {avisos(Bj)}`
+	)
+	zona:Destroy()
+	llevar(Bj, base * CFrame.new(80, 0, 80))
+
+	-- Tormenta (necesita tótem), Congelar a un jefe, Apocalipsis, Juicio.
+	munieco.Modelo:PivotTo(base * CFrame.new(0, 0, -10))
+	task.wait(0.3)
+	usarCh("CHAMAN_001", nil, munieco.Raiz.Position + Vector3.new(2, 0, 0), 0.9)
+	usarCh("CHAMAN_020", nil, nil, 1.2)
+	comprobar(
+		"CH-TORMENTA",
+		CombatManager.Inmovil(munieco) and typeof(D:GetAttribute("CanalChamanHasta")) == "number",
+		`canalizando {tostring(D:GetAttribute("CanalChamanHasta") ~= nil)}; muñeco inmovilizado {tostring(CombatManager.Inmovil(munieco))}`
+	)
+	task.wait(5)
+	munieco.Modelo:SetAttribute("Rango", "RaidBoss")
+	munieco.AturdidoHasta = 0
+	munieco.InmuneAturdirHasta = 0
+	usarCh("CHAMAN_027", nil, nil)
+	local congelado = munieco.AturdidoHasta - CombatManager.Ahora()
+	comprobar(
+		"CH-CONGELAR",
+		congelado > 7,
+		`jefe congelado {string.format("%.1f", congelado)} s (8 s: ignora la reducción de jefe)`
+	)
+	munieco.AturdidoHasta = 0
+	munieco.InmuneAturdirHasta = 0
+	munieco.Humanoid.Health = munieco.Humanoid.MaxHealth
+	local antesJ = danioDe(xa, munieco, "Fisico")
+	usarCh("CHAMAN_028", munieco.Modelo, nil, 6.6)
+	local conJ = danioDe(xa, munieco, "Fisico")
+	comprobar(
+		"CH-JUICIO",
+		string.find(efectosModelo(munieco.Modelo), "Juicio", 1, true) ~= nil and math.abs(conJ - 100) <= 1 and antesJ < 100,
+		`golpe de 100: {string.format("%.1f", antesJ)} antes, {string.format("%.1f", conJ)} con defensas efectivas en 0`
+	)
+	munieco.Modelo:SetAttribute("Rango", nil)
+	munieco.AturdidoHasta = 0
+	munieco.InmuneAturdirHasta = 0
+	usarCh("CHAMAN_026", nil, nil, 1.2)
+	comprobar(
+		"CH-APOCALIPSIS",
+		munieco.AturdidoHasta > CombatManager.Ahora() + 10
+			and string.find(efectosModelo(munieco.Modelo), "Defensa física reducida", 1, true) ~= nil,
+		`muñeco paralizado {string.format("%.1f", munieco.AturdidoHasta - CombatManager.Ahora())} s; efectos [{efectosModelo(munieco.Modelo)}]`
+	)
+	munieco.AturdidoHasta = 0
+
+	-- Avatar: cupo 4, tótems sin recarga, al terminar quedan 2.
+	usarCh("CHAMAN_025", nil, nil)
+	local idsAntes = CombatManager.EnRecarga(D, "CHAMAN_001")
+	for i = 1, 4 do
+		curar(D)
+		cliente(D, "Usar", idxCh.CHAMAN_001, nil, munieco.Raiz.Position + Vector3.new(i * 2 - 5, 0, 3))
+		task.wait(0.9)
+	end
+	local enAvatar = ChamanManager.Totems(D)
+	comprobar(
+		"CH-AVATAR",
+		enAvatar == 4 and D:GetAttribute("CupoTotemsChaman") == 4,
+		`cuatro tótems seguidos sin esperar la recarga: activos {enAvatar}, cupo {tostring(D:GetAttribute("CupoTotemsChaman"))}; recarga previa {tostring(idsAntes)}`
+	)
+	esperar(function()
+		return D:GetAttribute("AvatarChamanHasta") == nil
+	end, 22)
+	task.wait(0.5)
+	comprobar(
+		"CH-AVATAR-FIN",
+		ChamanManager.Totems(D) <= 2 and D:GetAttribute("CupoTotemsChaman") == 2,
+		`al terminar: activos {ChamanManager.Totems(D)}, cupo {tostring(D:GetAttribute("CupoTotemsChaman"))}`
+	)
+
+	-- Morir: no quedan tótems huérfanos.
+	usarCh("CHAMAN_001", nil, munieco.Raiz.Position + Vector3.new(3, 0, 0), 0.9)
+	local xd = cb(D)
+	xd.Humanoid.Health = 0
+	task.wait(1)
+	comprobar("CH-MUERTE", ChamanManager.Totems(D) == 0 and #totemsEnMundo() == 0, `tras morir: tótems {#totemsEnMundo()}`)
+	reaparecer(D)
+	GrupoManager.Formar(D, {})
+end
+
 local ok, err = pcall(function()
 	local t = os.clock()
 	while #Players:GetPlayers() < 5 and os.clock() - t < 120 do
@@ -2451,6 +2863,13 @@ local ok, err = pcall(function()
 	end
 	if marca and marca:GetAttribute("Solo") == "Summoner" then
 		summonerMulti()
+		return
+	end
+	if marca and marca:GetAttribute("Solo") == "Chaman" then
+		local okC, errC = pcall(chamanMulti)
+		if not okC then
+			caso("CH-X", "FALLA", "Error en la prueba: " .. tostring(errC))
+		end
 		return
 	end
 	if marca and marca:GetAttribute("Solo") == "Arcanista" then

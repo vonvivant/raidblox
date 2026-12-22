@@ -40,6 +40,7 @@ ARCHIVOS_SERVIDOR = [
     "ServerScriptService/Systems/FaccionesManager",
     "ServerScriptService/Systems/Combate/PlanoGeometra",
     "ServerScriptService/Systems/Combate/GeometraManager",
+    "ServerScriptService/Systems/Combate/ChamanManager",
 ]
 
 PRELUDIO = r"""

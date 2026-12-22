@@ -332,4 +332,27 @@ for _, h in ArcanistaConfig.Habilidades do
 	VisualConfig[h.Id] = v
 end
 
+-- Chamán (22/12): verde espiritual y humo oscuro, runas en las áreas. Las
+-- áreas grandes (III–IV) son ondas. Provisional, no arte final.
+local ChamanConfig = require(script.Parent.ChamanConfig)
+local VERDE_CH = Color3.fromRGB(90, 200, 120)
+local HUMO_CH = Color3.fromRGB(70, 50, 90)
+for _, h in ChamanConfig.Habilidades do
+	local cat = h.Categoria or 1
+	local color = if cat % 2 == 0 then HUMO_CH else VERDE_CH
+	local v: Visual = {
+		AnimCasteo = if h.TiempoCasteo > 0 then "Conjurar" else nil,
+		Casteo = if h.TiempoCasteo > 0 then color else nil,
+	}
+	if h.Objetivo == "Enemigo" then
+		v.Anim = "Lanzar"
+		v.Haz = color
+		v.Impacto = { Estilo = if cat >= 3 then "Explosion" else "Chispas", Color = color }
+	else
+		v.Anim = if cat >= 3 then "Grito" else "Guardia"
+		v.Area = { Estilo = if cat >= 3 then "Onda" else "Aura", Color = color }
+	end
+	VisualConfig[h.Id] = v
+end
+
 return VisualConfig
