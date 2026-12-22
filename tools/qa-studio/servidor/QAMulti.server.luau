@@ -1945,6 +1945,40 @@ local function fijarMana(p: Player, valor: number)
 		CombatManager.FijarManaExacto(x, valor)
 	end
 end
+-- La regeneración natural (maná y vida fuera de combate) tapa lo que se
+-- mide: mientras dura la suite, maná sin regeneración y todos «en combate».
+local congelados: { [any]: number } = {}
+local function congelar(lista: { Player })
+	for _, p in lista do
+		local x = cb(p)
+		if x and congelados[x] == nil then
+			congelados[x] = x.Stats.RegenMana
+			x.Stats.RegenMana = 0
+		end
+	end
+end
+local function descongelar()
+	for x, regen in congelados do
+		x.Stats.RegenMana = regen
+	end
+	table.clear(congelados)
+end
+local enCombate = false
+local function mantenerEnCombate(lista: { Player })
+	enCombate = true
+	task.spawn(function()
+		while enCombate do
+			for _, p in lista do
+				local x = cb(p)
+				if x then
+					x.UltimoCombate = CombatManager.Ahora()
+				end
+			end
+			task.wait(0.3)
+		end
+	end)
+end
+
 local function usarArc(id: string, objetivo: Player?, espera: number?)
 	listo(D)
 	cliente(D, "Usar", idxArc[id], if objetivo then objetivo.Character else nil, nil)
@@ -1979,6 +2013,8 @@ local function arcanistaMulti()
 	llevar(C, base * CFrame.new(-10, 0, -10))
 	task.wait(0.5)
 	local nominal = nivel * 100
+	congelar({ A, Bj, C, D })
+	mantenerEnCombate({ A, Bj, C, D })
 
 	-- Transferencia normal: 1 por nivel, cuesta 120 %.
 	curar(D)
@@ -2088,6 +2124,7 @@ local function arcanistaMulti()
 	elegir(C, ARC)
 	task.wait(0.5)
 	todosVivos({ C })
+	congelar({ C })
 	llevar(C, base * CFrame.new(-10, 0, -10))
 	curar(D)
 	fijarMana(C, 0)
@@ -2108,7 +2145,9 @@ local function arcanistaMulti()
 		`al terminar: {tostring(D:GetAttribute("EnergiaArcanaEstado"))} {tostring(D:GetAttribute("EnergiaArcana"))} %, aura quitada`
 	)
 
-	-- Energía caminando de verdad (el cliente mueve su personaje).
+	-- Energía caminando de verdad (el cliente mueve su personaje). Fuera de
+	-- combate a propósito (no importa: caminar carga igual).
+	enCombate = false
 	local e0 = D:GetAttribute("EnergiaArcana") or 0
 	cliente(D, "Caminar", 9, 30)
 	local e1 = D:GetAttribute("EnergiaArcana") or 0
@@ -2118,6 +2157,7 @@ local function arcanistaMulti()
 		`9 s caminando: energía {e0} → {e1} % (90 s = 100 %: esperado ~10 %)`
 	)
 
+	mantenerEnCombate({ A, Bj, C, D })
 	-- Zona PvP para lo ofensivo y el control sobre Bj.
 	local zona = Instance.new("Part")
 	zona.Name = "QA_ZonaPvP"
@@ -2295,6 +2335,8 @@ local function arcanistaMulti()
 	todosVivos({ D })
 	task.wait(0.6)
 	comprobar("ARC-MUERTE", (D:GetAttribute("EnergiaArcana") or 0) == 0, `energía tras morir: {tostring(D:GetAttribute("EnergiaArcana"))} %`)
+	enCombate = false
+	descongelar()
 	zona:Destroy()
 end
 
