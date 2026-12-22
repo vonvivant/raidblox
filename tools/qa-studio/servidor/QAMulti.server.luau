@@ -2210,12 +2210,17 @@ local function arcanistaMulti()
 	task.spawn(function()
 		local x = cb(D)
 		local prev = x and x.Raiz.Position
+		local tPrev = os.clock()
 		while midiendo and x and prev do
 			task.wait(0.25)
+			-- El intervalo real (task.wait se estira con carga), como el servidor.
+			local tAhora = os.clock()
+			local dt = tAhora - tPrev
+			tPrev = tAhora
 			local pos = x.Raiz.Position
-			local v = Vector3.new(pos.X - prev.X, 0, pos.Z - prev.Z).Magnitude / 0.25
-			if v >= 4 then
-				movido += 0.25
+			local v = Vector3.new(pos.X - prev.X, 0, pos.Z - prev.Z).Magnitude / math.max(dt, 1e-3)
+			if v >= 4 and dt < 2 then
+				movido += dt
 			end
 			prev = pos
 		end
@@ -2775,9 +2780,11 @@ local function chamanMulti()
 	munieco.AturdidoHasta = 0
 	munieco.InmuneAturdirHasta = 0
 	munieco.Humanoid.Health = munieco.Humanoid.MaxHealth
+	xa.Stats.Critico = 0 -- sin azar: un crítico confundiría la medida
 	local antesJ = danioDe(xa, munieco, "Fisico")
 	usarCh("CHAMAN_028", munieco.Modelo, nil, 6.6)
 	local conJ = danioDe(xa, munieco, "Fisico")
+	xa.Stats.Critico = critico
 	comprobar(
 		"CH-JUICIO",
 		string.find(efectosModelo(munieco.Modelo), "Juicio", 1, true) ~= nil and math.abs(conJ - 100) <= 1 and antesJ < 100,
