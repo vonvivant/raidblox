@@ -549,7 +549,8 @@ end)
 
 prueba("chaman servidor: Legado convierte el daño EVITADO real en escudo, una vez por golpe", function()
 	ejecutar(function(x)
-		local c = x.jugador(1, "Chaman", nil, "g")
+		-- UserId negativo, como los jugadores de prueba de Studio.
+		local c = x.jugador(-1, "Chaman", nil, "g")
 		local a = x.jugador(2, "Guerrero", Vector3.new(3, 0, 0), "g")
 		local ajeno = x.jugador(3, "Mago", Vector3.new(4, 0, 0), nil)
 		local e = x.enemigo(Vector3.new(5, 0, 0))

@@ -2508,8 +2508,9 @@ local function chamanMulti()
 		`tótems en el mundo {#tot}; vida {if ent then ent.Humanoid.MaxHealth else "-"}; velocidad del muñeco {v0} → {v1} (−30 %)`
 	)
 	-- Cupo 2: el tercero saca al más viejo.
-	usarCh("CHAMAN_004", nil, pm + Vector3.new(-3, 0, 0), 0.9)
-	usarCh("CHAMAN_013", nil, pm + Vector3.new(0, 0, 3), 0.9)
+	task.wait(0.5) -- ritmo mínimo entre tótems (0,75 s)
+	usarCh("CHAMAN_004", nil, pm + Vector3.new(-3, 0, 0), 1)
+	usarCh("CHAMAN_013", nil, pm + Vector3.new(0, 0, 3), 1)
 	local n = ChamanManager.Totems(D)
 	comprobar(
 		"CH-CUPO",
@@ -2540,14 +2541,18 @@ local function chamanMulti()
 		`tras destruir uno: activos {ChamanManager.Totems(D)}, en el mundo {#totemsEnMundo()}`
 	)
 	-- 021: gemelos, dos entidades, −60 % velocidad de ataque.
-	usarCh("CHAMAN_021", nil, pm + Vector3.new(0, 0, 4), 0.9)
+	task.wait(0.5)
+	usarCh("CHAMAN_021", nil, pm + Vector3.new(0, 0, 4), 1)
 	comprobar(
 		"CH-GEMELOS",
 		ChamanManager.Totems(D) == 2 and CombatManager.FactorCadencia(munieco) > 2,
 		`activos {ChamanManager.Totems(D)}; cadencia del muñeco ×{string.format("%.2f", CombatManager.FactorCadencia(munieco))} (−60 % = ×2,5)`
 	)
 
-	-- 002 Fragilidad: defensa física efectiva −20 % (daño medido).
+	-- 002 Fragilidad: defensa física efectiva −20 % (daño medido). El muñeco
+	-- no tiene defensa propia: se le pone una para medir.
+	local defensaMunieco = munieco.Stats.Defensa
+	munieco.Stats.Defensa = 50
 	local xa = cb(A)
 	local critico = xa.Stats.Critico
 	xa.Stats.Critico = 0
@@ -2657,14 +2662,17 @@ local function chamanMulti()
 	end
 	munieco.Modelo:PivotTo(cb(Bj).Raiz.CFrame * CFrame.new(0, 0, -8))
 	task.wait(0.2)
+	-- Otras lentitudes de ataque (los gemelos) también estiran Castigo.
+	local cadencia = CombatManager.FactorCadencia(cb(Bj))
+	local t0 = CombatManager.Ahora()
 	cliente(Bj, "Usar", idxCastigo, munieco.Modelo, nil)
 	task.wait(0.3)
-	local resta = (cb(Bj).Cooldowns.Castigo or 0) - CombatManager.Ahora()
-	local castigo = ClassConfig.Clases.Healer.Habilidades[idxCastigo].Cooldown
+	local recarga = (cb(Bj).Cooldowns.Castigo or 0) - t0
+	local castigo = ClassConfig.Clases.Healer.Habilidades[idxCastigo].Cooldown * cadencia
 	comprobar(
 		"CH-TORPEZA",
-		resta > castigo * 1.15,
-		`recarga de Castigo de Bj: {string.format("%.2f", resta + 0.3)} s (normal {castigo}; +30 % = {castigo * 1.3})`
+		recarga > castigo * 1.2 and recarga < castigo * 1.4,
+		`recarga de Castigo de Bj: {string.format("%.2f", recarga)} s (sin Torpeza {string.format("%.2f", castigo)}; +30 % = {string.format("%.2f", castigo * 1.3)})`
 	)
 	munieco.Modelo:PivotTo(base * CFrame.new(0, 0, -10))
 	-- Onda: a un jugador se lo corre por un lugar seguro.
@@ -2776,6 +2784,7 @@ local function chamanMulti()
 		`golpe de 100: {string.format("%.1f", antesJ)} antes, {string.format("%.1f", conJ)} con defensas efectivas en 0`
 	)
 	munieco.Modelo:SetAttribute("Rango", nil)
+	munieco.Stats.Defensa = defensaMunieco
 	munieco.AturdidoHasta = 0
 	munieco.InmuneAturdirHasta = 0
 	usarCh("CHAMAN_026", nil, nil, 1.2)
@@ -2792,6 +2801,7 @@ local function chamanMulti()
 	local idsAntes = CombatManager.EnRecarga(D, "CHAMAN_001")
 	for i = 1, 4 do
 		curar(D)
+		cb(D).BloqueoHasta = 0 -- el bloqueo global, no las recargas
 		cliente(D, "Usar", idxCh.CHAMAN_001, nil, munieco.Raiz.Position + Vector3.new(i * 2 - 5, 0, 3))
 		task.wait(0.9)
 	end

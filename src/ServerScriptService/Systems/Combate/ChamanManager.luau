@@ -1137,7 +1137,8 @@ type Pendiente = {
 local pendiente: Pendiente? = nil
 
 local function chamanDeClave(k: string): Combatiente?
-	local uid = tonumber(string.match(k, "^(%d+)|"))
+	-- En Studio los jugadores de prueba tienen UserId negativo.
+	local uid = tonumber(string.match(k, "^(%-?%d+)|"))
 	local p = uid and Players:GetPlayerByUserId(uid)
 	return if p then CombatManager.DeJugador(p) else nil
 end
