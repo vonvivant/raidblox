@@ -11,6 +11,15 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-22 · Barras: arrastrar desde Habilidades (K) · Ventanas: el arrastre vuelve a andar
+
+- Con el candado abierto, una habilidad se arrastra desde K a cualquier casilla visible de las barras (vacía o
+  ocupada); una tarjeta soltada sobre K se quita de la barra. Mismo pedido validado por el servidor. Studio:
+  6 de 6 (BAR-K-*).
+- El arreglo del 21/12 de las ventanas comparaba el objeto de entrada del clic, que Roblox reusa en cada clic
+  del mouse: solo andaba el primer arrastre. Ahora se descarta solo un aviso repetido en el mismo instante.
+  Studio `-Solo Ventanas`: 34 aprobados, 0 fallas.
+
 ### Sanador
 
 - Catálogo de 30 técnicas con los cuatro identificadores históricos del perfil, recargas exactas de categoría y soporte de Party en el motor compartido.
