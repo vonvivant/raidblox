@@ -138,6 +138,9 @@ local function ejecutar(casos)
 			return (a.Duenio or a).Instancia == (b.Duenio or b).Instancia
 		end,
 		EstaVivo = vivo,
+		LineaDeVision = function()
+			return mundo.pared ~= true
+		end,
 		EnemigosEnRadio = function(c, centro, r)
 			local salida = {}
 			for _, e in mundo.enemigos or {} do
@@ -426,6 +429,10 @@ prueba("chaman servidor: cupo 2, reemplazo atómico del más viejo y gemelos de 
 		x.avanzar(1)
 		exigir(not x.usar("CHAMAN_004", c, nil, Vector3.new(200, 0, 0)), "fuera de alcance")
 		exigir(not x.usar("CHAMAN_004", c, nil, Vector3.new(0 / 0, 0, 0)), "NaN")
+		x.mundo.pared = true
+		exigir(not x.usar("CHAMAN_004", c, nil, Vector3.new(4, 0, 0)), "detrás de una pared")
+		exigir(not x.usar("CHAMAN_011", c, nil, Vector3.new(4, 0, 0)), "campo detrás de una pared")
+		x.mundo.pared = false
 		exigir(x.usar("CHAMAN_004", c, nil, Vector3.new(4, 0, 0)), "segundo")
 		exigir(x.Manager.Totems(c.Player) == 2, "dos")
 		x.avanzar(1)

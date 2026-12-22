@@ -473,6 +473,9 @@ local function puedeTotem(c: Combatiente, hab: Habilidad, _o: Combatiente?, apun
 	if not apunte or not ReglasChaman.Colocable(c.Raiz.Position, apunte, hab.Rango + ClassConfig.ToleranciaRango) then
 		return "Elegí un lugar más cerca."
 	end
+	if not CombatManager.LineaDeVision(c.Raiz.Position, apunte) then
+		return "Hay una pared en el medio."
+	end
 	return nil
 end
 
@@ -535,6 +538,12 @@ local function crearCampo(
 	})
 	local lista = campos[c] or {}
 	campos[c] = lista
+	local t = ahora()
+	for i = #lista, 1, -1 do
+		if lista[i].Zona.Hasta <= t then
+			table.remove(lista, i) -- los vencidos no se acumulan
+		end
+	end
 	table.insert(lista, { Zona = z, RadioBase = radioBase, Admite = admite })
 	return z
 end
@@ -572,6 +581,9 @@ end
 local function puedeSuelo(c: Combatiente, hab: Habilidad, _o: Combatiente?, apunte: Vector3?): string?
 	if not apunte or not ReglasChaman.Colocable(c.Raiz.Position, apunte, hab.Rango + ClassConfig.ToleranciaRango) then
 		return "Elegí un lugar más cerca."
+	end
+	if not CombatManager.LineaDeVision(c.Raiz.Position, apunte) then
+		return "Hay una pared en el medio."
 	end
 	return nil
 end
