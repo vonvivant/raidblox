@@ -1,0 +1,30 @@
+---
+base: luau
+globals:
+  game: {any: true}
+  workspace: {any: true}
+  script: {any: true}
+  Instance: {any: true}
+  PhysicalProperties: {any: true}
+  UserSettings: {any: true}
+  Vector3: {any: true}
+  CFrame: {any: true}
+  RaycastParams: {any: true}
+  Enum: {any: true}
+  task: {any: true}
+  warn: {args: [{type: "..."}]}
+  typeof: {args: [{type: any}]}
+  OverlapParams: {any: true}
+  Color3: {any: true}
+  ColorSequence: {any: true}
+  NumberSequence: {any: true}
+  NumberSequenceKeypoint: {any: true}
+  ColorSequenceKeypoint: {any: true}
+  NumberRange: {any: true}
+  UDim2: {any: true}
+  UDim: {any: true}
+  Vector2: {any: true}
+  BrickColor: {any: true}
+  TweenInfo: {any: true}
+  Random: {any: true}
+  CFrame: {any: true}

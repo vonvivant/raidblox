@@ -153,6 +153,12 @@ local EnemigosConfig = {
 	-- Amenaza: cuánto vale cada punto de curación (repartido entre los enemigos que
 	-- ya están peleando con el curado).
 	AmenazaPorCura = 0.5,
+	-- Piso para cobrar la recompensa, en fracción de la vida máxima del enemigo:
+	-- sin esto, un golpe de 1 de daño pagaba XP, oro y una tirada entera de la
+	-- tabla de botín, y diez alts tagueando a cada jefe de mundo cobraban como
+	-- el grupo que lo mató. Con 1% de la vida de un jefe, taguear deja de ser
+	-- gratis; en un enemigo común 1% es un golpe, que es justo lo que se busca.
+	AporteMinimo = 0.01,
 	TickIA = 0.25, -- segundos entre decisiones de la IA
 	AvisoAtaque = 0.45, -- segundos entre el aviso "¡!" y el golpe (ventana para hacer parry)
 }

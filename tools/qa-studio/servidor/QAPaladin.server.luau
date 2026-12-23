@@ -1,0 +1,2404 @@
+--!nonstrict
+-- (--!nonstrict a propósito: es una herramienta de QA fuera de src/, que toca
+-- tablas internas de los sistemas sin sus tipos; el juego sigue en --!strict.)
+-- QA de Studio del Paladín (solo en el place que arma tools/qa-studio; nunca en
+-- default.project.json). Corre en modo Play lanzado por StudioTestService desde
+-- el plugin de QA: lee los argumentos con GetTestArgs y devuelve el informe
+-- con EndTest. En una partida normal de Studio (sin argumentos) no hace nada.
+--
+-- Usa el juego real: CombatManager, PaladinManager, DataManager y
+-- Resurrecciones tal como los arrancó Main.server. El cliente de QA
+-- (QAPaladinCliente) usa los remotes reales del jugador.
+--
+-- Cada línea del informe sale también por el log como
+--   [QA] CASO|<id>|<estado>|<detalle>
+-- para que el informe sobreviva aunque EndTest falle.
+
+local HttpService = game:GetService("HttpService")
+local LogService = game:GetService("LogService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Stats = game:GetService("Stats")
+local StudioTestService = game:GetService("StudioTestService")
+
+if not RunService:IsStudio() then
+	return
+end
+local okArgs, args = pcall(function()
+	return StudioTestService:GetTestArgs()
+end)
+if not okArgs or typeof(args) ~= "table" or args.Suite ~= "Paladin" then
+	return
+end
+
+local Systems = ServerScriptService:WaitForChild("Systems")
+local CombatManager = require(Systems.Combate.CombatManager)
+local DataManager = require(Systems.DataManager)
+local Resurrecciones = require(Systems.Combate.Resurrecciones)
+local Estadisticas = require(Systems.Combate.Estadisticas)
+local Configs = ReplicatedStorage:WaitForChild("Configs")
+local ClassConfig = require(Configs.ClassConfig)
+local PaladinConfig = require(Configs.PaladinConfig)
+
+local B = PaladinConfig.Balance
+local CLASE = PaladinConfig.ClaseId
+
+------------------------------------------------------------------------
+-- Informe
+------------------------------------------------------------------------
+
+local casos = {}
+local errores = {}
+local T0 = os.clock()
+
+local function caso(id: string, estado: string, detalle: string)
+	table.insert(casos, { Id = id, Estado = estado, Detalle = detalle })
+	print(`[QA] CASO|{id}|{estado}|{detalle}`)
+end
+
+local function comprobar(id: string, cond: boolean, detalle: string)
+	caso(id, if cond then "APROBADO" else "FALLA", detalle)
+	return cond
+end
+
+LogService.MessageOut:Connect(function(msg, tipo)
+	if tipo == Enum.MessageType.MessageError and #errores < 40 then
+		-- Los errores propios de la QA también cuentan: no se filtran.
+		table.insert(errores, string.sub(msg, 1, 300))
+	end
+end)
+
+------------------------------------------------------------------------
+-- Canal con el cliente de QA
+------------------------------------------------------------------------
+
+local orden = Instance.new("RemoteEvent")
+orden.Name = "QAOrden"
+orden.Parent = ReplicatedStorage
+local respuesta = Instance.new("RemoteEvent")
+respuesta.Name = "QARespuesta"
+respuesta.Parent = ReplicatedStorage
+
+local pendientes = {}
+local siguiente = 0
+respuesta.OnServerEvent:Connect(function(_p, id, datos)
+	if typeof(id) == "number" and pendientes[id] then
+		pendientes[id] = { Listo = true, Datos = datos }
+	end
+end)
+
+local jugador: Player
+
+local function cliente(accion: string, ...): any
+	siguiente += 1
+	local id = siguiente
+	pendientes[id] = { Listo = false }
+	orden:FireClient(jugador, id, accion, ...)
+	local t = os.clock()
+	while not pendientes[id].Listo and os.clock() - t < 15 do
+		task.wait(0.05)
+	end
+	local r = pendientes[id]
+	pendientes[id] = nil
+	if not r.Listo then
+		return { Error = "sin respuesta del cliente" }
+	end
+	return r.Datos
+end
+
+------------------------------------------------------------------------
+-- Utilidades
+------------------------------------------------------------------------
+
+local function c(): any
+	return CombatManager.DeJugador(jugador)
+end
+
+local function esperarCombatiente(segundos: number): any
+	local t = os.clock()
+	while os.clock() - t < segundos do
+		local x = c()
+		if x and CombatManager.EstaVivo(x) and x.Modelo == jugador.Character then
+			return x
+		end
+		task.wait(0.1)
+	end
+	return nil
+end
+
+local function fe(): number
+	local n = jugador:GetAttribute("FeCargas")
+	return if typeof(n) == "number" then n else -1
+end
+
+local function efectos(x: any): string
+	local e = x and x.Modelo:GetAttribute("Efectos")
+	return if typeof(e) == "string" then e else ""
+end
+
+local function nombresEfectos(x: any): { [string]: boolean }
+	local s = {}
+	for parte in string.gmatch(efectos(x), "[^;]+") do
+		local nombre = string.match(parte, "^([^|]+)")
+		if nombre then
+			s[nombre] = true
+		end
+	end
+	return s
+end
+
+local function listaEfectos(x: any): string
+	local l = {}
+	for n in nombresEfectos(x) do
+		table.insert(l, n)
+	end
+	table.sort(l)
+	return table.concat(l, ", ")
+end
+
+local function curarTodo(x: any)
+	if x and CombatManager.EstaVivo(x) then
+		x.Humanoid.Health = x.Humanoid.MaxHealth
+		CombatManager.FijarRecurso(x, 1)
+	end
+end
+
+local function listoParaLanzar(x: any)
+	x.BloqueoHasta = 0
+	CombatManager.ReiniciarCooldowns(x, function()
+		return true
+	end)
+	local t = os.clock()
+	while x.Casteo and os.clock() - t < 8 do
+		task.wait(0.1)
+	end
+end
+
+local indicePorId = {}
+local habPorId = {}
+for i, h in ClassConfig.Clases[CLASE].Habilidades do
+	indicePorId[h.Id] = i
+	habPorId[h.Id] = h
+end
+
+-- Otra clase cualquiera (no elemental) para los cambios de clase.
+local OTRA = nil
+for id, def in ClassConfig.Clases do
+	if id ~= CLASE and id ~= "SinClase" and not def.Elemental and not OTRA then
+		OTRA = id
+	end
+end
+
+------------------------------------------------------------------------
+-- Muñeco enemigo (combatiente real del motor, sin IA)
+------------------------------------------------------------------------
+
+local function crearMunieco(nombre: string, delante: number): any
+	local x = c()
+	local modelo = Instance.new("Model")
+	modelo.Name = nombre
+	local raiz = Instance.new("Part")
+	raiz.Name = "HumanoidRootPart"
+	raiz.Size = Vector3.new(2, 2, 1)
+	raiz.Anchored = true
+	raiz.CanCollide = false
+	raiz.CFrame = x.Raiz.CFrame * CFrame.new(0, 0, -delante)
+	raiz.Parent = modelo
+	local cabeza = Instance.new("Part")
+	cabeza.Name = "Head"
+	cabeza.Size = Vector3.new(1, 1, 1)
+	cabeza.Anchored = true
+	cabeza.CanCollide = false
+	cabeza.CFrame = raiz.CFrame * CFrame.new(0, 1.5, 0)
+	cabeza.Parent = modelo
+	local hum = Instance.new("Humanoid")
+	hum.Parent = modelo
+	modelo.PrimaryPart = raiz
+	modelo.Parent = workspace
+	return CombatManager.RegistrarNpc(modelo, nombre, 10, Estadisticas.DeEnemigo(1000000, 20, 0))
+end
+
+local munieco: any = nil
+local baseGolpe = 0
+
+-- Golpe de prueba: 100 de daño físico ya calculado desde el muñeco.
+-- Devuelve la vida que perdió el jugador (lo absorbido no cuenta).
+local function esperar(cond: () -> boolean, segundos: number): boolean
+	local t = os.clock()
+	while os.clock() - t < segundos do
+		if cond() then
+			return true
+		end
+		task.wait(0.1)
+	end
+	return cond()
+end
+
+local function golpe(cantidad: number, escuela: string?): number
+	local x = c()
+	if not x or not munieco or not CombatManager.EstaVivo(x) then
+		return -1
+	end
+	local antes = x.Humanoid.Health
+	CombatManager.DanioDirecto(munieco, x, cantidad, (escuela or "Fisico") :: any, false)
+	return antes - x.Humanoid.Health
+end
+
+-- Espera a que el personaje deje de moverse (recién aparecido cae unos
+-- studs: castear en el aire cancela por movimiento) y pone el muñeco
+-- delante, en la misma instancia y al alcance.
+local function asentar(x: any)
+	local t = os.clock()
+	local quieto: number? = nil
+	while os.clock() - t < 6 do
+		if x.Raiz.AssemblyLinearVelocity.Magnitude < 0.5 then
+			quieto = quieto or os.clock()
+			if os.clock() - (quieto :: number) > 0.4 then
+				break
+			end
+		else
+			quieto = nil
+		end
+		task.wait(0.05)
+	end
+	if munieco then
+		munieco.Modelo:PivotTo(x.Raiz.CFrame * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.pi, 0))
+	end
+end
+
+-- Motivos de rechazo que recibió el cliente (Notificacion de error).
+local function avisos(): string
+	local r = cliente("Avisos")
+	if typeof(r) == "table" and typeof(r.Lista) == "table" then
+		return table.concat(r.Lista, " / ")
+	end
+	return ""
+end
+
+-- Aislamiento entre habilidades: morir y reaparecer borra todo lo del
+-- Paladín (olvidar) y reinicia la Fe. Las recargas largas persisten.
+local function reiniciar(): boolean
+	local x = c()
+	if x and CombatManager.EstaVivo(x) then
+		x.Humanoid.Health = 0
+	end
+	esperar(function()
+		return Resurrecciones.EstaCaido(jugador)
+	end, 5)
+	local t = os.clock()
+	while os.clock() - t < 40 do
+		local y = c()
+		if
+			y
+			and CombatManager.EstaVivo(y)
+			and not Resurrecciones.EstaCaido(jugador)
+			and y.Modelo == jugador.Character
+		then
+			break
+		end
+		if Resurrecciones.EstaCaido(jugador) then
+			Resurrecciones.Coordinador():Voluntaria(jugador)
+		end
+		task.wait(0.5)
+	end
+	local y = esperarCombatiente(10)
+	if y then
+		local t0 = os.clock()
+		local hum = y.Humanoid
+		local con = hum.HealthChanged:Connect(function(v)
+			if v < hum.MaxHealth * 0.99 then
+				print(
+					`[QA] DIAG|vida {math.floor(v)} a los {string.format("%.2f", os.clock() - t0)} s del reinicio, posición {tostring(
+						y.Raiz.Position
+					)}, velocidad {math.floor(y.Raiz.AssemblyLinearVelocity.Magnitude)}`
+				)
+			end
+		end)
+		print(
+			`[QA] DIAG|reapareció en {tostring(y.Raiz.Position)}, vida {math.floor(hum.Health)}/{math.floor(
+				hum.MaxHealth
+			)}`
+		)
+		asentar(y)
+		print(
+			`[QA] DIAG|tras asentar ({string.format("%.2f", os.clock() - t0)} s): vivo {tostring(
+				CombatManager.EstaVivo(y)
+			)}, posición {tostring(y.Raiz.Position)}`
+		)
+		curarTodo(y)
+		avisos()
+		task.delay(8, function()
+			con:Disconnect()
+		end)
+	end
+	return y ~= nil and CombatManager.EstaVivo(y)
+end
+
+local function llenarFe(objetivo: number): number
+	local t = os.clock()
+	while fe() < objetivo and os.clock() - t < 20 do
+		golpe(5)
+		curarTodo(c())
+		task.wait(0.8)
+	end
+	if fe() < objetivo then
+		local x = c()
+		print(
+			`[QA] DIAG|Fe no sube: hostil {tostring(x and munieco and CombatManager.PuedeAtacarA(munieco, x))}, misma instancia {tostring(
+				x and munieco and CombatManager.MismaInstancia(munieco, x)
+			)}, instancias {tostring(x and CombatManager.InstanciaDe(x))}/{tostring(
+				munieco and CombatManager.InstanciaDe(munieco)
+			)}, distancia {x and munieco and math.floor((x.Raiz.Position - munieco.Raiz.Position).Magnitude)}`
+		)
+	end
+	return fe()
+end
+
+local function elegir(clase: string): any
+	local r = cliente("ElegirClase", clase)
+	esperar(function()
+		local d = DataManager.GetData(jugador)
+		return d ~= nil and d.Clase == clase and c() ~= nil
+	end, 5)
+	return r
+end
+
+------------------------------------------------------------------------
+-- Escenarios
+------------------------------------------------------------------------
+
+local function arranque()
+	comprobar(
+		"ARR-01",
+		not Players.CharacterAutoLoads,
+		"CharacterAutoLoads apagado (solo Resurrecciones carga personajes)"
+	)
+	comprobar("ARR-02", Resurrecciones.Activo(), `Resurrecciones activo, estado {Resurrecciones.Estado()}`)
+	local x = esperarCombatiente(30)
+	comprobar("ARR-03", x ~= nil, "Primera aparición: personaje cargado por el coordinador, con combatiente vivo")
+	comprobar(
+		"ARR-04",
+		#ClassConfig.Clases[CLASE].Habilidades == 30,
+		`Catálogo: {#ClassConfig.Clases[CLASE].Habilidades} habilidades`
+	)
+	local cats = { 0, 0, 0, 0 }
+	for _, h in ClassConfig.Clases[CLASE].Habilidades do
+		local cat = h.Categoria or 0
+		if cats[cat] then
+			cats[cat] += 1
+		end
+	end
+	comprobar(
+		"ARR-05",
+		cats[1] == 8 and cats[2] == 8 and cats[3] == 8 and cats[4] == 6,
+		`Reparto {cats[1]}/{cats[2]}/{cats[3]}/{cats[4]}`
+	)
+end
+
+local function claseYEscudo()
+	local d = DataManager.GetData(jugador)
+	local antes = d and d.Clase
+	local r = elegir(CLASE)
+	d = DataManager.GetData(jugador)
+	comprobar(
+		"CLS-01",
+		d ~= nil and d.Clase == CLASE,
+		`ElegirClase por el remote real: {tostring(antes)} → {d and d.Clase} (respuesta {HttpService:JSONEncode(r)})`
+	)
+	-- Regalo del Escudo de Roble, una vez por cuenta.
+	local function contar(): number
+		local n = 0
+		local dd = DataManager.GetData(jugador)
+		if dd then
+			for _, it in dd.Inventario.Slots do
+				if it.ItemId == B.EscudoInicial then
+					n += it.Cantidad
+				end
+			end
+			local s = dd.Equipamiento.ArmaSecundaria
+			if s and s.ItemId == B.EscudoInicial then
+				n += 1
+			end
+		end
+		return n
+	end
+	esperar(function()
+		return contar() > 0
+	end, 5)
+	local n1 = contar()
+	d = DataManager.GetData(jugador)
+	comprobar(
+		"ESC-01",
+		n1 == 1 and d ~= nil and d.RegalosClase ~= nil and d.RegalosClase[B.EscudoInicial] == true,
+		`Escudo de Roble regalado: {n1}, marca de regalo {tostring(
+			d and d.RegalosClase and d.RegalosClase[B.EscudoInicial]
+		)}`
+	)
+	local equipado = d and d.Equipamiento.ArmaSecundaria
+	comprobar(
+		"ESC-02",
+		equipado ~= nil and equipado.ItemId == B.EscudoInicial,
+		`Equipado en ArmaSecundaria: {equipado and equipado.ItemId or "nada"}`
+	)
+	-- Cambiar de clase y volver: no hay segundo regalo.
+	if OTRA then
+		elegir(OTRA)
+		elegir(CLASE)
+		task.wait(1)
+		comprobar("ESC-03", contar() == 1, `Volver a elegir Paladín no regala otro escudo (total {contar()})`)
+	end
+end
+
+local function pruebasFe()
+	local x = c()
+	curarTodo(x)
+	comprobar("FE-01", fe() == 0, `Fe inicial tras elegir la clase: {fe()}`)
+	-- Un golpe real del muñeco (lejos del golpe base: intervalo de 0,75 s).
+	task.wait(1)
+	local perdio = golpe(10)
+	task.wait(0.2)
+	comprobar("FE-02", fe() == 1, `Golpe hostil real (perdió {perdio} de vida) → Fe {fe()}`)
+	-- Dos golpes dentro de 0,75 s: solo cuenta uno.
+	golpe(10)
+	task.wait(0.2)
+	comprobar("FE-03", fe() == 1, `Segundo golpe a 0,2 s: Fe sigue en {fe()} (intervalo 0,75 s)`)
+	-- Ventana deslizante de 6 s: como mucho 4. Se arranca de 0 (el cambio de
+	-- clase vacía la Fe y la ventana) y se golpea cada 0,8 s durante 5,2 s.
+	if OTRA then
+		elegir(OTRA)
+		elegir(CLASE)
+		asentar(x)
+	end
+	task.wait(1)
+	local t = os.clock() - 0.8
+	while os.clock() - t < 5 do
+		task.wait(0.8)
+		golpe(5)
+		curarTodo(x)
+	end
+	local f6 = fe()
+	comprobar("FE-04", f6 == 4, `Desde 0, golpes cada 0,8 s durante 5,2 s: Fe {f6} (máximo 4 por ventana de 6 s)`)
+	-- Tope 5.
+	local fin = llenarFe(5)
+	for _ = 1, 4 do
+		task.wait(0.8)
+		golpe(5)
+		curarTodo(x)
+	end
+	comprobar("FE-05", fe() == 5 and fin == 5, `Tope absoluto: Fe {fe()} tras seguir recibiendo golpes`)
+	-- La UI del cliente: cinco segmentos, los encendidos igual al servidor.
+	task.wait(0.5)
+	local ui = cliente("UI")
+	comprobar(
+		"FE-06",
+		typeof(ui) == "table" and ui.Visible == true and ui.Segmentos == B.MaxFe and ui.Encendidos == fe(),
+		`UI: visible {tostring(ui.Visible)}, segmentos {tostring(ui.Segmentos)}, encendidos {tostring(ui.Encendidos)}, servidor {fe()}`
+	)
+	-- El cliente no puede fabricar Fe: el atributo que se cambie del lado del
+	-- cliente no replica.
+	local falso = cliente("FalsificarFe", 5)
+	task.wait(0.5)
+	comprobar(
+		"FE-07",
+		fe() == 5 and typeof(falso) == "table",
+		`El cliente puso FeCargas=99 en su copia; el servidor sigue en {fe()} (cliente leía {tostring(falso.Leido)})`
+	)
+end
+
+-- Una habilidad, aislada: reinicio (muerte y reaparición), rechazo sin Fe,
+-- rechazo sin maná, activación por el remote real, efecto medido, repetición
+-- en recarga y cambio de clase.
+local PERSISTEN = { ["Corazón de Mártir"] = true } -- lo recibido queda (diseño)
+local function persisteRecibido(nombre: string): boolean
+	return PERSISTEN[nombre] == true
+		or string.match(nombre, "^Escudo sagrado") ~= nil
+		or string.match(nombre, "^Protección") ~= nil
+end
+
+local function habilidad(id: string)
+	local hab = habPorId[id]
+	local ficha = B.Fichas[id]
+	local entrada = PaladinConfig.Entradas[id]
+	local indice = indicePorId[id]
+	if not reiniciar() then
+		caso(id .. "-A", "FALLA", "no se pudo reiniciar el personaje")
+		return
+	end
+	local x = c()
+	listoParaLanzar(x)
+
+	-- B1: Fe insuficiente (0 tras reaparecer).
+	if ficha.Fe > 0 then
+		local manaAntes = x.Mana
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.3 + (ficha.Casteo or 0))
+		local av = avisos()
+		comprobar(
+			id .. "-B-Fe",
+			fe() == 0 and not CombatManager.EnRecarga(jugador, id) and x.Mana >= manaAntes - 0.01,
+			`Fe 0 < {ficha.Fe}: rechazo sin recarga ni maná · aviso «{av}»`
+		)
+	end
+
+	-- B2: maná insuficiente.
+	listoParaLanzar(x)
+	llenarFe(ficha.Fe)
+	if (ficha.Mana or 0) > 0 then
+		CombatManager.FijarRecurso(x, 0)
+		local feAntes = fe()
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.3 + (ficha.Casteo or 0))
+		local av = avisos()
+		comprobar(
+			id .. "-B-Mana",
+			not CombatManager.EnRecarga(jugador, id) and fe() == feAntes,
+			`Maná 0 (cuesta {ficha.Mana}): rechazo sin recarga; Fe {feAntes}→{fe()} · aviso «{av}»`
+		)
+		CombatManager.FijarRecurso(x, 1)
+	end
+
+	-- Preparación específica.
+	if id == "PALADIN_007" then
+		table.insert(
+			x.Buffs,
+			{ Fuente = "QA_Debil", Stat = "Defensa", Porcentaje = -30, Hasta = CombatManager.Ahora() + 60 }
+		)
+		CombatManager.PublicarEfectos(x)
+	end
+
+	-- A: activación por el remote real del cliente, sin regeneración.
+	listoParaLanzar(x)
+	local feAntes = llenarFe(ficha.Fe)
+	curarTodo(x)
+	avisos()
+	local manaAntes = x.Mana
+	local manaMin = x.Mana
+	local vigia = RunService.Heartbeat:Connect(function()
+		local y = c()
+		if y == x and x.Mana < manaMin then
+			manaMin = x.Mana
+		end
+	end)
+	local vidaMaxAntes = x.Humanoid.MaxHealth
+	local efAntes = listaEfectos(x)
+	local objetivo = if hab.Objetivo == "Enemigo" and munieco then munieco.Modelo else nil
+	print(
+		`[QA] DIAG|{id} antes de usar: vivo {tostring(CombatManager.EstaVivo(x))}, mismo combatiente {tostring(c() == x)}, modelo actual {tostring(
+			x.Modelo == jugador.Character
+		)}, estado {tostring(x.Estado)}, caído {tostring(Resurrecciones.EstaCaido(jugador))}, maná {math.floor(
+			x.Mana
+		)}`
+	)
+	local r = cliente("Usar", indice, objetivo)
+	task.wait(0.4 + (ficha.Casteo or 0))
+	esperar(function()
+		return x.Casteo == nil
+	end, 6)
+	task.wait(0.2)
+	vigia:Disconnect()
+	local cobroMana = manaAntes - manaMin
+	local enRecarga = CombatManager.EnRecarga(jugador, id)
+	local feDespues = fe()
+	local efDespues = listaEfectos(x)
+	local cambioVida = x.Humanoid.MaxHealth - vidaMaxAntes
+	local av = avisos()
+	local detalle =
+		`{hab.Nombre} [{entrada.Handler}] maná −{math.floor(cobroMana + 0.5)} (ficha {ficha.Mana}), Fe {feAntes}→{feDespues} (ficha {ficha.Fe}), recarga {tostring(
+			enRecarga
+		)}, efectos [{efAntes}]→[{efDespues}], vida máx {if cambioVida >= 0 then "+" else ""}{math.floor(
+			cambioVida
+		)}`
+	if av ~= "" then
+		detalle ..= ` · aviso «{av}»`
+	end
+	if r and r.Error then
+		detalle ..= ` · cliente: {r.Error}`
+	end
+
+	if enRecarga and munieco then
+		local escuela = if ficha.Escudo and ficha.Escudo.Escuela then ficha.Escudo.Escuela else "Fisico"
+		curarTodo(x)
+		local perdio = golpe(100, escuela)
+		detalle ..= ` · golpe de 100 {escuela} → perdió {math.floor(perdio + 0.5)} (base {math.floor(
+			baseGolpe + 0.5
+		)})`
+		if hab.Objetivo == "Enemigo" then
+			detalle ..= ` · muñeco provocado por {if munieco.ProvocadoPor == x
+				then "el Paladín"
+				else tostring(munieco.ProvocadoPor and munieco.ProvocadoPor.Nombre)}, vida del muñeco {math.floor(
+				munieco.Humanoid.Health
+			)}/{math.floor(munieco.Humanoid.MaxHealth)}`
+		end
+		if id == "PALADIN_007" then
+			local queda = false
+			for _, b in x.Buffs do
+				if b.Fuente == "QA_Debil" then
+					queda = true
+				end
+			end
+			detalle ..= ` · debilitamiento de prueba {if queda then "SIGUE" else "quitado"}`
+		end
+	end
+
+	if enRecarga then
+		local cobroOk = math.abs(cobroMana - (ficha.Mana or 0)) <= 1 and (feAntes - feDespues) >= ficha.Fe
+		caso(id .. "-A", if cobroOk then "APROBADO" else "FALLA", detalle)
+	elseif math.abs(cobroMana) <= 1 and feDespues == feAntes and av ~= "" then
+		caso(id .. "-C", "APROBADO", `Rechazo con motivo y sin cobro. {detalle}`)
+		caso(id .. "-A", "PENDIENTE", "Necesita otro jugador u otro escenario (ver el motivo en el caso C)")
+	else
+		caso(id .. "-A", "FALLA", `No se lanzó o cobró sin efecto. {detalle}`)
+	end
+
+	-- Topes de escudo: segunda aplicación.
+	if enRecarga and entrada.Handler == "PA_Escudo" and ficha.Escudo then
+		listoParaLanzar(x)
+		llenarFe(ficha.Fe)
+		curarTodo(x)
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.5 + (ficha.Casteo or 0))
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.5 + (ficha.Casteo or 0))
+		local total = 0
+		for nombre in nombresEfectos(x) do
+			local n = string.match(nombre, "^Escudo sagrado (%d+)")
+			if n then
+				total = tonumber(n) or 0
+			end
+		end
+		comprobar(
+			id .. "-Tope",
+			total > 0 and total <= (ficha.Escudo.Max or math.huge),
+			`Renovar el escudo: {total} (tope {tostring(ficha.Escudo.Max)})`
+		)
+	end
+
+	-- Prevención letal (Corazón de Mártir sobre sí mismo).
+	if enRecarga and entrada.Handler == "PA_Prevencion" then
+		local vivo1 = golpe(1e6) >= 0 and CombatManager.EstaVivo(x)
+		local sigue = nombresEfectos(x)["Corazón de Mártir"] == true
+		comprobar(
+			id .. "-Letal",
+			vivo1 and not sigue,
+			`Golpe letal común: sobrevive {tostring(vivo1)}, protección consumida {tostring(not sigue)}`
+		)
+		golpe(1e6)
+		comprobar(
+			id .. "-Letal2",
+			not CombatManager.EstaVivo(x),
+			"Segundo golpe letal: la protección no se usa dos veces"
+		)
+		-- Daño inevitable: no lo para.
+		reiniciar()
+		local y = c()
+		listoParaLanzar(y)
+		llenarFe(ficha.Fe)
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.5)
+		munieco.Modelo:SetAttribute(B.AtributoInevitable, true)
+		golpe(1e6)
+		munieco.Modelo:SetAttribute(B.AtributoInevitable, nil)
+		comprobar(
+			id .. "-Inevitable",
+			not CombatManager.EstaVivo(y),
+			"DanioInevitable letal: la protección no lo evita"
+		)
+		return
+	end
+
+	-- D: repetición inmediata (recarga).
+	if enRecarga then
+		-- Con el mínimo observado: la regeneración sube el maná mientras se
+		-- espera y no es un cobro.
+		local m = x.Mana
+		local minimo = x.Mana
+		local vigia = RunService.Heartbeat:Connect(function()
+			if x.Mana < minimo then
+				minimo = x.Mana
+			end
+		end)
+		local f = fe()
+		CombatManager.IntentarPorId(jugador, id)
+		task.wait(0.3)
+		vigia:Disconnect()
+		comprobar(
+			id .. "-D-Rep",
+			minimo >= m - 1 and fe() == f and CombatManager.EnRecarga(jugador, id),
+			`Repetir en recarga: rechazo sin cobro (maná {math.floor(m)}, mínimo {math.floor(minimo)})`
+		)
+	end
+
+	-- D: cambio de clase. La Fe vuelve a 0; lo que el Paladín sostiene
+	-- (zonas, vínculos, cúpula, avatar, bloqueo) se corta; lo que quedó
+	-- aplicado como protección recibida dura su tiempo (diseño documentado).
+	if OTRA and enRecarga then
+		local antes = listaEfectos(x)
+		elegir(OTRA)
+		local feOtra = fe()
+		task.wait(0.3)
+		local y = c()
+		local noPermitidos, recibidos = {}, {}
+		for n in nombresEfectos(y) do
+			if persisteRecibido(n) then
+				table.insert(recibidos, n)
+			else
+				table.insert(noPermitidos, n)
+			end
+		end
+		elegir(CLASE)
+		comprobar(
+			id .. "-D-Clase",
+			feOtra == 0 and fe() == 0 and #noPermitidos == 0,
+			`Cambio de clase: Fe {feOtra}/{fe()}; antes [{antes}]; con la otra clase quedan recibidos [{table.concat(
+				recibidos,
+				", "
+			)}] y no permitidos [{table.concat(noPermitidos, ", ")}]`
+		)
+	end
+end
+
+local function muerteYReaparicion()
+	local x = c()
+	llenarFe(3)
+	local feAntes = fe()
+	local personajeAntes = jugador.Character
+	x.Humanoid.Health = 0
+	local caido = esperar(function()
+		return Resurrecciones.EstaCaido(jugador)
+	end, 5)
+	comprobar("VID-01", caido, "Muerte por daño: queda caído en el coordinador")
+	local vida = Resurrecciones.Coordinador():De(jugador)
+	local ventana = if vida then vida.Vence - vida.Muerte else -1
+	comprobar(
+		"VID-00",
+		vida ~= nil and vida.Revivible == true and math.abs(ventana - 120) < 1,
+		`Política fuera de la Guerra: revivible {tostring(vida and vida.Revivible)}, ventana {math.floor(ventana + 0.5)} s, reaparecer desde {vida and math.floor(
+			vida.Voluntaria - vida.Muerte + 0.5
+		)} s, equipo {tostring(jugador.Team)}`
+	)
+	comprobar("VID-02", fe() == 0, `La Fe se reinicia al morir ({feAntes} → {fe()})`)
+	local v0 = Resurrecciones.Coordinador():De(jugador)
+	local estado0 = v0 and `{v0.Estado}, muerte hace {string.format("%.1f", CombatManager.Ahora() - v0.Muerte)} s`
+		or "sin registro"
+	local antes5, motivo = Resurrecciones.Coordinador():Voluntaria(jugador)
+	comprobar("VID-03", not antes5, `Reaparecer enseguida: rechazado ({tostring(motivo)}); estado {estado0}`)
+	task.wait(5.5)
+	local ok, m2 = Resurrecciones.Coordinador():Voluntaria(jugador)
+	comprobar("VID-04", ok == true, `Reaparecer ahora a los 5,5 s: {tostring(ok)} {tostring(m2 or "")}`)
+	local y = esperarCombatiente(30)
+	comprobar(
+		"VID-05",
+		y ~= nil and jugador.Character ~= personajeAntes and not Resurrecciones.EstaCaido(jugador),
+		"Personaje nuevo, vivo, con combatiente; ya no figura caído"
+	)
+	local cuantos = 0
+	for _, m in workspace:GetChildren() do
+		if m:IsA("Model") and m.Name == jugador.Name then
+			cuantos += 1
+		end
+	end
+	comprobar("VID-06", cuantos == 1, `Un solo personaje del jugador en el mundo ({cuantos})`)
+	local otraVez, m3 = Resurrecciones.Coordinador():Voluntaria(jugador)
+	comprobar("VID-07", not otraVez, `Reaparecer estando vivo: rechazado ({tostring(m3)})`)
+end
+
+local function muerteEnCasteo()
+	-- Una habilidad con casteo: morir en el medio no cobra la Fe ni deja la
+	-- habilidad en recarga.
+	local id = "PALADIN_020"
+	reiniciar()
+	local x = c()
+	listoParaLanzar(x)
+	llenarFe(B.Fichas[id].Fe)
+	local f0 = fe()
+	CombatManager.IntentarPorId(jugador, id)
+	task.wait(0.2)
+	local casteando = x.Casteo ~= nil
+	x.Humanoid.Health = 0
+	task.wait(0.5)
+	comprobar(
+		"VID-08",
+		casteando and not CombatManager.EnRecarga(jugador, id),
+		`{id} con casteo {B.Fichas[id].Casteo} s: casteando {tostring(casteando)}, muere → recarga {tostring(
+			CombatManager.EnRecarga(jugador, id)
+		)}, Fe {f0}→{fe()}`
+	)
+	task.wait(5.5)
+	Resurrecciones.Coordinador():Voluntaria(jugador)
+	esperarCombatiente(30)
+end
+
+local function simulador()
+	local dbg = game:GetService("ServerStorage"):FindFirstChild("RaidBloxDebug")
+	if not dbg then
+		caso("SIM-00", "FALLA", "No existe ServerStorage.RaidBloxDebug")
+		return
+	end
+	local r = dbg:Invoke("Carga", "Concurrentes")
+	comprobar(
+		"SIM-01",
+		typeof(r) == "table" and r.Primera == true and r.Segunda == false and r.Voluntaria == false,
+		`Concurrentes: 1º {tostring(r and r.Primera)}, 2º {tostring(r and r.Segunda)} ({tostring(
+			r and r.SegundaMotivo
+		)}), voluntaria {tostring(r and r.Voluntaria)} ({tostring(r and r.VoluntariaMotivo)})`
+	)
+	local y = esperarCombatiente(40)
+	local maxSim = dbg:Invoke("Carga", "Informe")
+	comprobar(
+		"SIM-02",
+		y ~= nil and maxSim == 1,
+		`Tras la carga retrasada 10 s: vivo {tostring(y ~= nil)}, máximo de cargas físicas simultáneas {tostring(
+			maxSim
+		)}`
+	)
+	local d = dbg:Invoke("Carga", "Diagnostico")
+	caso(
+		"SIM-03",
+		"OBSERVADO",
+		`Diagnóstico: estado {tostring(d and d.Estado)}, incidente {tostring(d and d.Incidente)}, métricas {HttpService:JSONEncode(
+			d and d.Metricas or {}
+		)}`
+	)
+	dbg:Invoke("Carga", "Apagar")
+end
+
+local function estres()
+	local x = c()
+	local memAntes = Stats:GetTotalMemoryUsageMb()
+	local errAntes = #errores
+	local id = "PALADIN_001"
+	local lanzados = 0
+	avisos()
+	for _ = 1, 50 do
+		x = c()
+		if not x then
+			break
+		end
+		listoParaLanzar(x)
+		curarTodo(x)
+		CombatManager.IntentarPorId(jugador, id)
+		if CombatManager.EnRecarga(jugador, id) then
+			lanzados += 1
+		end
+		task.wait(0.05)
+	end
+	comprobar(
+		"RND-01",
+		lanzados == 50 and #errores == errAntes,
+		`50 usos seguidos de {id}: {lanzados} lanzados, errores nuevos {#errores - errAntes}`
+	)
+	local ciclos = 0
+	local rechazos = {}
+	for _ = 1, 20 do
+		if OTRA then
+			-- Con pausa: ElegirClase tiene límite de frecuencia (RATE_LIMITED es la
+			-- protección del puente, no una falla).
+			local r1 = elegir(OTRA)
+			task.wait(0.6)
+			local r2 = elegir(CLASE)
+			task.wait(0.6)
+			for _, r in { r1, r2 } do
+				if typeof(r) == "table" and r.Success == false then
+					table.insert(rechazos, tostring(r.Error or r.Codigo or HttpService:JSONEncode(r)))
+				end
+			end
+			if DataManager.GetData(jugador).Clase == CLASE then
+				ciclos += 1
+			end
+		end
+	end
+	x = c()
+	comprobar(
+		"RND-02",
+		ciclos == 20 and fe() == 0 and listaEfectos(x) == "" and #errores == errAntes,
+		`20 cambios de clase ida y vuelta: {ciclos}; Fe {fe()}; efectos [{listaEfectos(x)}]; errores nuevos {#errores - errAntes}; rechazos [{table.concat(
+			rechazos,
+			", "
+		)}]`
+	)
+	task.wait(2)
+	local memDespues = Stats:GetTotalMemoryUsageMb()
+	caso(
+		"RND-03",
+		"OBSERVADO",
+		`Memoria total del proceso de Studio {math.floor(memAntes)} → {math.floor(memDespues)} MB (Studio local, no vale como cifra de producción)`
+	)
+end
+
+------------------------------------------------------------------------
+-- Facciones (19/12): Neutral en blanco, equipos de Roblox y la Guerra
+------------------------------------------------------------------------
+
+local function bandoDe(): string
+	return require(Systems.BandoManager).De(jugador)
+end
+
+local function facciones()
+	local Teams = game:GetService("Teams")
+	local GameConfig = require(Configs.GameConfig)
+	local FaccionesManager = require(Systems.FaccionesManager)
+	local MigracionesDatos = require(Systems.MigracionesDatos)
+
+	-- Los tres equipos.
+	local colores = { Neutral = "White", Rojo = "Really red", Azul = "Really blue" }
+	local bien, detalle = true, {}
+	for nombre, color in colores do
+		local t = Teams:FindFirstChild(nombre)
+		local okT = t ~= nil and t:IsA("Team") and t.TeamColor.Name == color and t.AutoAssignable == false
+		bien = bien and okT
+		table.insert(detalle, `{nombre}={if t then (t :: Team).TeamColor.Name else "falta"}`)
+	end
+	local nombres = {}
+	for _, t in Teams:GetChildren() do
+		table.insert(nombres, t.Name)
+	end
+	comprobar("FAC-01", bien, `Equipos de facción: {table.concat(detalle, ", ")}; en Teams: {table.concat(nombres, ", ")}`)
+
+	-- Perfil nuevo: Neutral. En la zona de pruebas la Guerra lo tiene prestado.
+	local d = DataManager.GetData(jugador)
+	comprobar("FAC-02", d ~= nil and d.Faccion == "Neutral", `Perfil nuevo: Faccion {d and d.Faccion}`)
+	DataManager.SetAjuste(jugador, "IgnorarGuerra", false)
+	task.wait(1)
+	local equipoGuerra = if jugador.Team then jugador.Team.Name else "ninguno"
+	comprobar(
+		"FAC-03",
+		string.find(equipoGuerra, "^Reino") ~= nil and FaccionesManager.Reclamado(jugador) == "Guerra",
+		`Con la Guerra activa: equipo {equipoGuerra}, reclamado por {tostring(FaccionesManager.Reclamado(jugador))}`
+	)
+	DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+	task.wait(1)
+	comprobar(
+		"FAC-04",
+		jugador.Team == Teams:FindFirstChild("Neutral") and jugador.Neutral == false,
+		`Ignorar Guerra: vuelve a {tostring(jugador.Team)} (Player.Neutral {tostring(jugador.Neutral)}); antes quedaba sin equipo`
+	)
+
+	-- Lo que ve el cliente siendo Neutral.
+	task.wait(1)
+	local v = cliente("Faccion")
+	local blanco = GameConfig.Bandos.Colores.Neutral
+	local auraBien = typeof(v.Aura) == "table"
+		and math.abs(v.Aura[1] - blanco.R * 255) <= 2
+		and math.abs(v.Aura[2] - blanco.G * 255) <= 2
+		and math.abs(v.Aura[3] - blanco.B * 255) <= 2
+	comprobar(
+		"FAC-05",
+		v.Bando == "Neutral" and v.Equipo == "Neutral" and auraBien,
+		`Cliente: bando {tostring(v.Bando)}, equipo {tostring(v.Equipo)}, aura {if typeof(v.Aura) == "table" then table.concat(v.Aura, ",") else "sin dibujar"}`
+	)
+	caso("FAC-05b", "OBSERVADO", `Nombre sobre la cabeza: {tostring(v.Nombre)}`)
+
+	-- Cambio de bando por el remote real del panel.
+	local r = cliente("ElegirBando", "Rojo")
+	task.wait(1)
+	v = cliente("Faccion")
+	comprobar(
+		"FAC-06",
+		typeof(r) == "table" and r.Success == true and bandoDe() == "Rojo" and jugador.Team == Teams:FindFirstChild("Rojo") and v.Equipo == "Rojo" and v.Bando == "Rojo",
+		`BandoElegir Rojo: ok {tostring(r and r.Success)}, perfil {bandoDe()}, equipo {tostring(jugador.Team)}, cliente {tostring(v.Equipo)}/{tostring(v.Bando)}, aura {if typeof(v.Aura) == "table" then table.concat(v.Aura, ",") else "sin dibujar"}`
+	)
+	r = cliente("ElegirBando", "Violeta")
+	comprobar(
+		"FAC-07",
+		typeof(r) == "table" and r.Success == false and bandoDe() == "Rojo",
+		`BandoElegir Violeta (nombre viejo): ok {tostring(r and r.Success)} código {tostring(r and r.ErrorCode)}; sigue {bandoDe()}`
+	)
+	-- La espera entre cambios es de 60 s: la QA la vence para volver.
+	DataManager.SetCooldownLargo(jugador, "bando:cambio", 0)
+	r = cliente("ElegirBando", "Neutral")
+	task.wait(1)
+	comprobar(
+		"FAC-08",
+		typeof(r) == "table" and r.Success == true and jugador.Team == Teams:FindFirstChild("Neutral"),
+		`Vuelta a Neutral: ok {tostring(r and r.Success)}, equipo {tostring(jugador.Team)}`
+	)
+
+	-- La migración, ejecutada en el motor.
+	local viejo = { Version = 5, Faccion = "Violeta", Oro = 77 }
+	local okM = pcall(MigracionesDatos.Migrar, viejo, GameConfig.Datos.VersionEsquema)
+	comprobar(
+		"FAC-09",
+		okM and viejo.Faccion == "Neutral" and viejo.Version == 6 and viejo.Oro == 77,
+		`Perfil v5 Violeta migrado en el motor: {tostring(viejo.Faccion)} v{tostring(viejo.Version)}`
+	)
+
+	-- El autodiagnóstico de arranque.
+	local linea = "(no apareció)"
+	for _, m in game:GetService("LogService"):GetLogHistory() do
+		if string.find(m.message, "[Autodiagnostico]", 1, true) then
+			linea = m.message
+		end
+	end
+	comprobar(
+		"FAC-10",
+		not string.find(linea, "equipo de facción", 1, true) and linea ~= "(no apareció)",
+		`Autodiagnóstico: {string.sub(linea, 1, 200)}`
+	)
+end
+
+------------------------------------------------------------------------
+-- Geómetra (20/12): las 30 técnicas por el remote real, la construcción
+-- rápida, el arma, la limpieza al morir y el panel. `-Solo Geometra`.
+------------------------------------------------------------------------
+
+------------------------------------------------------------------------
+-- Gestor de ventanas (20/12): `-Solo Ventanas`. Las ventanas reales del
+-- cliente por la API de QA de VentanaManager (mismo camino que el puntero),
+-- y lo guardado leído del perfil en el servidor.
+------------------------------------------------------------------------
+
+local function ventanas()
+	local CLAVE = { "Habilidades", "Inventario", "Personaje", "Talentos", "Misiones", "MapaMundo", "Comercio", "Crafteo", "Subastas" }
+	elegir("Paladin")
+	task.wait(1)
+	local lista = cliente("VentanasLista")
+	local faltan = {}
+	for _, id in CLAVE do
+		if not string.find("," .. tostring(lista and lista.Ids) .. ",", "," .. id .. ",", 1, true) then
+			table.insert(faltan, id)
+		end
+	end
+	comprobar(
+		"VEN-01",
+		typeof(lista) == "table" and #faltan == 0 and lista.ZonasMal == "" and lista.Total >= 25,
+		`{lista and lista.Total} ventanas registradas; faltan [{table.concat(faltan, ",")}]; sin 8 bordes: [{lista and lista.ZonasMal}]`
+	)
+	-- Recorrido completo por cada ventana clave.
+	for _, id in CLAVE do
+		local r = cliente("VentanaRecorrido", id)
+		comprobar(
+			"VEN-REC-" .. id,
+			typeof(r) == "table" and r.Error == nil and r.Fallas == "",
+			if typeof(r) == "table"
+				then `{r.Error or ""}{r.Fallas ~= "" and r.Fallas or "bordes, esquinas, 8 redimensiones, maximizar/restaurar, 3 reaperturas (conexiones " .. tostring(r.Conexiones) .. "), cancelar y cerrar durante el arrastre"}`
+				else "sin respuesta"
+		)
+	end
+	-- Resoluciones (área forzada) con varias abiertas a la vez.
+	local res = cliente("VentanaResoluciones", CLAVE)
+	comprobar("VEN-RES", typeof(res) == "table" and res.Fallas == "", `9 resoluciones con 9 ventanas abiertas: {res and res.Fallas ~= "" and res.Fallas or "todas dentro"}`)
+	-- Persistencia: un arrastre de 300 eventos = un guardado; queda en el perfil.
+	-- Antes se espera a que se vacíe lo pendiente de las pruebas anteriores.
+	esperar(function()
+		local p = cliente("VentanaPendientes")
+		return typeof(p) == "table" and p.Pendientes == 0
+	end, 10)
+	task.wait(2)
+	local cambios = 0
+	local con = DataManager.DatosCambiados:Connect(function(p: Player, seccion: string)
+		if p == jugador and seccion == "Ajustes" then
+			cambios += 1
+		end
+	end)
+	cliente("VentanaMover", "Inventario", -137, 61, 300)
+	task.wait(2.5)
+	con:Disconnect()
+	local d = DataManager.GetData(jugador)
+	local guardada = d and d.Ajustes.Ventanas and d.Ajustes.Ventanas.Escritorio and d.Ajustes.Ventanas.Escritorio.Inventario
+	comprobar(
+		"VEN-PER-01",
+		guardada ~= nil and cambios == 1,
+		`300 eventos de arrastre → {cambios} escritura(s) al perfil; guardada {guardada and string.format("X %.3f Y %.3f W %.3f H %.3f", guardada.X, guardada.Y, guardada.W, guardada.H) or "nada"}`
+	)
+	cliente("VentanaCerrar", "Inventario")
+	-- Reconexión simulada: el personaje se reinicia y la ventana vuelve a su lugar.
+	local antes = cliente("VentanaEstado", "Inventario")
+	reiniciar()
+	local abierta = cliente("VentanaMover", "Inventario", 0, 0, 1)
+	comprobar(
+		"VEN-PER-02",
+		typeof(antes) == "table" and typeof(abierta) == "table" and abierta.Geo and antes.Geo
+			and math.abs(abierta.Geo.X - antes.Geo.X) < 1 and math.abs(abierta.Geo.W - antes.Geo.W) < 1,
+		`Después de reiniciar el personaje: X {abierta and abierta.Geo and math.floor(abierta.Geo.X)} (antes {antes and antes.Geo and math.floor(antes.Geo.X)})`
+	)
+	cliente("VentanaCerrar", "Inventario")
+	-- Escala del HUD: las ventanas siguen dentro con cada valor permitido.
+	local escalas = {}
+	for _, e in { 0.75, 0.85, 1.15, 1.3, 1 } do
+		DataManager.SetAjuste(jugador, "EscalaUI", e)
+		task.wait(0.3)
+		local r = cliente("VentanaRecorrido", "Personaje")
+		if typeof(r) ~= "table" or r.Fallas ~= "" then
+			table.insert(escalas, `{e}: {r and r.Fallas}`)
+		end
+	end
+	comprobar("VEN-ESC", #escalas == 0, `EscalaUI 0,75…1,3: {#escalas == 0 and "movible, redimensionable y dentro con cada una" or table.concat(escalas, " | ")}`)
+	-- Foco y orden visual.
+	local f = cliente("VentanaFoco")
+	comprobar(
+		"VEN-FOCO",
+		typeof(f) == "table" and f.Primero and f.Despues and f.Banda and f.Muerte > 89 and f.Arrastre > 89,
+		`Órdenes {f and f.Ordenes}; muerte {f and f.Muerte}, arrastre de tarjetas {f and f.Arrastre}`
+	)
+	-- Contenido responsivo.
+	local c = cliente("VentanaContenido")
+	comprobar("VEN-CONT", typeof(c) == "table" and c.Fallas == "", `{c and c.Fallas ~= "" and c.Fallas .. " · " or ""}{c and c.Detalle}`)
+	-- Modo ajuste (mando y teclado): toma el mando y lo devuelve.
+	local aj = cliente("VentanaAjuste", "Talentos")
+	comprobar(
+		"VEN-AJUSTE",
+		typeof(aj) == "table" and aj.Activa == "Ventanas" and aj.Ayuda and aj.Despues ~= "Ventanas",
+		`Interfaz modal durante el ajuste: {aj and aj.Activa}; ayuda visible {aj and tostring(aj.Ayuda)}; después: {aj and aj.Despues}`
+	)
+	-- Organización rápida (orden del 21/12).
+	local pr = cliente("VentanaPresets", CLAVE)
+	comprobar(
+		"VEN-PRESETS",
+		typeof(pr) == "table" and pr.Fallas == "",
+		`7 presets × 4 resoluciones × {#CLAVE} ventanas, un solo botón ⋮, X siempre visible: {pr and pr.Fallas ~= "" and pr.Fallas or "todo dentro"} · Talentos en 1024×732: {pr and pr.Medidas}`
+	)
+	local lado = cliente("VentanaLadoALado", "Talentos", "Misiones")
+	comprobar(
+		"VEN-LADO",
+		typeof(lado) == "table" and lado.SinPisar == true and lado.Dentro == true,
+		`Tablet 1024×732: Talentos a la izquierda {lado and lado.A and math.floor(lado.A.W) or "?"} de ancho, Misiones a la derecha desde {lado and lado.B and math.floor(lado.B.X) or "?"}; sin pisarse {tostring(lado and lado.SinPisar)}`
+	)
+	for _, caso_ in { { "VEN-MENU", nil }, { "VEN-MENU-TEL", Vector2.new(390, 808) } } do
+		local m = cliente("VentanaMenu", "Personaje", caso_[2])
+		comprobar(
+			caso_[1],
+			typeof(m) == "table" and m.Dentro == true and m.CerroAlCerrar == true and m.CerroConBoton == true and typeof(m.Items) == "string",
+			`{if caso_[2] then "Área de teléfono 390×808 (Studio no es táctil: clase escritorio)" else "Pantalla de Studio"}: menú {m and m.Tam} dentro {tostring(m and m.Dentro)}; dispositivo {m and m.Dispositivo}; entradas: {m and m.Items}; se cierra al cerrar la ventana {tostring(m and m.CerroAlCerrar)} y con ⋮ {tostring(m and m.CerroConBoton)}`
+		)
+	end
+	for _, idc in { "Personaje", "Chatdevoz" } do
+		local cu = cliente("VentanaClicUnico", idc)
+		comprobar(
+			"VEN-CLIC-UNICO-" .. idc,
+			typeof(cu) == "table"
+				and cu.Receptores == 1
+				and cu.Max == false
+				and cu.Igual == true
+				and cu.TextoBoton == ""
+				and cu.Puntos == 3
+				and cu.Recorta == true
+				and cu.Reusados == 3,
+			`{idc} en compacto ({cu and cu.Tam}): debajo del título {cu and cu.Debajo} objetos de la ventana y {cu and cu.Receptores} receptor del clic; el mismo clic entregado dos veces no maximiza ({tostring(cu and cu.Max == false)}) ni cambia tamaño ni lugar ({tostring(cu and cu.Igual)}); botón de tres puntos dibujado ({cu and cu.Puntos} puntos, texto «{cu and cu.TextoBoton}»); contenido recortado {tostring(cu and cu.Recorta)}; con el mismo objeto de entrada en 3 clics separados (como el mouse de Roblox) empezaron {cu and cu.Reusados} arrastres de 3`
+		)
+	end
+	local bk = cliente("BarrasK")
+	if typeof(bk) == "table" and bk.Pasos then
+		for _, p in bk.Pasos do
+			comprobar("BAR-K-" .. p.Nombre, p.Ok == true, `Arrastrar entre K y la barra: {p.Detalle}`)
+		end
+	else
+		caso("BAR-K", "FALLA", "No se pudo probar: " .. tostring(bk and bk.Error))
+	end
+	local dc = cliente("VentanaDobleClic", "Personaje")
+	comprobar(
+		"VEN-DOBLECLIC",
+		typeof(dc) == "table" and dc.Max1 == true and dc.Max2 == false and dc.Max3 == false,
+		`Doble clic en el título: maximiza {tostring(dc and dc.Max1)}, otra vez restaura {tostring(dc and not dc.Max2)}; dos clics lentos no cuentan {tostring(dc and not dc.Max3)}`
+	)
+	local am = cliente("VentanaAjusteMando", "Talentos", "Misiones")
+	comprobar(
+		"VEN-AJUSTE-NAV",
+		typeof(am) == "table"
+			and am.EnA == "Talentos"
+			and am.CambioPreset == true
+			and am.Volvio == true
+			and am.Otra == "Misiones"
+			and am.DeVuelta == "Talentos"
+			and am.Tras == nil
+			and am.Modal ~= "Ventanas",
+		`Manejador del ajuste: RT aplica un preset {tostring(am and am.CambioPreset)}, B lo deshace {tostring(am and am.Volvio)}; RB pasa a {am and am.Otra}, LB vuelve a {am and am.DeVuelta}; A confirma y suelta los controles (interfaz modal después: {am and tostring(am.Modal)})`
+	)
+	-- Un preset se guarda como un arrastre (perfil Escritorio, una escritura).
+	esperar(function()
+		local p = cliente("VentanaPendientes")
+		return typeof(p) == "table" and p.Pendientes == 0
+	end, 10)
+	task.wait(2)
+	local escrituras = 0
+	local con2 = DataManager.DatosCambiados:Connect(function(p: Player, seccion: string)
+		if p == jugador and seccion == "Ajustes" then
+			escrituras += 1
+		end
+	end)
+	cliente("VentanaLadoALado", "Talentos", "Misiones")
+	task.wait(2.5)
+	con2:Disconnect()
+	local d2 = DataManager.GetData(jugador)
+	local gT = d2 and d2.Ajustes.Ventanas and d2.Ajustes.Ventanas.Escritorio and d2.Ajustes.Ventanas.Escritorio.Talentos
+	local gM = d2 and d2.Ajustes.Ventanas and d2.Ajustes.Ventanas.Escritorio and d2.Ajustes.Ventanas.Escritorio.Misiones
+	comprobar(
+		"VEN-PER-PRESET",
+		gT ~= nil and gM ~= nil and gT.X < 0.5 and gM.X > 0.5 and escrituras >= 1 and escrituras <= 2,
+		`Izquierda/Derecha guardadas en el perfil como fracciones: Talentos X {gT and string.format("%.3f", gT.X)}, Misiones X {gM and string.format("%.3f", gM.X)}; {escrituras} escritura(s)`
+	)
+	cliente("VentanaCerrar", "Talentos")
+	cliente("VentanaCerrar", "Misiones")
+	caso("VEN-MANDO", "PENDIENTE", "Mover, redimensionar, LT/RT presets y LB/RB entre ventanas con un mando REAL (la suite usa el mismo manejador, no botones físicos)")
+	caso("VEN-TACTIL", "PENDIENTE", "Arrastrar el título y la esquina ◢ con el dedo en una tablet y un teléfono reales, y el menú ⋮ con el dedo")
+	caso("VEN-PUNTERO", "PENDIENTE", "Arrastrar el título y los bordes con el mouse y con el dedo de verdad (la suite usa el mismo camino de código, no un puntero físico)")
+	-- Restablecer: borra solo las ventanas; la escala queda.
+	DataManager.SetAjuste(jugador, "EscalaUI", 1.15)
+	local r = cliente("VentanaRestablecer")
+	task.wait(0.5)
+	d = DataManager.GetData(jugador)
+	comprobar(
+		"VEN-REST",
+		typeof(r) == "table" and r.Ok and d and d.Ajustes.Ventanas == nil and d.Ajustes.EscalaUI == 1.15,
+		`Restablecer: ventanas en el perfil {d and tostring(d.Ajustes.Ventanas)}; EscalaUI {d and d.Ajustes.EscalaUI} (se conserva)`
+	)
+	DataManager.SetAjuste(jugador, "EscalaUI", 1)
+end
+
+local function geometra()
+	local GeometraConfig = require(Configs.GeometraConfig)
+	local GB = require(Configs.GeometraBalanceConfig)
+	local GeometraManager = require(Systems.Combate.GeometraManager)
+	local PlanoGeometra = require(Systems.Combate.PlanoGeometra)
+	local EnemyManager = require(Systems.Combate.EnemyManager)
+	local ProyectilesManager = require(Systems.Combate.ProyectilesManager)
+	local AntiCheat = require(Systems.AntiCheat)
+	local GEO = GeometraConfig.ClaseId
+
+	local function contar(): (number, number, number)
+		local p = GeometraManager.PlanoDe(jugador)
+		if not p then
+			return 0, 0, 0
+		end
+		return PlanoGeometra.Contar(p)
+	end
+	-- Un punto del suelo relativo al personaje (adelante, a la derecha).
+	local function suelo(adelante: number, derecha: number): Vector3
+		local x = c()
+		local cf = x.Raiz.CFrame
+		local p = x.Raiz.Position + cf.LookVector * adelante + cf.RightVector * derecha
+		return Vector3.new(p.X, x.Raiz.Position.Y - 2.5, p.Z)
+	end
+	local function piezas(): ({ BasePart }, number)
+		local lista = {}
+		local altas = 0
+		local carpeta = workspace:FindFirstChild("GeometraConstrucciones")
+		for _, p in (if carpeta then carpeta:GetChildren() else {}) do
+			if p:IsA("BasePart") and p:GetAttribute("Duenio") == jugador.UserId then
+				table.insert(lista, p)
+				if p.Name == "MurallaDeVectores" then
+					altas += 1
+				end
+			end
+		end
+		return lista, altas
+	end
+
+	-- Objetivo de prueba REAL (orden del 20/12 21:06, GEOMETER_007): un enemigo
+	-- del juego creado por EnemyManager.Crear: modelo R15 con Humanoid,
+	-- HumanoidRootPart, colisiones de un personaje, sin anclar y con la red
+	-- del servidor. Sin agro ni velocidad: no camina ni persigue, pero la
+	-- física lo mueve como a cualquier enemigo.
+	local actuales: { Model } = {}
+	local function npcReal(pos: Vector3, nombre: string?, velocidad: number?): any
+		local npc = EnemyManager.Crear({
+			Nombre = nombre or "QA Objetivo",
+			Nivel = 10,
+			Vida = 1000000,
+			Danio = 30, -- la flecha de control tiene que hacer daño visible
+			Defensa = 0,
+			RangoAtaque = 0.5,
+			CadenciaAtaque = 60,
+			Velocidad = velocidad or 0,
+			RadioAgro = 0,
+			RadioCorrea = 5000,
+			Escala = 1,
+			Color = Color3.fromRGB(150, 150, 165),
+			Pasivo = false,
+			Posicion = pos,
+		})
+		if not npc then
+			return nil
+		end
+		table.insert(actuales, npc.Modelo)
+		local co = npc.Combatiente
+		task.wait(0.3)
+		esperar(function()
+			return co.Raiz.AssemblyLinearVelocity.Magnitude < 0.5
+		end, 4)
+		task.wait(0.2)
+		return co
+	end
+	local function soltarNpcs()
+		for _, m in actuales do
+			if m.Parent then
+				m:Destroy()
+			end
+		end
+		table.clear(actuales)
+	end
+	local function describirNpc(o: any): string
+		local raiz = o.Raiz
+		local hum = o.Humanoid
+		return `R15 {tostring(hum.RigType == Enum.HumanoidRigType.R15)}, raíz colisiona {tostring(raiz.CanCollide)}, anclado {tostring(
+			raiz.Anchored
+		)}, alto {string.format("%.1f", o.Modelo:GetExtentsSize().Y)}, en el suelo {tostring(
+			hum.FloorMaterial ~= Enum.Material.Air
+		)}, desplazable {tostring(CombatManager.Desplazable(o))}`
+	end
+
+	local function rapida(forma: string, centro: Vector3, solicitud: string?)
+		cliente("Accion", "GeoRapida", {
+			Forma = forma,
+			Centro = centro,
+			Giro = 0,
+			Solicitud = solicitud or HttpService:GenerateGUID(false),
+		})
+		task.wait(0.6)
+	end
+	local function usar(id: string, objetivo: any, punto: Vector3?)
+		cliente("Usar", GeometraConfig.Indice(id), if objetivo then objetivo.Modelo else nil, punto)
+	end
+	local function nodoEn(p: Vector3): string?
+		local plano = GeometraManager.PlanoDe(jugador)
+		local n = plano and PlanoGeometra.NodoCerca(plano, p + Vector3.new(0, 1.5, 0), 6, nil)
+		return n and n.NodeId
+	end
+	local function anclarEn(p: Vector3)
+		listoParaLanzar(c())
+		usar("GEOMETER_001", nil, p)
+		task.wait(0.5)
+	end
+	local function conectar(desde: Vector3, hasta: Vector3)
+		local id = nodoEn(desde)
+		if id then
+			cliente("Accion", "GeoSeleccionar", id)
+			task.wait(0.3)
+		end
+		listoParaLanzar(c())
+		usar("GEOMETER_004", nil, hasta)
+		task.wait(0.5)
+	end
+	local function equipar(item: string): boolean
+		DataManager.AddItem(jugador, item, 1)
+		local dd = DataManager.GetData(jugador)
+		for _, it in dd.Inventario.Slots do
+			if it.ItemId == item then
+				cliente("Equipar", it.Uid)
+				task.wait(0.6)
+				return true
+			end
+		end
+		return false
+	end
+	-- Vida que pierde el Geómetra con 100 de daño ya calculado de esa escuela
+	-- (lo absorbido por escudos no cuenta). Lo cura después.
+	local function recibido(escuela: string): number
+		local v = golpe(100, escuela)
+		curarTodo(c())
+		return v
+	end
+	-- Vida que pierde el objetivo con 100 de daño del Geómetra (Infligido).
+	local function infligido(escuela: string): number
+		local x, o = c(), munieco
+		if not o or not CombatManager.EstaVivo(o) then
+			return -1
+		end
+		local antes = o.Humanoid.Health
+		CombatManager.DanioDirecto(x, o, 100, escuela :: any, false)
+		local d = antes - o.Humanoid.Health
+		o.Humanoid.Health = o.Humanoid.MaxHealth
+		return d
+	end
+	-- Un proyectil real del enemigo hacia el Geómetra (ProyectilesManager, la
+	-- misma tubería de las flechas). Devuelve la vida perdida y cómo terminó.
+	local habFlecha = nil
+	for _, h in (ClassConfig.Clases.Arquero and ClassConfig.Clases.Arquero.Habilidades or {}) do
+		if not habFlecha then
+			habFlecha = h
+		end
+	end
+	local function flecha(): (number, string)
+		local x, o = c(), munieco
+		if not habFlecha or not o then
+			return -1, "sin habilidad o sin enemigo"
+		end
+		local antes = x.Humanoid.Health
+		local fin = "?"
+		local dir = x.Raiz.Position - o.Raiz.Position
+		local _, motivo = ProyectilesManager.Lanzar({
+			Fuente = o,
+			Habilidad = habFlecha,
+			Direccion = dir.Unit,
+			Velocidad = 120,
+			Gravedad = 0,
+			Efectivo = 80,
+			Maximo = 100,
+			CaidaMinima = 1,
+			Radio = 0.5,
+			AlTerminar = function(_p, m)
+				fin = m
+			end,
+		})
+		esperar(function()
+			return fin ~= "?"
+		end, 3)
+		task.wait(0.2)
+		local d = antes - x.Humanoid.Health
+		curarTodo(x)
+		return d, if motivo then `no salió ({motivo})` else fin
+	end
+	local function tiene(s: { [string]: boolean }, patron: string): boolean
+		for n in s do
+			if string.find(n, patron, 1, true) then
+				return true
+			end
+		end
+		return false
+	end
+	local function preparar(): Vector3
+		local x = c()
+		GeometraManager.Limpiar(jugador)
+		listoParaLanzar(x)
+		CombatManager.FijarRecurso(x, 1)
+		curarTodo(x)
+		avisos()
+		return suelo(7, 0)
+	end
+	local function ponerNpc(pos: Vector3, velocidad: number?): any
+		soltarNpcs()
+		munieco = npcReal(pos, nil, velocidad)
+		return munieco
+	end
+
+	-- Clase y nivel.
+	elegir(GEO)
+	local d = DataManager.GetData(jugador)
+	comprobar(
+		"GEO-01",
+		d ~= nil and d.Clase == GEO and #ClassConfig.Clases[GEO].Habilidades == 30,
+		`Clase {d and d.Clase}, {#ClassConfig.Clases[GEO].Habilidades} técnicas`
+	)
+	DataManager.AddExperience(jugador, 10 ^ 9)
+	task.wait(1)
+	if not reiniciar() then
+		caso("GEO-02", "FALLA", "no reapareció como Geómetra")
+		return
+	end
+	local x = c()
+	caso(
+		"GEO-02",
+		"OBSERVADO",
+		`Maná máximo {math.floor(x.Stats.ManaMax or 0)}; runa {tostring(jugador:GetAttribute("GeoModo"))}; Ataque {x.Stats.Ataque}, Poder {x.Stats.Poder}`
+	)
+	local prueba = ponerNpc(suelo(7, 0))
+	comprobar(
+		"GEO-NPC-01",
+		prueba ~= nil
+			and prueba.Humanoid ~= nil
+			and not prueba.Raiz.Anchored
+			and CombatManager.Desplazable(prueba)
+			and prueba.Raiz.Position.Y > x.Raiz.Position.Y - 4,
+		if prueba then `Objetivo real: {describirNpc(prueba)}` else "EnemyManager.Crear no devolvió nada"
+	)
+
+	------------------------------------------------------------------
+	-- GEOMETER_007 con un objetivo desplazable real (12 casos; los dos de
+	-- PvP van en la QA multijugador).
+	------------------------------------------------------------------
+	local function impulso(tag: string, prep: ((o: any) -> ())?, donde: Vector3?): any
+		local centro = preparar()
+		x = c()
+		local o = ponerNpc(donde or centro)
+		if prep then
+			prep(o)
+		end
+		listoParaLanzar(x)
+		CombatManager.FijarRecurso(x, 1)
+		local mana0 = x.Mana
+		local minimo = mana0
+		local vigia = RunService.Heartbeat:Connect(function()
+			minimo = math.min(minimo, x.Mana)
+		end)
+		local antes = o.Raiz.Position
+		local dist0 = (Vector3.new(antes.X, 0, antes.Z) - Vector3.new(x.Raiz.Position.X, 0, x.Raiz.Position.Z)).Magnitude
+		usar("GEOMETER_007", o, nil)
+		task.wait(1.2)
+		vigia:Disconnect()
+		local despues = o.Raiz.Position
+		local plano = Vector3.new(despues.X - antes.X, 0, despues.Z - antes.Z)
+		local dist1 = (Vector3.new(despues.X, 0, despues.Z) - Vector3.new(x.Raiz.Position.X, 0, x.Raiz.Position.Z)).Magnitude
+		return {
+			O = o,
+			Movio = plano.Magnitude,
+			Antes = dist0,
+			Despues = dist1,
+			Alto = despues.Y - antes.Y,
+			Gasto = mana0 - minimo,
+			Recarga = CombatManager.EnRecarga(jugador, "GEOMETER_007"),
+			Aviso = avisos(),
+			Vel = o.Raiz.AssemblyLinearVelocity.Magnitude,
+			Piso = o.Humanoid.FloorMaterial ~= Enum.Material.Air,
+		}
+	end
+	local function txt(r: any): string
+		return `movido {string.format("%.1f", r.Movio)} studs (distancia al Geómetra {string.format("%.1f", r.Antes)}→{string.format(
+			"%.1f",
+			r.Despues
+		)}), altura {string.format("%+.1f", r.Alto)}, maná −{math.floor(r.Gasto + 0.5)}, recarga {tostring(r.Recarga)}, en el piso {tostring(
+			r.Piso
+		)} · aviso «{r.Aviso}»`
+	end
+	local okImp, errImp = pcall(function()
+		equipar("EspadaHierro")
+		local distF = GB.Fichas.GEOMETER_007.Fisico.Distancia
+		-- 1 y 3: empuje físico, distancia.
+		local r = impulso("F")
+		comprobar(
+			"GEOMETER_007-EMPUJE",
+			r.Recarga and r.Despues > r.Antes + 4 and math.abs(r.Movio - distF) <= 2 and math.abs(r.Gasto - 12) < 1,
+			`Física (empuje): {txt(r)}`
+		)
+		comprobar(
+			"GEOMETER_007-DISTANCIA",
+			math.abs(r.Movio - distF) <= 2 and math.abs(r.Alto) < 3 and r.Piso,
+			`Ficha {distF} studs; medido {string.format("%.1f", r.Movio)}; quedó de pie en el suelo {tostring(r.Piso)}`
+		)
+		-- 12: limpieza (después del empuje queda quieto, sin estados raros).
+		task.wait(1)
+		comprobar(
+			"GEOMETER_007-LIMPIEZA",
+			r.O.Raiz.AssemblyLinearVelocity.Magnitude < 1
+				and not r.O.Raiz.Anchored
+				and CombatManager.Desplazable(r.O)
+				and CombatManager.EstaVivo(r.O),
+			`Tras el empuje: velocidad {string.format("%.2f", r.O.Raiz.AssemblyLinearVelocity.Magnitude)}, anclado {tostring(
+				r.O.Raiz.Anchored
+			)}, sigue desplazable {tostring(CombatManager.Desplazable(r.O))}`
+		)
+		-- 4: obstáculo intermedio (pared colisionable detrás del objetivo).
+		local pared: BasePart? = nil
+		local rp = impulso("Obstaculo", function(o)
+			local xx = c()
+			local dir = Vector3.new(o.Raiz.Position.X - xx.Raiz.Position.X, 0, o.Raiz.Position.Z - xx.Raiz.Position.Z).Unit
+			local p = Instance.new("Part")
+			p.Name = "QA_ParedImpulso"
+			p.Anchored = true
+			p.CanCollide = true
+			p.Size = Vector3.new(14, 10, 1)
+			p.CFrame = CFrame.lookAt(o.Raiz.Position + dir * 3.5, o.Raiz.Position + dir * 10)
+			p.Parent = workspace
+			pared = p
+		end)
+		local pasa = false
+		if pared then
+			local local1 = (pared :: BasePart).CFrame:PointToObjectSpace(rp.O.Raiz.Position)
+			pasa = local1.Z < 0 -- del otro lado (adelante de la pared, mirando hacia afuera)
+			;(pared :: BasePart):Destroy()
+		end
+		comprobar(
+			"GEOMETER_007-OBSTACULO",
+			not pasa and (rp.Movio < 3.5 or not rp.Recarga) and (rp.Recarga or math.abs(rp.Gasto) < 0.5),
+			`Pared a 3,5 studs detrás: atravesó {tostring(pasa)}; {txt(rp)}`
+		)
+		-- 5: superficie insegura (plataforma alta sin nada detrás).
+		local plataforma: BasePart? = nil
+		local alto = suelo(7, 0) + Vector3.new(0, 14, 0)
+		local base = Instance.new("Part")
+		base.Name = "QA_PlataformaImpulso"
+		base.Anchored = true
+		base.Size = Vector3.new(4, 1, 4)
+		base.CFrame = CFrame.new(alto)
+		base.Parent = workspace
+		plataforma = base
+		local ri = impulso("Borde", nil, alto + Vector3.new(0, 0.5, 0))
+		local enPlataforma = (ri.O.Raiz.Position - alto).Magnitude < 6 and ri.O.Raiz.Position.Y > alto.Y
+		comprobar(
+			"GEOMETER_007-SUPERFICIE",
+			enPlataforma and (not ri.Recarga and math.abs(ri.Gasto) < 0.5 or ri.Movio < 2),
+			`Objetivo en una plataforma de 4×4 a 14 studs de altura: sigue arriba {tostring(enPlataforma)}; {txt(ri)}`
+		)
+		if plataforma then
+			(plataforma :: BasePart):Destroy()
+		end
+		-- 6: objetivo resistente (inmune al empuje un rato, Concentración Zen).
+		local rr = impulso("Resistente", function(o)
+			CombatManager.InmuneEmpuje(o, 6)
+		end)
+		comprobar(
+			"GEOMETER_007-RESISTENTE",
+			not rr.Recarga and math.abs(rr.Gasto) < 0.5 and rr.Movio < 0.5,
+			`Inmune al empuje: {txt(rr)}`
+		)
+		-- 7: jefe.
+		local rj = impulso("Jefe", function(o)
+			o.Modelo:SetAttribute("Rango", "Jefe")
+		end)
+		comprobar(
+			"GEOMETER_007-JEFE",
+			CombatManager.EsJefe(rj.O) and not rj.Recarga and math.abs(rj.Gasto) < 0.5 and rj.Movio < 0.5,
+			`Rango Jefe: {txt(rj)}`
+		)
+		-- 10: otra instancia.
+		local rin = impulso("Instancia", function(o)
+			o.Modelo:SetAttribute("Instancia", "QA-otra-instancia")
+		end)
+		comprobar(
+			"GEOMETER_007-INSTANCIA",
+			not rin.Recarga and math.abs(rin.Gasto) < 0.5 and rin.Movio < 0.5,
+			`Objetivo en otra instancia: {txt(rin)}`
+		)
+		-- 11: recursos y recarga.
+		local centro = preparar()
+		local o = ponerNpc(centro)
+		x = c()
+		listoParaLanzar(x)
+		-- Con poco maná la regeneración es rápida: se lo deja en 0 mientras dura
+		-- el pedido (si no, en el viaje del remote ya alcanza para 12).
+		local sinRecurso = RunService.Heartbeat:Connect(function()
+			CombatManager.FijarRecurso(x, 0)
+		end)
+		local p0 = o.Raiz.Position
+		usar("GEOMETER_007", o, nil)
+		task.wait(1)
+		sinRecurso:Disconnect()
+		local sinMana = not CombatManager.EnRecarga(jugador, "GEOMETER_007") and (o.Raiz.Position - p0).Magnitude < 0.5
+		local avSin = avisos()
+		CombatManager.FijarRecurso(x, 1)
+		usar("GEOMETER_007", o, nil)
+		task.wait(0.6)
+		local p1 = o.Raiz.Position
+		local m1 = x.Mana
+		usar("GEOMETER_007", o, nil) -- en recarga
+		task.wait(0.6)
+		comprobar(
+			"GEOMETER_007-RECURSOS",
+			sinMana and (o.Raiz.Position - p1).Magnitude < 0.5 and x.Mana >= m1 - 0.5,
+			`Sin maná: rechazo sin mover · «{avSin}»; en recarga: segundo uso movió {string.format(
+				"%.1f",
+				(o.Raiz.Position - p1).Magnitude
+			)} studs, maná −{math.floor(m1 - x.Mana + 0.5)} · «{avisos()}»`
+		)
+		-- 2: atracción mágica (hacia el Geómetra, sin pasarse).
+		equipar("BaculoRoble")
+		local rm = impulso("M")
+		local esperada = math.min(GB.Fichas.GEOMETER_007.Magico.Distancia, rm.Antes - 2)
+		comprobar(
+			"GEOMETER_007-ATRACCION",
+			rm.Recarga and rm.Despues < rm.Antes - 2 and rm.Despues >= 1.5 and math.abs(rm.Movio - esperada) <= 2,
+			`Mágica (atracción): esperado ≈{string.format("%.1f", esperada)}; {txt(rm)}`
+		)
+		equipar("EspadaHierro")
+	end)
+	if not okImp then
+		caso("GEOMETER_007-X", "FALLA", "Error en la prueba: " .. tostring(errImp))
+	end
+
+	------------------------------------------------------------------
+	-- Las 30, en sus dos variantes: costo, recarga Y efecto observable.
+	------------------------------------------------------------------
+	local soloOtro = {
+		GEOMETER_023 = "necesita un aliado de la Party (QA multijugador)",
+		GEOMETER_027 = "necesita un aliado caído (QA multijugador)",
+	}
+	local dentroAliado = { GEOMETER_011 = true, GEOMETER_016 = true }
+	local antesLimpio = { GEOMETER_020 = true, GEOMETER_025 = true, GEOMETER_030 = true }
+	local function pasada(modo: string, arma: string)
+		local sufijo = if modo == "MAGICAL" then "-MAG" else ""
+		equipar(arma)
+		reiniciar()
+		equipar(arma)
+		x = c()
+		local modoReal = jugador:GetAttribute("GeoModo")
+		local centro0 = preparar()
+		ponerNpc(centro0 + c().Raiz.CFrame.RightVector * 3)
+		local base = {
+			F = recibido("Fisico"),
+			M = recibido("Magico"),
+			IF = infligido("Fisico"),
+			IM = infligido("Magico"),
+		}
+		-- La flecha puede errar (esquiva): hasta 4 intentos para la base.
+		local bFlecha, finFlecha = 0, "?"
+		for _ = 1, 4 do
+			bFlecha, finFlecha = flecha()
+			if bFlecha > 0 then
+				break
+			end
+		end
+		caso(
+			"GEO-BASE" .. sufijo,
+			if modoReal == modo then "OBSERVADO" else "FALLA",
+			`Runa {tostring(modoReal)} con {arma}; recibido 100 físico → {math.floor(base.F)}, 100 mágico → {math.floor(
+				base.M
+			)}; infligido 100 físico → {math.floor(base.IF)}, mágico → {math.floor(base.IM)}; flecha → {math.floor(
+				bFlecha
+			)} ({finFlecha})`
+		)
+		for i = 1, 30 do
+			local id = string.format("GEOMETER_%03d", i)
+			local hab = ClassConfig.Clases[GEO].Habilidades[i]
+			local f = GB.Fichas[id]
+			local v = if modo == "MAGICAL" then f.Magico else f.Fisico
+			local okH, e = pcall(function()
+				if antesLimpio[id] then
+					reiniciar()
+					equipar(arma)
+				end
+				local centro = preparar()
+				x = c()
+				local derecha = x.Raiz.CFrame.RightVector
+				local npcEn = centro + derecha * 3
+				if id == "GEOMETER_005" then
+					npcEn = suelo(5, 0)
+				elseif id == "GEOMETER_007" then
+					npcEn = centro
+				elseif id == "GEOMETER_003" then
+					npcEn = suelo(-6, 0) -- detrás: el camino de la carrera queda libre
+				end
+				-- Velocidad 1 (casi quieto) para que la ralentización se vea en
+				-- su WalkSpeed: el motor no la publica entre los Efectos.
+				ponerNpc(npcEn, if id == "GEOMETER_007" then 0 else 1)
+				local objetivo: any = nil
+				local punto: Vector3? = centro
+				if id == "GEOMETER_001" then
+					punto = suelo(4, 4)
+				elseif id == "GEOMETER_004" then
+					anclarEn(suelo(5, -4))
+					anclarEn(suelo(5, 4))
+					punto = suelo(5, -4)
+				elseif id == "GEOMETER_013" then
+					local a1, a2, b1, b2 = suelo(3, -4), suelo(11, 4), suelo(3, 4), suelo(11, -4)
+					for _, p in { a1, a2, b1, b2 } do
+						anclarEn(p)
+					end
+					conectar(a1, a2)
+					conectar(b1, b2)
+				elseif id == "GEOMETER_015" then
+					punto = suelo(4, 5)
+				elseif table.find({ "GEOMETER_002", "GEOMETER_005", "GEOMETER_007", "GEOMETER_012", "GEOMETER_014" }, id) then
+					objetivo = munieco
+					punto = nil
+				elseif table.find({ "GEOMETER_009", "GEOMETER_019", "GEOMETER_026" }, id) then
+					rapida("Triangulo", centro)
+				elseif id == "GEOMETER_011" then
+					rapida("Cuadrilatero", centro)
+				elseif table.find({ "GEOMETER_010", "GEOMETER_016", "GEOMETER_017", "GEOMETER_022", "GEOMETER_027" }, id) then
+					rapida("Hexagono", centro)
+					if id == "GEOMETER_010" then
+						local plano = GeometraManager.PlanoDe(jugador)
+						local lejos = -1
+						for _, ar in (plano and plano.Aristas or {}) do
+							local m = (plano.Nodos[ar.A].Position + plano.Nodos[ar.B].Position) / 2
+							local dd = (m - x.Raiz.Position).Magnitude
+							if dd > lejos then
+								punto, lejos = m, dd
+							end
+						end
+					end
+				end
+				if dentroAliado[id] then
+					AntiCheat.Mover(jugador, CFrame.new(centro + Vector3.new(0, 3, 0)))
+					task.wait(0.6)
+				end
+				listoParaLanzar(x)
+				CombatManager.FijarRecurso(x, 1)
+				local manaAntes = x.Mana
+				local o = munieco
+				local vidaAntes = o and o.Humanoid.Health or 0
+				local nAntes, aAntes, fAntes = contar()
+				local piezasAntes, murosAntes = piezas()
+				local posJ, posN = x.Raiz.Position, o and o.Raiz.Position
+				local minimo = manaAntes
+				local vistosN, vistosJ = {}, {}
+				local velBase = if o then o.Humanoid.WalkSpeed else 0
+				local velMin = velBase
+				local vidaMin = vidaAntes
+				local dCentro0 = if o then (Vector3.new(o.Raiz.Position.X, 0, o.Raiz.Position.Z) - Vector3.new(centro.X, 0, centro.Z)).Magnitude else 0
+				local vigia = RunService.Heartbeat:Connect(function()
+					minimo = math.min(minimo, x.Mana)
+					if o and o.Humanoid then
+						velMin = math.min(velMin, o.Humanoid.WalkSpeed)
+						vidaMin = math.min(vidaMin, o.Humanoid.Health)
+					end
+					for n in nombresEfectos(o) do
+						vistosN[n] = true
+					end
+					for n in nombresEfectos(x) do
+						vistosJ[n] = true
+					end
+				end)
+				local function diag003(etiqueta: string)
+					local posJ = x.Raiz.Position
+					local dir = Vector3.new(centro.X - posJ.X, 0, centro.Z - posJ.Z).Unit
+					local destino = posJ + dir * (v and v.Distancia or 12)
+					local op = OverlapParams.new()
+					op.FilterType = Enum.RaycastFilterType.Exclude
+					op.FilterDescendantsInstances = { x.Modelo }
+					local lista = {}
+					for _, parte in workspace:GetPartBoundsInBox(CFrame.new(destino), Vector3.new(4, 6, 4), op) do
+						table.insert(lista, parte:GetFullName())
+					end
+					local rp = RaycastParams.new()
+					rp.FilterType = Enum.RaycastFilterType.Exclude
+					rp.FilterDescendantsInstances = { x.Modelo }
+					local piso = workspace:Raycast(destino + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), rp)
+					-- El mismo barrido que Desplazamiento.LugarSeguro (caja 0,8 × 0,6
+					-- × 0,8 del cuerpo, ida y vuelta) para ver con qué choca.
+					local t = x.Modelo:GetExtentsSize()
+					local sec = Vector3.new(t.X * 0.8, t.Y * 0.6, t.Z * 0.8)
+					local ida = workspace:Blockcast(CFrame.new(posJ + Vector3.new(0, 0.5, 0)), sec, destino - posJ, rp)
+					local vuelta = workspace:Blockcast(CFrame.new(destino + Vector3.new(0, 0.5, 0)), sec, posJ - destino, rp)
+					local enInicio = workspace:GetPartBoundsInBox(CFrame.new(posJ), sec, op)
+					local Desplazamiento = require(Systems.Combate.Desplazamiento)
+					local tramos = {}
+					for _, dd in { 8, 12, 14, 16, 18 } do
+						local cf = Desplazamiento.LugarSeguro(x, x.Raiz.Position, x.Raiz.Position + dir * dd, x.Raiz.Position + dir * (dd + 1))
+						table.insert(tramos, `{dd}:{if cf then "sí" else "no"}`)
+					end
+					table.insert(lista, `LugarSeguro desde la raíz actual {table.concat(tramos, " ")}`)
+					-- Paso a paso, con los mismos parámetros (RespectCanCollide).
+					do
+						local pe = RaycastParams.new()
+						pe.FilterType = Enum.RaycastFilterType.Exclude
+						pe.RespectCanCollide = true
+						pe.FilterDescendantsInstances = { x.Modelo }
+						local pc = OverlapParams.new()
+						pc.FilterType = Enum.RaycastFilterType.Exclude
+						pc.RespectCanCollide = true
+						pc.FilterDescendantsInstances = { x.Modelo }
+						local desde = x.Raiz.Position
+						local punto = desde + dir * 8
+						local cuerpo = Vector3.new(
+							math.clamp(t.X, 2, 12),
+							math.clamp(t.Y, 4.5, 20),
+							math.clamp(t.Z, 2, 12)
+						)
+						local seccion = Vector3.new(cuerpo.X * 0.8, cuerpo.Y * 0.6, cuerpo.Z * 0.8)
+						local pasos = {}
+						local o1 = workspace:GetPartBoundsInBox(CFrame.new(desde), seccion, pc)
+						table.insert(pasos, `origen {#o1}{if #o1 > 0 then " (" .. o1[1]:GetFullName() .. ")" else ""}`)
+						local sa = workspace:Raycast(desde, Vector3.new(0, -(cuerpo.Y + 6), 0), pe)
+						local altura = if sa then math.clamp(desde.Y - sa.Position.Y, 1, cuerpo.Y) else 3
+						table.insert(pasos, `suelo ahora {if sa then sa.Instance:GetFullName() else "ninguno"}, altura {string.format("%.2f", altura)}`)
+						local su = workspace:Raycast(punto + Vector3.new(0, 4, 0), Vector3.new(0, -(4 + 6 + altura + 2), 0), pe)
+						table.insert(pasos, `suelo destino {if su then su.Instance:GetFullName() else "ninguno"}`)
+						if su then
+							local centro = su.Position + Vector3.new(0, altura, 0)
+							table.insert(pasos, `ΔY {string.format("%.2f", centro.Y - desde.Y)}`)
+							local camino = centro - desde
+							local b1 = workspace:Blockcast(CFrame.new(desde + Vector3.new(0, 0.5, 0)), seccion, camino, pe)
+							local b2 = workspace:Blockcast(CFrame.new(centro + Vector3.new(0, 0.5, 0)), seccion, -camino, pe)
+							table.insert(pasos, `ida {if b1 then b1.Instance:GetFullName() else "libre"}, vuelta {if b2 then b2.Instance:GetFullName() else "libre"}`)
+							local o2 = workspace:GetPartBoundsInBox(CFrame.new(centro), cuerpo, pc)
+							table.insert(pasos, `destino {#o2}{if #o2 > 0 then " (" .. o2[1]:GetFullName() .. ")" else ""}`)
+						end
+						table.insert(lista, "paso a paso a 8: " .. table.concat(pasos, "; "))
+					end
+					table.insert(
+						lista,
+						`cuerpo {tostring(t)}; ida {if ida then ida.Instance:GetFullName() .. " a " .. string.format("%.1f", ida.Distance) else "libre"}; vuelta {if vuelta
+							then vuelta.Instance:GetFullName() .. " a " .. string.format("%.1f", vuelta.Distance)
+							else "libre"}; en el origen {#enInicio}`
+					)
+					caso(
+						"GEO-DIAG-003" .. sufijo .. "-" .. etiqueta,
+						"OBSERVADO",
+						`Destino a {v and v.Distancia} studs: {tostring(destino)}; piso {if piso then piso.Instance:GetFullName() else "ninguno"}; en la caja: {table.concat(lista, ", ")}`
+					)
+								end
+				if id == "GEOMETER_003" then
+					diag003("antes")
+				end
+				local t0 = CombatManager.Ahora()
+				usar(id, objetivo, punto)
+				task.wait(0.8 + (hab.TiempoCasteo or 0))
+				if f.Campo then
+					task.wait(1.2) -- un pulso más
+				end
+				vigia:Disconnect()
+				local recarga = CombatManager.EnRecarga(jugador, id)
+				local restante = (x.Cooldowns[id] or 0) - t0
+				local gasto = manaAntes - minimo
+				local m = {
+					-- La mayor caída vista (un enemigo que se reinicia se cura solo).
+					Danio = vidaAntes - math.min(vidaMin, o and o.Humanoid.Health or vidaMin),
+					AcercaCentro = if o
+						then dCentro0 - (Vector3.new(o.Raiz.Position.X, 0, o.Raiz.Position.Z) - Vector3.new(centro.X, 0, centro.Z)).Magnitude
+						else 0,
+					EfN = vistosN,
+					VelBase = velBase,
+					VelMin = velMin,
+					EfJ = vistosJ,
+					Escudo = x.Escudo,
+					EscudoHasta = x.EscudoHasta - t0,
+					MovJ = (x.Raiz.Position - posJ).Magnitude,
+					MovN = if o and posN then (Vector3.new(o.Raiz.Position.X, 0, o.Raiz.Position.Z) - Vector3.new(posN.X, 0, posN.Z)).Magnitude else 0,
+				}
+				local nD, aD, fD = contar()
+				local piezasDespues, murosDespues = piezas()
+				m.Nodos, m.Aristas, m.Figuras = nD - nAntes, aD - aAntes, fD - fAntes
+				m.Muros = murosDespues - murosAntes
+				m.Piezas = #piezasDespues - #piezasAntes
+				local av = avisos()
+				-- Lo que solo se ve pegando: reducciones, escudos, potencia.
+				m.RecF = recibido("Fisico")
+				m.RecM = recibido("Magico")
+				m.InfF = infligido("Fisico")
+				m.InfM = infligido("Magico")
+				if id == "GEOMETER_021" then
+					-- Tres flechas (la Refracción frena 6/8): ninguna puede pasar.
+					local suma, fines = 0, {}
+					for _ = 1, 3 do
+						local dd, fin = flecha()
+						suma += math.max(0, dd)
+						table.insert(fines, fin)
+					end
+					m.Flecha, m.FinFlecha = suma, table.concat(fines, "/")
+				end
+				local efN, efJ = {}, {}
+				for n in m.EfN do
+					table.insert(efN, n)
+				end
+				for n in m.EfJ do
+					table.insert(efJ, n)
+				end
+				table.sort(efN)
+				table.sort(efJ)
+				local detalle =
+					`maná −{math.floor(gasto + 0.5)} (ficha {hab.CostoMana}); recarga {string.format("%.1f", restante)} s (ficha {hab.Cooldown}) · aviso «{av}»`
+				local medido =
+					`daño al objetivo {math.floor(m.Danio)}; objetivo [{table.concat(efN, ", ")}] movido {string.format(
+						"%.1f",
+						m.MovN
+					)}; Geómetra [{table.concat(efJ, ", ")}] movido {string.format("%.1f", m.MovJ)}, escudo {math.floor(
+						m.Escudo
+					)}; recibe 100 → F {math.floor(m.RecF)}/{math.floor(base.F)}, M {math.floor(m.RecM)}/{math.floor(
+						base.M
+					)}; inflige 100 → F {math.floor(m.InfF)}/{math.floor(base.IF)}, M {math.floor(m.InfM)}/{math.floor(
+						base.IM
+					)}; plano {if m.Nodos >= 0 then "+" else ""}{m.Nodos} nodos, {if m.Aristas >= 0 then "+" else ""}{m.Aristas} conexiones, {if m.Figuras >= 0
+						then "+"
+						else ""}{m.Figuras} figuras, {m.Muros} muros`
+				if id == "GEOMETER_003" and not recarga then
+					diag003("despues")
+				end
+				if soloOtro[id] then
+					comprobar(id .. sufijo, not recarga and math.abs(gasto) < 0.5, `Sin {soloOtro[id]}: rechazo sin cobro · {detalle}`)
+					return
+				end
+				local exacta = restante >= hab.Cooldown - 0.05 and restante <= hab.Cooldown + 0.6
+				comprobar(id .. sufijo, recarga and math.abs(gasto - hab.CostoMana) < 1 and exacta, detalle)
+				-- Efecto observable de esta variante.
+				local function red(pct: number, recib: number, b: number): boolean
+					return b > 0 and recib <= b * (1 - pct / 100) + 2
+				end
+				local ok: boolean? = nil
+				local hay = {}
+				local function exige(cond: boolean, que: string)
+					table.insert(hay, `{que} {if cond then "sí" else "NO"}`)
+					ok = (ok ~= false) and cond
+				end
+				if v and v.Danio then
+					exige(m.Danio > 0, "daño")
+				end
+				if v and v.Sangrado then
+					exige(m.EfN.Sangrado == true, "sangrado")
+				end
+				if v and v.Ralentizar then
+					exige(
+						m.VelBase > 0 and m.VelMin <= m.VelBase * (1 - v.Ralentizar.Porcentaje / 100) + 0.02,
+						`ralentizado (WalkSpeed {string.format("%.2f", m.VelBase)}→{string.format("%.2f", m.VelMin)}, −{v.Ralentizar.Porcentaje}%)`
+					)
+				end
+				if v and v.Inmovilizar then
+					exige(m.EfN["Inmóvil"] == true, "inmóvil")
+				end
+				if v and v.Aturdir then
+					exige(m.EfN.Aturdido == true, "aturdido")
+				end
+				if v and v.Silenciar then
+					exige(m.EfN.Silenciado == true, "silenciado")
+				end
+				if v and v.Debilitar then
+					exige(tiene(m.EfN, "Descomposición"), "defensa debilitada")
+				end
+				if v and v.Reduccion and id ~= "GEOMETER_015" then
+					local esc = if modo == "MAGICAL" then "Magico" else "Fisico"
+					local pct = math.min(v.Reduccion.Porcentaje, GB.Topes.Reduccion)
+					if esc == "Fisico" then
+						exige(red(pct, m.RecF, base.F) or m.Escudo > 0, `−{pct}% físico`)
+					else
+						exige(red(pct, m.RecM, base.M) or m.Escudo > 0, `−{pct}% mágico`)
+					end
+				end
+				if v and v.Escudo then
+					exige(m.Escudo > 0 or m.RecF < base.F - 5, "escudo")
+				end
+				if v and v.Potencia then
+					local esc = if modo == "MAGICAL" then "IM" else "IF"
+					local medidoP = if modo == "MAGICAL" then m.InfM else m.InfF
+					exige(medidoP >= base[esc] * (1 + v.Potencia) - 2, `+{math.floor(v.Potencia * 100)}% daño`)
+				end
+				if id == "GEOMETER_001" or id == "GEOMETER_015" then
+					exige(m.Nodos == 1, "nodo nuevo")
+				elseif id == "GEOMETER_003" then
+					exige(m.MovJ >= 4, "desplazamiento")
+				elseif id == "GEOMETER_004" then
+					exige(m.Aristas == 1, "conexión nueva")
+				elseif id == "GEOMETER_007" then
+					exige(m.MovN >= 3, "objetivo movido")
+				elseif id == "GEOMETER_008" then
+					local h = jugador:GetAttribute("GeoLecturaHasta")
+					exige(typeof(h) == "number" and h > t0, "lectura publicada")
+				elseif id == "GEOMETER_009" or id == "GEOMETER_026" then
+					exige(m.Figuras == -1, "figura consumida")
+				elseif id == "GEOMETER_010" then
+					exige(m.Muros == 1, "muro en el mundo")
+				elseif id == "GEOMETER_021" then
+					if bFlecha > 0 then
+						exige(m.Flecha == 0, `flecha frenada ({m.FinFlecha}; sin refracción hacía {math.floor(bFlecha)})`)
+					else
+						table.insert(hay, `la flecha de control no hizo daño ({finFlecha}): no hay con qué comparar; con refracción {math.floor(m.Flecha or -1)} ({m.FinFlecha})`)
+					end
+				elseif id == "GEOMETER_022" and modo == "MAGICAL" then
+					exige(m.AcercaCentro >= 0.5, `atraído hacia el centro ({string.format("%.1f", m.AcercaCentro)} studs)`)
+				elseif id == "GEOMETER_024" then
+					if modo == "PHYSICAL" then
+						local a = x.AceleracionAtaque
+						exige(a ~= nil and math.abs(a.Factor - v.AtaquesFactor) < 0.01, `ataques ×{v.AtaquesFactor}`)
+					else
+						ok = nil
+						table.insert(hay, "la velocidad de casteo no tiene lectura pública en el motor")
+					end
+				end
+				local nombre = id .. sufijo .. "-EF"
+				if ok == nil and #hay == 0 then
+					caso(nombre, "OBSERVADO", medido)
+				elseif ok == nil then
+					caso(nombre, "PENDIENTE", `{table.concat(hay, "; ")} · {medido}`)
+				else
+					comprobar(nombre, ok :: boolean, `{table.concat(hay, ", ")} · {medido}`)
+				end
+			end)
+			if not okH then
+				caso(id .. sufijo .. "-X", "FALLA", "Error en la prueba: " .. tostring(e))
+			end
+		end
+	end
+	pasada("PHYSICAL", "EspadaHierro")
+	pasada("MAGICAL", "BaculoRoble")
+	equipar("EspadaHierro")
+	reiniciar()
+	equipar("EspadaHierro")
+	ponerNpc(suelo(7, 3))
+
+	-- Construcción rápida: costo exacto, solicitud repetida, carga hostil.
+	local centro = preparar()
+	x = c()
+	local manaAntes = x.Mana
+	local minimo = manaAntes
+	local vigia = RunService.Heartbeat:Connect(function()
+		minimo = math.min(minimo, x.Mana)
+	end)
+	rapida("Hexagono", centro, "qa-rapida-1")
+	vigia:Disconnect()
+	local n, a, f = contar()
+	local gasto = manaAntes - minimo
+	local esperado = 6 * (ClassConfig.Clases[GEO].Habilidades[1].CostoMana + ClassConfig.Clases[GEO].Habilidades[4].CostoMana)
+	comprobar(
+		"GEO-RAP-01",
+		n == 6
+			and a == 6
+			and f == 1
+			and math.abs(gasto - esperado) < 1
+			and CombatManager.EnRecarga(jugador, "GEOMETER_001")
+			and CombatManager.EnRecarga(jugador, "GEOMETER_004"),
+		`Hexágono rápido: {n} nodos, {a} conexiones, {f} figuras; maná −{math.floor(gasto + 0.5)} (6×001 + 6×004 = {esperado}) · aviso «{avisos()}»`
+	)
+	listoParaLanzar(x)
+	CombatManager.FijarRecurso(x, 1)
+	manaAntes = x.Mana
+	rapida("Triangulo", suelo(-8, 0), "qa-rapida-1")
+	n, a, f = contar()
+	comprobar(
+		"GEO-RAP-02",
+		f == 1 and math.abs(manaAntes - x.Mana) < 0.5,
+		`Misma solicitud otra vez: {f} figuras, maná −{math.floor(manaAntes - x.Mana + 0.5)}`
+	)
+	for _, malo in {
+		{ Forma = "Pentagono" },
+		{ Forma = "Triangulo", Centro = Vector3.new(0 / 0, 0, 0), Giro = 0, Solicitud = "x" },
+		"basura",
+		{ Forma = "Triangulo", Centro = suelo(5, 0), Giro = math.huge, Solicitud = "y" },
+		{ Forma = "Triangulo", Centro = Vector3.new(1e7, 0, 1e7), Giro = 0, Solicitud = "fuera" },
+	} do
+		cliente("Accion", "GeoRapida", malo)
+	end
+	task.wait(0.6)
+	n, a, f = contar()
+	comprobar(
+		"GEO-RAP-03",
+		f == 1 and math.abs(manaAntes - x.Mana) < 0.5,
+		`Cargas hostiles (forma inexistente, NaN, basura, giro infinito, fuera del mapa): {f} figuras, maná −{math.floor(
+			manaAntes - x.Mana + 0.5
+		)}`
+	)
+	-- ShapeId / NodeId falsificados por la acción de selección.
+	local selAntes = jugador:GetAttribute("GeoSeleccion")
+	for _, malo in { "nodo-inventado", string.rep("x", 500), 42, { NodeId = "x" } } do
+		cliente("Accion", "GeoSeleccionar", malo)
+	end
+	task.wait(0.4)
+	comprobar(
+		"GEO-SEG-01",
+		jugador:GetAttribute("GeoSeleccion") == selAntes,
+		`Selección con ids falsificados: GeoSeleccion «{tostring(selAntes)}» → «{tostring(jugador:GetAttribute("GeoSeleccion"))}»`
+	)
+	-- Doble pedido en el mismo frame de una técnica de figura (doble consumo).
+	listoParaLanzar(x)
+	CombatManager.FijarRecurso(x, 1)
+	local _, _, fAntes = contar()
+	local idx = GeometraConfig.Indice("GEOMETER_026")
+	manaAntes = x.Mana
+	minimo = manaAntes
+	vigia = RunService.Heartbeat:Connect(function()
+		minimo = math.min(minimo, x.Mana)
+	end)
+	task.spawn(cliente, "Usar", idx, nil, centro)
+	cliente("Usar", idx, nil, centro)
+	task.wait(0.8)
+	vigia:Disconnect()
+	local _, _, fDesp = contar()
+	comprobar(
+		"GEO-SEG-02",
+		fAntes == 1 and math.abs((manaAntes - minimo) - GB.Fichas.GEOMETER_026.Mana) < 1 and fAntes - fDesp == 1,
+		`Dos pedidos del Colapso (consume la figura) en el mismo instante: maná −{math.floor(manaAntes - minimo + 0.5)} (ficha {GB.Fichas.GEOMETER_026.Mana}), figuras {fAntes}→{fDesp}`
+	)
+	listoParaLanzar(x)
+	local sinRecurso = RunService.Heartbeat:Connect(function()
+		CombatManager.FijarRecurso(x, 0)
+	end)
+	rapida("Triangulo", suelo(-8, 0))
+	sinRecurso:Disconnect()
+	local _, _, f2 = contar()
+	comprobar("GEO-RAP-04", f2 == fDesp, `Sin maná: {f2} figuras (antes {fDesp}) · aviso «{avisos()}»`)
+	CombatManager.FijarRecurso(x, 1)
+
+	-- El panel.
+	local ui = cliente("GeoUI")
+	comprobar(
+		"GEO-UI-01",
+		typeof(ui) == "table" and ui.Visible == true and typeof(ui.Textos) == "string" and string.find(ui.Textos, "Nodos", 1, true) ~= nil,
+		`Panel: visible {tostring(ui and ui.Visible)} · {tostring(ui and ui.Textos)}`
+	)
+
+	-- Arma: arco no sirve; báculo da runa mágica.
+	equipar("ArcoCorto")
+	local modoArco = jugador:GetAttribute("GeoModo")
+	centro = preparar()
+	usar("GEOMETER_001", nil, suelo(4, 0))
+	task.wait(0.6)
+	local nArco = contar()
+	comprobar(
+		"GEO-ARMA-01",
+		modoArco == "" and nArco == 0 and not CombatManager.EnRecarga(jugador, "GEOMETER_001"),
+		`Con arco: runa «{tostring(modoArco)}», nodos {nArco} · aviso «{avisos()}»`
+	)
+	equipar("BaculoRoble")
+	comprobar("GEO-ARMA-02", jugador:GetAttribute("GeoModo") == "MAGICAL", `Con báculo: runa {tostring(jugador:GetAttribute("GeoModo"))}`)
+
+	-- Recargas largas: siguen corriendo tras morir y tras cambiar de clase
+	-- (persistencia en la sesión; la reconexión real está en T-020).
+	x = c()
+	listoParaLanzar(x)
+	for _, id in { "GEOMETER_024", "GEOMETER_028" } do
+		x.BloqueoHasta = 0
+		CombatManager.FijarRecurso(x, 1)
+		usar(id, nil, nil)
+		task.wait(1)
+	end
+	local function restantes(): string
+		local y = c()
+		local partes = {}
+		for _, id in { "GEOMETER_024", "GEOMETER_028" } do
+			table.insert(partes, `{id} {math.floor((y.Cooldowns[id] or 0) - CombatManager.Ahora())} s`)
+		end
+		return table.concat(partes, ", ")
+	end
+	local antesR = restantes()
+	reiniciar()
+	local trasMorir = CombatManager.EnRecarga(jugador, "GEOMETER_024") and CombatManager.EnRecarga(jugador, "GEOMETER_028")
+	local trasMorirTxt = restantes()
+	if OTRA then
+		elegir(OTRA)
+		elegir(GEO)
+	end
+	local trasClase = CombatManager.EnRecarga(jugador, "GEOMETER_024") and CombatManager.EnRecarga(jugador, "GEOMETER_028")
+	comprobar(
+		"GEO-CD-01",
+		trasMorir and trasClase,
+		`Recargas de 600/1200 s: al usar {antesR}; tras morir {trasMorirTxt}; tras cambiar de clase y volver {restantes()}`
+	)
+
+	-- Morir borra todo lo construido.
+	centro = preparar()
+	rapida("Triangulo", centro)
+	local antesMorir = select(3, contar())
+	reiniciar()
+	n, a, f = contar()
+	local quedan = #(piezas())
+	comprobar(
+		"GEO-LIMP-01",
+		antesMorir == 1 and n == 0 and a == 0 and f == 0 and quedan == 0,
+		`Antes de morir {antesMorir} figura; después {n}/{a}/{f} y {quedan} piezas en el mundo`
+	)
+	-- Cambiar de clase también.
+	centro = preparar()
+	rapida("Triangulo", centro)
+	local antesClase = select(3, contar())
+	if OTRA then
+		elegir(OTRA)
+	end
+	task.wait(0.5)
+	local quedanClase = #(piezas())
+	comprobar(
+		"GEO-LIMP-02",
+		antesClase == 1 and quedanClase == 0,
+		`Antes del cambio de clase {antesClase} figura; después {quedanClase} piezas en el mundo`
+	)
+	soltarNpcs()
+end
+
+------------------------------------------------------------------------
+-- Ejecución
+------------------------------------------------------------------------
+
+local ok, err = pcall(function()
+	jugador = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+	local marcaSolo = game:GetService("ServerStorage"):FindFirstChild("RaidBloxQA_Auto")
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Sanador" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		require(script.Parent.QASanador).Ejecutar({
+			Combatiente = c,
+			Comprobar = comprobar,
+			Combate = CombatManager,
+			Datos = DataManager,
+			Jugador = jugador,
+			Cliente = cliente,
+			Elegir = elegir,
+			CrearMunieco = crearMunieco,
+			Listo = listoParaLanzar,
+			Esperar = esperar,
+		})
+		return
+	end
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Ventanas" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoV = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoV, "Cliente de QA conectado por remote")
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		ventanas()
+		return
+	end
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Geometra" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoG = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoG, "Cliente de QA conectado por remote")
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		geometra()
+		return
+	end
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Facciones" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoF = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoF, "Cliente de QA conectado por remote")
+		facciones()
+		return
+	end
+	arranque()
+	-- En la zona de pruebas todos entran a un equipo de la Guerra, y ahí la
+	-- muerte es rápida (5 s, sin resurrección). La QA prueba la muerte común.
+	local ignorar = DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+	task.wait(1)
+	caso("ARR-09", "OBSERVADO", `Ignorar Guerra: {tostring(ignorar)}; equipo ahora {tostring(jugador.Team)}`)
+	-- Nivel máximo: las legendarias cuestan más maná del que tiene un nivel 1.
+	DataManager.AddExperience(jugador, 10 ^ 9)
+	task.wait(1)
+	if not c() then
+		error("el jugador no tiene combatiente")
+	end
+	-- El cliente de QA tiene que estar escuchando.
+	local listo = esperar(function()
+		local r = cliente("Hola")
+		return typeof(r) == "table" and r.Hola == true
+	end, 20)
+	comprobar("ARR-06", listo, "Cliente de QA conectado por remote")
+	claseYEscudo()
+	munieco = crearMunieco("QA_Munieco", 6)
+	comprobar("ARR-07", munieco ~= nil, "Muñeco enemigo registrado en el motor")
+	curarTodo(c())
+	baseGolpe = golpe(100)
+	caso(
+		"ARR-08",
+		"OBSERVADO",
+		`Golpe base de 100 físico sin protecciones: perdió {math.floor(baseGolpe + 0.5)} de vida`
+	)
+	-- La primera habilidad necesita la Fe en 0: cambio de clase.
+	if OTRA then
+		elegir(OTRA)
+		elegir(CLASE)
+	end
+	local manaMax = c() and c().Stats.ManaMax or 0
+	local d0 = DataManager.GetData(jugador)
+	caso(
+		"ARR-10",
+		if manaMax >= 200 then "APROBADO" else "FALLA",
+		`Nivel {d0 and d0.Nivel}, maná máximo {math.floor(manaMax)} (la más cara cuesta 200)`
+	)
+	pruebasFe()
+	local marca = game:GetService("ServerStorage"):FindFirstChild("RaidBloxQA_Auto")
+	local filtro = marca and marca:GetAttribute("Habilidades")
+	local soloIds = args.Habilidades
+		or (if typeof(filtro) == "string" and filtro ~= "" then string.split(filtro, ",") else nil)
+	for i = 1, 30 do
+		local id = string.format("PALADIN_%03d", i)
+		if not soloIds or table.find(soloIds, id) then
+			local okH, e = pcall(habilidad, id)
+			if not okH then
+				caso(id .. "-X", "FALLA", "Error en la prueba: " .. tostring(e))
+			end
+		end
+	end
+	reiniciar()
+	muerteYReaparicion()
+	muerteEnCasteo()
+	reiniciar()
+	estres()
+	simulador()
+end)
+if not ok then
+	caso("QA-ERROR", "FALLA", tostring(err))
+end
+
+local resumen = { APROBADO = 0, FALLA = 0, PENDIENTE = 0, OBSERVADO = 0, NO_APLICA = 0 }
+for _, k in casos do
+	resumen[k.Estado] = (resumen[k.Estado] or 0) + 1
+end
+print(`[QA] RESUMEN|{HttpService:JSONEncode(resumen)}|segundos {math.floor(os.clock() - T0)}`)
+for i, e in errores do
+	print(`[QA] ERROR|{i}|{e}`)
+end
+StudioTestService:EndTest({ Resumen = resumen, Errores = #errores, Segundos = os.clock() - T0 })

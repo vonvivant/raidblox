@@ -7,9 +7,23 @@ sourcemap.json
 *.rbxm
 *.rbxmx
 
+# Excepciones: estos .rbxmx SÍ se versionan, y son el motivo de que la regla de
+# arriba no diga `*.rbx*` a secas. El XML se diffea y pesa poco; los .rbxl
+# (binarios, decenas o cientos de MB) quedan afuera a propósito.
+!assets/mundo/**/*.rbxmx
+!src/ReplicatedStorage/Plantillas/**/*.rbxmx
+
 # Entornos y editores
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 node_modules/
+
+# Caché de Python de los scripts de tests/
+__pycache__/
+*.pyc
+
+# Estado de git: se genera con ./tools/estado.sh y sería viejo en cuanto se
+# commiteara (no puede saber su propio commit). Se genera cuando se necesita.
+docs/estado-git.md

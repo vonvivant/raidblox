@@ -1,0 +1,21 @@
+# Versiones de las herramientas del proyecto, fijadas.
+#
+# Por qué fijarlas: Rojo interpreta `default.project.json` y una versión distinta
+# puede cambiar cómo se sincroniza sin que nadie lo note. StyLua reformatea, y un
+# cambio de versión produce un diff gigante que tapa el cambio real. selene y
+# luau-lsp pueden aprobar o rechazar código distinto. Con esto, la verificación
+# da el mismo resultado en tu máquina, en la mía y dentro de un año.
+#
+# Instalar rokit (una vez): https://github.com/rojo-rbx/rokit
+# Después, en la carpeta del repo:
+#
+#   rokit install
+#
+# y las cuatro herramientas quedan disponibles con estas versiones exactas.
+# `rojo.exe` suelto en la carpeta del repo sigue funcionando; rokit no lo toca.
+
+[tools]
+rojo = "rojo-rbx/rojo@7.7.1"
+stylua = "JohnnyMorganz/StyLua@2.6.0"
+selene = "Kampfkarren/selene@0.31.0"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.70.1"
