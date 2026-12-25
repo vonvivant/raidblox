@@ -1466,7 +1466,9 @@ local function archimago()
 
 	-- 016 Onda de Choque: empuja a un enemigo suelto a 5 studs.
 	preparar()
-	local suelto = muniecoEn("QA_ArcSuelto", delante(5), false)
+	-- Al costado, lejos de los otros muñecos: un cuerpo que arranca metido en
+	-- otro no se puede desplazar (Desplazamiento.LugarSeguro).
+	local suelto = muniecoEn("QA_ArcSuelto", delante(5, -4), false)
 	task.wait(1)
 	local ds0 = (suelto.Raiz.Position - x.Raiz.Position).Magnitude
 	usar("ARCHIMAGO_016")
@@ -1495,6 +1497,7 @@ local function archimago()
 	task.wait(0.3)
 	golpesDe[Bm] = 0
 	golpesDe[A] = 0
+	listoParaLanzar(x) -- fuera del bloqueo global de la sobrecarga
 	usar("ARCHIMAGO_003", A.Modelo)
 	task.wait(0.6)
 	comprobar("ARC-019", (golpesDe[Bm] or 0) >= 2, `golpes a B {golpesDe[Bm]} (orbe + rayo extra), a A {golpesDe[A]}`)
