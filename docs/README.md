@@ -62,7 +62,7 @@ procedimiento; sin ejecutar)
 **Históricos** (superados, se conservan por el razonamiento): [auditoria-asesino.md](auditoria-asesino.md) ·
 [plan-correcciones-gameplay.md](plan-correcciones-gameplay.md)
 
-**Economía:** [economia.md](economia.md) · [gemas-joyeria.md](gemas-joyeria.md) · [forja.md](forja.md) · [chatarrero.md](chatarrero.md) ·
+**Economía:** [economia.md](economia.md) · [gemas-joyeria.md](gemas-joyeria.md) · [vfx.md](vfx.md) · [forja.md](forja.md) · [chatarrero.md](chatarrero.md) ·
 [consumibles.md](consumibles.md) · [vault.md](vault.md) · [monetizacion.md](monetizacion.md)
 
 **Mundo:** [zonas.md](zonas.md) · [exploracion.md](exploracion.md) · [rutas.md](rutas.md) ·

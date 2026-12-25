@@ -11,6 +11,19 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-25 · VFX del Mago Elemental
+
+- Las 80 habilidades tienen efecto propio en el cliente:
+  - carga del casteo y proyectiles con estela;
+  - explosiones con ondas, escombros, luz, sacudida y pulso de pantalla;
+  - rayos quebrados, zonas vivas (tormentas, tornado, lluvia, terremoto, árbol, noche, plaga);
+  - meteorito, tsunami, sombras y muro que sube.
+  [VFX](docs/vfx.md).
+- Paquete de 13 texturas propias para subir (`assets/vfx`). Mientras no se suban, se usan las de Roblox.
+- Arreglo: el remote de habilidades aceptaba solo los índices 1 a 40. Las 40 habilidades de Electricidad, Vida,
+  Muerte y Veneno del Mago Elemental no se podían usar nunca.
+- Studio `-Solo VfxMago`: las 80 lanzadas por el remote real, con lo que dibujó el cliente en cada una.
+
 ### 2026-12-25 · Gemas, Joyería y equipo de 18 ranuras
 
 - 100 piedras para extraer con pico, del Diamante (nivel 100) a la Piedra pómez (nivel 1). Con Minería N se extrae
