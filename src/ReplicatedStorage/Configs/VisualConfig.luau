@@ -230,6 +230,7 @@ local VisualConfig: { [string]: Visual } = {
 -- no el arte final: zonas, rayos, muros, meteorito, ola y sombras además
 -- tienen piezas temporales del servidor (MagoElementalManager).
 local MagoElementalConfig = require(script.Parent.MagoElementalConfig)
+local VfxElementalConfig = require(script.Parent.VfxElementalConfig)
 
 local IMPACTO_ELEMENTO: { [string]: string } = {
 	FIRE = "Explosion",
@@ -254,6 +255,19 @@ for _, h in MagoElementalConfig.Habilidades do
 		AnimCasteo = if h.TiempoCasteo > 0 then "Conjurar" else nil,
 		Casteo = if h.TiempoCasteo > 0 then color else nil,
 	}
+	-- Con efecto propio (VfxElementalConfig + VfxMagoElemental, 25/12): acá
+	-- queda solo la animación del cuerpo; los efectos los dibuja ese script.
+	if VfxElementalConfig.Recetas[h.Id] then
+		local tipoVfx = ficha.Vfx
+		v.Casteo = nil
+		v.Anim = if tipoVfx == "Propio"
+			then "Guardia"
+			elseif tipoVfx == "Haz" then "Bendecir"
+			elseif tipoVfx == "Area" and h.Centro == "Propio" then "Pisoton"
+			else "Lanzar"
+		VisualConfig[h.Id] = v
+		continue
+	end
 	local tipo = ficha.Vfx
 	if tipo == "Proyectil" then
 		v.Anim = "Lanzar"

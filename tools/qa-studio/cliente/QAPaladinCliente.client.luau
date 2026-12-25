@@ -149,6 +149,21 @@ function acciones.Equipar(uid, ranura)
 	return NetworkBridge.Client.Invoke("EquiparItem", uid, ranura)
 end
 
+-- VFX (25/12): cámara fija para las capturas. `desde` nil la devuelve al jugador.
+function acciones.Camara(desde: Vector3?, mirar: Vector3?)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return { Ok = false }
+	end
+	if desde and mirar then
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.CFrame = CFrame.lookAt(desde, mirar)
+	else
+		cam.CameraType = Enum.CameraType.Custom
+	end
+	return { Ok = true }
+end
+
 -- Gemas y joyería (25/12): fabricar una receta por el remote real.
 function acciones.Craftear(recetaId)
 	return NetworkBridge.Client.Invoke("CraftearIniciar", recetaId)

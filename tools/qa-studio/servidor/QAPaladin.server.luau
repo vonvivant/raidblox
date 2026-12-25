@@ -1050,6 +1050,69 @@ end
 ------------------------------------------------------------------------
 
 ------------------------------------------------------------------------
+-- VFX del Mago Elemental (25/12): -Solo VfxMago. Lanza las 80 por el remote
+-- real contra un muñeco, con la cámara fija, para mirarlas en capturas.
+-- Cada caso anota la hora (UTC) para ubicar la captura.
+------------------------------------------------------------------------
+
+local marcaSoloGlobal: Instance? = nil
+local function vfxMago()
+	local MagoElementalConfig = require(Configs.MagoElementalConfig)
+	local soloElemento = if marcaSoloGlobal then marcaSoloGlobal:GetAttribute("Elemento") else nil
+	elegir("MagoElemental")
+	DataManager.AddExperience(jugador, 10 ^ 9)
+	task.wait(1)
+	reiniciar()
+	local x = c()
+	comprobar("VFX-00", x ~= nil and DataManager.GetData(jugador).Clase == "MagoElemental", "Clase Mago Elemental")
+	if not x then
+		return
+	end
+	local cf = x.Raiz.CFrame
+	munieco = crearMunieco("QA_MuniecoVfx", 16)
+	local camDesde = (cf * CFrame.new(14, 9, 8)).Position
+	local camMira = (cf * CFrame.new(0, 1, -8)).Position
+	cliente("Camara", camDesde, camMira)
+	for _, el in { "FIRE", "AIR", "EARTH", "WATER", "LIGHTNING", "LIFE", "DEATH", "POISON" } do
+		if typeof(soloElemento) == "string" and soloElemento ~= "" and soloElemento ~= el then
+			continue
+		end
+		local d = DataManager.GetData(jugador)
+		local gen = DataManager.EstadoElemental(d).Generacion
+		DataManager.Consagrar(jugador, el, gen)
+		task.wait(1.5)
+		for _, id in MagoElementalConfig.De(el) do
+			local h
+			for _, hh in MagoElementalConfig.Habilidades do
+				if hh.Id == id then
+					h = hh
+				end
+			end
+			x = c()
+			if not x then
+				break
+			end
+			-- Que quede quieto donde empezó (los dash lo mueven).
+			x.Raiz.CFrame = cf
+			curarTodo(x)
+			listoParaLanzar(x)
+			CombatManager.FijarRecurso(x, 1)
+			if munieco and munieco.Humanoid then
+				munieco.Humanoid.Health = munieco.Humanoid.MaxHealth
+			end
+			local objetivo = if h.Objetivo == "Aliado" or h.Objetivo == "Propio" or h.Objetivo == "AreaAliados"
+				then x.Modelo
+				else munieco.Modelo
+			local punto = if h.Objetivo == "AreaAliados" then x.Raiz.Position else munieco.Raiz.Position
+			caso("VFX-" .. id, "OBSERVADO", `{DateTime.now():ToIsoDate()} {h.Nombre} (Cat {h.Categoria}, casteo {h.TiempoCasteo} s)`)
+			cliente("Usar", MagoElementalConfig.IndiceDe(id), objetivo, punto)
+			task.wait(h.TiempoCasteo + (if h.Categoria >= 3 then 4.5 else 3))
+		end
+	end
+	cliente("Camara")
+end
+
+------------------------------------------------------------------------
 -- Gemas, Joyería y equipo de 18 ranuras (pedido del 25/12): -Solo Gemas
 ------------------------------------------------------------------------
 
@@ -2739,6 +2802,21 @@ local ok, err = pcall(function()
 				`junto a {n.Name}: servicio {tostring(r and r.Servicio)}, visibles [{tostring(r and r.Vistos)}]; cercanos [{tostring(r and r.Cercanos)}]; error {tostring(r and r.Error)}`
 			)
 		end
+		return
+	end
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "VfxMago" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoV = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoV, "Cliente de QA conectado por remote")
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		marcaSoloGlobal = marcaSolo
+		vfxMago()
 		return
 	end
 	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Gemas" then
