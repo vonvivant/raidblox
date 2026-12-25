@@ -21,7 +21,10 @@ param(
     # rápida, arma, limpieza, panel).
     # "Ventanas": corre solo el bloque del gestor de ventanas.
     # "Sanador": prueba remotes, curas y protección contra daño letal.
-    [string]$Solo = ""
+    [string]$Solo = "",
+    # Abre Studio con la ventana a la vista (si no, no dibuja el 3D): para
+    # mirar efectos visuales, por ejemplo -Solo VfxMago:FIRE:lento -Visible.
+    [switch]$Visible
 )
 
 $ErrorActionPreference = "Stop"
@@ -58,7 +61,8 @@ if (-not $exe -or -not (Test-Path $exe)) {
 
 try {
     $inicio = Get-Date
-    $proc = Start-Process $exe -WindowStyle Hidden -ArgumentList "`"$place`"" -PassThru
+    $estilo = if ($Visible) { "Maximized" } else { "Hidden" }
+    $proc = Start-Process $exe -WindowStyle $estilo -ArgumentList "`"$place`"" -PassThru
     $log = $null
     $fin = $false
     while (((Get-Date) - $inicio).TotalSeconds -lt $Timeout -and -not $fin) {

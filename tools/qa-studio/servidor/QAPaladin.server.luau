@@ -1060,7 +1060,9 @@ local function vfxMago()
 	local MagoElementalConfig = require(Configs.MagoElementalConfig)
 	-- "-Solo VfxMago:FIRE" prueba un solo elemento.
 	local soloAttr = if marcaSoloGlobal then marcaSoloGlobal:GetAttribute("Solo") else nil
-	local soloElemento = if typeof(soloAttr) == "string" then string.match(soloAttr, "^VfxMago:(%u+)$") else nil
+	local soloElemento = if typeof(soloAttr) == "string" then string.match(soloAttr, "^VfxMago:(%u+)") else nil
+	-- ":lento": cada habilidad se lanza tres veces seguidas, para mirarla.
+	local lento = typeof(soloAttr) == "string" and string.find(soloAttr, ":lento", 1, true) ~= nil
 	elegir("MagoElemental")
 	DataManager.AddExperience(jugador, 10 ^ 9)
 	task.wait(1)
@@ -1107,32 +1109,24 @@ local function vfxMago()
 				else munieco.Modelo
 			local punto = if h.Objetivo == "AreaAliados" then x.Raiz.Position else munieco.Raiz.Position
 			cliente("Usar", MagoElementalConfig.IndiceDe(id), objetivo, punto)
-			-- Evidencia: lo que dibujó el cliente y una o dos capturas.
+			if lento then
+				for _ = 1, 2 do
+					task.wait(h.TiempoCasteo + 1.6)
+					x.Raiz.CFrame = cf
+					listoParaLanzar(x)
+					CombatManager.FijarRecurso(x, 1)
+					cliente("Usar", MagoElementalConfig.IndiceDe(id), objetivo, punto)
+				end
+			end
+			-- Evidencia: lo que dibujó el cliente.
 			local espera = h.TiempoCasteo + (if h.Categoria >= 3 then 1.2 else 0.45)
 			task.wait(espera)
 			local n = cliente("VfxConteo")
-			local function capturar(sufijo: string)
-				local img = cliente("Captura", 320, 180)
-				if typeof(img) == "table" and typeof(img.Datos) == "string" then
-					local datos = img.Datos
-					local trozos = math.ceil(#datos / 3000)
-					for k = 1, trozos do
-						print(`[QA] IMG|{id}{sufijo}|{img.Ancho}x{img.Alto}|{k}|{trozos}|{string.sub(datos, (k - 1) * 3000 + 1, k * 3000)}`)
-					end
-				else
-					caso("VFX-CAP-" .. id .. sufijo, "OBSERVADO", `sin captura: {tostring(typeof(img) == "table" and img.Error)}`)
-				end
-			end
-			capturar("a")
 			caso(
 				"VFX-" .. id,
 				if typeof(n) == "table" and (n.Piezas or 0) + (n.Emisores or 0) > 0 then "APROBADO" else "FALLA",
 				`{h.Nombre} (Cat {h.Categoria}, casteo {h.TiempoCasteo} s): el cliente dibujó {HttpService:JSONEncode(n)}`
 			)
-			if h.Categoria >= 3 then
-				task.wait(1.4)
-				capturar("b")
-			end
 			task.wait(if h.Categoria >= 3 then 2 else 1.6)
 		end
 	end
