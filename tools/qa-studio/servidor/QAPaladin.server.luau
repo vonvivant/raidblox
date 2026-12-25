@@ -1095,10 +1095,19 @@ local function gemasJoyeria()
 		end
 		return nil
 	end
+	-- XP acumulada total (la de los niveles ya pasados más la del nivel actual):
+	-- subir de nivel deja Xp en lo que sobra.
 	local function xp(prof: string): number
 		local d = DataManager.GetData(jugador)
 		local p = d and d.Profesiones[prof]
-		return if p then p.Xp + p.Nivel * 1e6 else 0
+		if not p then
+			return 0
+		end
+		local total = p.Xp
+		for n = 1, p.Nivel - 1 do
+			total += CraftingManager.XpPorNivel(n)
+		end
+		return total
 	end
 	local function veta(id: string): BasePart?
 		for _, n in CollectionServiceG:GetTagged("NodoRecoleccion") do
