@@ -647,7 +647,8 @@ local function manosEncendidas(modelo: Model, id: string, segundos: number, fuer
 		estela.Texture = Tex.Brillo
 		estela.Transparency = num(0.25, 1)
 		estela.WidthScale = num(1, 0.2)
-		estela.Parent = m.Parte
+		-- Colgada del adjunto: se va con él (en la mano quedaba para siempre).
+		estela.Parent = a0
 		table.insert(creadas, a0)
 		table.insert(creadas, a1)
 		table.insert(creadas, estela)
