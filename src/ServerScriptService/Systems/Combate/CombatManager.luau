@@ -4981,10 +4981,18 @@ function CombatManager.Init()
 	end)
 
 	-- Remotes
+	-- El índice es del catálogo de la clase: el tope es la clase con más
+	-- habilidades. Era 40 fijo y el Mago Elemental tiene 80: las de
+	-- Electricidad, Vida, Muerte y Veneno (41 a 80) se descartaban sin aviso
+	-- (lo encontró la QA de VFX del 25/12).
+	local maxIndice = 1
+	for _, def in ClassConfig.Clases do
+		maxIndice = math.max(maxIndice, #def.Habilidades)
+	end
 	NetworkBridge.Server.OnEvent(
 		"UsarHabilidad",
 		function(player: Player, indice: unknown, objetivo: unknown, punto: unknown, usuarioCaido: unknown)
-			local n = NetworkBridge.Guard.Integer(indice, 1, 40)
+			local n = NetworkBridge.Guard.Integer(indice, 1, maxIndice)
 			local c = porJugador[player]
 			if not n or not c or not vivo(c) then
 				return
