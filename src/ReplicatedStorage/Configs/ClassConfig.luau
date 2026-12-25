@@ -24,6 +24,7 @@ local GeometraConfig = require(script.Parent.GeometraConfig)
 local HealerConfig = require(script.Parent.HealerConfig)
 local ArcanistaConfig = require(script.Parent.ArcanistaConfig)
 local ChamanConfig = require(script.Parent.ChamanConfig)
+local ArchimagoConfig = require(script.Parent.ArchimagoConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -216,66 +217,18 @@ local Clases: { [string]: DefinicionClase } = {
 		},
 	},
 
-	Mago = {
-		Nombre = "Mago",
-		Rol = "Daño mágico a distancia",
-		Descripcion = "Hechizos devastadores desde lejos, pero frágil.",
+	-- Archimago (25/12): la evolución del Mago, con las mismas estadísticas.
+	-- El id "Mago" ya no es una clase: ClassConfig.Canonica lo traduce.
+	Archimago = {
+		Nombre = "Archimago",
+		Rol = "Daño mágico a distancia y control arcano",
+		Descripcion = "Conjurador elemental: fuego, hielo, electricidad y magia arcana. Proyectiles, áreas, control y barreras; frágil de cerca.",
 		Base = stats(80, 150, 5, 4, 18, 4, 0.08),
 		PorNivel = stats(8, 12, 0.3, 0.3, 3, 0.6, 0),
 		MultiplicadorAmenaza = 1,
-		Habilidades = {
-			{
-				Id = "ProyectilArcano",
-				Nombre = "Proyectil Arcano",
-				Descripcion = "Hechizo básico rápido.",
-				CostoMana = 3,
-				Cooldown = 1.5,
-				Rango = 40,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Magico", Base = 10, Escala = "Poder", Factor = 0.9 } },
-			},
-			{
-				Id = "BolaFuego",
-				Nombre = "Bola de Fuego",
-				Descripcion = "Gran daño mágico. Se cancela si te movés al lanzarla.",
-				CostoMana = 20,
-				Cooldown = 5,
-				Rango = 40,
-				TiempoCasteo = 1.5,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Magico", Base = 30, Escala = "Poder", Factor = 1.8 } },
-			},
-			{
-				Id = "NovaEscarcha",
-				Nombre = "Nova de Escarcha",
-				Descripcion = "Congela a los enemigos cercanos.",
-				CostoMana = 25,
-				Cooldown = 14,
-				Rango = 0,
-				TiempoCasteo = 0,
-				Objetivo = "AreaEnemigos",
-				Centro = "Propio",
-				Radio = 12,
-				Efectos = {
-					{ Tipo = "Danio", Escuela = "Magico", Base = 12, Escala = "Poder", Factor = 0.8 },
-					{ Tipo = "Aturdir", Duracion = 1 },
-				},
-			},
-			{
-				Id = "Meteoro",
-				Nombre = "Meteoro",
-				Descripcion = "Un meteoro cae sobre el objetivo y los que lo rodean.",
-				CostoMana = 45,
-				Cooldown = 20,
-				Rango = 45,
-				TiempoCasteo = 2,
-				Objetivo = "AreaEnemigos",
-				Centro = "Objetivo",
-				Radio = 10,
-				Efectos = { { Tipo = "Danio", Escuela = "Magico", Base = 40, Escala = "Poder", Factor = 2.2 } },
-			},
-		},
+		Barras = 4,
+		Categorias = ArchimagoConfig.Categorias,
+		Habilidades = ArchimagoConfig.Habilidades,
 	},
 
 	Arquero = {
@@ -582,7 +535,7 @@ local ClassConfig = {
 	Orden = {
 		"Tanque",
 		"Guerrero",
-		"Mago",
+		"Archimago",
 		"Arquero",
 		"Asesino",
 		"Healer",
@@ -674,6 +627,33 @@ local ClassConfig = {
 	-- segundo tope, un personaje ágil no ganaría nada con la postura.
 	EsquivaMaximaTemporal = 0.5,
 }
+
+------------------------------------------------------------------------
+-- Clase canónica (Archimago, 25/12)
+------------------------------------------------------------------------
+-- El ÚNICO lugar donde un id de clase viejo se traduce al nuevo. Exacto: solo
+-- "Mago" pasa a "Archimago" (nunca por prefijo ni subcadena: "MagoElemental"
+-- y cualquier otra clase quedan idénticas). Lo usan la migración de perfiles
+-- y la elección de clase; el resto del juego ya ve solo la canónica.
+local ALIAS_CLASE: { [string]: string } = {
+	[ArchimagoConfig.ClaseLegado] = ArchimagoConfig.ClaseId,
+}
+
+function ClassConfig.Canonica(id: unknown): unknown
+	if typeof(id) == "string" then
+		return ALIAS_CLASE[id] or id
+	end
+	return id
+end
+
+-- SkillId viejo -> canónico, por clase canónica. Un id desconocido vuelve
+-- tal cual (no se convierte en otra habilidad).
+function ClassConfig.HabilidadCanonica(clase: string, id: string): string
+	if clase == ArchimagoConfig.ClaseId then
+		return ArchimagoConfig.Legado[id] or id
+	end
+	return id
+end
 
 ------------------------------------------------------------------------
 -- Clave de vista (Mago Elemental)

@@ -108,6 +108,8 @@ export type Combatiente = {
 	-- Resistencia numérica al aturdimiento (1 normal; Raid Bosses 0.5). NO dice
 	-- quién es jefe: eso es el atributo `Rango` (CombatManager.EsJefe).
 	ReduccionAturdir: number,
+	-- Factor de maná máximo aplicado en el último recálculo (Avatar).
+	FactorManaAplicado: number?,
 	TransparenciasOriginales: { [Instance]: number }?,
 	Casteo: Casteo?,
 	-- Hasta cuándo no puede EMPEZAR un hechizo con tiempo de lanzamiento (la
@@ -233,6 +235,15 @@ export type Especial = {
 --   IgnorarResistenciaElemental  ¿se ignora la resistencia elemental?
 --   BloqueaSigilo motivo por el que no puede entrar en sigilo (o nil)
 --   Fallo también lo usa la Confusión del Chamán en PvP.
+-- Del Archimago (25/12), genéricos como todos (sin registrarlos, nada cambia):
+--   Instantaneo  ¿este casteo ordinario sale instantáneo? (Claridad, Legado).
+--                Nunca en una habilidad con `CasteoFijo` (Meditación).
+--   CostoCero    ¿el costo de lanzar esta habilidad es cero? (Legado). No es
+--                crédito: un costo cero no devuelve nada.
+--   ManaMaxima   1..2: factor del maná máximo (Avatar). Al cambiar el factor
+--                se conserva el maná ABSOLUTO (no rellena ni vacía), con tope.
+--   Invulnerable ¿el objetivo es inmune a daño y a efectos hostiles ahora?
+--                Igual que la fase protegida `Invulnerable` de un encuentro.
 export type Modificadores = {
 	Stat: ((c: Combatiente, stat: Stat) -> number)?,
 	Defensa: ((objetivo: Combatiente, escuela: Escuela) -> number)?,
@@ -267,6 +278,10 @@ export type Modificadores = {
 	SinRecarga: ((c: Combatiente, hab: Habilidad) -> boolean)?,
 	IgnorarResistenciaElemental: ((objetivo: Combatiente) -> boolean)?,
 	BloqueaSigilo: ((c: Combatiente) -> string?)?,
+	Instantaneo: ((c: Combatiente, hab: Habilidad) -> boolean)?,
+	CostoCero: ((c: Combatiente, hab: Habilidad) -> boolean)?,
+	ManaMaxima: ((c: Combatiente) -> number)?,
+	Invulnerable: ((objetivo: Combatiente) -> boolean)?,
 }
 
 local CombatManager = {}
@@ -296,6 +311,10 @@ export type Impacto = {
 	Parry: boolean,
 	Prevenido: boolean,
 	Inmune: boolean,
+	-- Archimago (25/12): un tick de daño en el tiempo, y un daño que es el
+	-- reflejo de otro (no se vuelve a reflejar ni dispara reacciones).
+	Periodico: boolean?,
+	Reflejo: boolean?,
 }
 
 -- Redirección (Paladín): quién se lleva qué parte de un golpe. Devuelve el
@@ -897,6 +916,23 @@ local aplicarDanio: (
 ) -> number
 
 local contadorImpactos = 0
+-- Etiqueta del próximo golpe que entra a aplicarDanio (se pone y se saca en el
+-- mismo paso, sin ceder el hilo): tick periódico o reflejo.
+local etiquetaImpacto: { Periodico: boolean?, Reflejo: boolean? }? = nil
+
+-- ¿Algún modificador lo hace inmune ahora? (Barrera de Invulnerabilidad).
+local function invulnerablePorModificador(objetivo: Combatiente): boolean
+	for _, m in modificadores do
+		local fn = m.Invulnerable
+		if fn then
+			local ok, si = pcall(fn, objetivo)
+			if ok and si == true then
+				return true
+			end
+		end
+	end
+	return false
+end
 local redireccion: Redireccion? = nil
 
 local function morir(c: Combatiente, asesino: Combatiente?)
@@ -963,6 +999,9 @@ aplicarDanio = function(
 	bruto: number?,
 	origen: number?
 )
+	-- La etiqueta es de ESTE golpe, aunque salga antes de tiempo.
+	local etiqueta = etiquetaImpacto
+	etiquetaImpacto = nil
 	if not vivo(objetivo) then
 		return 0
 	end
@@ -983,9 +1022,14 @@ aplicarDanio = function(
 		Prevenido = false,
 		Inmune = false,
 	}
+	if etiqueta then
+		imp.Periodico = etiqueta.Periodico
+		imp.Reflejo = etiqueta.Reflejo
+	end
 	-- Protección de un encuentro (fases de jefe): el atributo `Invulnerable`
-	-- del modelo anula todo daño, de cualquier clase.
-	if objetivo.Modelo:GetAttribute("Invulnerable") == true then
+	-- del modelo anula todo daño, de cualquier clase. Una inmunidad de clase
+	-- (modificador `Invulnerable`) también.
+	if objetivo.Modelo:GetAttribute("Invulnerable") == true or invulnerablePorModificador(objetivo) then
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
 		imp.Inmune = true
 		CombatManager.ImpactoResuelto:Fire(imp)
@@ -1560,7 +1604,10 @@ local function aplicarEfecto(
 	end
 	-- Fase protegida de un encuentro: rechaza todo lo que daña o controla
 	-- (aplicarDanio ya anulaba el daño; esto cubre también los controles).
-	if objetivo.Modelo:GetAttribute("Invulnerable") == true and EfectosCombate.EsHostil(efecto.Tipo) then
+	if
+		(objetivo.Modelo:GetAttribute("Invulnerable") == true or invulnerablePorModificador(objetivo))
+		and EfectosCombate.EsHostil(efecto.Tipo)
+	then
 		emitir(objetivo.Raiz.Position, "Estado", objetivo.Modelo, "Inmune")
 		return
 	end
@@ -1854,6 +1901,21 @@ end
 -- una habilidad de `fuente`. No cobra recurso ni revisa rango.
 -- `hab` (opcional): la habilidad, para los modificadores de golpe y el
 -- rechazo cuerpo a cuerpo (el daño adaptativo del Bardo la pasa).
+-- Termina un aturdimiento antes de tiempo (la Polimorfia se rompe con daño).
+-- Deja la ventana de inmunidad de siempre, así no se encadena.
+function CombatManager.QuitarAturdimiento(c: Combatiente)
+	local t = ahora()
+	if c.AturdidoHasta <= t then
+		return
+	end
+	c.AturdidoHasta = t
+	c.InmuneAturdirHasta = t + ClassConfig.InmunidadAturdir
+	if c.Estado == "Stunned" then
+		c.Estado = "Idle"
+	end
+	publicarEfectos(c)
+end
+
 function CombatManager.AplicarEfecto(
 	fuente: Combatiente,
 	objetivo: Combatiente,
@@ -2614,6 +2676,17 @@ end
 -- Costo real de una habilidad: los talentos pueden abaratarla, y los
 -- modificadores (Zapateo del Arcanista) también, hasta la mitad como mucho.
 local function costoDe(c: Combatiente, hab: Habilidad): number
+	-- Costo cero de lanzamiento (Legado del Archimago): ni descuento ni
+	-- crédito, solo no se cobra.
+	for _, m in modificadores do
+		local fn = m.CostoCero
+		if fn then
+			local ok, si = pcall(fn, c, hab)
+			if ok and si == true then
+				return 0
+			end
+		end
+	end
 	local factor = mods(c, hab.Id).Costo
 	for _, m in modificadores do
 		local fn = m.Costo
@@ -3304,12 +3377,28 @@ local function intentarHabilidad(
 		end
 	end
 
-	if hab.TiempoCasteo <= 0 then
+	-- Casteo instantáneo por un modificador (Claridad, Legado del Archimago):
+	-- solo casteos ordinarios; un tiempo fijo (Meditación) no se toca.
+	local instantaneo = false
+	if hab.TiempoCasteo > 0 and not hab.CasteoFijo then
+		for _, m in modificadores do
+			local fn = m.Instantaneo
+			if fn then
+				local okI, si = pcall(fn, c, hab)
+				if okI and si == true then
+					instantaneo = true
+					break
+				end
+			end
+		end
+	end
+	if hab.TiempoCasteo <= 0 or instantaneo then
 		ejecutar(c, hab, indice, objetivo, centro, lista, apunte, if hab.SeleccionCaido then jugadorObjetivo else nil)
 		return
 	end
 	-- Velocidad de casteo (Cántico de Celeridad): acorta el tiempo, con piso.
-	local tiempoCasteo = math.max(0.1, hab.TiempoCasteo / factorCasteo(c))
+	-- Un tiempo fijo (canal de la Meditación) no se acelera.
+	local tiempoCasteo = if hab.CasteoFijo then hab.TiempoCasteo else math.max(0.1, hab.TiempoCasteo / factorCasteo(c))
 
 	contadorCasteos += 1
 	local id = contadorCasteos
@@ -3514,7 +3603,25 @@ function CombatManager.RecalcularJugador(player: Player)
 	if c.Estado ~= "Dead" then
 		c.Humanoid.Health = math.max(1, vidaMax * fraccionVida)
 	end
-	c.Mana = c.Stats.ManaMax * fraccionMana
+	-- Maná máximo temporal (Avatar del Archimago): si cambió el factor, se
+	-- conserva el maná absoluto (no se rellena al subir ni se recupera una
+	-- foto al bajar); solo se recorta lo que sobra. Sin cambio de factor,
+	-- la regla de siempre (la fracción).
+	local factorMana = 1
+	for _, m in modificadores do
+		local fn = m.ManaMaxima
+		if fn then
+			factorMana = math.max(factorMana, numeroMod(fn, 1, 1, 2, c))
+		end
+	end
+	local manaAntes = c.Mana
+	c.Stats.ManaMax *= factorMana
+	if factorMana ~= (c.FactorManaAplicado or 1) then
+		c.Mana = math.clamp(manaAntes, 0, c.Stats.ManaMax)
+	else
+		c.Mana = c.Stats.ManaMax * fraccionMana
+	end
+	c.FactorManaAplicado = factorMana
 	c.Modelo:SetAttribute("Nivel", datos.Nivel)
 	player:SetAttribute("Clase", datos.Clase)
 	sincronizarMana(c)
@@ -4250,10 +4357,15 @@ function CombatManager.DanioDirecto(
 	objetivo: Combatiente,
 	cantidad: number,
 	escuela: Escuela,
-	critico: boolean
+	critico: boolean,
+	opciones: { Reflejo: boolean? }?
 ): number
 	if not vivo(objetivo) or not vivo(fuente) or cantidad <= 0 then
 		return 0
+	end
+	-- Un reflejo queda marcado en su impacto: nadie lo vuelve a reflejar.
+	if opciones and opciones.Reflejo then
+		etiquetaImpacto = { Reflejo = true }
 	end
 	return aplicarDanio(fuente, objetivo, cantidad, escuela, critico, false)
 end
@@ -4850,6 +4962,7 @@ local function tick(dt: number): nil
 				if p.Tipo == "Cura" and fuente then
 					curar(fuente, c, p.Cantidad, false)
 				elseif p.Tipo == "Danio" then
+					etiquetaImpacto = { Periodico = true }
 					aplicarDanio(fuente, c, p.Cantidad, p.Escuela, false, false)
 				end
 			end
@@ -5024,7 +5137,9 @@ function CombatManager.Init()
 	end)
 
 	NetworkBridge.Server.OnInvoke("ElegirClase", function(player: Player, clase: unknown): Types.Respuesta
-		local id = NetworkBridge.Guard.OneOf(clase, ClassConfig.Clases)
+		-- Un cliente viejo que pide "Mago" recibe el Archimago (la única
+		-- profesión: no hay dos).
+		local id = NetworkBridge.Guard.OneOf(ClassConfig.Canonica(clase), ClassConfig.Clases)
 		local datos = DataManager.GetData(player)
 		if not id or not datos then
 			return NetworkBridge.Fail("INVALID_ARGS")

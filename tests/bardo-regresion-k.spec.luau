@@ -14,7 +14,7 @@ local EC = cargar("ReplicatedStorage/Modules/EfectosCombate")
 local CLASES = {
 	"Tanque",
 	"Guerrero",
-	"Mago",
+	"Archimago",
 	"Healer",
 	"Druida",
 	"Buffer",

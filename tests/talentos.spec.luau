@@ -101,7 +101,7 @@ prueba("talentos: subir valida clase, tope, profundidad y puntos", function()
 	exigir(T.MotivoNoSubir("Tanque", 30, {}, tier1.Id) == nil, "con puntos de sobra, el primero se puede subir")
 	exigir(T.MotivoNoSubir("Tanque", 1, {}, tier1.Id) ~= nil, "al nivel 1 no se puede subir nada")
 	exigir(T.MotivoNoSubir("Tanque", 30, {}, "Inventado") ~= nil, "un talento que no existe se rechaza")
-	exigir(T.MotivoNoSubir("Mago", 30, {}, tier1.Id) ~= nil, "un talento de otra clase se rechaza")
+	exigir(T.MotivoNoSubir("Archimago", 30, {}, tier1.Id) ~= nil, "un talento de otra clase se rechaza")
 	exigir(T.MotivoNoSubir("Tanque", 30, {}, 42 :: any) ~= nil, "un id que no es texto se rechaza")
 
 	-- Tope de rangos.
@@ -127,7 +127,7 @@ prueba("talentos: subir valida clase, tope, profundidad y puntos", function()
 end)
 
 prueba("talentos: los modificadores multiplican y nunca llegan a cero", function()
-	local arbol = T.Arbol.Mago
+	local arbol = T.Arbol.Archimago
 	local conRecarga
 	for _, talento in arbol do
 		if talento.Por.Recarga and talento.Habilidad ~= "*" then
@@ -135,23 +135,23 @@ prueba("talentos: los modificadores multiplican y nunca llegan a cero", function
 			break
 		end
 	end
-	exigir(conRecarga ~= nil, "el Mago tendría que tener un talento de recarga")
+	exigir(conRecarga ~= nil, "el Archimago tendría que tener un talento de recarga")
 
-	local sin = T.Modificadores("Mago", {}, conRecarga.Habilidad)
+	local sin = T.Modificadores("Archimago", {}, conRecarga.Habilidad)
 	exigir(sin.Recarga == 1 and sin.Costo == 1 and sin.Danio == 1, "sin talentos, todo en 1")
 
-	local con = T.Modificadores("Mago", { [conRecarga.Id] = 2 }, conRecarga.Habilidad)
+	local con = T.Modificadores("Archimago", { [conRecarga.Id] = 2 }, conRecarga.Habilidad)
 	exigir(con.Recarga == 1 + conRecarga.Por.Recarga * 2, "dos rangos, dos veces el efecto")
 	exigir(con.Recarga < 1, "menos recarga tiene que bajar el multiplicador")
 
 	-- Otra habilidad no se entera.
-	local otra = T.Modificadores("Mago", { [conRecarga.Id] = 2 }, "OtraHabilidad")
+	local otra = T.Modificadores("Archimago", { [conRecarga.Id] = 2 }, "OtraHabilidad")
 	exigir(otra.Recarga == 1, "un talento solo toca su habilidad")
 
 	-- Los talentos de "*" tocan cualquiera.
 	for _, talento in arbol do
 		if talento.Habilidad == "*" then
-			local todas = T.Modificadores("Mago", { [talento.Id] = 1 }, "CualquierCosa")
+			local todas = T.Modificadores("Archimago", { [talento.Id] = 1 }, "CualquierCosa")
 			local alguno = false
 			for clave in talento.Por do
 				alguno = alguno or todas[clave] ~= 1
@@ -165,7 +165,7 @@ prueba("talentos: los modificadores multiplican y nunca llegan a cero", function
 	for _, talento in arbol do
 		roto[talento.Id] = 999
 	end
-	local extremo = T.Modificadores("Mago", roto, conRecarga.Habilidad)
+	local extremo = T.Modificadores("Archimago", roto, conRecarga.Habilidad)
 	exigir(extremo.Recarga >= 0.25 and extremo.Costo >= 0.25, "los multiplicadores tienen piso")
 	exigir(T.Modificadores("Inventada", {}, "x").Recarga == 1, "una clase que no existe no modifica nada")
 end)

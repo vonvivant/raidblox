@@ -1149,6 +1149,518 @@ local function vfxMago()
 end
 
 ------------------------------------------------------------------------
+-- Archimago (orden del 25/12): -Solo Archimago. Los 30 hechizos por el
+-- remote real, midiendo el EFECTO en el servidor (vida, estados, maná,
+-- posición, recargas), más el alias Mago -> Archimago.
+------------------------------------------------------------------------
+
+local function archimago()
+	local ArchimagoConfig = require(Configs.ArchimagoConfig)
+	local AB = ArchimagoConfig.Balance
+	local ArchimagoManager = require(Systems.Combate.ArchimagoManager)
+	local defA = ClassConfig.Clases.Archimago
+	local idx: { [string]: number } = {}
+	local habA: { [string]: any } = {}
+	for i, h in defA.Habilidades do
+		idx[h.Id] = i
+		habA[h.Id] = h
+	end
+	local enc = function(v: any): string
+		return HttpService:JSONEncode(v)
+	end
+	local function T(): number
+		return CombatManager.Ahora()
+	end
+
+	-- 1. Alias: un cliente que pide "Mago" recibe el Archimago.
+	cliente("ElegirClase", "Mago")
+	local okAlias = esperar(function()
+		local d = DataManager.GetData(jugador)
+		return d ~= nil and d.Clase == "Archimago" and c() ~= nil
+	end, 6)
+	comprobar("ARC-00", okAlias, `pedir "Mago" da {tostring(DataManager.GetData(jugador) and DataManager.GetData(jugador).Clase)}`)
+	if not okAlias then
+		elegir("Archimago")
+	end
+	DataManager.AddExperience(jugador, 10 ^ 9)
+	task.wait(1)
+	reiniciar()
+	local x = c()
+	if not x then
+		comprobar("ARC-01", false, "sin personaje")
+		return
+	end
+	local cf = x.Raiz.CFrame
+	-- Piso para lo que se mueve (empujes, atracción, blink).
+	local piso = Instance.new("Part")
+	piso.Name = "QA_PisoArchimago"
+	piso.Anchored = true
+	piso.Size = Vector3.new(160, 1, 160)
+	local pies = x.Raiz.Position.Y - x.Humanoid.HipHeight - x.Raiz.Size.Y / 2
+	piso.CFrame = CFrame.new(cf.Position.X, pies - 0.5, cf.Position.Z)
+	piso.Parent = workspace
+
+	-- Muñecos: combatientes reales del motor, en el lugar pedido.
+	local muniecos: { any } = {}
+	local function muniecoEn(nombre: string, donde: CFrame, anclado: boolean, rango: string?): any
+		local modelo = Instance.new("Model")
+		modelo.Name = nombre
+		local raiz = Instance.new("Part")
+		raiz.Name = "HumanoidRootPart"
+		raiz.Size = Vector3.new(2, 2, 1)
+		raiz.Anchored = anclado
+		raiz.CanCollide = true
+		raiz.CFrame = donde
+		raiz.Parent = modelo
+		local cabeza = Instance.new("Part")
+		cabeza.Name = "Head"
+		cabeza.Size = Vector3.new(1, 1, 1)
+		cabeza.Anchored = anclado
+		cabeza.CanCollide = false
+		cabeza.CFrame = donde * CFrame.new(0, 1.5, 0)
+		cabeza.Parent = modelo
+		if not anclado then
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = raiz
+			w.Part1 = cabeza
+			w.Parent = raiz
+		end
+		local hum = Instance.new("Humanoid")
+		hum.HipHeight = 1
+		hum.Parent = modelo
+		modelo.PrimaryPart = raiz
+		if rango then
+			modelo:SetAttribute("Rango", rango)
+		end
+		modelo.Parent = workspace
+		local m = CombatManager.RegistrarNpc(modelo, nombre, 10, Estadisticas.DeEnemigo(1000000, 20, 0))
+		table.insert(muniecos, m)
+		return m
+	end
+	local function delante(d: number, lado: number?): CFrame
+		return cf * CFrame.new(lado or 0, 0, -d) * CFrame.Angles(0, math.pi, 0)
+	end
+	local A = muniecoEn("QA_ArcA", delante(16), true)
+	local Bm = muniecoEn("QA_ArcB", delante(16, 6), true)
+	local Cm = muniecoEn("QA_ArcC", delante(16, 12), true)
+
+	local function vida(m: any): number
+		return m.Humanoid.Health
+	end
+	local function sanarMuniecos()
+		for _, m in muniecos do
+			if m.Modelo.Parent then
+				m.Humanoid.Health = m.Humanoid.MaxHealth
+				m.AturdidoHasta = 0
+				m.InmuneAturdirHasta = 0
+				table.clear(m.Periodicos)
+				if m.Estado == "Stunned" then
+					m.Estado = "Idle"
+				end
+			end
+		end
+	end
+	local function preparar()
+		x = c()
+		if not x then
+			return
+		end
+		ArchimagoManager.Limpiar(jugador)
+		x.Raiz.CFrame = cf
+		curarTodo(x)
+		listoParaLanzar(x)
+		CombatManager.FijarRecurso(x, 1)
+		sanarMuniecos()
+		task.wait(0.3)
+		avisos()
+	end
+	local function usar(id: string, objetivo: Instance?, punto: Vector3?)
+		cliente("Usar", idx[id], objetivo, punto)
+	end
+	local function quemado(m: any): boolean
+		for _, p in m.Periodicos do
+			if p.Veneno == "QuemaduraArchimago" then
+				return true
+			end
+		end
+		return false
+	end
+	local golpesDe: { [any]: number } = {}
+	local conGolpes = CombatManager.DanioAplicado:Connect(function(fuente, objetivo, final)
+		if fuente and final > 0 then
+			golpesDe[objetivo] = (golpesDe[objetivo] or 0) + 1
+		end
+	end)
+
+	-- 001 Descarga de Fuego: casteo 1 s, vuelo, daño de fuego y quemadura.
+	preparar()
+	local v0 = vida(A)
+	usar("ARCHIMAGO_001", A.Modelo)
+	task.wait(0.5)
+	local casteando = x and x.Estado == "Casting"
+	task.wait(1.3)
+	comprobar("ARC-001", casteando and vida(A) < v0 and quemado(A), `casteando {tostring(casteando)}, daño {math.floor(v0 - vida(A))}, quemadura {tostring(quemado(A))}; avisos [{avisos()}]`)
+
+	-- 002 Flecha de Hielo: daño y −20 % de velocidad.
+	preparar()
+	local vel0 = A.Humanoid.WalkSpeed
+	v0 = vida(A)
+	usar("ARCHIMAGO_002", A.Modelo)
+	task.wait(0.8)
+	comprobar("ARC-002", vida(A) < v0 and math.abs(A.Humanoid.WalkSpeed - vel0 * 0.8) < 0.6, `daño {math.floor(v0 - vida(A))}, velocidad {vel0} -> {A.Humanoid.WalkSpeed}`)
+
+	-- 003 Orbe de Chispa: dos enemigos distintos como mucho.
+	preparar()
+	local va, vb, vc = vida(A), vida(Bm), vida(Cm)
+	usar("ARCHIMAGO_003", A.Modelo)
+	task.wait(0.5)
+	local dos = (if vida(A) < va then 1 else 0) + (if vida(Bm) < vb then 1 else 0) + (if vida(Cm) < vc then 1 else 0)
+	comprobar("ARC-003", dos == 2 and vida(A) < va, `golpeados {dos} (A {math.floor(va - vida(A))}, B {math.floor(vb - vida(Bm))}, C {math.floor(vc - vida(Cm))})`)
+
+	-- 004 Barrera Arcana: absorbe el 60 % pagando maná.
+	preparar()
+	usar("ARCHIMAGO_004")
+	task.wait(0.4)
+	munieco = A
+	local mana0 = x.Mana
+	local perdida = golpe(100, "Fisico")
+	local gasto = mana0 - x.Mana
+	comprobar("ARC-004", perdida >= 38 and perdida <= 42 and math.abs(gasto - 60 * AB.Barrera.ManaPorPunto) < 2, `vida perdida {perdida} de 100, maná gastado {math.floor(gasto)}`)
+	-- Sin maná no absorbe.
+	CombatManager.FijarManaExacto(x, 0)
+	local perdida0 = golpe(50, "Fisico")
+	comprobar("ARC-004b", perdida0 >= 49, `sin maná entró todo: {perdida0} de 50`)
+
+	-- 005 Teletransporte Corto: 8 studs, y una pared lo corta.
+	preparar()
+	local p0 = x.Raiz.Position
+	usar("ARCHIMAGO_005", nil, (cf * CFrame.new(0, 0, -30)).Position)
+	task.wait(0.6)
+	local d1 = (Vector3.new(x.Raiz.Position.X, 0, x.Raiz.Position.Z) - Vector3.new(p0.X, 0, p0.Z)).Magnitude
+	preparar()
+	local pared = Instance.new("Part")
+	pared.Name = "QA_ParedBlink"
+	pared.Anchored = true
+	pared.Size = Vector3.new(12, 12, 1)
+	pared.CFrame = cf * CFrame.new(0, 3, -4)
+	pared.Parent = workspace
+	p0 = x.Raiz.Position
+	usar("ARCHIMAGO_005", nil, (cf * CFrame.new(0, 0, -30)).Position)
+	task.wait(0.6)
+	local d2 = (Vector3.new(x.Raiz.Position.X, 0, x.Raiz.Position.Z) - Vector3.new(p0.X, 0, p0.Z)).Magnitude
+	local cruzo = (cf:PointToObjectSpace(x.Raiz.Position)).Z < -4
+	pared:Destroy()
+	comprobar("ARC-005", d1 >= 7 and d1 <= 8.6 and not cruzo and d2 < 4, `sin pared {string.format("%.1f", d1)} studs; con pared a 4: {string.format("%.1f", d2)} studs, la cruzó {tostring(cruzo)}; avisos [{avisos()}]`)
+
+	-- 006 Nova: congela a los de 5 studs, no a los de 16.
+	preparar()
+	local cerca = muniecoEn("QA_ArcCerca", delante(4), true)
+	usar("ARCHIMAGO_006")
+	task.wait(0.4)
+	comprobar("ARC-006", cerca.AturdidoHasta > T() + 0.7 and A.AturdidoHasta <= T(), `cerca congelado {string.format("%.1f", cerca.AturdidoHasta - T())} s, lejos {tostring(A.AturdidoHasta > T())}`)
+
+	-- 007 Misiles: exactamente 3 impactos.
+	preparar()
+	golpesDe[A] = 0
+	usar("ARCHIMAGO_007", A.Modelo)
+	task.wait(1.4)
+	comprobar("ARC-007", golpesDe[A] == 3, `impactos {golpesDe[A]}`)
+
+	-- 008 Meditación: 30 % al completar; moverse la corta sin dar nada.
+	preparar()
+	CombatManager.FijarRecurso(x, 0.1)
+	local m0 = x.Mana
+	usar("ARCHIMAGO_008")
+	task.wait(1)
+	local enCanal = x.Estado == "Casting"
+	local m1 = x.Mana
+	task.wait(2.4)
+	local ganado = x.Mana - m0
+	local cd = (x.Cooldowns.ARCHIMAGO_008 or 0) - T()
+	preparar()
+	CombatManager.FijarRecurso(x, 0.1)
+	local n0 = x.Mana
+	usar("ARCHIMAGO_008")
+	task.wait(1)
+	x.Raiz.CFrame = cf * CFrame.new(5, 0, 0)
+	task.wait(2.6)
+	local ganadoCortado = x.Mana - n0
+	comprobar(
+		"ARC-008",
+		enCanal and (m1 - m0) < x.Stats.ManaMax * 0.1 and ganado >= x.Stats.ManaMax * 0.28 and cd > 2 and cd <= 3.1 and ganadoCortado < x.Stats.ManaMax * 0.2,
+		`canal {tostring(enCanal)}, maná durante +{math.floor(m1 - m0)}, al completar +{math.floor(ganado)} de {x.Stats.ManaMax}, recarga {string.format("%.1f", cd)} s; cortado +{math.floor(ganadoCortado)}`
+	)
+
+	-- 009 Meteorito: casteo 2,5 s, aviso y daño en el área.
+	preparar()
+	v0 = vida(A)
+	usar("ARCHIMAGO_009", nil, A.Raiz.Position)
+	task.wait(1.5)
+	local casteo9 = x.Estado == "Casting"
+	task.wait(2.6)
+	comprobar("ARC-009", casteo9 and vida(A) < v0, `casteando {tostring(casteo9)}, daño {math.floor(v0 - vida(A))}; avisos [{avisos()}]`)
+
+	-- 010 Ventisca: daño por pulsos y congela por frío acumulado.
+	preparar()
+	v0 = vida(A)
+	usar("ARCHIMAGO_010", nil, A.Raiz.Position)
+	local congelo = esperar(function()
+		return A.AturdidoHasta > T()
+	end, 6)
+	comprobar("ARC-010", vida(A) < v0 and congelo, `daño {math.floor(v0 - vida(A))}, congeló {tostring(congelo)}`)
+	task.wait(3)
+
+	-- 011 Cadena: salta a los tres muñecos.
+	preparar()
+	va, vb, vc = vida(A), vida(Bm), vida(Cm)
+	usar("ARCHIMAGO_011", A.Modelo)
+	task.wait(1.6)
+	local da, db, dc = va - vida(A), vb - vida(Bm), vc - vida(Cm)
+	comprobar("ARC-011", da > 0 and db > 0 and dc > 0 and da > dc, `daños {math.floor(da)} / {math.floor(db)} / {math.floor(dc)} (decrece)`)
+
+	-- 012 Escudo de Llamas: −20 % mágico y quema al que pega de cerca.
+	preparar()
+	usar("ARCHIMAGO_012")
+	task.wait(0.4)
+	munieco = cerca
+	local perdidaMag = golpe(100, "Magico")
+	task.wait(0.4)
+	comprobar("ARC-012", perdidaMag >= 78 and perdidaMag <= 82 and quemado(cerca), `mágico {perdidaMag} de 100, atacante cercano quemado {tostring(quemado(cerca))}`)
+
+	-- 013 Polimorfia: controla, se rompe con daño; un jefe es inmune.
+	preparar()
+	usar("ARCHIMAGO_013", A.Modelo)
+	task.wait(1.5)
+	local oveja = A.Modelo:GetAttribute("Polimorfia") ~= nil and A.AturdidoHasta > T() + 3
+	CombatManager.DanioDirecto(x, A, 5, "Magico", false)
+	task.wait(0.3)
+	local rota = A.Modelo:GetAttribute("Polimorfia") == nil and A.AturdidoHasta <= T() + 0.05
+	preparar()
+	local jefe = muniecoEn("QA_ArcJefe", delante(10, -6), true, "Jefe")
+	usar("ARCHIMAGO_013", jefe.Modelo)
+	task.wait(1.6)
+	local avJ = avisos()
+	comprobar("ARC-013", oveja and rota and jefe.Modelo:GetAttribute("Polimorfia") == nil, `oveja {tostring(oveja)}, rota con daño {tostring(rota)}, jefe [{avJ}]`)
+	jefe.Modelo:Destroy()
+
+	-- 014 Invisibilidad Arcana.
+	preparar()
+	usar("ARCHIMAGO_014")
+	task.wait(0.3)
+	comprobar("ARC-014", CombatManager.EsInvisible(x) and math.abs(x.InvisibleHasta - T() - AB.Invisibilidad.Duracion) < 0.6, `invisible {tostring(CombatManager.EsInvisible(x))} por {string.format("%.1f", x.InvisibleHasta - T())} s`)
+	CombatManager.Revelar(x, "QA")
+
+	-- 015 Pozo: maná propio dentro y −10 % a la recarga de un básico.
+	preparar()
+	CombatManager.FijarRecurso(x, 0.2)
+	usar("ARCHIMAGO_015", nil, x.Raiz.Position)
+	task.wait(0.3)
+	local q0 = x.Mana
+	task.wait(3)
+	local ganadoPozo = x.Mana - q0
+	listoParaLanzar(x)
+	usar("ARCHIMAGO_002", A.Modelo)
+	task.wait(0.4)
+	local cd2 = (x.Cooldowns.ARCHIMAGO_002 or 0) - T()
+	comprobar("ARC-015", ganadoPozo >= x.Stats.ManaMax * 0.03 * 2.5 and cd2 > 1.8 and cd2 <= 2.26, `maná en 3 s +{math.floor(ganadoPozo)} (regen sola {x.Stats.RegenMana}/s), recarga de la flecha {string.format("%.2f", cd2)} s (base 2,5)`)
+
+	-- 016 Onda de Choque: empuja a un enemigo suelto a 5 studs.
+	preparar()
+	local suelto = muniecoEn("QA_ArcSuelto", delante(5), false)
+	task.wait(1)
+	local ds0 = (suelto.Raiz.Position - x.Raiz.Position).Magnitude
+	usar("ARCHIMAGO_016")
+	task.wait(0.6)
+	local ds1 = (suelto.Raiz.Position - x.Raiz.Position).Magnitude
+	comprobar("ARC-016", ds1 > ds0 + 4, `distancia {string.format("%.1f", ds0)} -> {string.format("%.1f", ds1)}`)
+
+	-- 017 Tormenta de Fuego: daño y quemadura en el área.
+	preparar()
+	v0 = vida(A)
+	usar("ARCHIMAGO_017", nil, A.Raiz.Position)
+	task.wait(3.5)
+	comprobar("ARC-017", vida(A) < v0 and quemado(A), `daño {math.floor(v0 - vida(A))}, quemadura {tostring(quemado(A))}`)
+	task.wait(5)
+
+	-- 018 Prisión de Hielo: 5 s sin actuar.
+	preparar()
+	usar("ARCHIMAGO_018", A.Modelo)
+	task.wait(1.4)
+	local resta = A.AturdidoHasta - T()
+	comprobar("ARC-018", resta > 3.5 and resta <= 5 and A.Modelo:GetAttribute("PrisionHielo") ~= nil, `encerrado {string.format("%.1f", resta)} s más`)
+
+	-- 019 Sobrecarga: un golpe eléctrico lanza un rayo extra.
+	preparar()
+	usar("ARCHIMAGO_019")
+	task.wait(0.3)
+	golpesDe[Bm] = 0
+	golpesDe[A] = 0
+	usar("ARCHIMAGO_003", A.Modelo)
+	task.wait(0.6)
+	comprobar("ARC-019", (golpesDe[Bm] or 0) >= 2, `golpes a B {golpesDe[Bm]} (orbe + rayo extra), a A {golpesDe[A]}`)
+
+	-- 020 Cono: pega adelante, no atrás.
+	preparar()
+	local atras = muniecoEn("QA_ArcAtras", cf * CFrame.new(0, 0, 6), true)
+	local frente = muniecoEn("QA_ArcFrente", delante(8), true)
+	local vf, vt = vida(frente), vida(atras)
+	usar("ARCHIMAGO_020", nil, frente.Raiz.Position)
+	task.wait(0.5)
+	comprobar("ARC-020", vida(frente) < vf and frente.AturdidoHasta > T() and vida(atras) == vt, `adelante daño {math.floor(vf - vida(frente))} congelado {tostring(frente.AturdidoHasta > T())}, atrás daño {math.floor(vt - vida(atras))}`)
+	atras.Modelo:Destroy()
+	frente.Modelo:Destroy()
+
+	-- 021 Elemental: uno solo, pelea de verdad.
+	preparar()
+	usar("ARCHIMAGO_021")
+	task.wait(2)
+	listoParaLanzar(x)
+	usar("ARCHIMAGO_021")
+	task.wait(2)
+	local carpetaI = workspace:FindFirstChild("InvocacionesArchimago")
+	local cuantos = if carpetaI then #carpetaI:GetChildren() else 0
+	local deElemental = 0
+	local conE = CombatManager.DanioAplicado:Connect(function(fuente, _o, final)
+		if fuente and fuente.EsInvocacion and final > 0 then
+			deElemental += 1
+		end
+	end)
+	task.wait(4)
+	conE:Disconnect()
+	comprobar("ARC-021", cuantos == 1 and deElemental >= 1, `elementales {cuantos}, ataques {deElemental}`)
+	ArchimagoManager.Limpiar(jugador)
+
+	-- 022 Singularidad: atrae al enemigo suelto.
+	preparar()
+	suelto.Modelo:PivotTo(delante(12, 4))
+	task.wait(0.8)
+	local centroS = (cf * CFrame.new(0, 0, -12)).Position
+	local ds = (suelto.Raiz.Position - centroS).Magnitude
+	usar("ARCHIMAGO_022", nil, centroS)
+	task.wait(3.2)
+	local ds2 = (suelto.Raiz.Position - centroS).Magnitude
+	comprobar("ARC-022", ds2 < ds - 1, `al centro {string.format("%.1f", ds)} -> {string.format("%.1f", ds2)}`)
+
+	-- 023 Claridad: el meteorito sale sin casteo; la meditación no se acelera.
+	preparar()
+	usar("ARCHIMAGO_023")
+	task.wait(0.3)
+	listoParaLanzar(x)
+	usar("ARCHIMAGO_009", nil, A.Raiz.Position)
+	task.wait(0.3)
+	local instantaneo = x.Estado ~= "Casting" and (x.Cooldowns.ARCHIMAGO_009 or 0) > T()
+	task.wait(1.5)
+	listoParaLanzar(x)
+	usar("ARCHIMAGO_008")
+	task.wait(0.4)
+	local medita = x.Estado == "Casting"
+	comprobar("ARC-023", instantaneo and medita, `meteorito instantáneo {tostring(instantaneo)}, meditación sigue en canal {tostring(medita)}`)
+	listoParaLanzar(x)
+
+	-- 024 Espejo: devuelve el 40 %.
+	preparar()
+	usar("ARCHIMAGO_024")
+	task.wait(0.3)
+	munieco = A
+	v0 = vida(A)
+	local p24 = golpe(100, "Fisico")
+	task.wait(0.4)
+	comprobar("ARC-024", p24 >= 99 and math.abs((v0 - vida(A)) - 40) <= 1, `recibió {p24}, devolvió {math.floor(v0 - vida(A))}`)
+
+	-- 025 Avatar: maná máximo ×2 sin rellenar, costo a la mitad.
+	preparar()
+	CombatManager.FijarRecurso(x, 0.5)
+	local max0, man0 = x.Stats.ManaMax, x.Mana
+	usar("ARCHIMAGO_025")
+	task.wait(0.4)
+	local cost25 = man0 - x.Mana -- el propio avatar (a mitad no: se cobra antes)
+	local max1, man1 = x.Stats.ManaMax, x.Mana
+	listoParaLanzar(x)
+	usar("ARCHIMAGO_002", A.Modelo)
+	task.wait(0.4)
+	local costoFlecha = man1 - x.Mana
+	comprobar(
+		"ARC-025",
+		math.abs(max1 - 2 * max0) < 1 and man1 <= man0 and costoFlecha <= habA.ARCHIMAGO_002.CostoMana * 0.5 + 1,
+		`máximo {max0} -> {max1}, maná {math.floor(man0)} -> {math.floor(man1)} (cobro {math.floor(cost25)}), flecha costó {string.format("%.1f", costoFlecha)} (base {habA.ARCHIMAGO_002.CostoMana})`
+	)
+	ArchimagoManager.Limpiar(jugador)
+	task.wait(0.3)
+	comprobar("ARC-025b", math.abs(x.Stats.ManaMax - max0) < 1 and x.Mana <= x.Stats.ManaMax, `al terminar: máximo {x.Stats.ManaMax}, maná {math.floor(x.Mana)}`)
+
+	-- 026 Apocalipsis: los tres elementos a los de alrededor.
+	preparar()
+	local apo = muniecoEn("QA_ArcApo", delante(10), true)
+	v0 = vida(apo)
+	usar("ARCHIMAGO_026")
+	task.wait(3.8)
+	comprobar("ARC-026", vida(apo) < v0, `daño {math.floor(v0 - vida(apo))}`)
+	apo.Modelo:Destroy()
+
+	-- 027 Dominio: velocidad de ataque, casteo y movimiento.
+	preparar()
+	local ws0 = x.Humanoid.WalkSpeed
+	usar("ARCHIMAGO_027")
+	task.wait(0.4)
+	local acel = x.AceleracionAtaque
+	comprobar("ARC-027", acel ~= nil and math.abs(acel.Factor - 1 / 1.5) < 0.01 and math.abs(x.Humanoid.WalkSpeed - ws0 * 1.3) < 0.6, `ataque ×{acel and string.format("%.2f", acel.Factor)}, movimiento {ws0} -> {x.Humanoid.WalkSpeed}`)
+	CombatManager.QuitarFactorVelocidad(x, "DominioTemporal")
+	CombatManager.AcelerarAtaques(x, 1, 0)
+
+	-- 028 Cataclismo: exactamente 5 meteoritos.
+	preparar()
+	local impactos = 0
+	local carpetaE = workspace:FindFirstChild("EfectosElementales")
+	local conI: RBXScriptConnection? = nil
+	local function contar(p: Instance)
+		if p.Name == "Impacto" and p:GetAttribute("Habilidad") == "ARCHIMAGO_028" then
+			impactos += 1
+		end
+	end
+	conI = workspace.DescendantAdded:Connect(contar)
+	v0 = vida(A)
+	usar("ARCHIMAGO_028", nil, A.Raiz.Position)
+	task.wait(2 + 5 * AB.Cataclismo.Intervalo + AB.Cataclismo.Aviso + 1)
+	if conI then
+		conI:Disconnect()
+	end
+	comprobar("ARC-028", impactos == 5 and vida(A) < v0, `impactos {impactos}, daño {math.floor(v0 - vida(A))}`)
+	local _ = carpetaE
+
+	-- 029 Invulnerabilidad: ni daño ni control.
+	preparar()
+	usar("ARCHIMAGO_029")
+	task.wait(0.3)
+	munieco = A
+	local p29 = golpe(100, "Fisico")
+	CombatManager.AplicarEfecto(A, x, { Tipo = "Aturdir", Duracion = 2 } :: any, "QA")
+	comprobar("ARC-029", p29 == 0 and x.AturdidoHasta <= T(), `vida perdida {p29}, aturdido {tostring(x.AturdidoHasta > T())}`)
+	ArchimagoManager.Limpiar(jugador)
+
+	-- 030 Legado: sin costo e instantáneo.
+	preparar()
+	usar("ARCHIMAGO_030")
+	task.wait(0.4)
+	listoParaLanzar(x)
+	CombatManager.FijarRecurso(x, 0.5)
+	local l0 = x.Mana
+	usar("ARCHIMAGO_009", nil, A.Raiz.Position)
+	task.wait(0.2)
+	local sinCasteo = x.Estado ~= "Casting"
+	local costo30 = l0 - x.Mana
+	comprobar("ARC-030", sinCasteo and costo30 <= 0.01, `meteorito instantáneo {tostring(sinCasteo)}, costó {string.format("%.2f", costo30)}`)
+	ArchimagoManager.Limpiar(jugador)
+
+	conGolpes:Disconnect()
+	for _, m in muniecos do
+		if m.Modelo.Parent then
+			m.Modelo:Destroy()
+		end
+	end
+	piso:Destroy()
+end
+
+------------------------------------------------------------------------
 -- Barra de casteo sobre la cabeza (pedido del 25/12): -Solo BarraCasteo.
 -- Un casteo que sale y otro que se corta moviéndose, leyendo la barra en el
 -- cliente a mitad de camino.
@@ -2954,6 +3466,20 @@ local ok, err = pcall(function()
 		task.wait(1)
 		marcaSoloGlobal = marcaSolo
 		vfxMago()
+		return
+	end
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Archimago" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoA = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoA, "Cliente de QA conectado por remote")
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		archimago()
 		return
 	end
 	if marcaSolo and marcaSolo:GetAttribute("Solo") == "BarraCasteo" then

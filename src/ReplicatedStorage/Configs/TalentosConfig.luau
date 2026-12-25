@@ -143,48 +143,57 @@ Config.Arbol = {
 			Por = { Danio = 0.04, Recarga = -0.03 },
 		},
 	} :: { Talento },
-	Mago = {
+	-- El árbol del Mago, ahora del Archimago (25/12): mismos ids de talento
+	-- (los rangos guardados siguen valiendo), apuntando a los hechizos que
+	-- reemplazan a los viejos (ArchimagoConfig.Legado).
+	Archimago = {
 		{
 			Id = "ManoRapida",
 			Nombre = "Mano rápida",
-			Habilidad = "ProyectilArcano",
+			Habilidad = "ARCHIMAGO_007",
 			Nivel = 1,
 			Por = { Recarga = -0.04 },
 		},
-		{ Id = "LlamaViva", Nombre = "Llama viva", Habilidad = "BolaFuego", Nivel = 1, Por = { Danio = 0.03 } },
+		{ Id = "LlamaViva", Nombre = "Llama viva", Habilidad = "ARCHIMAGO_001", Nivel = 1, Por = { Danio = 0.03 } },
 		{
 			Id = "EscarchaExtendida",
 			Nombre = "Escarcha extendida",
-			Habilidad = "NovaEscarcha",
+			Habilidad = "ARCHIMAGO_006",
 			Nivel = 1,
 			Por = { Radio = 0.05 },
 		},
-		{ Id = "CaidaPrecisa", Nombre = "Caída precisa", Habilidad = "Meteoro", Nivel = 1, Por = { Rango = 0.05 } },
+		{
+			Id = "CaidaPrecisa",
+			Nombre = "Caída precisa",
+			Habilidad = "ARCHIMAGO_009",
+			Nivel = 1,
+			Por = { Rango = 0.05 },
+		},
 		{
 			Id = "ArcanoAfinado",
 			Nombre = "Arcano afinado",
-			Habilidad = "ProyectilArcano",
+			Habilidad = "ARCHIMAGO_007",
 			Nivel = 2,
 			Por = { Danio = 0.04, Costo = -0.05 },
 		},
 		{
 			Id = "CombustionLenta",
 			Nombre = "Combustión lenta",
-			Habilidad = "BolaFuego",
+			Habilidad = "ARCHIMAGO_001",
 			Nivel = 2,
 			Por = { Danio = 0.04 },
 		},
 		{
 			Id = "InviernoCercano",
 			Nombre = "Invierno cercano",
-			Habilidad = "NovaEscarcha",
+			Habilidad = "ARCHIMAGO_006",
 			Nivel = 2,
 			Por = { Recarga = -0.05 },
 		},
 		{
 			Id = "LluviaDeFuego",
 			Nombre = "Lluvia de fuego",
-			Habilidad = "Meteoro",
+			Habilidad = "ARCHIMAGO_009",
 			Nivel = 3,
 			Por = { Radio = 0.06, Danio = 0.03 },
 		},
