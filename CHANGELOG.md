@@ -11,6 +11,13 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-25 · Guerra: los nodos entregan siempre
+
+- Árboles, rocas y vetas de la arena entregan materiales haya o no partida y juegues o no. En partida y en un
+  equipo, como siempre (carga del equipo); si no, a la mochila (Madera, Piedra, Mineral de Hierro), con espera
+  personal por nodo y sin agotarlo para los demás. Studio `-Solo Recoleccion`: los tres recursos entregan y
+  respetan la espera. [Guerra de Arquitectos](docs/guerra-arquitectos.md).
+
 ### 2026-12-22 · Chamán · Sanador sin maná · Arcanista
 
 - **Chamán** (clase nueva `Chaman`): 30 habilidades CHAMAN_001–030 (8/8/8/6, calidades del catálogo). Tótems
