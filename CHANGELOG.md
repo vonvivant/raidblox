@@ -11,6 +11,15 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ## Sin fusionar — rama `fase-4-economia`
 
+### 2026-12-25 · Gemas, Joyería y equipo de 18 ranuras
+
+- 100 piedras para extraer con pico, del Diamante (nivel 100) a la Piedra pómez (nivel 1). Con Minería N se extrae
+  hasta la N×2. La extracción falla más cuanto más alta la piedra (100% → 2%) y la veta se agota igual.
+- Profesión nueva, Joyería (Mesa de Joyero): talla las gemas y las engarza en anillo, aro, brazalete o collar.
+- Equipo: 6 piezas de armadura (defensa física) y 9 de joyería (defensa mágica). Defensa física y mágica separadas.
+  Los perfiles pasan Accesorio 1/2 a Anillo 1/2.
+- Studio: `-Solo Gemas` 17/17. [Gemas y joyería](docs/gemas-joyeria.md).
+
 ### 2026-12-25 · Guerra: los nodos entregan siempre
 
 - Árboles, rocas y vetas de la arena entregan materiales haya o no partida y juegues o no. En partida y en un

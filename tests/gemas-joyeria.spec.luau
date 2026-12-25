@@ -21,6 +21,10 @@ prueba("gemas: son 100, en 10 grupos de 10, con ids y nombres únicos", function
 	end
 	exigir(G.Lista[1].Id == "Diamante" and G.Lista[1].Nivel == 100, "el diamante es la más alta")
 	exigir(G.Lista[100].Id == "PiedraPomez" and G.Lista[100].Nivel == 1, "la pómez es la más baja")
+	-- Los ids que da la documentación para poner vetas a mano.
+	for _, veta in { "VetaDiamante", "VetaRubi", "VetaPiedraPomez" } do
+		exigir(PROF.Nodos[veta] ~= nil, veta .. " no existe")
+	end
 end)
 
 prueba("gemas: nivel de Minería = nivel de piedra / 2 (con 50 se extrae todo)", function()
