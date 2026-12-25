@@ -516,7 +516,9 @@ function RecoleccionManager.Init()
 		crear("OrillaRio", Vector3.new(-22, 0, 14))
 		crear("LagoProfundo", Vector3.new(-36, 0, 7))
 		-- Una veta de gema por grupo (la menos valiosa de cada uno) y el
-		-- diamante, en fila al norte del área.
+		-- diamante, en dos filas al norte del área, a 12 studs entre sí: más
+		-- juntas, la E de la vecina tapaba la propia (Roblox muestra una sola
+		-- por tecla, la más cercana).
 		for i, id in
 			{
 				"PiedraPomez",
@@ -532,7 +534,7 @@ function RecoleccionManager.Init()
 				"Diamante",
 			}
 		do
-			crear(GemasConfig.IdVeta(id), Vector3.new(-30 + (i - 1) * 7, 0, 34))
+			crear(GemasConfig.IdVeta(id), Vector3.new(-30 + ((i - 1) % 6) * 12, 0, 34 + math.floor((i - 1) / 6) * 14))
 		end
 	end
 	-- El conteo va al log de arranque: si alguna vez "los nodos no dan nada",
