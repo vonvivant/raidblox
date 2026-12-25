@@ -5,6 +5,13 @@
 -- Cada ítem equipado aporta sus Atributos multiplicados por su rareza:
 --   Fuerza -> +1 Ataque, Inteligencia -> +1 Poder, Agilidad -> +0.5% crítico
 -- y además sus efectos secundarios (Meta.Efecto_*) y su pasiva (Meta.Pasiva).
+--
+-- Defensa (25/12): hay dos. `Defensa` es la FÍSICA (golpes de escuela
+-- "Fisico") y `DefensaMagica` la mágica. El personaje trae las dos de base
+-- (las de su clase y nivel, el mismo valor que antes daba la defensa única); la
+-- armadura suma física (DefensaFisica del ítem) y la joyería mágica
+-- (DefensaMagica). Lo que antes decía "+Defensa" (gemas de la Forja, efectos
+-- secundarios) sigue sumando a las dos, como cuando había una sola.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,7 +27,10 @@ export type Stats = {
 	RegenMana: number,
 	Ataque: number,
 	Poder: number,
-	Defensa: number,
+	Defensa: number, -- física
+	-- Mágica. Opcional: quien no la trae (enemigos, entidades del Summoner)
+	-- usa la física para las dos, como antes.
+	DefensaMagica: number?,
 	Critico: number, -- 0..1
 	RoboVida: number, -- 0..1
 	Pasivas: { [string]: boolean },
@@ -46,6 +56,11 @@ local function sumarEfecto(stats: Stats, efecto: string, v: number)
 		stats.RegenMana += v
 	elseif efecto == "Defensa" then
 		stats.Defensa += v
+		stats.DefensaMagica = (stats.DefensaMagica or 0) + v
+	elseif efecto == "DefensaFisica" then
+		stats.Defensa += v
+	elseif efecto == "DefensaMagica" then
+		stats.DefensaMagica = (stats.DefensaMagica or 0) + v
 	elseif efecto == "Ataque" then
 		stats.Ataque += v
 	elseif efecto == "Poder" then
@@ -73,6 +88,12 @@ local function aplicarItem(stats: Stats, item: Types.ItemInstancia)
 		stats.Poder += (atributos.Inteligencia or 0) * mult
 		stats.Critico += (atributos.Agilidad or 0) * mult * 0.005
 		stats.Esquiva += (atributos.Agilidad or 0) * mult * ClassConfig.EsquivaPorAgilidad
+	end
+	if def.DefensaFisica then
+		stats.Defensa += def.DefensaFisica * mult
+	end
+	if def.DefensaMagica then
+		stats.DefensaMagica = (stats.DefensaMagica or 0) + def.DefensaMagica * mult
 	end
 
 	if meta then
@@ -107,6 +128,8 @@ function Estadisticas.DeJugador(datos: Types.DatosJugador): Stats
 		Ataque = porNivel(base.Ataque, inc.Ataque, nivel),
 		Poder = porNivel(base.Poder, inc.Poder, nivel),
 		Defensa = porNivel(base.Defensa, inc.Defensa, nivel),
+		-- Base mágica: la de la clase si la define, si no la misma que la física.
+		DefensaMagica = porNivel(base.DefensaMagica or base.Defensa, inc.DefensaMagica or inc.Defensa, nivel),
 		Critico = base.Critico,
 		RoboVida = 0,
 		Pasivas = {},

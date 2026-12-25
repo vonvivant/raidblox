@@ -23,12 +23,18 @@ export type DefinicionItem = {
 	SlotEquipo: Types.SlotEquipo?, -- solo equipos
 	PrecioVenta: number, -- oro que paga un NPC
 	Atributos: { Fuerza: number?, Agilidad: number?, Inteligencia: number? }?,
+	-- Defensas que suma el equipo (25/12): la armadura da física y la joyería
+	-- mágica. Se multiplican por la rareza, como los atributos.
+	DefensaFisica: number?,
+	DefensaMagica: number?,
 	SoloRaidBlox: boolean?, -- ítems Únicos: solo caen de jefes RaidBlox
 	Herramienta: TipoHerramienta?, -- solo Tipo "Herramienta" (se equipa en el slot Herramienta)
 	TipoArma: TipoArma?, -- solo armas
 	Consumo: { Recurso: "Vida" | "Mana", Porcentaje: number }?, -- solo consumibles
 	Descripcion: string?,
 }
+
+local GemasConfig = require(script.Parent.GemasConfig)
 
 local ItemCatalog: { [string]: DefinicionItem } = {
 	Madera = { Nombre = "Madera", Tipo = "Material", Apilable = true, PrecioVenta = 1 },
@@ -330,7 +336,7 @@ local ItemCatalog: { [string]: DefinicionItem } = {
 		Nombre = "Capa de Seda",
 		Tipo = "Equipo",
 		Apilable = false,
-		SlotEquipo = "Accesorio1",
+		SlotEquipo = "Anillo1",
 		PrecioVenta = 60,
 		Atributos = { Agilidad = 3, Inteligencia = 3 },
 	},
@@ -338,7 +344,7 @@ local ItemCatalog: { [string]: DefinicionItem } = {
 		Nombre = "Anillo de Plata",
 		Tipo = "Equipo",
 		Apilable = false,
-		SlotEquipo = "Accesorio1",
+		SlotEquipo = "Anillo1",
 		PrecioVenta = 45,
 		Atributos = { Fuerza = 2, Inteligencia = 3 },
 	},
@@ -438,7 +444,7 @@ local ItemCatalog: { [string]: DefinicionItem } = {
 		Nombre = "Anillo de Cobre",
 		Tipo = "Equipo",
 		Apilable = false,
-		SlotEquipo = "Accesorio1",
+		SlotEquipo = "Anillo1",
 		PrecioVenta = 20,
 		Atributos = { Agilidad = 2, Inteligencia = 2 },
 	},
@@ -510,5 +516,42 @@ local ItemCatalog: { [string]: DefinicionItem } = {
 		Atributos = { Agilidad = 1 },
 	},
 }
+
+-- Las 100 gemas de Minería (en bruto y talladas) y las piezas de Joyería que se
+-- hacen con ellas (GemasConfig). Las talladas que ya existían quedan como están.
+for _, g in GemasConfig.Lista do
+	local bruto = GemasConfig.IdBruto(g.Id)
+	assert(ItemCatalog[bruto] == nil, `ItemCatalog: {bruto} ya existe`)
+	ItemCatalog[bruto] = {
+		Nombre = `{g.Nombre} en bruto`,
+		Tipo = "Material",
+		Apilable = true,
+		PrecioVenta = GemasConfig.PrecioBruto(g),
+		Descripcion = `Piedra de nivel {g.Nivel}. Se talla en la Mesa de Joyero.`,
+	}
+	if not GemasConfig.TalladasExistentes[g.Id] then
+		assert(ItemCatalog[g.Id] == nil, `ItemCatalog: {g.Id} ya existe`)
+		ItemCatalog[g.Id] = {
+			Nombre = g.Nombre,
+			Tipo = "Material",
+			Apilable = true,
+			PrecioVenta = GemasConfig.PrecioTallada(g),
+			Descripcion = `Gema tallada de nivel {g.Nivel}. Se engarza en joyas.`,
+		}
+	end
+	for _, tipo in GemasConfig.OrdenPiezas do
+		local pieza = GemasConfig.Piezas[tipo]
+		local id = GemasConfig.IdPieza(tipo, g.Id)
+		assert(ItemCatalog[id] == nil, `ItemCatalog: {id} ya existe`)
+		ItemCatalog[id] = {
+			Nombre = `{pieza.Nombre} de {g.Nombre}`,
+			Tipo = "Equipo",
+			Apilable = false,
+			SlotEquipo = pieza.Ranura :: any,
+			PrecioVenta = GemasConfig.PrecioPieza(g, tipo),
+			DefensaMagica = GemasConfig.DefensaMagica(g, tipo),
+		}
+	end
+end
 
 return ItemCatalog

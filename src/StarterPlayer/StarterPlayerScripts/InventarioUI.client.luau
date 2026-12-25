@@ -33,21 +33,14 @@ local Avisos = require(ReplicatedStorage.Modules.Avisos)
 local EventosCliente = require(ReplicatedStorage.Modules.EventosCliente)
 local BarrasVisuales = require(ReplicatedStorage.Modules.BarrasVisuales)
 local VentanaManager = require(ReplicatedStorage.Modules.VentanaManager)
+local RanurasEquipo = require(ReplicatedStorage.Configs.RanurasEquipo)
 
 local jugador = Players.LocalPlayer
 local playerGui = jugador:WaitForChild("PlayerGui")
 
-local SLOTS_EQUIPO =
-	{ "Casco", "Pechera", "ArmaPrincipal", "ArmaSecundaria", "Accesorio1", "Accesorio2", "Herramienta" }
-local NOMBRES_SLOT: { [string]: string } = {
-	Casco = "Casco",
-	Pechera = "Pechera",
-	ArmaPrincipal = "Arma",
-	ArmaSecundaria = "Secundaria",
-	Accesorio1 = "Accesorio 1",
-	Accesorio2 = "Accesorio 2",
-	Herramienta = "Herramienta",
-}
+-- 18 ranuras (25/12): armadura, joyería, armas y herramienta (RanurasEquipo).
+local SLOTS_EQUIPO = RanurasEquipo.Orden
+local NOMBRES_SLOT = RanurasEquipo.Nombres
 
 ------------------------------------------------------------------------
 -- Ventana
@@ -65,6 +58,19 @@ local layoutEquipo = Instance.new("UIListLayout")
 layoutEquipo.Padding = UDim.new(0, 4)
 layoutEquipo.SortOrder = Enum.SortOrder.LayoutOrder
 layoutEquipo.Parent = panelEquipo
+-- Las 18 ranuras van en dos columnas (9 filas); abajo queda el botón de
+-- reparación de campo.
+local grillaEquipo = Instance.new("Frame")
+grillaEquipo.Size = UDim2.new(1, 0, 1, -40)
+grillaEquipo.BackgroundTransparency = 1
+grillaEquipo.LayoutOrder = 1
+grillaEquipo.Parent = panelEquipo
+local layoutGrillaEquipo = Instance.new("UIGridLayout")
+layoutGrillaEquipo.CellSize = UDim2.new(0.5, -2, 1 / 9, -3)
+layoutGrillaEquipo.CellPadding = UDim2.fromOffset(3, 3)
+layoutGrillaEquipo.FillDirection = Enum.FillDirection.Horizontal
+layoutGrillaEquipo.SortOrder = Enum.SortOrder.LayoutOrder
+layoutGrillaEquipo.Parent = grillaEquipo
 
 -- Reparación de campo: aparece al pie del equipo solo cuando hay algo roto o
 -- gastado, con el precio de la tarifa (el triple de lo que cobra el Reparador).
@@ -273,12 +279,21 @@ local function mover(desde: string, hacia: string)
 	end
 end
 
-local function equipar(clave: string)
+local function equipar(clave: string, ranura: string?)
 	local item = itemEnRanura(clave)
 	if not item then
 		return
 	end
-	local r = NetworkBridge.Client.Invoke("EquiparItem", item.Uid)
+	-- Soltado sobre una ranura de su mismo grupo (el anillo 3, por ejemplo): va
+	-- ahí. Si no, a la primera libre de su grupo.
+	local def = ItemCatalog[item.ItemId]
+	local destino = if ranura
+			and def
+			and def.SlotEquipo
+			and RanurasEquipo.Grupo(def.SlotEquipo) == RanurasEquipo.Grupo(ranura)
+		then ranura
+		else nil
+	local r = NetworkBridge.Client.Invoke("EquiparItem", item.Uid, destino)
 	if not r.Success then
 		Avisos.Mostrar("No se pudo equipar.", "Error")
 	end
@@ -481,7 +496,7 @@ local function terminarArrastre(input: InputObject)
 	if a.Tipo == "Ranura" and tipo == "Ranura" and clave then
 		mover(a.Clave, clave)
 	elseif a.Tipo == "Ranura" and tipo == "Equipo" then
-		equipar(a.Clave)
+		equipar(a.Clave, clave)
 	elseif a.Tipo == "Equipo" and tipo == "Ranura" then
 		desequipar(a.Clave)
 	elseif a.Tipo == "Ranura" and not tipo then
@@ -609,7 +624,7 @@ local function botonRanura(clave: string, orden: number): TextButton
 end
 
 for i, slot in SLOTS_EQUIPO do
-	local b = nuevoBoton(panelEquipo)
+	local b = nuevoBoton(grillaEquipo)
 	b.LayoutOrder = i
 	b:SetAttribute("SlotEquipo", slot)
 	b.InputBegan:Connect(function(input: InputObject)
@@ -648,7 +663,7 @@ end
 local function textoProfesionesActual(): string
 	local profesiones = EstadoCliente.Get("Profesiones")
 	local lineas = { "Profesiones:" }
-	for _, id in { "Mineria", "Herboristeria", "Pesca", "Herreria", "Alquimia", "Sastreria", "Cocina" } do
+	for _, id in { "Mineria", "Herboristeria", "Pesca", "Herreria", "Alquimia", "Sastreria", "Cocina", "Joyeria" } do
 		local p = if typeof(profesiones) == "table" then profesiones[id] else nil
 		local nivel = if typeof(p) == "table" then p.Nivel else 1
 		table.insert(lineas, `{ProfesionesConfig.Profesiones[id].Nombre}: nivel {nivel}`)

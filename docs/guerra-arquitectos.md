@@ -53,13 +53,17 @@ Cada jugador lleva hasta **30 unidades** en total.
 ```mermaid
 flowchart TD
     subgraph Recoleccion[Recolección en un nodo]
-        H[PromptButtonHoldBegan] --> HV{¿partida en curso, nodo disponible<br/>y jugador cerca?}
+        H[PromptButtonHoldBegan] --> HV{¿nodo disponible<br/>y jugador cerca?}
         HV -- no --> HX[avisar el motivo]
         HV -- sí --> HT[guardar hora de inicio]
         HT --> TR[Triggered]
         TR --> TV{¿pasó entre 80% de la duración<br/>y duración + 1.5 s?}
         TV -- no --> HX
-        TV -- sí --> CAP{¿hay espacio en la carga?}
+        TV -- sí --> PP{¿partida en curso<br/>y jugador en un equipo?}
+        PP -- no --> LIB{¿pasó su espera personal<br/>y entra en la mochila?}
+        LIB -- no --> HX
+        LIB -- sí --> MOCH[material a la mochila<br/>y espera personal del nodo]
+        PP -- sí --> CAP{¿hay espacio en la carga?}
         CAP -- no --> AV[avisar: carga completa]
         CAP -- sí --> ADD[sumar a la carga<br/>y agotar el nodo]
     end
@@ -128,21 +132,31 @@ Workspace.GuerraArquitectos
 Si una base no trae `Plano`, el castillo se genera en código. A los prompts de los nodos siempre se les fija la
 duración y la distancia que valida el servidor, aunque se hayan puesto a mano.
 
-### Los carteles siguen la fase
+### Los nodos entregan siempre (25/12)
 
-Un ProximityPrompt encendido es una promesa: si aparece la E, apretarla tiene que hacer algo. Los nodos de la arena y
-los depósitos **solo sirven con la partida en curso**, así que fuera de ella se apagan. Toda la fase pasa por
-`setFase()`, que vuelve a calcular los carteles; así no pueden quedar desfasados al agregar una transición nueva. Un
-nodo que se agota se reenciende únicamente si la partida sigue.
+Pedido del 25/12: los árboles, rocas y vetas de la arena **entregan materiales haya o no partida, y juegues o no**.
+
+- Con una partida en curso y en un equipo, igual que antes: se carga para el equipo y se deposita en la base.
+- En cualquier otro caso (sin partida, espectador, sin equipo, «Ignorar Guerra») el material va a la mochila:
+  Madera → `Madera`, Piedra → `Piedra`, Hierro → `MineralHierro` (de una veta sale mineral, no lingote). El
+  ítem de cada recurso es `GuerraConfig.Recursos[...].Item`.
+- La recolección libre **no agota el nodo para nadie**: cada jugador tiene su propia espera por nodo (el `Respawn`
+  del recurso), así no le quita recursos a quien juega la partida. Se mantienen el tiempo de presión validado, la
+  distancia y el ritmo mínimo de 0,5 s. Con la mochila llena avisa y no entrega.
+- Los carteles de los nodos están siempre encendidos salvo cuando la partida los agota; los **depósitos** siguen
+  encendidos solo con la partida en curso. Toda la fase pasa por `setFase()`, que vuelve a calcular los carteles.
+
+En Studio, `ejecutar.ps1 -Solo Recoleccion` lo comprueba con el cliente real: E visible junto a cada recurso,
+material en la mochila y espera personal.
+
+### Historia: los carteles seguían la fase (29/11 al 25/12)
 
 Antes quedaban prendidos siempre, y como la arena de prueba se genera al lado de la plaza, cualquiera se cruzaba un
 árbol, una roca o una veta con su E, la mantenía presionada y no recibía nada ni un motivo. Era el síntoma que se
 reportó como "los árboles tienen la E, los recolectás y no te dan el reward; lo mismo con las piedras y el hierro".
-Hoy cada rechazo dice su causa: partida no empezada, estás de espectador, nodo agotado o estás lejos. El arranque
-imprime `[Guerra] arena lista: N nodos de recursos (se encienden al empezar la partida)`.
-
-Ojo al probar en Studio: con un jugador alcanza para que arranque (`JugadoresMinimosEnStudio = 1`), pero recién
-después de la cuenta regresiva los nodos se encienden. En el servidor publicado hacen falta dos.
+Del 29/11 al 25/12 los nodos se apagaban fuera de la partida. Hoy cada rechazo dice su causa (nodo agotado, estás
+lejos, tu espera personal, mochila llena) y el arranque imprime `[Guerra] arena lista: N nodos de recursos (entregan
+siempre; en partida, al equipo)`.
 
 ## Dónde corre el modo
 

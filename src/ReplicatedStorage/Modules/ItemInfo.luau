@@ -7,6 +7,7 @@ local ItemCatalog = require(script.Parent.Parent.Configs.ItemCatalog)
 local ItemRarityConfig = require(script.Parent.Parent.Configs.ItemRarityConfig)
 local ForjaConfig = require(script.Parent.Parent.Configs.ForjaConfig)
 local PersonalizadorConfig = require(script.Parent.Parent.Configs.PersonalizadorConfig)
+local RanurasEquipo = require(script.Parent.Parent.Configs.RanurasEquipo)
 
 local ItemInfo = {}
 
@@ -58,7 +59,13 @@ function ItemInfo.Detalle(item: any): string
 		table.insert(lineas, "★ Calidad Masterpiece (+10%)")
 	end
 	if def.SlotEquipo then
-		table.insert(lineas, `Se equipa en: {def.SlotEquipo}`)
+		table.insert(lineas, `Se equipa en: {RanurasEquipo.NombreDestino(def.SlotEquipo)}`)
+	end
+	if def.DefensaFisica then
+		table.insert(lineas, `+{math.floor(def.DefensaFisica * mult * 10 + 0.5) / 10} Defensa física`)
+	end
+	if def.DefensaMagica then
+		table.insert(lineas, `+{math.floor(def.DefensaMagica * mult * 10 + 0.5) / 10} Defensa mágica`)
 	end
 	local atributos = def.Atributos
 	if atributos then

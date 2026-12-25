@@ -34,6 +34,79 @@ NetworkBridge.Client.OnEvent("Notificacion", function(texto, tipo)
 	end
 end)
 
+-- Recolección (25/12): qué carteles (ProximityPrompt) le muestra Roblox al
+-- jugador de verdad. Se anotan desde que arranca el cliente.
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local promptsVistos: { [ProximityPrompt]: boolean } = {}
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	promptsVistos[prompt] = true
+end)
+ProximityPromptService.PromptHidden:Connect(function(prompt)
+	promptsVistos[prompt] = nil
+end)
+function acciones.Prompts(nombre: string?)
+	local lista = {}
+	for prompt in promptsVistos do
+		local padre = prompt.Parent
+		table.insert(lista, `{if padre then padre.Name else "?"}:{prompt.ActionText}`)
+	end
+	local cercanos = {}
+	local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.Parent and d.Parent:IsA("BasePart") and raiz then
+			local dist = (d.Parent.Position - raiz.Position).Magnitude
+			if dist < 15 then
+				table.insert(
+					cercanos,
+					`{d.Parent.Name} a {math.floor(dist)} (Enabled {d.Enabled}, max {d.MaxActivationDistance}, estilo {d.Style.Name}, tecla {d.KeyboardKeyCode.Name})`
+				)
+			end
+		end
+	end
+	local copias = {}
+	if typeof(nombre) == "string" then
+		for _, d in workspace:GetDescendants() do
+			if d.Name == nombre and d:IsA("BasePart") then
+				local pp = d:FindFirstChildOfClass("ProximityPrompt")
+				table.insert(copias, `{math.floor(d.Position.X)},{math.floor(d.Position.Y)},{math.floor(d.Position.Z)} cartel {pp ~= nil}`)
+			end
+		end
+	end
+	return {
+		Raiz = if raiz then `{math.floor(raiz.Position.X)},{math.floor(raiz.Position.Y)},{math.floor(raiz.Position.Z)}` else "-",
+		Streaming = workspace.StreamingEnabled,
+		Copias = table.concat(copias, " | "),
+		Servicio = ProximityPromptService.Enabled,
+		MaxVisibles = ProximityPromptService.MaxPromptsVisible,
+		Vistos = table.concat(lista, ", "),
+		Cercanos = table.concat(cercanos, "; "),
+	}
+end
+
+-- Mantiene la E del cartel más cercano a `pos` (como un jugador): lo que
+-- llega al servidor es el Triggered de Roblox, no un remote de QA.
+function acciones.Mantener(pos: Vector3, segundos: number)
+	local mejor: ProximityPrompt? = nil
+	local dMejor = math.huge
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.Parent and d.Parent:IsA("BasePart") then
+			local dist = (d.Parent.Position - pos).Magnitude
+			if dist < dMejor then
+				mejor, dMejor = d, dist
+			end
+		end
+	end
+	if not mejor or dMejor > 2 then
+		return { Error = "no hay cartel en ese nodo" }
+	end
+	local pp = mejor :: ProximityPrompt
+	pp:InputHoldBegin()
+	task.wait(segundos)
+	pp:InputHoldEnd()
+	task.wait(0.5)
+	return { Ok = true, Nombre = pp.ObjectText, Enabled = pp.Enabled }
+end
+
 function acciones.Avisos()
 	local lista = recibidos
 	recibidos = {}
@@ -72,8 +145,28 @@ function acciones.ElegirClase(clase)
 	return NetworkBridge.Client.Invoke("ElegirClase", clase)
 end
 
-function acciones.Equipar(uid)
-	return NetworkBridge.Client.Invoke("EquiparItem", uid)
+function acciones.Equipar(uid, ranura)
+	return NetworkBridge.Client.Invoke("EquiparItem", uid, ranura)
+end
+
+-- Gemas y joyería (25/12): fabricar una receta por el remote real.
+function acciones.Craftear(recetaId)
+	return NetworkBridge.Client.Invoke("CraftearIniciar", recetaId)
+end
+
+-- Ranuras de equipo que dibujó la Mochila (botones con el atributo SlotEquipo).
+function acciones.RanurasMochila()
+	local pg = jugador:WaitForChild("PlayerGui")
+	local gui = pg:FindFirstChild("InventarioUI")
+	local nombres = {}
+	if gui then
+		for _, d in gui:GetDescendants() do
+			if d:IsA("GuiButton") and typeof(d:GetAttribute("SlotEquipo")) == "string" then
+				table.insert(nombres, d:GetAttribute("SlotEquipo"))
+			end
+		end
+	end
+	return { Cantidad = #nombres, Nombres = table.concat(nombres, ",") }
 end
 
 function acciones.Usar(indice, objetivo, punto, caido)

@@ -20,6 +20,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Types = require(ReplicatedStorage.Shared.Types)
 local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
+local RanurasEquipo = require(ReplicatedStorage.Configs.RanurasEquipo)
 local GuerraConfig = require(ReplicatedStorage.Configs.GuerraConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Workspace = game:GetService("Workspace")
@@ -1363,19 +1364,11 @@ function DataManager.SetClase(player: Player, clase: Types.Clase): boolean
 	return true
 end
 
-local SLOTS_EQUIPO: { [string]: Types.SlotEquipo } = {
-	Casco = "Casco",
-	Pechera = "Pechera",
-	ArmaPrincipal = "ArmaPrincipal",
-	ArmaSecundaria = "ArmaSecundaria",
-	Accesorio1 = "Accesorio1",
-	Accesorio2 = "Accesorio2",
-	Herramienta = "Herramienta",
-}
-
 -- Equipa un ítem del inventario en su slot. Si había otro equipado, pasan a
--- intercambiar lugares (el viejo queda en la ranura del nuevo).
-function DataManager.EquiparItem(player: Player, uid: string): (boolean, CodigoError?)
+-- intercambiar lugares (el viejo queda en la ranura del nuevo). Los anillos,
+-- aros y brazaletes van a la primera ranura libre de su grupo (o a `elegida`,
+-- la ranura donde el jugador lo soltó, si es del mismo grupo).
+function DataManager.EquiparItem(player: Player, uid: string, elegida: string?): (boolean, CodigoError?)
 	local perfil = perfilActivo(player)
 	if not perfil then
 		return false, "DATA_NOT_LOADED"
@@ -1399,17 +1392,15 @@ function DataManager.EquiparItem(player: Player, uid: string): (boolean, CodigoE
 	if not def or (def.Tipo ~= "Equipo" and def.Tipo ~= "Herramienta") or not slot then
 		return false, "NOT_ALLOWED"
 	end
-	-- Los accesorios ocupan el primer slot de accesorio libre.
-	if
-		slot == "Accesorio1"
-		and perfil.Data.Equipamiento.Accesorio1 ~= nil
-		and perfil.Data.Equipamiento.Accesorio2 == nil
-	then
-		slot = "Accesorio2"
-	end
 	local equipamiento = perfil.Data.Equipamiento :: { [string]: ItemInstancia? }
-	local anterior = equipamiento[slot]
-	equipamiento[slot] = item
+	local destino = RanurasEquipo.Destino(slot, elegida, function(s: string): boolean
+		return equipamiento[s] ~= nil
+	end)
+	if not destino then
+		return false, "NOT_ALLOWED"
+	end
+	local anterior = equipamiento[destino]
+	equipamiento[destino] = item
 	inv.Slots[claveRanura] = anterior :: any
 	notificarCambio(player, perfil.Data, "Inventario")
 	notificarCambio(player, perfil.Data, "Equipamiento")
@@ -1422,7 +1413,7 @@ function DataManager.DesequiparItem(player: Player, slot: string): (boolean, Cod
 	if not perfil then
 		return false, "DATA_NOT_LOADED"
 	end
-	if not SLOTS_EQUIPO[slot] then
+	if not RanurasEquipo.Valida(slot) then
 		return false, "INVALID_ARGS"
 	end
 	local equipamiento = perfil.Data.Equipamiento :: { [string]: ItemInstancia? }

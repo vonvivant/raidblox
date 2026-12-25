@@ -38,8 +38,10 @@ servidores (subastas) usan `UpdateAsync` como árbitro y el buzón de ProfileSto
 | Ver detalles | Pasar el mouse | Tocar | Seleccionar |
 
 Los equipos y herramientas llevan sus metadatos en `Meta` (multiplicador, efectos, pasiva, Masterpiece). Los slots
-de equipo son Casco, Pechera, Arma, Secundaria, Accesorio 1 y 2, y **Herramienta** (pico, hoz o caña, sin stats de
-combate).
+de equipo son 18 desde el 25/12 (`RanurasEquipo`): **armadura** (casco, pechera, pantalón, cinturón, botas y guantes,
+suma defensa física), **joyería** (4 anillos, 2 aros, collar y 2 brazaletes, suma defensa mágica), arma, secundaria y
+**Herramienta** (pico, hoz o caña, sin stats de combate). Los perfiles viejos pasan Accesorio 1 y 2 a Anillo 1 y 2
+(migración v6 → v7). Ver [Gemas y joyería](gemas-joyeria.md).
 
 **Usos que tardan.** Un pergamino o un libro de stencils registra su uso con `InventarioManager.RegistrarUso`, y
 esos usos **ceden el hilo** (el rezo de un pergamino dura segundos). Por eso el consumo va por `Uid` y no por
