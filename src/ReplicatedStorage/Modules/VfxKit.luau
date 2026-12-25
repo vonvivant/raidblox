@@ -104,14 +104,16 @@ function VfxKit.N(base: number, pos: Vector3?): number
 	return math.max(0, math.floor(base * f + 0.5))
 end
 
--- Registra una pieza viva y la destruye a los `vida` segundos.
-function VfxKit.Vida(inst: Instance, vida: number)
-	piezasVivas += 1
+-- Registra una pieza viva y la destruye a los `vida` segundos. `peso`: cuántas
+-- piezas cuenta para el presupuesto (un rayo son muchas).
+function VfxKit.Vida(inst: Instance, vida: number, peso: number?)
+	local p = peso or 1
+	piezasVivas += p
 	local contada = true
 	inst.Destroying:Connect(function()
 		if contada then
 			contada = false
-			piezasVivas -= 1
+			piezasVivas -= p
 		end
 	end)
 	Debris:AddItem(inst, vida)
@@ -517,18 +519,52 @@ function VfxKit.Rayo(desde: Vector3, hasta: Vector3, color: Color3, nucleo: Colo
 	local vida = o.Vida or 0.25
 	local parpadeos = o.Parpadeos or 3
 	local largo = (hasta - desde).Magnitude
-	if largo < 0.2 then
+	if largo < 0.2 or VfxKit.Cercania((desde + hasta) / 2) <= 0 then
 		return
 	end
 	local desvio = o.Desvio or math.clamp(largo * 0.12, 0.4, 4)
-	local tramos = math.clamp(math.floor(largo / 2.5), 4, 18)
+	local tramos = math.clamp(math.floor(largo / 3), 3, 12)
+	local ramas = if VfxKit.Calidad() >= 0.6 then (o.Ramas or 0) else 0
 	local modelo = Instance.new("Model")
 	modelo.Name = "Rayo"
 	modelo.Parent = VfxKit.Carpeta()
-	VfxKit.Vida(modelo, vida + 0.15)
+	VfxKit.Vida(modelo, vida + 0.15, tramos * 2)
 
+	-- Las piezas se crean una sola vez y en cada parpadeo se reacomodan.
+	local nucleos: { BasePart } = {}
+	local halos: { BasePart } = {}
+	local function pieza(i: number, g: number): (BasePart, BasePart)
+		local existente = nucleos[i]
+		if existente then
+			return existente, halos[i]
+		end
+		local nuc = VfxKit.Parte(Vector3.new(g, g, 1), nucleo)
+		nuc.Parent = modelo
+		nucleos[i] = nuc
+		local halo = VfxKit.Parte(Vector3.new(g * 3.2, g * 3.2, 1), color)
+		halo.Transparency = 0.72
+		halo.Parent = modelo
+		halos[i] = halo
+		return nuc, halo
+	end
+	local usadas = 0
+	local function tramo(a: Vector3, b: Vector3, g: number)
+		local seg = (b - a).Magnitude
+		if seg < 0.05 then
+			return
+		end
+		usadas += 1
+		local nuc, halo = pieza(usadas, g)
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		nuc.Size = Vector3.new(g, g, seg)
+		nuc.CFrame = cf
+		nuc.Transparency = 0
+		halo.Size = Vector3.new(g * 3.2, g * 3.2, seg)
+		halo.CFrame = cf
+		halo.Transparency = 0.72
+	end
 	local function dibujar(a: Vector3, b: Vector3, n: number, g: number, d: number, nivel: number)
-		local dir = (b - a)
+		local dir = b - a
 		local cf = CFrame.lookAt(a, b)
 		local prev = a
 		for i = 1, n do
@@ -538,19 +574,10 @@ function VfxKit.Rayo(desde: Vector3, hasta: Vector3, color: Color3, nucleo: Colo
 				local off = (cf.RightVector * (math.random() * 2 - 1) + cf.UpVector * (math.random() * 2 - 1)) * d
 				punto += off * math.sin(t * math.pi)
 			end
-			local seg = (punto - prev).Magnitude
-			if seg > 0.05 then
-				local nuc = VfxKit.Parte(Vector3.new(g, g, seg), nucleo)
-				nuc.CFrame = CFrame.lookAt((prev + punto) / 2, punto)
-				nuc.Parent = modelo
-				local halo = VfxKit.Parte(Vector3.new(g * 3.2, g * 3.2, seg), color, Enum.Material.Neon)
-				halo.Transparency = 0.72
-				halo.CFrame = nuc.CFrame
-				halo.Parent = modelo
-				if nivel == 0 and o.Ramas and o.Ramas > 0 and math.random() < 0.22 then
-					local lado = (cf.RightVector * (math.random() * 2 - 1) + cf.UpVector * (math.random() - 0.3)).Unit
-					dibujar(punto, punto + lado * math.min(largo * 0.25, 5) + dir.Unit * 1.5, 3, g * 0.55, d * 0.5, 1)
-				end
+			tramo(prev, punto, g)
+			if nivel == 0 and ramas > 0 and i < n and math.random() < 0.2 then
+				local lado = (cf.RightVector * (math.random() * 2 - 1) + cf.UpVector * (math.random() - 0.3)).Unit
+				dibujar(punto, punto + lado * math.min(largo * 0.25, 5) + dir.Unit * 1.5, 2, g * 0.55, d * 0.5, 1)
 			end
 			prev = punto
 		end
@@ -558,16 +585,25 @@ function VfxKit.Rayo(desde: Vector3, hasta: Vector3, color: Color3, nucleo: Colo
 
 	local hechos = 0
 	local function rehacer()
-		modelo:ClearAllChildren()
+		if not modelo.Parent then
+			return
+		end
+		usadas = 0
 		dibujar(desde, hasta, tramos, grosor, desvio, 0)
+		-- Lo que sobró del parpadeo anterior (ramas que ya no están) se esconde.
+		for i = usadas + 1, #nucleos do
+			nucleos[i].Transparency = 1
+			halos[i].Transparency = 1
+		end
 		hechos += 1
-		if hechos < parpadeos and modelo.Parent then
+		if hechos < parpadeos then
 			task.delay(vida / parpadeos, rehacer)
-		elseif modelo.Parent then
-			for _, p in modelo:GetChildren() do
-				if p:IsA("BasePart") then
-					VfxKit.Tween(p, 0.12, { Transparency = 1 })
-				end
+		else
+			for _, p in nucleos do
+				VfxKit.Tween(p, 0.12, { Transparency = 1 })
+			end
+			for _, p in halos do
+				VfxKit.Tween(p, 0.12, { Transparency = 1 })
 			end
 		end
 	end

@@ -547,6 +547,20 @@ end
 -- Proyectiles
 ------------------------------------------------------------------------
 
+-- Devuelve true como mucho una vez cada `seg` segundos (para chispas que
+-- quedan sobre un objetivo sin crear piezas en cada cuadro).
+local function cadaTantoSeg(seg: number): () -> boolean
+	local ultimo = 0
+	return function(): boolean
+		local t = os.clock()
+		if t - ultimo >= seg then
+			ultimo = t
+			return true
+		end
+		return false
+	end
+end
+
 local function persistir(e: string, pal: Paleta, estilo: string, modelo: Model, segundos: number)
 	local a = sobre(modelo, segundos)
 	if not a then
@@ -571,8 +585,9 @@ local function persistir(e: string, pal: Paleta, estilo: string, modelo: Model, 
 			end)
 		end
 	elseif estilo == "Paralisis" or estilo == "Descarga" then
+		local cada = cadaTantoSeg(0.12)
 		K.Durante(segundos, function(t: number)
-			if math.random() < 0.25 and a.Parent then
+			if cada() and a.Parent then
 				local p = a.Position
 					+ Vector3.new(math.random() * 3 - 1.5, math.random() * 4 - 1.5, math.random() * 3 - 1.5)
 				local pp = if estilo == "Descarga" then pal else Cfg.Paletas.LIGHTNING
