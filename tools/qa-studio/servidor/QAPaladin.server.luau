@@ -1110,6 +1110,9 @@ local function vfxMago()
 			local punto = if h.Objetivo == "AreaAliados" then x.Raiz.Position else munieco.Raiz.Position
 			cliente("VfxConteo") -- empieza la cuenta de lo creado por esta
 			cliente("Usar", MagoElementalConfig.IndiceDe(id), objetivo, punto)
+			-- Las manos del mago, al rato de lanzar (carga o resto de la salida).
+			task.wait(0.15)
+			local manos = cliente("VfxManos")
 			if lento then
 				for _ = 1, 2 do
 					task.wait(h.TiempoCasteo + 1.6)
@@ -1120,15 +1123,20 @@ local function vfxMago()
 				end
 			end
 			-- Evidencia: lo que dibujó el cliente.
-			local espera = h.TiempoCasteo + (if h.Categoria >= 3 then 1.2 else 0.45)
+			local espera = math.max(0.05, h.TiempoCasteo + (if h.Categoria >= 3 then 1.2 else 0.45) - 0.15)
 			task.wait(espera)
 			local n = cliente("VfxConteo")
 			caso(
 				"VFX-" .. id,
-				if typeof(n) == "table" and typeof(n.Creadas) == "table" and (n.Creadas.Piezas or 0) + (n.Creadas.Emisores or 0) > 0
+				if
+						typeof(n) == "table"
+						and typeof(n.Creadas) == "table"
+						and (n.Creadas.Piezas or 0) + (n.Creadas.Emisores or 0) > 0
+						and typeof(manos) == "table"
+						and (manos.Emisores or 0) > 0
 					then "APROBADO"
 					else "FALLA",
-				`{h.Nombre} (Cat {h.Categoria}, casteo {h.TiempoCasteo} s): el cliente dibujó {HttpService:JSONEncode(n)}; mago vivo {tostring(
+				`{h.Nombre} (Cat {h.Categoria}, casteo {h.TiempoCasteo} s): manos {HttpService:JSONEncode(manos)}; el cliente dibujó {HttpService:JSONEncode(n)}; mago vivo {tostring(
 					c() ~= nil and CombatManager.EstaVivo(c())
 				)}, recarga {tostring(c() and (c() :: any).Cooldowns and (c() :: any).Cooldowns[id])}, elemento {tostring(
 					DataManager.EstadoElemental(DataManager.GetData(jugador)).Elemento

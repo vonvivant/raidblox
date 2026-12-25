@@ -59,6 +59,37 @@ Para regenerarlas: `python3 tools/vfx/generar_texturas.py`.
 **Sonidos:** Roblox trae pocos (explosión y agua, que ya se usan). En `VfxElementalConfig.Sonidos` hay lugar para los
 propios (rayo, viento, roca, magia, cura, sombra, veneno): vacíos no suenan.
 
+## En el que castea: las manos (25/12)
+
+Toda habilidad del Mago Elemental tiene algo en las manos del que la lanza, pegado a la mano para que siga la
+animación:
+- un núcleo de energía que late y un halo que gira en la palma;
+- el elemento saliendo de los dedos:
+  - Fuego: llama que sube.
+  - Agua: gotas que caen.
+  - Tierra: piedritas.
+  - Aire: remolino.
+  - Electricidad: chisporroteo y arcos entre las dos manos.
+  - Vida: hojas y motas.
+  - Muerte: humo negro que chorrea.
+  - Veneno: burbujas.
+- una estela al mover el brazo, y luz que crece con la carga;
+- con dos manos y de categoría II para arriba, energía entre ellas.
+
+Durante el casteo dura lo que el casteo. Al salir el hechizo hay un destello y una onda en la mano, chispas, y un resto
+que se apaga en medio segundo. Las instantáneas también tienen esa salida. Sirve con R15 (manos) y R6 (punta del
+brazo).
+
+## Barra de casteo sobre la cabeza (25/12)
+
+`BarraCasteoCabeza.client.luau`, para todos los que castean (jugadores y NPC, cualquier clase):
+- una barra que se llena de a poco, con el nombre de la habilidad y los segundos que faltan;
+- el color es el del elemento (Mago Elemental), el del círculo mágico de la habilidad, o oro.
+- Si sale: queda llena, destella y se apaga. Si se corta o muere: roja, «Interrumpido», tiembla y se apaga.
+
+La altura está en `ALTURA` y `ALTURA_CON_TITULO`, al principio del archivo. Studio (`-Solo BarraCasteo`): 8 de 8
+(se ve sobre la cabeza con el nombre, se llena de 0,31 a 0,74, sale llena, se corta al moverse).
+
 ## Probado
 
 Studio, `ejecutar.ps1 -Solo VfxMago`: 82 de 82. Las 80 se lanzaron por el remote real contra un muñeco, sin un solo

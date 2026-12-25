@@ -198,6 +198,28 @@ end)
 -- VFX (25/12): cuánto dibujó el cliente ahora mismo (evidencia de que el
 -- efecto existe), lo creado desde la consulta anterior y cuántas piezas del
 -- servidor ocultó.
+-- Efectos en las manos del personaje propio (Mago Elemental): cuántos
+-- adjuntos y emisores encendidos hay ahora.
+function acciones.VfxManos()
+	local personaje = jugador.Character
+	local adjuntos, emisores, estelas = 0, 0, 0
+	if personaje then
+		for _, d in personaje:GetDescendants() do
+			if d:IsA("Attachment") and d.Name == "VfxMano" then
+				adjuntos += 1
+				for _, e in d:GetChildren() do
+					if e:IsA("ParticleEmitter") and e.Enabled then
+						emisores += 1
+					end
+				end
+			elseif d:IsA("Trail") then
+				estelas += 1
+			end
+		end
+	end
+	return { Adjuntos = adjuntos, Emisores = emisores, Estelas = estelas }
+end
+
 -- Barra de casteo sobre la cabeza propia: estado, llenado y textos.
 function acciones.BarraCasteo()
 	local pg = jugador:FindFirstChildOfClass("PlayerGui")

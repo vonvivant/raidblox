@@ -487,6 +487,241 @@ local function terminarCarga(modelo: Model)
 	end
 end
 
+------------------------------------------------------------------------
+-- Manos del que castea (pedido del 25/12: «algo en las manos, como en
+-- Lineage 2 o WoW»). Todo va pegado a las manos del personaje, así sigue la
+-- animación: un núcleo de energía que late, un halo que gira, el elemento
+-- saliendo de los dedos, una estela al mover el brazo y luz. Con las dos
+-- manos, un arco de energía entre ellas. Lo usan el casteo (lo que dure) y
+-- la salida del hechizo (un destello y un resto que se apaga), así toda
+-- habilidad tiene algo en el que la lanza, también las instantáneas.
+------------------------------------------------------------------------
+
+-- Devuelve true como mucho una vez cada `seg` segundos (para chispas que
+-- quedan sobre un objetivo sin crear piezas en cada cuadro).
+local function cadaTantoSeg(seg: number): () -> boolean
+	local ultimo = 0
+	return function(): boolean
+		local t = os.clock()
+		if t - ultimo >= seg then
+			ultimo = t
+			return true
+		end
+		return false
+	end
+end
+
+type Mano = { Parte: BasePart, Offset: Vector3 }
+
+local function manosDe(modelo: Model): { Mano }
+	local lista: { Mano } = {}
+	-- R15: la mano; R6: la punta del brazo.
+	for _, par in { { "RightHand", "Right Arm" }, { "LeftHand", "Left Arm" } } do
+		local r15 = modelo:FindFirstChild(par[1])
+		local r6 = modelo:FindFirstChild(par[2])
+		if r15 and r15:IsA("BasePart") then
+			table.insert(lista, { Parte = r15, Offset = Vector3.new(0, -0.25, 0) })
+		elseif r6 and r6:IsA("BasePart") then
+			table.insert(lista, { Parte = r6, Offset = Vector3.new(0, -r6.Size.Y / 2 - 0.1, 0) })
+		end
+	end
+	return lista
+end
+
+-- Lo que sale de los dedos de cada elemento, en chico.
+local function motas(e: string, pal: Paleta, fuerza: number): { P }
+	local a = principal(e, pal, 0.32)
+	a.Velocidad = NumberRange.new(1, 3.5)
+	a.Ritmo = 26 * fuerza
+	a.Arrastre = 2
+	local b = secundaria(e, pal, 0.45)
+	b.Ritmo = 14 * fuerza
+	if e == "FIRE" then
+		a.Aceleracion = Vector3.new(0, 9, 0) -- la llama sube de la palma
+		b.Velocidad = NumberRange.new(3, 8)
+		b.Aceleracion = Vector3.new(0, 4, 0)
+	elseif e == "WATER" then
+		a.Aceleracion = Vector3.new(0, -22, 0) -- gotas que caen de los dedos
+		a.Ritmo = 16 * fuerza
+		b.Velocidad = NumberRange.new(0.5, 2)
+	elseif e == "EARTH" then
+		a.Ritmo = 8 * fuerza
+		b.Velocidad = NumberRange.new(1, 4) -- piedritas que se desprenden
+		b.Aceleracion = Vector3.new(0, -28, 0)
+	elseif e == "AIR" then
+		a.Velocidad = NumberRange.new(2, 5) -- remolino en la palma
+		a.Giro = NumberRange.new(-600, 600)
+		a.Ritmo = 14 * fuerza
+		b.Velocidad = NumberRange.new(2, 6)
+	elseif e == "LIGHTNING" then
+		a.Velocidad = NumberRange.new(6, 16) -- chisporroteo
+		a.Ritmo = 40 * fuerza
+		b.Ritmo = 10 * fuerza
+	elseif e == "LIFE" then
+		a.Velocidad = NumberRange.new(1, 3)
+		a.Aceleracion = Vector3.new(0, 2, 0) -- hojas que flotan
+		a.Ritmo = 8 * fuerza
+		b.Ritmo = 16 * fuerza
+	elseif e == "DEATH" then
+		a.Aceleracion = Vector3.new(0, -3, 0) -- humo negro que chorrea
+		a.Ritmo = 18 * fuerza
+		b.Ritmo = 3 * fuerza
+	else -- POISON
+		a.Ritmo = 14 * fuerza
+		b.Ritmo = 8 * fuerza
+	end
+	return { a, b }
+end
+
+-- Enciende las manos `segundos`. `fuerza` ~1 en un casteo, menos en el resto
+-- que queda al soltar. Devuelve lo creado (para apagarlo antes si se corta).
+local function manosEncendidas(modelo: Model, id: string, segundos: number, fuerza: number): { Instance }
+	local creadas: { Instance } = {}
+	local manos = manosDe(modelo)
+	if #manos == 0 or K.Cercania(manos[1].Parte.Position) <= 0 then
+		return creadas
+	end
+	local e, pal = elementoDe(id), paletaDe(id)
+	local cat = categoriaDe(id)
+	local tam = 0.85 + 0.15 * cat
+	local adjuntos: { Attachment } = {}
+	for i, m in manos do
+		local a = K.Adjunto(m.Parte, m.Offset)
+		a.Name = "VfxMano"
+		K.Vida(a, segundos + 1.5, 2)
+		table.insert(creadas, a)
+		table.insert(adjuntos, a)
+		-- Núcleo que late, pegado a la mano.
+		table.insert(
+			creadas,
+			K.Chorro(a, {
+				Textura = T("Brillo"),
+				Color = seq(pal.Nucleo, pal.Principal),
+				Tamano = num(0.7 * tam, 1.25 * tam, 0.8 * tam),
+				Transparencia = num(0.4, 0.05, 1),
+				Vida = NumberRange.new(0.22, 0.32),
+				Velocidad = NumberRange.new(0),
+				Rotacion = NumberRange.new(0, 360),
+				Giro = NumberRange.new(-90, 90),
+				Luz = 1,
+				Brillo = 3,
+				Ritmo = 22,
+				Profundidad = 0.6,
+			}, segundos)
+		)
+		-- Halo que gira alrededor de la palma.
+		table.insert(
+			creadas,
+			K.Chorro(a, {
+				Textura = T("Anillo"),
+				Color = seq(pal.Acento, pal.Principal),
+				Tamano = num(1.1 * tam, 1.7 * tam),
+				Transparencia = num(1, 0.35, 1),
+				Vida = NumberRange.new(0.5, 0.7),
+				Velocidad = NumberRange.new(0),
+				Giro = NumberRange.new(150, 260),
+				Luz = 1,
+				Brillo = 2,
+				Ritmo = 5 * fuerza,
+				Profundidad = 0.4,
+			}, segundos)
+		)
+		-- El elemento saliendo de los dedos.
+		for _, mota in motas(e, pal, fuerza * (if i == 1 then 1 else 0.7)) do
+			table.insert(creadas, K.Chorro(a, mota, segundos))
+		end
+		-- Estela: al mover el brazo deja un trazo del color del elemento.
+		local a0 = K.Adjunto(m.Parte, m.Offset + Vector3.new(0, 0.22, 0))
+		local a1 = K.Adjunto(m.Parte, m.Offset - Vector3.new(0, 0.22, 0))
+		K.Vida(a0, segundos + 1.5, 0)
+		K.Vida(a1, segundos + 1.5, 0)
+		local estela = Instance.new("Trail")
+		estela.Attachment0 = a0
+		estela.Attachment1 = a1
+		estela.Color = seq(pal.Nucleo, pal.Principal)
+		estela.Lifetime = 0.22
+		estela.LightEmission = 1
+		estela.LightInfluence = 0
+		estela.FaceCamera = true
+		estela.MinLength = 0.05
+		estela.Texture = Tex.Brillo
+		estela.Transparency = num(0.25, 1)
+		estela.WidthScale = num(1, 0.2)
+		estela.Parent = m.Parte
+		table.insert(creadas, a0)
+		table.insert(creadas, a1)
+		table.insert(creadas, estela)
+	end
+	-- Luz en la mano principal: crece con la carga.
+	local luz = K.Luz(adjuntos[1], pal.Principal, 0.6, 6, segundos + 0.3)
+	K.Tween(luz, math.max(0.1, segundos * 0.8), { Brightness = 1.6 + cat * 0.6, Range = 8 + cat * 2 })
+	table.insert(creadas, luz)
+	-- Con dos manos, energía entre ellas. El rayo, con arcos que saltan.
+	if #adjuntos >= 2 and fuerza >= 0.8 then
+		if e == "LIGHTNING" then
+			local proximo = cadaTantoSeg(0.14)
+			local fin = os.clock() + segundos
+			K.Cada(function(): boolean
+				local a, b = adjuntos[1], adjuntos[2]
+				if os.clock() > fin or not a.Parent or not b.Parent or not cargas[modelo] then
+					return false
+				end
+				if proximo() then
+					K.Rayo(a.WorldPosition, b.WorldPosition, pal.Principal, pal.Nucleo, {
+						Grosor = 0.08,
+						Desvio = 0.5,
+						Vida = 0.12,
+						Parpadeos = 1,
+					})
+				end
+				return true
+			end)
+		elseif cat >= 2 then
+			local haz = K.Haz(adjuntos[1], adjuntos[2], seq(pal.Nucleo, pal.Principal, pal.Nucleo), {
+				Ancho = 0.35,
+				Textura = T("Viento"),
+				Velocidad = 3,
+				Largo = 2,
+				Curva = 0.8,
+				Segmentos = 12,
+				Transparencia = num(0.35, 0.6, 0.35),
+			})
+			table.insert(creadas, haz)
+		end
+	end
+	return creadas
+end
+
+-- Sale el hechizo: destello y onda en la mano, chispas hacia afuera y un
+-- resto encendido que se apaga solo.
+local function soltarManos(modelo: Model, id: string)
+	local manos = manosDe(modelo)
+	if #manos == 0 or K.Cercania(manos[1].Parte.Position) <= 0 then
+		return
+	end
+	local e, pal = elementoDe(id), paletaDe(id)
+	local cat = categoriaDe(id)
+	for i, m in manos do
+		if i > 1 and cat < 2 then
+			break -- las chicas salen de una mano
+		end
+		local pos = (m.Parte.CFrame * CFrame.new(m.Offset)).Position
+		K.Esfera(pos, pal.Nucleo, 0.3, 1.4 + 0.35 * cat, 0.16)
+		K.Disco(pos, T("Anillo"), pal.Principal, 0.3, 2.5 + 0.6 * cat, 0.25, { Alfa = 0.1, Giro = 2 })
+		local chispas = secundaria(e, pal, 0.5)
+		chispas.Velocidad = NumberRange.new(8, 18)
+		K.Rafaga(pos, chispas, 8 + 3 * cat)
+	end
+	K.Destello(
+		(manos[1].Parte.CFrame * CFrame.new(manos[1].Offset)).Position,
+		pal.Principal,
+		3 + cat,
+		10 + 2 * cat,
+		0.2
+	)
+	manosEncendidas(modelo, id, 0.45, 0.5)
+end
+
 local function carga(modelo: Model, id: string, duracion: number)
 	terminarCarga(modelo)
 	local e, pal, esc = elementoDe(id), paletaDe(id), escalaDe(id)
@@ -499,30 +734,32 @@ local function carga(modelo: Model, id: string, duracion: number)
 	local lista: { Instance } = {}
 	cargas[modelo] = lista
 	runa(pal, pies, 3.5 * esc, duracion + 0.5, if cat >= 3 then 2.2 else 1.2)
-	-- Energía que se junta en la mano.
+	-- Las manos encendidas, y energía del elemento que se junta en la
+	-- principal.
+	for _, inst in manosEncendidas(modelo, id, duracion + 0.3, 1) do
+		table.insert(lista, inst)
+	end
 	local foco = K.Ancla(mano.CFrame, duracion + 3)
-	K.Seguir(foco, modelo, CFrame.new(1.2, 0.5, -0.6), duracion + 1)
-	foco.Size = Vector3.one * 5 * esc
+	foco.Size = Vector3.one * 4 * esc
 	table.insert(lista, foco)
-	local junta: P = secundaria(e, pal, 0.8)
+	local finFoco = os.clock() + duracion + 0.3
+	K.Cada(function(): boolean
+		if not foco.Parent or not mano.Parent or os.clock() > finFoco then
+			return false
+		end
+		foco.CFrame = mano.CFrame
+		return true
+	end)
+	local junta: P = secundaria(e, pal, 0.7)
 	junta.Mundo = false
 	junta.Hacia = true
 	junta.Forma = Enum.ParticleEmitterShape.Sphere
 	junta.Estilo = Enum.ParticleEmitterShapeStyle.Surface
-	junta.Velocidad = NumberRange.new(6 * esc, 10 * esc)
+	junta.Velocidad = NumberRange.new(5 * esc, 9 * esc)
 	junta.Aceleracion = Vector3.zero
 	junta.Vida = NumberRange.new(0.35, 0.5)
-	junta.Ritmo = 45 * esc
+	junta.Ritmo = 35 * esc
 	table.insert(lista, K.Chorro(foco, junta, duracion + 0.2))
-	local orbe = K.Parte(Vector3.one * 0.4, pal.Nucleo, Enum.Material.Neon, Enum.PartType.Ball)
-	orbe.CFrame = foco.CFrame
-	orbe.Parent = K.Carpeta()
-	K.Vida(orbe, duracion + 3)
-	K.Seguir(orbe, modelo, CFrame.new(1.2, 0.5, -0.6), duracion + 1)
-	K.Tween(orbe, duracion, { Size = Vector3.one * 1.3 * esc }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	table.insert(lista, orbe)
-	local luz = K.Luz(orbe, pal.Principal, 0.5, 8, 0)
-	K.Tween(luz, duracion, { Brightness = 4, Range = 12 * esc })
 	-- Las grandes: columna que sube alrededor y el cuerpo brilla.
 	if cat >= 3 then
 		local base = K.Ancla(CFrame.new(pies), duracion + 3)
@@ -546,20 +783,6 @@ end
 ------------------------------------------------------------------------
 -- Proyectiles
 ------------------------------------------------------------------------
-
--- Devuelve true como mucho una vez cada `seg` segundos (para chispas que
--- quedan sobre un objetivo sin crear piezas en cada cuadro).
-local function cadaTantoSeg(seg: number): () -> boolean
-	local ultimo = 0
-	return function(): boolean
-		local t = os.clock()
-		if t - ultimo >= seg then
-			ultimo = t
-			return true
-		end
-		return false
-	end
-end
 
 local function persistir(e: string, pal: Paleta, estilo: string, modelo: Model, segundos: number)
 	local a = sobre(modelo, segundos)
@@ -2210,6 +2433,7 @@ local function alAccion(lanzador: Model, id: string, extra: any)
 		return
 	end
 	terminarCarga(lanzador)
+	soltarManos(lanzador, id)
 	local objetivo: Model? = if typeof(extra) == "table"
 			and typeof(extra.Objetivo) == "Instance"
 			and extra.Objetivo:IsA("Model")
