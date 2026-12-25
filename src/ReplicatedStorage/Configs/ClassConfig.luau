@@ -36,7 +36,9 @@ export type EstadisticasBase = {
 	RegenMana: number, -- por segundo
 	Ataque: number,
 	Poder: number,
-	Defensa: number,
+	Defensa: number, -- física
+	-- Mágica (25/12). Si la clase no la define, vale lo mismo que la física.
+	DefensaMagica: number?,
 	Critico: number, -- probabilidad 0..1
 }
 

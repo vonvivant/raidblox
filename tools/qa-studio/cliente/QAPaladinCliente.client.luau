@@ -145,8 +145,28 @@ function acciones.ElegirClase(clase)
 	return NetworkBridge.Client.Invoke("ElegirClase", clase)
 end
 
-function acciones.Equipar(uid)
-	return NetworkBridge.Client.Invoke("EquiparItem", uid)
+function acciones.Equipar(uid, ranura)
+	return NetworkBridge.Client.Invoke("EquiparItem", uid, ranura)
+end
+
+-- Gemas y joyería (25/12): fabricar una receta por el remote real.
+function acciones.Craftear(recetaId)
+	return NetworkBridge.Client.Invoke("CraftearIniciar", recetaId)
+end
+
+-- Ranuras de equipo que dibujó la Mochila (botones con el atributo SlotEquipo).
+function acciones.RanurasMochila()
+	local pg = jugador:WaitForChild("PlayerGui")
+	local gui = pg:FindFirstChild("InventarioUI")
+	local nombres = {}
+	if gui then
+		for _, d in gui:GetDescendants() do
+			if d:IsA("GuiButton") and typeof(d:GetAttribute("SlotEquipo")) == "string" then
+				table.insert(nombres, d:GetAttribute("SlotEquipo"))
+			end
+		end
+	end
+	return { Cantidad = #nombres, Nombres = table.concat(nombres, ",") }
 end
 
 function acciones.Usar(indice, objetivo, punto, caido)

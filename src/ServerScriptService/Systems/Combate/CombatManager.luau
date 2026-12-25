@@ -483,7 +483,11 @@ local function inmuneControl(c: Combatiente): boolean
 end
 
 local function statEfectivo(c: Combatiente, stat: Stat, escuela: Escuela?): number
-	local valor = c.Stats[stat]
+	-- Contra un golpe mágico cuenta la defensa mágica (joyería, 25/12); quien no
+	-- la tiene usa la física, como cuando había una sola.
+	local valor = if stat == "Defensa" and escuela == "Magico"
+		then (c.Stats.DefensaMagica or c.Stats.Defensa)
+		else c.Stats[stat]
 	local t = ahora()
 	local extra = 0
 	for _, m in modificadores do
@@ -5068,16 +5072,24 @@ function CombatManager.Init()
 		return NetworkBridge.Ok(id)
 	end)
 
-	NetworkBridge.Server.OnInvoke("EquiparItem", function(player: Player, uid: unknown): Types.Respuesta
-		local id = NetworkBridge.Guard.String(uid, 64)
-		if not id then
-			return NetworkBridge.Fail("INVALID_ARGS")
+	NetworkBridge.Server.OnInvoke(
+		"EquiparItem",
+		function(player: Player, uid: unknown, ranura: unknown): Types.Respuesta
+			local id = NetworkBridge.Guard.String(uid, 64)
+			if not id then
+				return NetworkBridge.Fail("INVALID_ARGS")
+			end
+			-- Ranura opcional: dónde lo soltó el jugador (anillos, aros, brazaletes).
+			local elegida = if ranura == nil then nil else NetworkBridge.Guard.String(ranura, 20)
+			if ranura ~= nil and not elegida then
+				return NetworkBridge.Fail("INVALID_ARGS")
+			end
+			local ok, codigo = DataManager.EquiparItem(player, id, elegida)
+			return if ok
+				then NetworkBridge.Ok(nil)
+				else NetworkBridge.Fail((codigo or "INTERNAL_ERROR") :: Types.CodigoError)
 		end
-		local ok, codigo = DataManager.EquiparItem(player, id)
-		return if ok
-			then NetworkBridge.Ok(nil)
-			else NetworkBridge.Fail((codigo or "INTERNAL_ERROR") :: Types.CodigoError)
-	end)
+	)
 
 	NetworkBridge.Server.OnInvoke("DesequiparItem", function(player: Player, slot: unknown): Types.Respuesta
 		local s = NetworkBridge.Guard.String(slot, 20)

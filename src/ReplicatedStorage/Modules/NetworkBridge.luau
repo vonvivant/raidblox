@@ -245,7 +245,7 @@ local DEFINICIONES: { [string]: Definicion } = {
 	TrampasDetectadas = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- ({ { Id, Posicion, Radio, Hasta } })
 	RecogerBotin = { Tipo = "Event", Critico = true }, -- (idBotin)
 	ElegirClase = { Tipo = "Function", Critico = false }, -- (clase)
-	EquiparItem = { Tipo = "Function", Critico = false }, -- (uid)
+	EquiparItem = { Tipo = "Function", Critico = false }, -- (uid, ranura?)
 	DesequiparItem = { Tipo = "Function", Critico = false }, -- (slot)
 	CombateEvento = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (tipo, modelo, valor, extra)
 	HabilidadEstado = { Tipo = "Event", Critico = false, SoloServidorACliente = true }, -- (estado de cooldown/casteo)

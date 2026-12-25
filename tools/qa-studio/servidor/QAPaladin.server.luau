@@ -1049,6 +1049,333 @@ end
 -- y lo guardado leído del perfil en el servidor.
 ------------------------------------------------------------------------
 
+------------------------------------------------------------------------
+-- Gemas, Joyería y equipo de 18 ranuras (pedido del 25/12): -Solo Gemas
+------------------------------------------------------------------------
+
+local function gemasJoyeria()
+	local CollectionServiceG = game:GetService("CollectionService")
+	local AntiCheatG = require(Systems.AntiCheat)
+	local Economia = Systems:WaitForChild("Economia")
+	local RecoleccionManager = require(Economia.RecoleccionManager)
+	local CraftingManager = require(Economia.CraftingManager)
+	local ProfesionesConfig = require(Configs.ProfesionesConfig)
+	local GemasConfig = require(Configs.GemasConfig)
+	local ItemCatalog = require(Configs.ItemCatalog)
+	local ItemRarityConfig = require(Configs.ItemRarityConfig)
+
+	-- El place de QA no tiene mapa: piso bajo los nodos y las estaciones de prueba.
+	local piso = Instance.new("Part")
+	piso.Name = "QA_PisoGemas"
+	piso.Anchored = true
+	piso.Size = Vector3.new(160, 1, 140)
+	piso.CFrame = CFrame.new(90, -0.5, -50)
+	piso.Parent = workspace
+
+	local function contar(itemId: string): number
+		local d = DataManager.GetData(jugador)
+		local n = 0
+		if d then
+			for _, it in d.Inventario.Slots do
+				if it.ItemId == itemId then
+					n += it.Cantidad
+				end
+			end
+		end
+		return n
+	end
+	local function uidDe(itemId: string, excluir: { [string]: boolean }?): string?
+		local d = DataManager.GetData(jugador)
+		if d then
+			for _, it in d.Inventario.Slots do
+				if it.ItemId == itemId and not (excluir and excluir[it.Uid]) then
+					return it.Uid
+				end
+			end
+		end
+		return nil
+	end
+	local function xp(prof: string): number
+		local d = DataManager.GetData(jugador)
+		local p = d and d.Profesiones[prof]
+		return if p then p.Xp + p.Nivel * 1e6 else 0
+	end
+	local function veta(id: string): BasePart?
+		for _, n in CollectionServiceG:GetTagged("NodoRecoleccion") do
+			if n:IsA("BasePart") and n:GetAttribute("Nodo") == GemasConfig.IdVeta(id) then
+				return n
+			end
+		end
+		return nil
+	end
+	local function irA(pos: Vector3)
+		AntiCheatG.Mover(jugador, CFrame.new(pos + Vector3.new(3, 3, 0)))
+		task.wait(2)
+	end
+	local function avisos(): string
+		local r = cliente("Avisos")
+		return if typeof(r) == "table" and typeof(r.Lista) == "table" then table.concat(r.Lista, " | ") else ""
+	end
+	local function promptEncendido(n: BasePart): boolean
+		local pp = n:FindFirstChildOfClass("ProximityPrompt")
+		return pp ~= nil and pp.Enabled
+	end
+
+	-- GEM-00: las vetas de prueba con su cartel y su nivel.
+	local gemas = 0
+	for _, n in CollectionServiceG:GetTagged("NodoRecoleccion") do
+		local id = n:GetAttribute("Nodo")
+		local def = if typeof(id) == "string" then ProfesionesConfig.Nodos[id] else nil
+		if def and def.ProbabilidadExito and promptEncendido(n :: BasePart) then
+			gemas += 1
+		end
+	end
+	local diamante = veta("Diamante")
+	local ppD = diamante and diamante:FindFirstChildOfClass("ProximityPrompt")
+	comprobar(
+		"GEM-00",
+		gemas >= 11 and ppD ~= nil and string.find(ppD.ObjectText, "nivel 100", 1, true) ~= nil,
+		`{gemas} vetas de gema encendidas; cartel del diamante: {tostring(ppD and ppD.ObjectText)}`
+	)
+
+	-- GEM-NIVEL-BAJO: con Minería 1 el diamante se rechaza diciendo por qué (E real).
+	cliente("Avisos")
+	if diamante then
+		irA(diamante.Position)
+		local r = cliente("Mantener", diamante.Position, 0.3)
+		task.wait(1)
+		local texto = avisos()
+		comprobar(
+			"GEM-NIVEL-BAJO",
+			string.find(texto, "Necesitás nivel 50 de Minería (piedra de nivel 100)", 1, true) ~= nil,
+			`E sobre {tostring(r and r.Nombre)} con Minería {DataManager.NivelProfesion(jugador, "Mineria")}: avisos [{texto}]`
+		)
+	end
+
+	-- GEM-EXITO: la pómez (100%) da su bruto, agota la veta y da toda la XP.
+	local pomez = veta("PiedraPomez")
+	if pomez then
+		local defP = ProfesionesConfig.Nodos.VetaPiedraPomez
+		local antes, xp0 = contar("PiedraPomezBruto"), xp("Mineria")
+		RecoleccionManager.Entregar(jugador, pomez, defP)
+		task.wait(0.3)
+		comprobar(
+			"GEM-EXITO",
+			contar("PiedraPomezBruto") == antes + 1 and xp("Mineria") - xp0 == defP.Xp and not promptEncendido(pomez),
+			`Piedra pómez en bruto {antes} → {contar("PiedraPomezBruto")}; XP +{xp("Mineria") - xp0} (esperado {defP.Xp}); veta agotada {tostring(not promptEncendido(pomez))}`
+		)
+	end
+
+	-- GEM-FALLA: el diamante, forzado a fallar: nada, veta agotada, media XP, aviso.
+	if diamante then
+		local defD = ProfesionesConfig.Nodos.VetaDiamante
+		cliente("Avisos")
+		local antes, xp0 = contar("DiamanteBruto"), xp("Mineria")
+		RecoleccionManager.ForzarExtraccion(false)
+		RecoleccionManager.Entregar(jugador, diamante, defD)
+		task.wait(0.5)
+		local texto = avisos()
+		local esperadoXp = math.floor(defD.Xp * GemasConfig.Extraccion.XpSiFalla)
+		comprobar(
+			"GEM-FALLA",
+			contar("DiamanteBruto") == antes
+				and not promptEncendido(diamante)
+				and xp("Mineria") - xp0 == esperadoXp
+				and string.find(texto, "falló", 1, true) ~= nil
+				and string.find(texto, "2%", 1, true) ~= nil,
+			`Diamante en bruto {antes} → {contar("DiamanteBruto")}; veta agotada {tostring(not promptEncendido(diamante))}; XP +{xp("Mineria") - xp0} (esperado {esperadoXp}); avisos [{texto}]`
+		)
+	end
+
+	-- GEM-SALE: una veta alta forzada a salir da su piedra (una sola, sin extra por nivel).
+	local crisoberilo = veta("Crisoberilo")
+	if crisoberilo then
+		local antes = contar("CrisoberiloBruto")
+		RecoleccionManager.ForzarExtraccion(true)
+		RecoleccionManager.Entregar(jugador, crisoberilo, ProfesionesConfig.Nodos.VetaCrisoberilo)
+		task.wait(0.3)
+		comprobar(
+			"GEM-SALE",
+			contar("CrisoberiloBruto") == antes + 1,
+			`Crisoberilo en bruto {antes} → {contar("CrisoberiloBruto")} (chance real {math.floor(
+				ProfesionesConfig.Nodos.VetaCrisoberilo.ProbabilidadExito :: number * 1000 + 0.5
+			) / 10}%)`
+		)
+	end
+
+	-- GEM-NIVEL-ALTO: con Minería 50 la misma E ya no pide nivel.
+	DataManager.AddXpProfesion(jugador, "Mineria", 10 ^ 9, ProfesionesConfig.NivelMaximo, CraftingManager.XpPorNivel)
+	local peridoto = veta("Peridoto")
+	if peridoto then
+		irA(peridoto.Position)
+		cliente("Avisos")
+		cliente("Mantener", peridoto.Position, 0.3)
+		task.wait(1)
+		local texto = avisos()
+		comprobar(
+			"GEM-NIVEL-ALTO",
+			DataManager.NivelProfesion(jugador, "Mineria") == 50 and string.find(texto, "Necesitás nivel", 1, true) == nil,
+			`Minería {DataManager.NivelProfesion(jugador, "Mineria")}, E sobre la Veta de Peridoto (nivel 81): avisos [{texto}]`
+		)
+	end
+
+	-- Joyería, en la Mesa de Joyero de prueba (CraftingManager la pone a 110,-40).
+	local mesa: BasePart? = nil
+	for _, e in CollectionServiceG:GetTagged("EstacionCrafteo") do
+		if e:IsA("BasePart") and e:GetAttribute("Estacion") == "MesaJoyero" then
+			mesa = e
+		end
+	end
+	comprobar("JOY-00", mesa ~= nil, `Mesa de Joyero de prueba: {if mesa then mesa:GetFullName() else "no está"}`)
+	if mesa then
+		irA(mesa.Position)
+		DataManager.AddItem(jugador, "DiamanteBruto", 1, "Comun", nil)
+		local r = cliente("Craftear", "TallarDiamante")
+		comprobar(
+			"JOY-NIVEL",
+			typeof(r) == "table" and r.Success == false,
+			`Tallar Diamante con Joyería {DataManager.NivelProfesion(jugador, "Joyeria")}: {HttpService:JSONEncode(r)}`
+		)
+		local b0, t0 = contar("PiedraPomezBruto"), contar("PiedraPomez")
+		r = cliente("Craftear", "TallarPiedraPomez")
+		task.wait(ProfesionesConfig.Recetas.TallarPiedraPomez.Tiempo + 1.5)
+		comprobar(
+			"JOY-TALLAR",
+			typeof(r) == "table" and r.Success == true and contar("PiedraPomez") == t0 + 1 and contar("PiedraPomezBruto") == b0 - 1,
+			`respuesta {HttpService:JSONEncode(r)}; bruto {b0} → {contar("PiedraPomezBruto")}, tallada {t0} → {contar("PiedraPomez")}`
+		)
+		DataManager.AddItem(jugador, "Hierro", 1, "Comun", nil)
+		local a0 = contar("AnilloPiedraPomez")
+		r = cliente("Craftear", "AnilloPiedraPomez")
+		task.wait(ProfesionesConfig.Recetas.AnilloPiedraPomez.Tiempo + 1.5)
+		comprobar(
+			"JOY-ANILLO",
+			typeof(r) == "table" and r.Success == true and contar("AnilloPiedraPomez") == a0 + 1,
+			`respuesta {HttpService:JSONEncode(r)}; Anillo de Piedra pómez {a0} → {contar("AnilloPiedraPomez")}`
+		)
+	end
+
+	-- EQ-MOCHILA: la ventana dibuja las 18 ranuras.
+	local rm = cliente("RanurasMochila")
+	comprobar(
+		"EQ-MOCHILA",
+		typeof(rm) == "table" and rm.Cantidad == 18,
+		`ranuras dibujadas: {tostring(rm and rm.Cantidad)} [{tostring(rm and rm.Nombres)}]`
+	)
+
+	-- Defensa de base y un golpe mágico de referencia, sin joyas.
+	local x = c()
+	local munieco = crearMunieco("QA_MuniecoGemas", 6)
+	local function golpeMagico(): number
+		curarTodo(x)
+		task.wait(0.2)
+		local h0 = x.Humanoid.Health
+		CombatManager.DanioArea(munieco, x, 5)
+		task.wait(0.2)
+		return h0 - x.Humanoid.Health
+	end
+	local defF0, defM0 = x.Stats.Defensa, x.Stats.DefensaMagica or x.Stats.Defensa
+	local danio0 = golpeMagico()
+
+	-- EQ-ANILLOS: 5 anillos por el remote real: los 4 primeros llenan Anillo1..4,
+	-- el quinto reemplaza al primero.
+	for _ = 1, 4 do
+		DataManager.AddItem(jugador, "AnilloDiamante", 1, "Comun", nil)
+	end
+	local orden: { string } = {}
+	local usados: { [string]: boolean } = {}
+	local uidP = uidDe("AnilloPiedraPomez")
+	if uidP then
+		table.insert(orden, uidP)
+		usados[uidP] = true
+	end
+	for _ = 1, 4 do
+		local u = uidDe("AnilloDiamante", usados)
+		if u then
+			table.insert(orden, u)
+			usados[u] = true
+		end
+	end
+	local quinto = table.remove(orden, 1)
+	table.insert(orden, quinto :: string) -- el de pómez va último: reemplaza al Anillo1
+	for _, u in orden do
+		cliente("Equipar", u)
+		task.wait(0.3)
+	end
+	local eq = (DataManager.GetData(jugador) :: any).Equipamiento
+	local function uidEn(s: string): string
+		return if eq[s] then eq[s].Uid else "-"
+	end
+	comprobar(
+		"EQ-ANILLOS",
+		#orden == 5
+			and uidEn("Anillo1") == orden[5]
+			and uidEn("Anillo2") == orden[2]
+			and uidEn("Anillo3") == orden[3]
+			and uidEn("Anillo4") == orden[4]
+			and uidDe("AnilloDiamante") == orden[1],
+		`5 anillos equipados: Anillo1 {uidEn("Anillo1")}, 2 {uidEn("Anillo2")}, 3 {uidEn("Anillo3")}, 4 {uidEn("Anillo4")}; el primero volvió a la mochila {tostring(uidDe("AnilloDiamante") == orden[1])}`
+	)
+
+	-- EQ-ELEGIDA: soltado sobre el Anillo 3, va ahí (el que estaba vuelve a la mochila).
+	local suelto = uidDe("AnilloDiamante")
+	local antes3 = uidEn("Anillo3")
+	if suelto then
+		cliente("Equipar", suelto, "Anillo3")
+		task.wait(0.4)
+	end
+	eq = (DataManager.GetData(jugador) :: any).Equipamiento
+	local rAro = cliente("Equipar", uidDe("AnilloDiamante") or "", "Aro1")
+	comprobar(
+		"EQ-ELEGIDA",
+		suelto ~= nil and uidEn("Anillo3") == suelto and uidDe("AnilloDiamante") == antes3 and eq.Aro1 == nil,
+		`Anillo3 {antes3} → {uidEn("Anillo3")}; un anillo en el Aro 1: {HttpService:JSONEncode(rAro)}`
+	)
+
+	-- EQ-COLLAR: el collar va a su ranura.
+	DataManager.AddItem(jugador, "CollarDiamante", 1, "Comun", nil)
+	cliente("Equipar", uidDe("CollarDiamante") or "")
+	task.wait(0.6)
+	eq = (DataManager.GetData(jugador) :: any).Equipamiento
+	comprobar(
+		"EQ-COLLAR",
+		eq.Collar ~= nil and eq.Collar.ItemId == "CollarDiamante",
+		`Collar: {if eq.Collar then eq.Collar.ItemId else "vacío"}`
+	)
+
+	-- DEF-STATS: la joyería suma defensa mágica y no toca la física.
+	task.wait(0.5)
+	x = c()
+	local esperado = 0
+	for _, s in { "Anillo1", "Anillo2", "Anillo3", "Anillo4", "Aro1", "Aro2", "Collar", "Brazalete1", "Brazalete2" } do
+		local it = eq[s]
+		if it then
+			local def = ItemCatalog[it.ItemId]
+			local mult = ItemRarityConfig.Rarezas[it.Rareza].Multiplicador
+			esperado += (def.DefensaMagica or 0) * mult
+		end
+	end
+	local defM1 = x.Stats.DefensaMagica or x.Stats.Defensa
+	comprobar(
+		"DEF-STATS",
+		math.abs(defM1 - (defM0 + esperado)) < 0.01 and x.Stats.Defensa == defF0,
+		`defensa mágica {defM0} → {defM1} (esperado +{esperado}); física {defF0} → {x.Stats.Defensa}`
+	)
+
+	-- DEF-GOLPE: el mismo golpe mágico pega menos, en la proporción de la fórmula.
+	local danio1 = golpeMagico()
+	local razonEsperada = (100 + defM0) / (100 + defM1)
+	local razon = if danio0 > 0 then danio1 / danio0 else 0
+	comprobar(
+		"DEF-GOLPE",
+		danio0 > 0 and danio1 < danio0 and math.abs(razon - razonEsperada) < 0.03,
+		`golpe mágico: {math.floor(danio0 * 10) / 10} sin joyas, {math.floor(danio1 * 10) / 10} con joyas (razón {math.floor(
+			razon * 1000
+		) / 1000}, esperada {math.floor(razonEsperada * 1000) / 1000})`
+	)
+	curarTodo(x)
+end
+
 local function ventanas()
 	local CLAVE = { "Habilidades", "Inventario", "Personaje", "Talentos", "Misiones", "MapaMundo", "Comercio", "Crafteo", "Subastas" }
 	elegir("Paladin")
@@ -2403,6 +2730,20 @@ local ok, err = pcall(function()
 				`junto a {n.Name}: servicio {tostring(r and r.Servicio)}, visibles [{tostring(r and r.Vistos)}]; cercanos [{tostring(r and r.Cercanos)}]; error {tostring(r and r.Error)}`
 			)
 		end
+		return
+	end
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Gemas" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoGe = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoGe, "Cliente de QA conectado por remote")
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		gemasJoyeria()
 		return
 	end
 	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Ventanas" then

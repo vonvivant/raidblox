@@ -9,10 +9,11 @@
 -- En Studio, si no hay estaciones ni nodos, se crea un área de prueba.
 
 local Types = require(script.Parent.Parent.Shared.Types)
+local GemasConfig = require(script.Parent.GemasConfig)
 
 type Profesion = Types.Profesion
 
-export type Estacion = "Yunque" | "MesaAlquimia" | "Telar" | "Fogon"
+export type Estacion = "Yunque" | "MesaAlquimia" | "Telar" | "Fogon" | "MesaJoyero"
 
 export type DefinicionProfesion = {
 	Nombre: string,
@@ -29,6 +30,9 @@ export type Receta = {
 	Resultado: { ItemId: string, Cantidad: number },
 	Tiempo: number, -- segundos
 	Xp: number, -- XP de profesión al terminar
+	-- Material principal: la ventana de una estación con muchas recetas (la
+	-- Mesa de Joyero tiene 500) muestra solo las de lo que llevás encima.
+	Clave: string?,
 }
 
 -- Una posibilidad de lo que sale de un nodo. Se sortea por `Peso` (cuanto más
@@ -54,6 +58,10 @@ export type DefinicionNodo = {
 	Color: Color3,
 	-- Nodos con botín variable (pesca): se sortea una captura de la lista.
 	Botin: { Captura }?,
+	-- Vetas de gema (GemasConfig): 0..1, chance de que la extracción salga
+	-- bien después de acertar el minijuego. Si falla, la veta se agota igual.
+	ProbabilidadExito: number?,
+	NivelPiedra: number?, -- 1..100, solo vetas de gema
 }
 
 local ProfesionesConfig = {
@@ -70,6 +78,11 @@ local ProfesionesConfig = {
 			Descripcion = "Comidas que dan mejoras largas (requiere fogón).",
 		},
 		Sastreria = { Nombre = "Sastrería", Tipo = "Produccion", Descripcion = "Telas, túnicas y capas." },
+		Joyeria = {
+			Nombre = "Joyería",
+			Tipo = "Produccion",
+			Descripcion = "Talla gemas en bruto y las engarza en anillos, aros, collares y brazaletes.",
+		},
 		Mineria = { Nombre = "Minería", Tipo = "Recoleccion", Descripcion = "Minerales de las vetas (requiere pico)." },
 		Herboristeria = {
 			Nombre = "Herboristería",
@@ -566,5 +579,54 @@ local ProfesionesConfig = {
 	-- las orillas quedaban inrecolectables para cualquier jugador nuevo.
 	KitInicial = { "PicoHierro", "HozHierro", "CanaPescar" },
 }
+
+-- Las 100 vetas de gema y las recetas de Joyería (GemasConfig, 25/12). Una
+-- piedra de nivel L pide nivel ceil(L/2) de Minería para extraerla y de Joyería
+-- para tallarla y engarzarla.
+for _, g in GemasConfig.Lista do
+	local nivel = GemasConfig.NivelProfesion(g.Nivel)
+	local veta = GemasConfig.IdVeta(g.Id)
+	assert(ProfesionesConfig.Nodos[veta] == nil, `ProfesionesConfig: el nodo {veta} ya existe`)
+	ProfesionesConfig.Nodos[veta] = {
+		Nombre = `Veta de {g.Nombre}`,
+		Profesion = "Mineria",
+		Herramienta = "Pico",
+		NivelRequerido = nivel,
+		ItemId = GemasConfig.IdBruto(g.Id),
+		CantidadMin = 1,
+		CantidadMax = 1,
+		Respawn = GemasConfig.Respawn(g),
+		Xp = GemasConfig.XpExtraccion(g),
+		Color = g.Color,
+		ProbabilidadExito = GemasConfig.ProbabilidadExito(g.Nivel),
+		NivelPiedra = g.Nivel,
+	}
+	ProfesionesConfig.Recetas["Tallar" .. g.Id] = {
+		Nombre = `Tallar {g.Nombre}`,
+		Profesion = "Joyeria",
+		NivelRequerido = nivel,
+		Estacion = "MesaJoyero",
+		Materiales = { [GemasConfig.IdBruto(g.Id)] = 1 },
+		Resultado = { ItemId = g.Id, Cantidad = 1 },
+		Tiempo = 3,
+		Xp = GemasConfig.XpTallado(g),
+		Clave = GemasConfig.IdBruto(g.Id),
+	}
+	for _, tipo in GemasConfig.OrdenPiezas do
+		local pieza = GemasConfig.Piezas[tipo]
+		local id = GemasConfig.IdPieza(tipo, g.Id)
+		ProfesionesConfig.Recetas[id] = {
+			Nombre = `{pieza.Nombre} de {g.Nombre}`,
+			Profesion = "Joyeria",
+			NivelRequerido = nivel,
+			Estacion = "MesaJoyero",
+			Materiales = { [g.Id] = pieza.Gemas, [GemasConfig.Metal(g)] = pieza.Metal },
+			Resultado = { ItemId = id, Cantidad = 1 },
+			Tiempo = 5,
+			Xp = GemasConfig.XpPieza(g, tipo),
+			Clave = g.Id,
+		}
+	end
+end
 
 return ProfesionesConfig

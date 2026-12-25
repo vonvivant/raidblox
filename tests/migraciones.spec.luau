@@ -68,7 +68,7 @@ local function perfilV5(faccion)
 end
 
 prueba("migraciones: la config y los pasos llegan a la misma versión", function()
-	exigir(V == 6, `VersionEsquema es {V}, esperaba 6`)
+	exigir(V == 7, `VersionEsquema es {V}, esperaba 7`)
 	exigir(M.Ultima() == V, `los pasos llegan a v{M.Ultima()}, la config dice v{V}`)
 end)
 
@@ -77,9 +77,9 @@ prueba("migraciones: un perfil v5 Violeta queda Neutral y todo lo demás intacto
 	local d = copia(antes)
 	M.Migrar(d, V)
 	exigir(d.Faccion == "Neutral", `quedó {tostring(d.Faccion)}`)
-	exigir(d.Version == 6, `versión {d.Version}`)
+	exigir(d.Version == 7, `versión {d.Version}`)
 	local esperado = copia(antes)
-	esperado.Faccion, esperado.Version = "Neutral", 6
+	esperado.Faccion, esperado.Version = "Neutral", 7
 	local ok, donde = iguales(d, esperado)
 	exigir(ok, `la migración tocó otra cosa: {donde}`)
 end)
@@ -115,11 +115,11 @@ prueba("migraciones: un valor corrupto o ausente queda Neutral", function()
 	exigir(d.Faccion == "Neutral", "ausente no quedó Neutral")
 end)
 
-prueba("migraciones: un perfil v1 recorre v1 → v6 y termina Neutral", function()
+prueba("migraciones: un perfil v1 recorre v1 → v7 y termina Neutral", function()
 	-- El paso v3 → v4 (histórico) escribe "Violeta"; el v5 → v6 lo normaliza.
 	local d = { Version = 1, Faccion = "Ninguna", Oro = 50, Inventario = {} }
 	M.Migrar(d, V)
-	exigir(d.Version == 6, `versión {d.Version}`)
+	exigir(d.Version == 7, `versión {d.Version}`)
 	exigir(d.Faccion == "Neutral", `quedó {tostring(d.Faccion)}`)
 	exigir(d.Oro == 50, "tocó el oro")
 	local r = { Version = 1, Faccion = "Rojo", Inventario = {} }
@@ -129,8 +129,48 @@ end)
 
 prueba("migraciones: datos de una versión más nueva no se cargan", function()
 	local d = perfilV5("Rojo")
-	d.Version = 7
+	d.Version = 8
 	local ok = pcall(M.Migrar, d, V)
-	exigir(not ok, "cargó datos v7 en un servidor v6")
-	exigir(d.Version == 7 and d.Faccion == "Rojo", "tocó datos que no podía cargar")
+	exigir(not ok, "cargó datos v8 en un servidor v7")
+	exigir(d.Version == 8 and d.Faccion == "Rojo", "tocó datos que no podía cargar")
+end)
+
+-- v6 → v7 (25/12): las dos ranuras de accesorio pasan a ser los dos primeros anillos.
+local function perfilV6()
+	local d = perfilV5("Rojo")
+	d.Version = 6
+	d.Equipamiento = {
+		Casco = { Uid = "c", ItemId = "CascoCuero", Cantidad = 1, Rareza = "Comun" },
+		Accesorio1 = { Uid = "a1", ItemId = "AnilloCobre", Cantidad = 1, Rareza = "Comun" },
+		Accesorio2 = { Uid = "a2", ItemId = "AnilloPlata", Cantidad = 1, Rareza = "Raro" },
+	}
+	d.Inventario = { MaxSlots = 20, Slots = {} }
+	return d
+end
+
+prueba("migraciones: v6 → v7 pasa Accesorio1/2 a Anillo1/2 sin tocar el resto", function()
+	local d = perfilV6()
+	M.Migrar(d, V)
+	local e = d.Equipamiento
+	exigir(e.Anillo1 and e.Anillo1.Uid == "a1", "Accesorio1 no quedó en Anillo1")
+	exigir(e.Anillo2 and e.Anillo2.Uid == "a2", "Accesorio2 no quedó en Anillo2")
+	exigir(e.Accesorio1 == nil and e.Accesorio2 == nil, "quedaron las ranuras viejas")
+	exigir(e.Casco and e.Casco.Uid == "c", "tocó el casco")
+	exigir(next(d.Inventario.Slots) == nil, "movió algo a la mochila")
+end)
+
+prueba("migraciones: v6 → v7 es idempotente y nunca pierde un accesorio", function()
+	local d = perfilV6()
+	M.Migrar(d, V)
+	local una = copia(d)
+	d.Version = 6
+	M.Migrar(d, V)
+	local ok, donde = iguales(d, una)
+	exigir(ok, `dos pasadas no dan lo mismo: {donde}`)
+	-- Si la ranura nueva ya está ocupada, el accesorio va a la mochila.
+	local c = perfilV6()
+	c.Equipamiento.Anillo1 = { Uid = "x", ItemId = "AnilloCobre", Cantidad = 1, Rareza = "Comun" }
+	M.Migrar(c, V)
+	exigir(c.Equipamiento.Anillo1.Uid == "x", "pisó el anillo que ya estaba")
+	exigir(c.Inventario.Slots["1"] and c.Inventario.Slots["1"].Uid == "a1", "el accesorio no fue a la mochila")
 end)

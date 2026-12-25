@@ -9,6 +9,12 @@
 --   reloj (con margen por latencia).
 -- * Al acertar: recursos (más con nivel alto), XP de profesión y el nodo se
 --   agota hasta que reaparece.
+-- * Vetas de gema (GemasConfig, 25/12): acertar el minijuego no alcanza. Se
+--   sortea la extracción con la chance de la piedra (100% la pómez, 2% el
+--   diamante); si falla, la veta se agota igual y da la mitad de la XP. Sale
+--   siempre una piedra en bruto, sin el extra por nivel.
+-- * Un nodo puede ser una Part o un Model (la etiqueta y el atributo van en el
+--   Model; el cartel se pone en su PrimaryPart o en su pieza más grande).
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -19,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ProfesionesConfig = require(ReplicatedStorage.Configs.ProfesionesConfig)
+local GemasConfig = require(ReplicatedStorage.Configs.GemasConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local DataManager = require(script.Parent.Parent.DataManager)
 local CraftingManager = require(script.Parent.CraftingManager)
@@ -103,10 +110,30 @@ local transparenciaOriginal: { [BasePart]: number } = {}
 -- Nodos que ya tienen su cartel y su conexión, para no conectarlos dos veces.
 local preparados: { [BasePart]: boolean } = {}
 
+-- Model del nodo (si el nodo es la pieza principal de un Model etiquetado).
+local modeloDe: { [BasePart]: Model } = {}
+
+local function piezasVisibles(nodo: BasePart): { BasePart }
+	local modelo = modeloDe[nodo]
+	if not modelo then
+		return { nodo }
+	end
+	local res: { BasePart } = {}
+	for _, d in modelo:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(res, d)
+		end
+	end
+	return res
+end
+
 local function agotar(nodo: BasePart, segundos: number)
 	agotados[nodo] = true
-	transparenciaOriginal[nodo] = transparenciaOriginal[nodo] or nodo.Transparency
-	nodo.Transparency = 0.75
+	local piezas = piezasVisibles(nodo)
+	for _, p in piezas do
+		transparenciaOriginal[p] = transparenciaOriginal[p] or p.Transparency
+		p.Transparency = math.max(p.Transparency, 0.75)
+	end
 	local pp = nodo:FindFirstChildOfClass("ProximityPrompt")
 	if pp then
 		pp.Enabled = false
@@ -117,10 +144,15 @@ local function agotar(nodo: BasePart, segundos: number)
 		-- y su entrada en las tablas se suelta: eran dos mapas indexados por
 		-- Part que nunca se podaban.
 		if not nodo.Parent then
-			transparenciaOriginal[nodo] = nil
+			for _, p in piezas do
+				transparenciaOriginal[p] = nil
+			end
 			return
 		end
-		nodo.Transparency = transparenciaOriginal[nodo] or 0
+		for _, p in piezas do
+			p.Transparency = transparenciaOriginal[p] or 0
+			transparenciaOriginal[p] = nil
+		end
 		local prompt = nodo:FindFirstChildOfClass("ProximityPrompt")
 		if prompt then
 			prompt.Enabled = true
@@ -194,9 +226,10 @@ local function iniciarMinijuego(player: Player, nodo: BasePart, def: DefinicionN
 		avisar(player, `Equipaste {if defHerr then defHerr.Nombre else "la herramienta"}.`, "Info")
 	end
 	if DataManager.NivelProfesion(player, def.Profesion) < def.NivelRequerido then
+		local piedra = if def.NivelPiedra then ` (piedra de nivel {def.NivelPiedra})` else ""
 		avisar(
 			player,
-			`Necesitás nivel {def.NivelRequerido} de {ProfesionesConfig.Profesiones[def.Profesion].Nombre}.`
+			`Necesitás nivel {def.NivelRequerido} de {ProfesionesConfig.Profesiones[def.Profesion].Nombre}{piedra}.`
 		)
 		return
 	end
@@ -290,22 +323,63 @@ local function golpe(player: Player, token: string, tiempoCliente: number?)
 		avisar(player, "Te quedaste sin la herramienta equipada.")
 		return
 	end
-	local nivel = DataManager.NivelProfesion(player, def.Profesion)
-	local itemId, minimo, maximo = sortearCaptura(def, nivel)
-	local cantidad = azar:NextInteger(minimo, maximo) + math.floor(nivel / 10)
-	if not DataManager.AddItem(player, itemId, cantidad, "Comun", nil) then
-		avisar(player, "Inventario lleno.")
-		return
+	RecoleccionManager.Entregar(player, nodo, def)
+end
+
+-- Para las pruebas de Studio: fija el resultado de la próxima tirada de
+-- extracción de gemas (true = sale, false = falla, nil = azar).
+local tiradaForzada: boolean? = nil
+function RecoleccionManager.ForzarExtraccion(valor: boolean?)
+	if Pruebas.Activas() then
+		tiradaForzada = valor
 	end
-	agotar(nodo, def.Respawn)
-	local niveles = DataManager.AddXpProfesion(
-		player,
-		def.Profesion,
-		def.Xp,
-		ProfesionesConfig.NivelMaximo,
-		CraftingManager.XpPorNivel
-	)
-	avisar(player, `+{ItemCatalog[itemId].Nombre} x{cantidad}`, "Info")
+end
+
+local function extraccionSale(def: DefinicionNodo): boolean
+	local p = def.ProbabilidadExito
+	if p == nil then
+		return true
+	end
+	if tiradaForzada ~= nil then
+		local v = tiradaForzada
+		tiradaForzada = nil
+		return v
+	end
+	return azar:NextNumber() < p
+end
+
+local function formatoPorcentaje(p: number): string
+	local v = p * 100
+	return if v >= 10 or v == math.floor(v) then `{math.floor(v + 0.5)}%` else string.format("%.1f%%", v)
+end
+
+-- Lo que pasa después de acertar el minijuego (las validaciones ya se hicieron):
+-- da el recurso (o, en una veta de gema, sortea si la extracción sale), agota
+-- el nodo y suma XP. Lo usan el golpe del cliente y las pruebas de Studio.
+function RecoleccionManager.Entregar(player: Player, nodo: BasePart, def: DefinicionNodo)
+	local nivel = DataManager.NivelProfesion(player, def.Profesion)
+	local esGema = def.ProbabilidadExito ~= nil
+	local xp = def.Xp
+	if esGema and not extraccionSale(def) then
+		agotar(nodo, def.Respawn)
+		xp = math.floor(def.Xp * GemasConfig.Extraccion.XpSiFalla)
+		avisar(
+			player,
+			`La extracción falló y la veta se deshizo (chance de {formatoPorcentaje(def.ProbabilidadExito :: number)}).`
+		)
+	else
+		local itemId, minimo, maximo = sortearCaptura(def, nivel)
+		local extra = if esGema then 0 else math.floor(nivel / 10)
+		local cantidad = azar:NextInteger(minimo, maximo) + extra
+		if not DataManager.AddItem(player, itemId, cantidad, "Comun", nil) then
+			avisar(player, "Inventario lleno.")
+			return
+		end
+		agotar(nodo, def.Respawn)
+		avisar(player, `+{ItemCatalog[itemId].Nombre} x{cantidad}`, "Info")
+	end
+	local niveles =
+		DataManager.AddXpProfesion(player, def.Profesion, xp, ProfesionesConfig.NivelMaximo, CraftingManager.XpPorNivel)
 	if niveles > 0 then
 		avisar(
 			player,
@@ -323,16 +397,40 @@ end
 ------------------------------------------------------------------------
 
 -- Devuelve true si el nodo quedó con su ProximityPrompt listo.
-local function prepararNodo(objeto: Instance): boolean
-	if not objeto:IsA("BasePart") then
-		warn(`[Recoleccion] {objeto:GetFullName()} tiene la etiqueta de nodo pero no es una Part`)
+local function piezaPrincipal(modelo: Model): BasePart?
+	if modelo.PrimaryPart then
+		return modelo.PrimaryPart
+	end
+	local mejor: BasePart? = nil
+	for _, d in modelo:GetDescendants() do
+		if d:IsA("BasePart") and (not mejor or d.Size.Magnitude > mejor.Size.Magnitude) then
+			mejor = d
+		end
+	end
+	return mejor
+end
+
+local function prepararNodo(etiquetado: Instance): boolean
+	local objeto: BasePart
+	if etiquetado:IsA("BasePart") then
+		objeto = etiquetado
+	elseif etiquetado:IsA("Model") then
+		local pieza = piezaPrincipal(etiquetado)
+		if not pieza then
+			warn(`[Recoleccion] {etiquetado:GetFullName()} tiene la etiqueta de nodo pero el Model no tiene piezas`)
+			return false
+		end
+		objeto = pieza
+		modeloDe[pieza] = etiquetado
+	else
+		warn(`[Recoleccion] {etiquetado:GetFullName()} tiene la etiqueta de nodo pero no es una Part ni un Model`)
 		return false
 	end
-	local id = objeto:GetAttribute("Nodo")
+	local id = etiquetado:GetAttribute("Nodo")
 	local def = if typeof(id) == "string" then ProfesionesConfig.Nodos[id] else nil
 	if not def then
 		warn(
-			`[Recoleccion] {objeto:GetFullName()} tiene la etiqueta de nodo pero su atributo Nodo ({tostring(id)}) no está en ProfesionesConfig.Nodos`
+			`[Recoleccion] {etiquetado:GetFullName()} tiene la etiqueta de nodo pero su atributo Nodo ({tostring(id)}) no está en ProfesionesConfig.Nodos`
 		)
 		return false
 	end
@@ -348,11 +446,12 @@ local function prepararNodo(objeto: Instance): boolean
 		preparados[nodo] = nil
 		agotados[nodo] = nil
 		transparenciaOriginal[nodo] = nil
+		modeloDe[nodo] = nil
 	end)
 	local prompt = nodo:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt")
 	prompt.Parent = nodo
 	prompt.ActionText = "Recolectar"
-	prompt.ObjectText = def.Nombre
+	prompt.ObjectText = if def.NivelPiedra then `{def.Nombre} · nivel {def.NivelPiedra}` else def.Nombre
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = ProfesionesConfig.DistanciaNodo
 	prompt.RequiresLineOfSight = false
@@ -416,6 +515,25 @@ function RecoleccionManager.Init()
 		crear("OrillaRio", Vector3.new(-22, 0, 0))
 		crear("OrillaRio", Vector3.new(-22, 0, 14))
 		crear("LagoProfundo", Vector3.new(-36, 0, 7))
+		-- Una veta de gema por grupo (la menos valiosa de cada uno) y el
+		-- diamante, en fila al norte del área.
+		for i, id in
+			{
+				"PiedraPomez",
+				"Travertino",
+				"Hematita",
+				"CuarzoRosa",
+				"Azabache",
+				"OjoTigre",
+				"Apatito",
+				"Moldavita",
+				"Peridoto",
+				"Crisoberilo",
+				"Diamante",
+			}
+		do
+			crear(GemasConfig.IdVeta(id), Vector3.new(-30 + (i - 1) * 7, 0, 34))
+		end
 	end
 	-- El conteo va al log de arranque: si alguna vez "los nodos no dan nada",
 	-- lo primero que hay que saber es cuántos quedaron con su cartel puesto.

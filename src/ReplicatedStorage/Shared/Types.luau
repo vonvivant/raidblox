@@ -23,16 +23,37 @@ export type Clase =
 
 export type SkinEstructura = "Ninguna" | "Gotica" | "Hielo" | "Jade"
 
+-- Ranuras de equipo (desde el 25/12: 6 de armadura y 9 de joyería; antes había
+-- Accesorio1/2, que pasaron a Anillo1/2). Orden y grupos: RanurasEquipo.
 export type SlotEquipo =
 	"Casco"
 	| "Pechera"
+	| "Pantalon"
+	| "Cinturon"
+	| "Botas"
+	| "Guantes"
+	| "Anillo1"
+	| "Anillo2"
+	| "Anillo3"
+	| "Anillo4"
+	| "Aro1"
+	| "Aro2"
+	| "Collar"
+	| "Brazalete1"
+	| "Brazalete2"
 	| "ArmaPrincipal"
 	| "ArmaSecundaria"
-	| "Accesorio1"
-	| "Accesorio2"
 	| "Herramienta"
 
-export type Profesion = "Herreria" | "Alquimia" | "Sastreria" | "Cocina" | "Mineria" | "Herboristeria" | "Pesca"
+export type Profesion =
+	"Herreria"
+	| "Alquimia"
+	| "Sastreria"
+	| "Cocina"
+	| "Joyeria"
+	| "Mineria"
+	| "Herboristeria"
+	| "Pesca"
 
 export type ProgresoProfesion = { Nivel: number, Xp: number }
 
@@ -71,10 +92,21 @@ export type Vault = { Compradas: number, Pestanas: { [string]: PestanaVault } }
 export type Equipamiento = {
 	Casco: ItemInstancia?,
 	Pechera: ItemInstancia?,
+	Pantalon: ItemInstancia?,
+	Cinturon: ItemInstancia?,
+	Botas: ItemInstancia?,
+	Guantes: ItemInstancia?,
+	Anillo1: ItemInstancia?,
+	Anillo2: ItemInstancia?,
+	Anillo3: ItemInstancia?,
+	Anillo4: ItemInstancia?,
+	Aro1: ItemInstancia?,
+	Aro2: ItemInstancia?,
+	Collar: ItemInstancia?,
+	Brazalete1: ItemInstancia?,
+	Brazalete2: ItemInstancia?,
 	ArmaPrincipal: ItemInstancia?,
 	ArmaSecundaria: ItemInstancia?,
-	Accesorio1: ItemInstancia?,
-	Accesorio2: ItemInstancia?,
 	Herramienta: ItemInstancia?, -- pico, hoz... (no suma stats de combate)
 }
 

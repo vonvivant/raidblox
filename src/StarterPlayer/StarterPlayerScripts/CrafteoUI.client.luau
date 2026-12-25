@@ -54,6 +54,9 @@ local NOMBRES_ESTACION: { [string]: string } = {
 	Yunque = "Yunque",
 	MesaAlquimia = "Mesa de Alquimia",
 	Telar = "Telar",
+	-- Faltaba: el Fogón mandaba la ventana y el cliente la descartaba.
+	Fogon = "Fogón",
+	MesaJoyero = "Mesa de Joyero",
 }
 
 local function cantidadEnInventario(itemId: string): number
@@ -83,10 +86,30 @@ local function redibujarRecetas()
 	end
 	UIKit.Limpiar(lista)
 	local ids: { string } = {}
+	-- Las recetas con material principal (Joyería: 500) se muestran solo si
+	-- llevás ese material; si no, la lista sería inmanejable.
+	local conClave = 0
 	for id, receta in ProfesionesConfig.Recetas do
 		if receta.Estacion == estacion then
+			if receta.Clave then
+				conClave += 1
+				if cantidadEnInventario(receta.Clave) <= 0 then
+					continue
+				end
+			end
 			table.insert(ids, id)
 		end
+	end
+	if #ids == 0 and conClave > 0 then
+		local aviso = UIKit.Texto(
+			lista,
+			"Traé gemas en bruto para tallarlas, o gemas talladas para engarzarlas: acá aparecen las recetas de lo que llevás encima.",
+			UDim2.new(1, -12, 0, 60)
+		)
+		aviso.TextWrapped = true
+		aviso.TextScaled = false
+		aviso.TextSize = 15
+		aviso.TextColor3 = UIKit.Colores.TextoSuave
 	end
 	table.sort(ids, function(a, b)
 		local ra, rb = ProfesionesConfig.Recetas[a], ProfesionesConfig.Recetas[b]

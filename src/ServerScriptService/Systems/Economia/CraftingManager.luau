@@ -60,6 +60,7 @@ local NOMBRES_ESTACION: { [string]: string } = {
 	MesaAlquimia = "Mesa de Alquimia",
 	Telar = "Telar",
 	Fogon = "Fogón",
+	MesaJoyero = "Mesa de Joyero",
 }
 
 function CraftingManager.XpPorNivel(nivel: number): number
@@ -337,6 +338,7 @@ function CraftingManager.Init()
 		crearEstacionPrueba("MesaAlquimia", Vector3.new(10, 0, 0), Color3.fromRGB(110, 60, 140), Enum.Material.Wood)
 		crearEstacionPrueba("Telar", Vector3.new(20, 0, 0), Color3.fromRGB(150, 110, 70), Enum.Material.WoodPlanks)
 		crearEstacionPrueba("Fogon", Vector3.new(30, 0, 0), Color3.fromRGB(190, 90, 40), Enum.Material.Slate)
+		crearEstacionPrueba("MesaJoyero", Vector3.new(40, 0, 0), Color3.fromRGB(70, 110, 150), Enum.Material.Marble)
 	end
 	for _, estacion in CollectionService:GetTagged(TAG_ESTACION) do
 		prepararEstacion(estacion)

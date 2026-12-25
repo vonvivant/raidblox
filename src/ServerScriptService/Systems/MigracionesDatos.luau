@@ -58,6 +58,40 @@ local MIGRACIONES: { [number]: (any) -> any } = {
 		end
 		return datos
 	end,
+	-- v6 -> v7: equipo de 18 ranuras (25/12). Accesorio1/2 pasan a ser
+	-- Anillo1/2. Idempotente: si la ranura nueva ya tiene algo no se pisa y el
+	-- accesorio vuelve a la mochila (o se queda donde estaba si no hay lugar,
+	-- para no perderlo nunca).
+	[6] = function(datos)
+		local equipo = datos.Equipamiento
+		if typeof(equipo) ~= "table" then
+			return datos
+		end
+		for viejo, nuevo in { Accesorio1 = "Anillo1", Accesorio2 = "Anillo2" } do
+			local item = equipo[viejo]
+			if item == nil then
+				continue
+			end
+			if equipo[nuevo] == nil then
+				equipo[nuevo] = item
+				equipo[viejo] = nil
+			else
+				local inv = datos.Inventario
+				local slots = if typeof(inv) == "table" then inv.Slots else nil
+				local max = if typeof(inv) == "table" and typeof(inv.MaxSlots) == "number" then inv.MaxSlots else 0
+				if typeof(slots) == "table" then
+					for i = 1, max do
+						if slots[tostring(i)] == nil then
+							slots[tostring(i)] = item
+							equipo[viejo] = nil
+							break
+						end
+					end
+				end
+			end
+		end
+		return datos
+	end,
 }
 
 -- Lleva `datos` (en el lugar) hasta `versionActual`. Falla si los datos son de

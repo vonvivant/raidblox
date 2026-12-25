@@ -29,10 +29,16 @@ classDiagram
     class Equipamiento {
         ItemInstancia? Casco
         ItemInstancia? Pechera
+        ItemInstancia? Pantalon
+        ItemInstancia? Cinturon
+        ItemInstancia? Botas
+        ItemInstancia? Guantes
+        ItemInstancia? Anillo1..Anillo4
+        ItemInstancia? Aro1..Aro2
+        ItemInstancia? Collar
+        ItemInstancia? Brazalete1..Brazalete2
         ItemInstancia? ArmaPrincipal
         ItemInstancia? ArmaSecundaria
-        ItemInstancia? Accesorio1
-        ItemInstancia? Accesorio2
         ItemInstancia? Herramienta
     }
     class ItemInstancia {
@@ -121,6 +127,7 @@ perfil que pueden faltar en perfiles viejos, y el código los trata como vacíos
 | 4 | Bando (`Faccion`) y `Ajustes` |
 | 5 | `Pendientes` (diario de subastas y compras), `MensajesSubasta`, `SecuenciaGuardado` |
 | 6 | La facción `Violeta` pasa a llamarse `Neutral` (19/12); todo lo que no sea Rojo ni Azul queda Neutral |
+| 7 | Equipo de 18 ranuras (25/12): `Accesorio1`/`Accesorio2` pasan a `Anillo1`/`Anillo2` (si la nueva ya está ocupada, el accesorio va a la mochila) |
 | — | Opcionales, sin subir la versión: banco de hermandad en el diario, voz y chat en ajustes, monetización (título, booster, fichas, pack), pase de batalla, mascotas, apariencias y transmog, códigos, ajustes de interfaz, barras y recargas largas (habilidades del Chatarrero y la espera de la reparación de campo) |
 
 Notas de diseño:
@@ -202,7 +209,7 @@ flowchart TD
   `Systems/MigracionesDatos.luau` (módulo puro, probado en `tests/migraciones.spec.luau`; una prueba exige que la
   config y los pasos lleguen a la misma versión).
 - Migraciones actuales: `[1]` honor, títulos y skins; `[2]` profesiones y kit inicial; `[3]` bando y ajustes;
-  `[4]` diario de subastas, mensajes de subasta y contador de guardados; `[5]` Violeta → Neutral. Los pasos viejos no
+  `[4]` diario de subastas, mensajes de subasta y contador de guardados; `[5]` Violeta → Neutral; `[6]` accesorios → anillos. Los pasos viejos no
   se reescriben: son un registro de lo que les pasó a datos ya migrados.
 - **Cada vez que sube la versión hay que republicar el juego**: un servidor viejo expulsa a quien tenga datos más
   nuevos, para no pisarlos.
