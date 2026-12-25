@@ -164,6 +164,110 @@ function acciones.Camara(desde: Vector3?, mirar: Vector3?)
 	return { Ok = true }
 end
 
+-- VFX (25/12): cuánto dibujó el cliente ahora mismo (evidencia de que el
+-- efecto existe) y cuántas piezas del servidor ocultó.
+function acciones.VfxConteo()
+	local carpeta = workspace:FindFirstChild("VfxLocal")
+	local piezas, emisores, luces, haces = 0, 0, 0, 0
+	if carpeta then
+		for _, d in carpeta:GetDescendants() do
+			if d:IsA("BasePart") then
+				piezas += 1
+			elseif d:IsA("ParticleEmitter") then
+				emisores += 1
+			elseif d:IsA("PointLight") then
+				luces += 1
+			elseif d:IsA("Beam") or d:IsA("Trail") then
+				haces += 1
+			end
+		end
+	end
+	local ocultas = 0
+	for _, nombre in { "EfectosElementales", "ZonasCombate" } do
+		local f = workspace:FindFirstChild(nombre)
+		if f then
+			for _, d in f:GetDescendants() do
+				if d:IsA("BasePart") and d.LocalTransparencyModifier >= 1 then
+					ocultas += 1
+				end
+			end
+		end
+	end
+	return { Piezas = piezas, Emisores = emisores, Luces = luces, Haces = haces, Ocultas = ocultas }
+end
+
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local function base64(b: buffer): string
+	local n = buffer.len(b)
+	local partes = table.create(math.ceil(n / 3))
+	local i = 0
+	while i < n do
+		local a = buffer.readu8(b, i)
+		local c1 = if i + 1 < n then buffer.readu8(b, i + 1) else 0
+		local c2 = if i + 2 < n then buffer.readu8(b, i + 2) else 0
+		local v = a * 65536 + c1 * 256 + c2
+		local s1 = string.sub(B64, bit32.rshift(v, 18) % 64 + 1, bit32.rshift(v, 18) % 64 + 1)
+		local s2 = string.sub(B64, bit32.rshift(v, 12) % 64 + 1, bit32.rshift(v, 12) % 64 + 1)
+		local s3 = if i + 1 < n then string.sub(B64, bit32.rshift(v, 6) % 64 + 1, bit32.rshift(v, 6) % 64 + 1) else "="
+		local s4 = if i + 2 < n then string.sub(B64, v % 64 + 1, v % 64 + 1) else "="
+		table.insert(partes, s1 .. s2 .. s3 .. s4)
+		i += 3
+	end
+	return table.concat(partes)
+end
+
+-- VFX (25/12): captura de lo que ve el cliente (CaptureService), achicada y
+-- en RGB de 8 bits por canal, en base64 para que el servidor la imprima.
+function acciones.Captura(ancho: number, alto: number)
+	local CaptureService = game:GetService("CaptureService")
+	local AssetService = game:GetService("AssetService")
+	local contenido: any = nil
+	local ok0, err0 = pcall(function()
+		CaptureService:CaptureScreenshot(function(id)
+			contenido = id
+		end)
+	end)
+	if not ok0 then
+		return { Error = "CaptureScreenshot: " .. tostring(err0) }
+	end
+	local t = os.clock()
+	while contenido == nil and os.clock() - t < 6 do
+		task.wait(0.05)
+	end
+	if contenido == nil then
+		return { Error = "la captura no llegó" }
+	end
+	local ok, img = pcall(function()
+		return (AssetService :: any):CreateEditableImageAsync(Content.fromUri(contenido))
+	end)
+	if not ok or not img then
+		return { Error = "EditableImage: " .. tostring(img) }
+	end
+	local tam = img.Size
+	local okP, px = pcall(function()
+		return img:ReadPixelsBuffer(Vector2.zero, tam)
+	end)
+	if not okP then
+		img:Destroy()
+		return { Error = "ReadPixelsBuffer: " .. tostring(px) }
+	end
+	local W, H = math.floor(tam.X), math.floor(tam.Y)
+	local salida = buffer.create(ancho * alto * 3)
+	for y = 0, alto - 1 do
+		local sy = math.floor(y * H / alto)
+		for x = 0, ancho - 1 do
+			local sx = math.floor(x * W / ancho)
+			local o = (sy * W + sx) * 4
+			local d = (y * ancho + x) * 3
+			buffer.writeu8(salida, d, buffer.readu8(px, o))
+			buffer.writeu8(salida, d + 1, buffer.readu8(px, o + 1))
+			buffer.writeu8(salida, d + 2, buffer.readu8(px, o + 2))
+		end
+	end
+	img:Destroy()
+	return { Ancho = ancho, Alto = alto, Original = `{W}x{H}`, Datos = base64(salida) }
+end
+
 -- Gemas y joyería (25/12): fabricar una receta por el remote real.
 function acciones.Craftear(recetaId)
 	return NetworkBridge.Client.Invoke("CraftearIniciar", recetaId)

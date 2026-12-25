@@ -125,6 +125,7 @@ end
 type Tarea = (dt: number) -> boolean
 local tareas: { Tarea } = {}
 
+local avisados: { [string]: boolean } = {}
 RunService.Heartbeat:Connect(function(dt: number)
 	local i = 1
 	while i <= #tareas do
@@ -132,6 +133,14 @@ RunService.Heartbeat:Connect(function(dt: number)
 		if ok and sigue then
 			i += 1
 		else
+			if not ok then
+				-- Un error en un efecto no corta los demás, pero se avisa (una vez).
+				local m = tostring(sigue)
+				if not avisados[m] then
+					avisados[m] = true
+					warn(`[VfxKit] error en un efecto: {m}`)
+				end
+			end
 			-- Quitar sin cortar el orden: cambia por la última.
 			tareas[i] = tareas[#tareas]
 			tareas[#tareas] = nil

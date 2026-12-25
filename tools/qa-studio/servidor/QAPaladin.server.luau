@@ -1058,7 +1058,9 @@ end
 local marcaSoloGlobal: Instance? = nil
 local function vfxMago()
 	local MagoElementalConfig = require(Configs.MagoElementalConfig)
-	local soloElemento = if marcaSoloGlobal then marcaSoloGlobal:GetAttribute("Elemento") else nil
+	-- "-Solo VfxMago:FIRE" prueba un solo elemento.
+	local soloAttr = if marcaSoloGlobal then marcaSoloGlobal:GetAttribute("Solo") else nil
+	local soloElemento = if typeof(soloAttr) == "string" then string.match(soloAttr, "^VfxMago:(%u+)$") else nil
 	elegir("MagoElemental")
 	DataManager.AddExperience(jugador, 10 ^ 9)
 	task.wait(1)
@@ -1104,9 +1106,34 @@ local function vfxMago()
 				then x.Modelo
 				else munieco.Modelo
 			local punto = if h.Objetivo == "AreaAliados" then x.Raiz.Position else munieco.Raiz.Position
-			caso("VFX-" .. id, "OBSERVADO", `{DateTime.now():ToIsoDate()} {h.Nombre} (Cat {h.Categoria}, casteo {h.TiempoCasteo} s)`)
 			cliente("Usar", MagoElementalConfig.IndiceDe(id), objetivo, punto)
-			task.wait(h.TiempoCasteo + (if h.Categoria >= 3 then 4.5 else 3))
+			-- Evidencia: lo que dibujó el cliente y una o dos capturas.
+			local espera = h.TiempoCasteo + (if h.Categoria >= 3 then 1.2 else 0.45)
+			task.wait(espera)
+			local n = cliente("VfxConteo")
+			local function capturar(sufijo: string)
+				local img = cliente("Captura", 320, 180)
+				if typeof(img) == "table" and typeof(img.Datos) == "string" then
+					local datos = img.Datos
+					local trozos = math.ceil(#datos / 3000)
+					for k = 1, trozos do
+						print(`[QA] IMG|{id}{sufijo}|{img.Ancho}x{img.Alto}|{k}|{trozos}|{string.sub(datos, (k - 1) * 3000 + 1, k * 3000)}`)
+					end
+				else
+					caso("VFX-CAP-" .. id .. sufijo, "OBSERVADO", `sin captura: {tostring(typeof(img) == "table" and img.Error)}`)
+				end
+			end
+			capturar("a")
+			caso(
+				"VFX-" .. id,
+				if typeof(n) == "table" and (n.Piezas or 0) + (n.Emisores or 0) > 0 then "APROBADO" else "FALLA",
+				`{h.Nombre} (Cat {h.Categoria}, casteo {h.TiempoCasteo} s): el cliente dibujó {HttpService:JSONEncode(n)}`
+			)
+			if h.Categoria >= 3 then
+				task.wait(1.4)
+				capturar("b")
+			end
+			task.wait(if h.Categoria >= 3 then 2 else 1.6)
 		end
 	end
 	cliente("Camara")
@@ -2804,7 +2831,8 @@ local ok, err = pcall(function()
 		end
 		return
 	end
-	if marcaSolo and marcaSolo:GetAttribute("Solo") == "VfxMago" then
+	local soloV = if marcaSolo then marcaSolo:GetAttribute("Solo") else nil
+	if typeof(soloV) == "string" and string.sub(soloV, 1, 7) == "VfxMago" then
 		esperar(function()
 			return DataManager.GetData(jugador) ~= nil and c() ~= nil
 		end, 30)
