@@ -6,6 +6,8 @@
 --
 -- * Los jugadores recolectan Madera/Piedra/Hierro en nodos (ProximityPrompt con
 --   tiempo de mantener presionado) y los llevan encima hasta CapacidadCarga.
+--   Fuera de una partida (o sin jugarla) los nodos también entregan: el
+--   material va a la mochila (GuerraConfig.Recursos[...].Item).
 -- * En el depósito de su base entregan TODO lo que llevan al almacén del equipo.
 --   El almacén completa automáticamente la etapa actual y las siguientes.
 -- * Al completar una etapa, el holograma se vuelve sólido con la skin de
@@ -30,6 +32,7 @@ local ZoneConfig = require(ReplicatedStorage.Configs.ZoneConfig)
 local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local Types = require(ReplicatedStorage.Shared.Types)
 local DataManager = require(script.Parent.Parent.DataManager)
+local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local BandoManager = require(script.Parent.Parent.BandoManager)
 local FaccionesManager = require(script.Parent.Parent.FaccionesManager)
 local ProgresionSocialManager = require(script.Parent.Parent.ProgresionSocialManager)
@@ -71,9 +74,9 @@ local iniciado = false
 local arena: ArenaGuerra.Mapa? = nil
 
 -- Un ProximityPrompt encendido es una promesa: si aparece la E, apretarla tiene
--- que hacer algo. Los nodos de la arena solo sirven con la partida en curso, así
--- que fuera de ella se apagan. Antes quedaban prendidos siempre y recolectar un
--- árbol, una piedra o una veta no daba nada ni decía por qué.
+-- que hacer algo. Desde el 25/12 los nodos entregan siempre (con o sin
+-- partida, juegues o no), así que están encendidos salvo agotados por la
+-- partida. Los depósitos solo sirven con la partida en curso.
 local function actualizarPrompts()
 	local m = arena
 	if not m then
@@ -83,7 +86,7 @@ local function actualizarPrompts()
 	for _, nodo in m.Nodos do
 		local pp = nodo:FindFirstChildOfClass("ProximityPrompt")
 		if pp then
-			pp.Enabled = jugable and not nodosAgotados[nodo]
+			pp.Enabled = not nodosAgotados[nodo]
 		end
 	end
 	for _, estado in equipos do
@@ -339,8 +342,7 @@ local function restaurarNodo(nodo: BasePart)
 	nodo.Transparency = 0
 	local pp = nodo:FindFirstChildOfClass("ProximityPrompt")
 	if pp then
-		-- Solo vuelve a ofrecerse si la partida sigue en curso.
-		pp.Enabled = fase == "EnCurso"
+		pp.Enabled = true
 	end
 end
 
@@ -358,8 +360,50 @@ local function agotarNodo(nodo: BasePart, segundos: number)
 	end)
 end
 
+-- ¿Esta recolección es para la partida? Solo si hay una en curso y el
+-- jugador está en un equipo. Si no, es recolección libre (a la mochila).
+local function paraPartida(player: Player): boolean
+	return fase == "EnCurso" and equipoDe(player) ~= nil
+end
+
 local function puedeInteractuar(player: Player, nodo: BasePart): boolean
-	return fase == "EnCurso" and not nodosAgotados[nodo] and equipoDe(player) ~= nil and cerca(player, nodo)
+	return not nodosAgotados[nodo] and cerca(player, nodo)
+end
+
+-- Recolección libre: cada jugador tiene su propia espera por nodo (el
+-- `Respawn` del recurso) y no agota el nodo para nadie, así no le quita
+-- recursos a quien juega la partida.
+local esperaLibre: { [Player]: { [BasePart]: number } } = {}
+
+local function recolectarLibre(player: Player, nodo: BasePart, def: any): ()
+	local ahora = os.clock()
+	local mias = esperaLibre[player]
+	if not mias then
+		mias = {}
+		esperaLibre[player] = mias
+	end
+	local hasta = mias[nodo] or 0
+	if hasta > ahora then
+		avisar(player, `Ese nodo se recupera para vos en {math.ceil(hasta - ahora)} s.`)
+		return
+	end
+	local itemId = def.Item
+	local item = ItemCatalog[itemId]
+	if not item then
+		warn(`[Guerra] GuerraConfig.Recursos: el ítem {tostring(itemId)} no está en ItemCatalog`)
+		avisar(player, "Ese nodo está mal configurado: avisale a un administrador.")
+		return
+	end
+	local ok, codigo = DataManager.AddItem(player, itemId, def.Cantidad, "Comun", nil)
+	if not ok then
+		avisar(
+			player,
+			if codigo == "INVENTORY_FULL" then "Inventario lleno." else "No se pudo recolectar: probá de nuevo."
+		)
+		return
+	end
+	mias[nodo] = ahora + def.Respawn
+	NetworkBridge.Server.FireClient("Notificacion", player, `+{item.Nombre} x{def.Cantidad}`, "Info")
 end
 
 local function alRecolectar(player: Player, nodo: BasePart, pp: ProximityPrompt)
@@ -371,11 +415,7 @@ local function alRecolectar(player: Player, nodo: BasePart, pp: ProximityPrompt)
 	-- Cada rechazo dice su motivo. Un golpe que no paga y no explica nada se lee
 	-- como un nodo roto, y así se reportó este sistema la primera vez.
 	if not puedeInteractuar(player, nodo) then
-		if fase ~= "EnCurso" then
-			avisar(player, "La partida todavía no empezó: esperá la cuenta regresiva.")
-		elseif equipoDe(player) == nil then
-			avisar(player, "Estás mirando la partida: vas a entrar a un equipo en la próxima.")
-		elseif nodosAgotados[nodo] then
+		if nodosAgotados[nodo] then
 			avisar(player, "Ese nodo está agotado: esperá a que se recupere.")
 		else
 			avisar(player, "Estás demasiado lejos del nodo.")
@@ -413,6 +453,10 @@ local function alRecolectar(player: Player, nodo: BasePart, pp: ProximityPrompt)
 	end
 	ultimaRecoleccion[player] = ahora
 
+	if not paraPartida(player) then
+		recolectarLibre(player, nodo, def)
+		return
+	end
 	local carga = cargaDe(player)
 	local espacio = GuerraConfig.CapacidadCarga - totalCarga(carga)
 	if espacio <= 0 then
@@ -752,7 +796,7 @@ local function conectarPrompts(m: ArenaGuerra.Mapa)
 			continue
 		end
 		pp.PromptButtonHoldBegan:Connect(function(player: Player)
-			-- Solo cuenta una presión que empieza cerca, durante la partida y con el nodo disponible.
+			-- Solo cuenta una presión que empieza cerca y con el nodo disponible.
 			if not puedeInteractuar(player, nodo) then
 				return
 			end
@@ -830,7 +874,7 @@ function ArchitectWarManager.Init()
 	reiniciar()
 	-- Arranca en "Esperando": los nodos nacen apagados hasta que haya partida.
 	actualizarPrompts()
-	print(`[Guerra] arena lista: {#m.Nodos} nodos de recursos (se encienden al empezar la partida)`)
+	print(`[Guerra] arena lista: {#m.Nodos} nodos de recursos (entregan siempre; en partida, al equipo)`)
 
 	local function alEntrar(player: Player)
 		asignarEquipo(player)
@@ -884,6 +928,7 @@ function ArchitectWarManager.Init()
 		cargas[player] = nil
 		inicioPresion[player] = nil
 		ultimaRecoleccion[player] = nil
+		esperaLibre[player] = nil
 		-- Aportes y equipo se guardan por UserId hasta el fin de la partida.
 	end)
 

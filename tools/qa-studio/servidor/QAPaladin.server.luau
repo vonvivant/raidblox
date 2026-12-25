@@ -2296,6 +2296,9 @@ local ok, err = pcall(function()
 			local r = cliente("Hola")
 			return typeof(r) == "table" and r.Hola == true
 		end, 20)
+		-- Fuera de la Guerra (si no, en Studio puede entrar a una partida de uno).
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
 		local CollectionServiceR = game:GetService("CollectionService")
 		local AntiCheatR = require(Systems.AntiCheat)
 		local nodos = CollectionServiceR:GetTagged("NodoRecoleccion")
@@ -2327,6 +2330,54 @@ local ok, err = pcall(function()
 			end
 		end
 		caso("REC-ARENA", "OBSERVADO", `carteles de nodos de la Guerra en el mundo: {arena}`)
+		-- 25/12: los nodos de la Guerra entregan siempre. Sin partida (el QA no
+		-- está en ningún equipo), al mantener la E el material va a la mochila.
+		local GuerraConfigR = require(ReplicatedStorage.Configs.GuerraConfig)
+		local function contar(itemId: string): number
+			local d = DataManager.GetData(jugador)
+			local n = 0
+			if d then
+				for _, it in d.Inventario.Slots do
+					if it.ItemId == itemId then
+						n += it.Cantidad
+					end
+				end
+			end
+			return n
+		end
+		local vistosRecurso: { [string]: boolean } = {}
+		for _, d in workspace:GetDescendants() do
+			local recurso = d:IsA("BasePart") and d:GetAttribute("Recurso")
+			if typeof(recurso) ~= "string" or vistosRecurso[recurso] then
+				continue
+			end
+			local def = GuerraConfigR.Recursos[recurso :: any]
+			if not def then
+				continue
+			end
+			vistosRecurso[recurso] = true
+			local nodo = d :: BasePart
+			AntiCheatR.Mover(jugador, CFrame.new(nodo.Position + Vector3.new(4, 3, 0)))
+			task.wait(2)
+			local visto = cliente("Prompts", nodo.Name)
+			local antes = contar(def.Item)
+			local r = cliente("Mantener", nodo.Position, def.Duracion + 0.2)
+			task.wait(0.5)
+			local despues = contar(def.Item)
+			comprobar(
+				"REC-GUERRA-" .. recurso,
+				despues - antes == def.Cantidad,
+				`sin partida, junto a {nodo.Name} ({recurso}): E visible [{tostring(visto and visto.Vistos)}]; mantener {tostring(r and (r.Error or r.Ok))}; {def.Item} {antes} → {despues} (esperado +{def.Cantidad})`
+			)
+			-- Segunda vez enseguida: espera personal, no entrega de nuevo.
+			local r2 = cliente("Mantener", nodo.Position, def.Duracion + 0.2)
+			task.wait(0.5)
+			comprobar(
+				"REC-GUERRA-" .. recurso .. "-ESPERA",
+				contar(def.Item) == despues,
+				`segunda recolección inmediata: {def.Item} {despues} → {contar(def.Item)} (espera personal de {def.Respawn} s); {tostring(r2 and (r2.Error or r2.Ok))}`
+			)
+		end
 		-- El place de QA no tiene mapa: un piso bajo la zona de los nodos de
 		-- prueba para poder pararse al lado (en el juego lo pone el mapa).
 		local piso = Instance.new("Part")

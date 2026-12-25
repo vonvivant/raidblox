@@ -83,6 +83,30 @@ function acciones.Prompts(nombre: string?)
 	}
 end
 
+-- Mantiene la E del cartel más cercano a `pos` (como un jugador): lo que
+-- llega al servidor es el Triggered de Roblox, no un remote de QA.
+function acciones.Mantener(pos: Vector3, segundos: number)
+	local mejor: ProximityPrompt? = nil
+	local dMejor = math.huge
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.Parent and d.Parent:IsA("BasePart") then
+			local dist = (d.Parent.Position - pos).Magnitude
+			if dist < dMejor then
+				mejor, dMejor = d, dist
+			end
+		end
+	end
+	if not mejor or dMejor > 2 then
+		return { Error = "no hay cartel en ese nodo" }
+	end
+	local pp = mejor :: ProximityPrompt
+	pp:InputHoldBegin()
+	task.wait(segundos)
+	pp:InputHoldEnd()
+	task.wait(0.5)
+	return { Ok = true, Nombre = pp.ObjectText, Enabled = pp.Enabled }
+end
+
 function acciones.Avisos()
 	local lista = recibidos
 	recibidos = {}

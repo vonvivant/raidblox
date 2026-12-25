@@ -46,10 +46,14 @@ local GuerraConfig = {
 
 	Recursos = {
 		-- Cada nodo entrega `Cantidad` por recolección y reaparece tras `Respawn` s.
-		Madera = { Nombre = "Madera", Cantidad = 5, Respawn = 8, Duracion = 1.0 },
-		Piedra = { Nombre = "Piedra", Cantidad = 4, Respawn = 10, Duracion = 1.5 },
-		Hierro = { Nombre = "Hierro", Cantidad = 2, Respawn = 15, Duracion = 2.0 },
-	} :: { [Recurso]: { Nombre: string, Cantidad: number, Respawn: number, Duracion: number } },
+		-- Desde el 25/12 los nodos entregan SIEMPRE: quien juega una partida en
+		-- curso lo carga para su equipo (como siempre); cualquier otro (sin
+		-- partida, espectador, sin equipo) recibe `Item` en la mochila.
+		Madera = { Nombre = "Madera", Cantidad = 5, Respawn = 8, Duracion = 1.0, Item = "Madera" },
+		Piedra = { Nombre = "Piedra", Cantidad = 4, Respawn = 10, Duracion = 1.5, Item = "Piedra" },
+		-- De una veta sale mineral (se funde en la forja), no un lingote.
+		Hierro = { Nombre = "Hierro", Cantidad = 2, Respawn = 15, Duracion = 2.0, Item = "MineralHierro" },
+	} :: { [Recurso]: { Nombre: string, Cantidad: number, Respawn: number, Duracion: number, Item: string } },
 
 	Etapas = {
 		{ Id = "Fundacion", Nombre = "Fundación", Requisitos = { Piedra = 40, Madera = 20 } },
