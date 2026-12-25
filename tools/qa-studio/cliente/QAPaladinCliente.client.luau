@@ -180,6 +180,12 @@ local function vigilarVfx(f: Instance)
 		end
 	end)
 end
+local vfxAcciones: { string } = {}
+NetworkBridge.Client.OnEvent("CombateEvento", function(tipo: any, _modelo: any, valor: any)
+	if (tipo == "Accion" or tipo == "Casteo") and typeof(valor) == "string" and #vfxAcciones < 6 then
+		table.insert(vfxAcciones, `{tipo}:{valor}`)
+	end
+end)
 if workspace:FindFirstChild("VfxLocal") then
 	vigilarVfx(workspace.VfxLocal)
 end
@@ -193,7 +199,9 @@ end)
 -- efecto existe), lo creado desde la consulta anterior y cuántas piezas del
 -- servidor ocultó.
 function acciones.VfxConteo()
-	local creadas = table.clone(vfxCreadas)
+	local creadas: { [string]: any } = table.clone(vfxCreadas)
+	creadas.Eventos = table.concat(vfxAcciones, ",")
+	table.clear(vfxAcciones)
 	for k in vfxCreadas do
 		vfxCreadas[k] = 0
 	end

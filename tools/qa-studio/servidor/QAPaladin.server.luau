@@ -1130,6 +1130,8 @@ local function vfxMago()
 					else "FALLA",
 				`{h.Nombre} (Cat {h.Categoria}, casteo {h.TiempoCasteo} s): el cliente dibujó {HttpService:JSONEncode(n)}; mago vivo {tostring(
 					c() ~= nil and CombatManager.EstaVivo(c())
+				)}, recarga {tostring(c() and (c() :: any).Cooldowns and (c() :: any).Cooldowns[id])}, elemento {tostring(
+					DataManager.EstadoElemental(DataManager.GetData(jugador)).Elemento
 				)}, avisos [{avisos()}]`
 			)
 			task.wait(if h.Categoria >= 3 then 2 else 1.6)
