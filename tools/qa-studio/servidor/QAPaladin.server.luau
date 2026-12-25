@@ -2288,6 +2288,58 @@ local ok, err = pcall(function()
 		})
 		return
 	end
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Recoleccion" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		local CollectionServiceR = game:GetService("CollectionService")
+		local AntiCheatR = require(Systems.AntiCheat)
+		local nodos = CollectionServiceR:GetTagged("NodoRecoleccion")
+		local conPrompt, encendidos = 0, 0
+		local porTipo: { [string]: BasePart } = {}
+		for _, n in nodos do
+			local pp = n:FindFirstChildOfClass("ProximityPrompt")
+			if pp then
+				conPrompt += 1
+				if pp.Enabled then
+					encendidos += 1
+				end
+			end
+			local id = n:GetAttribute("Nodo")
+			if typeof(id) == "string" and n:IsA("BasePart") and not porTipo[id] then
+				porTipo[id] = n
+			end
+		end
+		comprobar(
+			"REC-00",
+			#nodos > 0 and conPrompt == #nodos and encendidos == #nodos,
+			`servidor: {#nodos} nodos con la etiqueta, {conPrompt} con cartel, {encendidos} encendidos`
+		)
+		-- Guerra: nodos de la arena (árboles, piedra, hierro).
+		local arena = 0
+		for _, d in workspace:GetDescendants() do
+			if d:IsA("ProximityPrompt") and d.Parent and d.Parent:GetAttribute("Recurso") ~= nil then
+				arena += 1
+			end
+		end
+		caso("REC-ARENA", "OBSERVADO", `carteles de nodos de la Guerra en el mundo: {arena}`)
+		for id, n in porTipo do
+			AntiCheatR.Mover(jugador, CFrame.new(n.Position + Vector3.new(4, 3, 0)))
+			task.wait(1.2)
+			local r = cliente("Prompts")
+			local visto = typeof(r) == "table" and typeof(r.Vistos) == "string" and string.find(r.Vistos, n.Name, 1, true) ~= nil
+			comprobar(
+				"REC-" .. id,
+				visto,
+				`junto a {n.Name}: servicio {tostring(r and r.Servicio)}, visibles [{tostring(r and r.Vistos)}]; cercanos [{tostring(r and r.Cercanos)}]; error {tostring(r and r.Error)}`
+			)
+		end
+		return
+	end
 	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Ventanas" then
 		esperar(function()
 			return DataManager.GetData(jugador) ~= nil and c() ~= nil

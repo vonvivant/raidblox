@@ -34,6 +34,43 @@ NetworkBridge.Client.OnEvent("Notificacion", function(texto, tipo)
 	end
 end)
 
+-- Recolección (25/12): qué carteles (ProximityPrompt) le muestra Roblox al
+-- jugador de verdad. Se anotan desde que arranca el cliente.
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local promptsVistos: { [ProximityPrompt]: boolean } = {}
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	promptsVistos[prompt] = true
+end)
+ProximityPromptService.PromptHidden:Connect(function(prompt)
+	promptsVistos[prompt] = nil
+end)
+function acciones.Prompts()
+	local lista = {}
+	for prompt in promptsVistos do
+		local padre = prompt.Parent
+		table.insert(lista, `{if padre then padre.Name else "?"}:{prompt.ActionText}`)
+	end
+	local cercanos = {}
+	local raiz = jugador.Character and jugador.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.Parent and d.Parent:IsA("BasePart") and raiz then
+			local dist = (d.Parent.Position - raiz.Position).Magnitude
+			if dist < 15 then
+				table.insert(
+					cercanos,
+					`{d.Parent.Name} a {math.floor(dist)} (Enabled {d.Enabled}, max {d.MaxActivationDistance}, estilo {d.Style.Name}, tecla {d.KeyboardKeyCode.Name})`
+				)
+			end
+		end
+	end
+	return {
+		Servicio = ProximityPromptService.Enabled,
+		MaxVisibles = ProximityPromptService.MaxPromptsVisible,
+		Vistos = table.concat(lista, ", "),
+		Cercanos = table.concat(cercanos, "; "),
+	}
+end
+
 function acciones.Avisos()
 	local lista = recibidos
 	recibidos = {}
