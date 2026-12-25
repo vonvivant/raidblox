@@ -61,8 +61,19 @@ propios (rayo, viento, roca, magia, cura, sombra, veneno): vacíos no suenan.
 
 ## Probado
 
-Studio, `ejecutar.ps1 -Solo VfxMago`: las 80 por el remote real contra un muñeco, sin errores. En cada una el cliente
-dibujó el efecto: cuenta piezas, emisores, luces y haces, y las piezas del servidor que ocultó.
+Studio, `ejecutar.ps1 -Solo VfxMago`: 82 de 82. Las 80 se lanzaron por el remote real contra un muñeco, sin un solo
+error ni aviso del cliente. De cada una se registró:
+- que el evento llegó al cliente;
+- cuánto creó (piezas, emisores, luces, haces);
+- cuántas piezas del servidor ocultó.
+
+Lo más pesado es la Tormenta de Rayos Orbital, con unas 400 piezas en un segundo y medio. Antes de reusar los tramos
+de cada rayo eran 1.300.
+
+**Arreglos que salieron de esta QA:**
+- El remote de habilidades aceptaba índices de 1 a 40. Las habilidades 41 a 80 del Mago (Electricidad, Vida, Muerte y
+  Veneno) se descartaban sin aviso y no se podían usar.
+- El rayo de los dash (Paso del Céfiro, Corriente Ascendente, Salto de Voltaje) se dibujaba con largo 0.
 
 **Sin mirar todavía:** cómo se ven. La QA corre con Studio oculto, y la captura de pantalla desde acá no ve el 3D.
 Para mirarlas, de a un elemento y tres veces cada una:
