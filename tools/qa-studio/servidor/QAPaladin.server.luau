@@ -1141,6 +1141,106 @@ local function vfxMago()
 end
 
 ------------------------------------------------------------------------
+-- Barra de casteo sobre la cabeza (pedido del 25/12): -Solo BarraCasteo.
+-- Un casteo que sale y otro que se corta moviéndose, leyendo la barra en el
+-- cliente a mitad de camino.
+------------------------------------------------------------------------
+
+local function barraCasteo()
+	local MagoElementalConfig = require(Configs.MagoElementalConfig)
+	elegir("MagoElemental")
+	DataManager.AddExperience(jugador, 10 ^ 9)
+	task.wait(1)
+	reiniciar()
+	local x = c()
+	if not x then
+		comprobar("BAR-00", false, "Mago Elemental listo")
+		return
+	end
+	local d = DataManager.GetData(jugador)
+	DataManager.Consagrar(jugador, "FIRE", DataManager.EstadoElemental(d).Generacion)
+	task.wait(1.5)
+	-- La de fuego con el casteo más largo contra un enemigo.
+	local h: any = nil
+	for _, id in MagoElementalConfig.De("FIRE") do
+		for _, hh in MagoElementalConfig.Habilidades do
+			if hh.Id == id and hh.TiempoCasteo >= 1 and hh.Objetivo ~= "Aliado" and hh.Objetivo ~= "Propio" and hh.Objetivo ~= "AreaAliados" then
+				if not h or hh.TiempoCasteo > h.TiempoCasteo then
+					h = hh
+				end
+			end
+		end
+	end
+	comprobar("BAR-00", h ~= nil, `habilidad de prueba {if h then h.Nombre .. " (" .. h.TiempoCasteo .. " s)" else "ninguna"}`)
+	if not h then
+		return
+	end
+	local cf = x.Raiz.CFrame
+	munieco = crearMunieco("QA_MuniecoBarra", 16)
+	local function lanzar()
+		x = c()
+		if not x then
+			return
+		end
+		x.Raiz.CFrame = cf
+		curarTodo(x)
+		listoParaLanzar(x)
+		CombatManager.FijarRecurso(x, 1)
+		cliente("Usar", MagoElementalConfig.IndiceDe(h.Id), munieco.Modelo, munieco.Raiz.Position)
+	end
+	local T = h.TiempoCasteo
+
+	-- 1. Sale.
+	lanzar()
+	task.wait(T * 0.3)
+	local a = cliente("BarraCasteo")
+	task.wait(T * 0.4)
+	local b = cliente("BarraCasteo")
+	local function enc(_: any, v: any): string
+		return HttpService:JSONEncode(v)
+	end
+	comprobar(
+		"BAR-01",
+		typeof(a) == "table" and a.Existe == true and a.Estado == "Casteando" and a.Ancla == "Head" and a.Nombre == h.Nombre,
+		`a los {T * 0.3} s se ve sobre la cabeza con el nombre: {enc(HttpService, a)}`
+	)
+	comprobar(
+		"BAR-02",
+		typeof(a) == "table" and typeof(b) == "table" and a.Progreso > 0.1 and a.Progreso < 0.55 and b.Progreso > a.Progreso and b.Progreso < 0.95,
+		`se llena de a poco: {tostring(a and a.Progreso)} → {tostring(b and b.Progreso)}; tiempo {tostring(a and a.Tiempo)} → {tostring(b and b.Tiempo)}`
+	)
+	task.wait(T * 0.3 + 0.25)
+	local fin = cliente("BarraCasteo")
+	comprobar(
+		"BAR-03",
+		typeof(fin) == "table" and (fin.Existe == false or (fin.Estado == "Completo" and fin.Progreso >= 0.999)),
+		`al salir el hechizo queda llena y se apaga: {enc(HttpService, fin)}`
+	)
+	task.wait(1)
+	local nada = cliente("BarraCasteo")
+	comprobar("BAR-04", typeof(nada) == "table" and nada.Existe == false, `después no queda nada: {enc(HttpService, nada)}`)
+
+	-- 2. Se corta al moverse.
+	task.wait(1)
+	lanzar()
+	task.wait(T * 0.35)
+	x = c()
+	if x then
+		x.Raiz.CFrame = cf * CFrame.new(8, 0, 0)
+	end
+	task.wait(0.25)
+	local corte = cliente("BarraCasteo")
+	comprobar(
+		"BAR-05",
+		typeof(corte) == "table" and corte.Existe == true and corte.Estado == "Interrumpido" and corte.Nombre == "Interrumpido" and corte.Progreso < 0.8,
+		`al moverse se corta y lo dice: {enc(HttpService, corte)}; avisos [{avisos()}]`
+	)
+	task.wait(1.2)
+	local nada2 = cliente("BarraCasteo")
+	comprobar("BAR-06", typeof(nada2) == "table" and nada2.Existe == false, `y se apaga: {enc(HttpService, nada2)}`)
+end
+
+------------------------------------------------------------------------
 -- Gemas, Joyería y equipo de 18 ranuras (pedido del 25/12): -Solo Gemas
 ------------------------------------------------------------------------
 
@@ -2846,6 +2946,20 @@ local ok, err = pcall(function()
 		task.wait(1)
 		marcaSoloGlobal = marcaSolo
 		vfxMago()
+		return
+	end
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "BarraCasteo" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoB = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoB, "Cliente de QA conectado por remote")
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		barraCasteo()
 		return
 	end
 	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Gemas" then

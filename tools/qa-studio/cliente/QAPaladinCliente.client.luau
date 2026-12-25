@@ -198,6 +198,32 @@ end)
 -- VFX (25/12): cuánto dibujó el cliente ahora mismo (evidencia de que el
 -- efecto existe), lo creado desde la consulta anterior y cuántas piezas del
 -- servidor ocultó.
+-- Barra de casteo sobre la cabeza propia: estado, llenado y textos.
+function acciones.BarraCasteo()
+	local pg = jugador:FindFirstChildOfClass("PlayerGui")
+	local personaje = jugador.Character
+	if not pg or not personaje then
+		return { Existe = false }
+	end
+	for _, g in pg:GetChildren() do
+		if g:IsA("BillboardGui") and g.Name == "BarraCasteo" and g.Adornee and g.Adornee:IsDescendantOf(personaje) then
+			local relleno = g:FindFirstChild("Relleno", true)
+			local nombre = g:FindFirstChild("Nombre", true)
+			local tiempo = g:FindFirstChild("Tiempo", true)
+			return {
+				Existe = true,
+				Estado = g:GetAttribute("Estado"),
+				Progreso = if relleno and relleno:IsA("Frame") then relleno.Size.X.Scale else -1,
+				Nombre = if nombre and nombre:IsA("TextLabel") then nombre.Text else "",
+				Tiempo = if tiempo and tiempo:IsA("TextLabel") then tiempo.Text else "",
+				Ancla = g.Adornee.Name,
+				Altura = g.StudsOffsetWorldSpace.Y,
+			}
+		end
+	end
+	return { Existe = false }
+end
+
 function acciones.VfxConteo()
 	local creadas: { [string]: any } = table.clone(vfxCreadas)
 	creadas.Eventos = table.concat(vfxAcciones, ",")

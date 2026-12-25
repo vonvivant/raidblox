@@ -3326,7 +3326,7 @@ local function intentarHabilidad(
 		Fin = t + tiempoCasteo,
 		GenElemental = genElemental,
 	}
-	emitir(c.Raiz.Position, "Casteo", c.Modelo, hab.Id, { Duracion = tiempoCasteo })
+	emitir(c.Raiz.Position, "Casteo", c.Modelo, hab.Id, { Duracion = tiempoCasteo, Nombre = hab.Nombre })
 	if player then
 		NetworkBridge.Server.FireClient("HabilidadEstado", player, {
 			Indice = indice,
