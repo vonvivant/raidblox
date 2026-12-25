@@ -1108,6 +1108,7 @@ local function vfxMago()
 				then x.Modelo
 				else munieco.Modelo
 			local punto = if h.Objetivo == "AreaAliados" then x.Raiz.Position else munieco.Raiz.Position
+			cliente("VfxConteo") -- empieza la cuenta de lo creado por esta
 			cliente("Usar", MagoElementalConfig.IndiceDe(id), objetivo, punto)
 			if lento then
 				for _ = 1, 2 do
@@ -1124,8 +1125,12 @@ local function vfxMago()
 			local n = cliente("VfxConteo")
 			caso(
 				"VFX-" .. id,
-				if typeof(n) == "table" and (n.Piezas or 0) + (n.Emisores or 0) > 0 then "APROBADO" else "FALLA",
-				`{h.Nombre} (Cat {h.Categoria}, casteo {h.TiempoCasteo} s): el cliente dibujó {HttpService:JSONEncode(n)}`
+				if typeof(n) == "table" and typeof(n.Creadas) == "table" and (n.Creadas.Piezas or 0) + (n.Creadas.Emisores or 0) > 0
+					then "APROBADO"
+					else "FALLA",
+				`{h.Nombre} (Cat {h.Categoria}, casteo {h.TiempoCasteo} s): el cliente dibujó {HttpService:JSONEncode(n)}; mago vivo {tostring(
+					c() ~= nil and CombatManager.EstaVivo(c())
+				)}, avisos [{avisos()}]`
 			)
 			task.wait(if h.Categoria >= 3 then 2 else 1.6)
 		end

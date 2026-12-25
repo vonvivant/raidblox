@@ -164,9 +164,39 @@ function acciones.Camara(desde: Vector3?, mirar: Vector3?)
 	return { Ok = true }
 end
 
+-- VFX (25/12): cuántas piezas creó el cliente desde la consulta anterior
+-- (los efectos cortos ya no están cuando se pregunta).
+local vfxCreadas: { [string]: number } = { Piezas = 0, Emisores = 0, Luces = 0, Haces = 0 }
+local function vigilarVfx(f: Instance)
+	f.DescendantAdded:Connect(function(d: Instance)
+		if d:IsA("BasePart") then
+			vfxCreadas.Piezas += 1
+		elseif d:IsA("ParticleEmitter") then
+			vfxCreadas.Emisores += 1
+		elseif d:IsA("PointLight") then
+			vfxCreadas.Luces += 1
+		elseif d:IsA("Beam") or d:IsA("Trail") then
+			vfxCreadas.Haces += 1
+		end
+	end)
+end
+if workspace:FindFirstChild("VfxLocal") then
+	vigilarVfx(workspace.VfxLocal)
+end
+workspace.ChildAdded:Connect(function(h: Instance)
+	if h.Name == "VfxLocal" then
+		vigilarVfx(h)
+	end
+end)
+
 -- VFX (25/12): cuánto dibujó el cliente ahora mismo (evidencia de que el
--- efecto existe) y cuántas piezas del servidor ocultó.
+-- efecto existe), lo creado desde la consulta anterior y cuántas piezas del
+-- servidor ocultó.
 function acciones.VfxConteo()
+	local creadas = table.clone(vfxCreadas)
+	for k in vfxCreadas do
+		vfxCreadas[k] = 0
+	end
 	local carpeta = workspace:FindFirstChild("VfxLocal")
 	local piezas, emisores, luces, haces = 0, 0, 0, 0
 	if carpeta then
@@ -193,7 +223,7 @@ function acciones.VfxConteo()
 			end
 		end
 	end
-	return { Piezas = piezas, Emisores = emisores, Luces = luces, Haces = haces, Ocultas = ocultas }
+	return { Piezas = piezas, Emisores = emisores, Luces = luces, Haces = haces, Ocultas = ocultas, Creadas = creadas }
 end
 
 -- Gemas y joyería (25/12): fabricar una receta por el remote real.
