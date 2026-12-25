@@ -2327,6 +2327,14 @@ local ok, err = pcall(function()
 			end
 		end
 		caso("REC-ARENA", "OBSERVADO", `carteles de nodos de la Guerra en el mundo: {arena}`)
+		-- El place de QA no tiene mapa: un piso bajo la zona de los nodos de
+		-- prueba para poder pararse al lado (en el juego lo pone el mapa).
+		local piso = Instance.new("Part")
+		piso.Name = "QA_PisoRecoleccion"
+		piso.Anchored = true
+		piso.Size = Vector3.new(160, 1, 120)
+		piso.CFrame = CFrame.new(90, -0.5, -60)
+		piso.Parent = workspace
 		for id, n in porTipo do
 			AntiCheatR.Mover(jugador, CFrame.new(n.Position + Vector3.new(4, 3, 0)))
 			task.wait(3)
