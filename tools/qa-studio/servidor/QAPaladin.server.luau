@@ -2329,8 +2329,14 @@ local ok, err = pcall(function()
 		caso("REC-ARENA", "OBSERVADO", `carteles de nodos de la Guerra en el mundo: {arena}`)
 		for id, n in porTipo do
 			AntiCheatR.Mover(jugador, CFrame.new(n.Position + Vector3.new(4, 3, 0)))
-			task.wait(1.2)
-			local r = cliente("Prompts")
+			task.wait(3)
+			local r = cliente("Prompts", n.Name)
+			local rs = c() and c().Raiz.Position or Vector3.zero
+			caso(
+				"REC-DATO-" .. id,
+				"OBSERVADO",
+				`servidor: nodo en {math.floor(n.Position.X)},{math.floor(n.Position.Y)},{math.floor(n.Position.Z)}, jugador en {math.floor(rs.X)},{math.floor(rs.Y)},{math.floor(rs.Z)}; cliente: raíz {tostring(r and r.Raiz)}, streaming {tostring(r and r.Streaming)}, copias [{tostring(r and r.Copias)}]`
+			)
 			local visto = typeof(r) == "table" and typeof(r.Vistos) == "string" and string.find(r.Vistos, n.Name, 1, true) ~= nil
 			comprobar(
 				"REC-" .. id,

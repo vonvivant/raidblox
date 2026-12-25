@@ -44,7 +44,7 @@ end)
 ProximityPromptService.PromptHidden:Connect(function(prompt)
 	promptsVistos[prompt] = nil
 end)
-function acciones.Prompts()
+function acciones.Prompts(nombre: string?)
 	local lista = {}
 	for prompt in promptsVistos do
 		local padre = prompt.Parent
@@ -63,7 +63,19 @@ function acciones.Prompts()
 			end
 		end
 	end
+	local copias = {}
+	if typeof(nombre) == "string" then
+		for _, d in workspace:GetDescendants() do
+			if d.Name == nombre and d:IsA("BasePart") then
+				local pp = d:FindFirstChildOfClass("ProximityPrompt")
+				table.insert(copias, `{math.floor(d.Position.X)},{math.floor(d.Position.Y)},{math.floor(d.Position.Z)} cartel {pp ~= nil}`)
+			end
+		end
+	end
 	return {
+		Raiz = if raiz then `{math.floor(raiz.Position.X)},{math.floor(raiz.Position.Y)},{math.floor(raiz.Position.Z)}` else "-",
+		Streaming = workspace.StreamingEnabled,
+		Copias = table.concat(copias, " | "),
 		Servicio = ProximityPromptService.Enabled,
 		MaxVisibles = ProximityPromptService.MaxPromptsVisible,
 		Vistos = table.concat(lista, ", "),
