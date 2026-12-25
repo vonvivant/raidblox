@@ -747,12 +747,15 @@ local function dash(c: Combatiente, hab: Habilidad, _objetivo: Combatiente?, apu
 	if not cf then
 		cf = destinoDash(c, hab, apunte)
 	end
+	-- El rayo va de donde estaba a donde llega: el origen se toma antes de
+	-- moverlo (después, los dos puntos eran el mismo y no se dibujaba nada).
+	local desde = c.Raiz.Position
 	if not cf or not Desplazamiento.Mover(c, cf :: CFrame) then
 		CombatManager.Reembolsar(c, hab)
 		CombatManager.Anunciar(c, "No hay lugar seguro hacia ahí.")
 		return
 	end
-	rayo(c.Raiz.Position, (cf :: CFrame).Position, colorDe(hab), 0.6, 0.25, hab.Id)
+	rayo(desde, (cf :: CFrame).Position, colorDe(hab), 0.6, 0.25, hab.Id)
 end
 
 local paramsMuro = OverlapParams.new()
