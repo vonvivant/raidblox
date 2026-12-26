@@ -2194,20 +2194,37 @@ local function profeta()
 	local function aprox(a: number, b: number, tol: number?): boolean
 		return math.abs(a - b) <= (tol or 0.01)
 	end
+	-- Costo medido sin la regeneración natural (que lo tapa en un jugador de
+	-- nivel alto) y vida medida en combate (sin la regeneración de afuera).
+	local function costoDe(fn: () -> ()): number
+		local regen = x.Stats.RegenMana
+		x.Stats.RegenMana = 0
+		local m = x.Mana
+		fn()
+		local gasto = m - x.Mana
+		x.Stats.RegenMana = regen
+		return gasto
+	end
+	local function enCombate()
+		munieco = A
+		golpe(1, "Fisico")
+	end
 
 	-- 001 Golpe Rúnico: daño mágico, 3 de maná.
 	preparar()
 	local v0 = A.Humanoid.Health
-	local m0 = x.Mana
-	usar("PROFETA_001", A.Modelo)
-	task.wait(0.6)
-	comprobar("PRO-001", A.Humanoid.Health < v0 and aprox(m0 - x.Mana, 3, 0.6), `daño {math.floor(v0 - A.Humanoid.Health)}, maná {string.format("%.1f", m0 - x.Mana)}; avisos [{avisos()}]`)
+	local g1 = costoDe(function()
+		usar("PROFETA_001", A.Modelo)
+		task.wait(0.6)
+	end)
+	comprobar("PRO-001", A.Humanoid.Health < v0 and aprox(g1, 3, 0.01), `daño {math.floor(v0 - A.Humanoid.Health)}, maná {string.format("%.2f", g1)}; avisos [{avisos()}]`)
 
 	-- 002 Fuerza: sin selección cae en él; con un enemigo seleccionado se rechaza sin gastar.
 	preparar()
-	m0 = x.Mana
-	usar("PROFETA_002", A.Modelo)
-	local rechazo = F("Ataque") == 0 and aprox(x.Mana, m0, 0.6)
+	local g2 = costoDe(function()
+		usar("PROFETA_002", A.Modelo)
+	end)
+	local rechazo = F("Ataque") == 0 and g2 == 0
 	local av = avisos()
 	usar("PROFETA_002")
 	comprobar("PRO-002", rechazo and F("Ataque") == 15, `enemigo rechazado {tostring(rechazo)} [{av}], ataque +{F("Ataque")}`)
@@ -2228,6 +2245,7 @@ local function profeta()
 	-- 008 Vitalidad: vida máxima ×1,10 sin curar (vida absoluta).
 	preparar()
 	local max0 = x.Humanoid.MaxHealth
+	enCombate()
 	x.Humanoid.Health = max0 * 0.5
 	local h0 = x.Humanoid.Health
 	usar("PROFETA_008")
@@ -2251,6 +2269,7 @@ local function profeta()
 
 	-- 011 Inspiración: cura una vez y +30 % de poder.
 	preparar()
+	enCombate()
 	x.Humanoid.Health = x.Humanoid.MaxHealth * 0.5
 	local h11 = x.Humanoid.Health
 	usar("PROFETA_011")
@@ -2267,10 +2286,10 @@ local function profeta()
 	-- 013 Concentración: −10 % al costo (Fuerza 12 -> 10,8) y maná propio.
 	preparar()
 	usar("PROFETA_013")
-	m0 = x.Mana
-	usar("PROFETA_002")
-	local c13 = m0 - x.Mana
-	comprobar("PRO-013", c13 > 10 and c13 < 12 and F("RegenMana") == 20, `Fuerza costó {string.format("%.2f", c13)}, regeneración +{F("RegenMana")}`)
+	local c13 = costoDe(function()
+		usar("PROFETA_002")
+	end)
+	comprobar("PRO-013", c13 == math.floor(12 * 0.9) and F("RegenMana") == 20, `Fuerza costó {string.format("%.2f", c13)}, regeneración +{F("RegenMana")}`)
 
 	-- 014–020 y 022, 024, 026–028: sus familias.
 	local casos: { { any } } = {
@@ -2314,13 +2333,13 @@ local function profeta()
 	-- 025 Avatar: bendición nueva ×1,25 y a mitad de costo; al terminar vuelve a la base.
 	preparar()
 	usar("PROFETA_025")
-	m0 = x.Mana
-	usar("PROFETA_002")
-	local c25 = m0 - x.Mana
+	local c25 = costoDe(function()
+		usar("PROFETA_002")
+	end)
 	local conAvatar = F("Ataque")
 	ProfetaManager.TerminarAvatar(x)
 	task.wait(0.2)
-	comprobar("PRO-025", aprox(conAvatar, 18.75) and aprox(c25, 6, 0.6) and F("Ataque") == 15, `ataque +{conAvatar} -> +{F("Ataque")}, Fuerza costó {string.format("%.1f", c25)}`)
+	comprobar("PRO-025", aprox(conAvatar, 18.75) and aprox(c25, 6, 0.01) and F("Ataque") == 15, `ataque +{conAvatar} -> +{F("Ataque")}, Fuerza costó {string.format("%.1f", c25)}`)
 
 	-- 029 Pacto: +50 % de lo que queda, una sola vez; protege de disipar.
 	preparar()
@@ -2343,9 +2362,10 @@ local function profeta()
 	local esperado = h2 + 0.5 * (h2 - t1)
 	usar("PROFETA_029")
 	local h2c = hastaDe("PROFETA_002")
+	local auraIgual = aprox(hastaDe("PROFETA_009"), h9, 0.01)
 	local quitadas = ProfetaManager.Disipar(x, 5)
 	local _ = t0
-	comprobar("PRO-029", aprox(h2b, esperado, 0.6) and aprox(h2c, h2b, 0.01) and aprox(hastaDe("PROFETA_009"), h9, 0.01) and quitadas == 1 and F("Ataque") == 15, `Fuerza {string.format("%.1f", h2 - t1)} s -> +{string.format("%.1f", h2b - h2)}, segundo Pacto +{string.format("%.2f", h2c - h2b)}, aura sin cambio {tostring(aprox(hastaDe("PROFETA_009"), h9, 0.01))}, disipadas {quitadas} (la protegida quedó)`)
+	comprobar("PRO-029", aprox(h2b, esperado, 0.6) and aprox(h2c, h2b, 0.01) and auraIgual and quitadas == 1 and F("Ataque") == 15, `Fuerza {string.format("%.1f", h2 - t1)} s -> +{string.format("%.1f", h2b - h2)}, segundo Pacto +{string.format("%.2f", h2c - h2b)}, aura sin cambio {tostring(auraIgual)}, disipadas {quitadas} (la protegida quedó)`)
 
 	-- 030 Legado: el Profeta es de soporte.
 	preparar()

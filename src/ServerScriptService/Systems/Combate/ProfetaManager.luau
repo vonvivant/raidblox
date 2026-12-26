@@ -488,6 +488,35 @@ local function grupo(c: Combatiente, hab: Habilidad)
 	CombatManager.EmitirVisual(c.Raiz.Position, "Accion", c.Modelo, id, { Radio = radio })
 end
 
+-- Termina el Avatar de `c` antes de tiempo (muerte): lo que dio con él vuelve
+-- a la base y lo que solo alcanzó por el alcance extra se termina.
+local function terminarAvatar(c: Combatiente)
+	if not avatares[c] then
+		return
+	end
+	avatares[c] = nil
+	local t = ahora()
+	for receptor, tabla in aplicaciones do
+		local cambio = false
+		for _, a in tabla do
+			if a.Emisor == c then
+				if a.OverlayHasta and a.OverlayHasta > t then
+					a.OverlayHasta = t
+					cambio = true
+				end
+				if a.SoloAvatar and a.Hasta > t then
+					a.Hasta = t
+					cambio = true
+				end
+			end
+		end
+		if cambio then
+			refrescar(receptor)
+		end
+	end
+	CombatManager.PublicarEfectos(c)
+end
+
 local function avatar(c: Combatiente, hab: Habilidad)
 	avatares[c] = ahora() + B.Avatar.Duracion
 	CombatManager.Anunciar(c, hab.Nombre)
@@ -735,7 +764,9 @@ function ProfetaManager.Init()
 			if avatarActivo(c) and esProfetaId(hab) and hab.Id ~= "PROFETA_001" and hab.Id ~= "PROFETA_025" then
 				reduccion = math.max(reduccion, B.Avatar.Descuento)
 			end
-			return ReglasProfeta.FactorCosto(reduccion, B.Topes.Eficiencia)
+			-- El motor redondea para abajo: un costo positivo nunca queda en 0.
+			local f = ReglasProfeta.FactorCosto(reduccion, B.Topes.Eficiencia)
+			return math.max(f, 1 / hab.CostoMana)
 		end,
 		CuraHecha = function(f: Combatiente): number
 			return 1 + familia(f, "CuraHecha") / 100
@@ -802,25 +833,8 @@ function ProfetaManager.Init()
 		aplicaciones[c] = nil
 		ultimaVida[c] = nil
 		ultimoMovimiento[c] = nil
-		-- El emisor pierde su Avatar; lo que dio con él vuelve a la base y
-		-- lo que solo alcanzó por el alcance extra se termina.
-		if avatares[c] then
-			avatares[c] = nil
-			local t = ahora()
-			for receptor, tabla in aplicaciones do
-				for _, a in tabla do
-					if a.Emisor == c then
-						if a.OverlayHasta and a.OverlayHasta > t then
-							a.OverlayHasta = t
-						end
-						if a.SoloAvatar then
-							a.Hasta = math.min(a.Hasta, t)
-						end
-					end
-				end
-				refrescar(receptor)
-			end
-		end
+		-- El emisor pierde su Avatar.
+		terminarAvatar(c)
 	end)
 	CombatManager.RegistrarCambioClase(function(player: Player)
 		ProfetaManager.Limpiar(player)
@@ -832,8 +846,8 @@ end
 
 -- Solo para pruebas de Studio: termina el Avatar ya.
 function ProfetaManager.TerminarAvatar(c: Combatiente)
-	if RunService:IsStudio() and avatares[c] then
-		avatares[c] = ahora()
+	if RunService:IsStudio() then
+		terminarAvatar(c)
 	end
 end
 
