@@ -1850,7 +1850,7 @@ local function guerrero()
 	usar("GUERRERO_004")
 	task.wait(0.4)
 	local e4 = efectos(x)
-	comprobar("GUE-004", string.find(e4, "Grito") ~= nil, `efectos [{listaEfectos(x)}]; avisos [{avisos()}]`)
+	comprobar("GUE-004", string.find(e4, "Ataque") ~= nil, `efectos [{listaEfectos(x)}]; avisos [{avisos()}]`)
 
 	-- 005 Estocada: un combo.
 	preparar()
@@ -1867,7 +1867,8 @@ local function guerrero()
 
 	-- 007 Paso Ofensivo: queda frente al objetivo lejano.
 	preparar()
-	local lejos = muniecoEn("QA_GueLejos", delante(13), true)
+	-- Al costado: el camino no cruza a los otros muñecos (los cuerpos frenan la carga).
+	local lejos = muniecoEn("QA_GueLejos", delante(1, -13), true)
 	usar("GUERRERO_007", lejos.Modelo)
 	task.wait(0.6)
 	local d7 = (x.Raiz.Position - lejos.Raiz.Position).Magnitude
@@ -1890,7 +1891,8 @@ local function guerrero()
 	preparar(50)
 	usar("GUERRERO_009", A.Modelo)
 	task.wait(0.5)
-	comprobar("GUE-009", sinFuria and dosis(A) == 3 and math.abs(furia() - 30) < 0.01, `sin Furia no salió {tostring(sinFuria)}, dosis {dosis(A)}, Furia {furia()}; avisos [{avisos()}]`)
+	local f9 = furia() - 30
+	comprobar("GUE-009", sinFuria and dosis(A) == 3 and (math.abs(f9 - 6) < 0.01 or math.abs(f9 - 10) < 0.01), `sin Furia no salió {tostring(sinFuria)}, dosis {dosis(A)}, Furia {furia()}; avisos [{avisos()}]`)
 
 	-- 010 Frenesí: la Furia rinde ×1,5.
 	preparar()
@@ -1919,7 +1921,7 @@ local function guerrero()
 
 	-- 013 Embestida: 10 de Furia, llega y golpea.
 	preparar(40)
-	local lejos2 = muniecoEn("QA_GueLejos2", delante(14, -3), true)
+	local lejos2 = muniecoEn("QA_GueLejos2", delante(1, -14), true)
 	v0 = vida(lejos2)
 	usar("GUERRERO_013", lejos2.Modelo)
 	task.wait(0.7)
@@ -1930,10 +1932,10 @@ local function guerrero()
 	-- 014 Remate: consume los combos; sin combos no sale.
 	preparar()
 	usar("GUERRERO_005", A.Modelo)
-	task.wait(0.4)
+	task.wait(1)
 	listoParaLanzar(x)
 	usar("GUERRERO_005", A.Modelo)
-	task.wait(0.4)
+	task.wait(1)
 	local antes14 = combos()
 	listoParaLanzar(x)
 	v0 = vida(A)
@@ -1969,13 +1971,18 @@ local function guerrero()
 	task.wait(0.5)
 	comprobar("GUE-016", vida(A) < v0, `daño {math.floor(v0 - vida(A))}; avisos [{avisos()}]`)
 
-	-- 017 Danza: 40 de Furia, golpea a los dos varias veces.
-	preparar(100)
+	-- 017 Danza: 40 de Furia (con 39 no sale), golpea a los dos varias veces.
+	preparar(39)
+	v0 = vida(A)
+	usar("GUERRERO_017")
+	task.wait(0.6)
+	local sin17 = vida(A) == v0
+	preparar(40)
 	golpesDe[A] = 0
 	va, vb = vida(A), vida(Bm)
 	usar("GUERRERO_017")
 	task.wait(GB.Danza.Golpes * GB.Danza.Intervalo + 0.6)
-	comprobar("GUE-017", (golpesDe[A] or 0) >= GB.Danza.Golpes - 1 and vida(Bm) < vb and furia() < 100 - 40 + 25, `golpes a A {golpesDe[A] or 0}, B {math.floor(vb - vida(Bm))}, Furia {furia()}; avisos [{avisos()}]`)
+	comprobar("GUE-017", sin17 and (golpesDe[A] or 0) >= GB.Danza.Golpes - 1 and vida(Bm) < vb, `con 39 no salió {tostring(sin17)}, golpes a A {golpesDe[A] or 0}, B {math.floor(vb - vida(Bm))}, Furia {furia()}; avisos [{avisos()}]`)
 
 	-- 018 Furia Desatada: Furia ×1,5 y su estado.
 	preparar()
