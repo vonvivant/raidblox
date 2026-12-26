@@ -292,6 +292,52 @@ for _, h in MagoElementalConfig.Habilidades do
 	VisualConfig[h.Id] = v
 end
 
+-- Guerrero (25/12): las cuatro de siempre con su visual, y el resto con las
+-- animaciones y efectos de cuerpo a cuerpo que ya existen. Provisional.
+do
+	local ACERO = Color3.fromRGB(235, 235, 245)
+	local SANGRE = Color3.fromRGB(200, 30, 40)
+	local FURIA = Color3.fromRGB(255, 110, 40)
+	local GuerreroConfig = require(script.Parent.GuerreroConfig)
+	local estilos: { [string]: Visual } = {
+		GUERRERO_005 = { Anim = "Estocada", Arma = ACERO, Impacto = { Estilo = "Chispas", Color = ACERO } },
+		GUERRERO_006 = { Anim = "Tajo", Arma = SANGRE, Impacto = { Estilo = "Veneno", Color = SANGRE } },
+		GUERRERO_007 = { Anim = "Estocada", Arma = ACERO },
+		GUERRERO_008 = { Anim = "Golpe", Arma = ACERO, Impacto = { Estilo = "Chispas", Color = FURIA } },
+		GUERRERO_009 = { Anim = "Pesado", Arma = SANGRE, Impacto = { Estilo = "Veneno", Color = SANGRE } },
+		GUERRERO_010 = { Anim = "Grito", Area = { Estilo = "Aura", Color = FURIA } },
+		GUERRERO_011 = { Anim = "Giro", Arma = ACERO, Area = { Estilo = "Torbellino", Color = ACERO } },
+		GUERRERO_012 = { Anim = "Pesado", Arma = ACERO, Impacto = { Estilo = "Explosion", Color = ACERO } },
+		GUERRERO_013 = { Anim = "Estocada", Arma = FURIA, Impacto = { Estilo = "Explosion", Color = FURIA } },
+		GUERRERO_014 = { Anim = "Pesado", Arma = SANGRE, Impacto = { Estilo = "Explosion", Color = SANGRE } },
+		GUERRERO_015 = { Anim = "Tajo", Arma = ACERO, Impacto = { Estilo = "Chispas", Color = ACERO } },
+		GUERRERO_016 = { Anim = "Golpe", Arma = ACERO, Impacto = { Estilo = "Chispas", Color = ACERO } },
+		GUERRERO_017 = { Anim = "Giro", Arma = ACERO, Area = { Estilo = "Torbellino", Color = ACERO } },
+		GUERRERO_018 = { Anim = "Grito", Area = { Estilo = "Aura", Color = FURIA } },
+		GUERRERO_019 = { Anim = "Giro", Arma = SANGRE, Area = { Estilo = "Torbellino", Color = SANGRE } },
+		GUERRERO_020 = { Anim = "Pesado", Arma = FURIA, Impacto = { Estilo = "Explosion", Color = FURIA } },
+		GUERRERO_021 = { Anim = "Guardia", Area = { Estilo = "Aura", Color = ACERO } },
+		GUERRERO_022 = { Anim = "Giro", Arma = FURIA, Area = { Estilo = "Torbellino", Color = FURIA } },
+		GUERRERO_023 = { Anim = "Pesado", Arma = ACERO, Impacto = { Estilo = "Explosion", Color = ACERO } },
+		GUERRERO_024 = { Anim = "Grito", Area = { Estilo = "Aura", Color = ACERO } },
+		GUERRERO_025 = { Anim = "Grito", Area = { Estilo = "Aura", Color = FURIA } },
+		GUERRERO_026 = { Anim = "Pesado", Arma = FURIA, Impacto = { Estilo = "Explosion", Color = FURIA } },
+		GUERRERO_027 = { Anim = "Giro", Arma = SANGRE, Area = { Estilo = "Torbellino", Color = SANGRE } },
+		GUERRERO_028 = { Anim = "Grito", Impacto = { Estilo = "Raices", Color = FURIA } },
+		GUERRERO_029 = { Anim = "Pisoton", Area = { Estilo = "Onda", Color = SANGRE } },
+		GUERRERO_030 = { Anim = "Grito", Area = { Estilo = "Aura", Color = FURIA } },
+	}
+	for _, h in GuerreroConfig.Habilidades do
+		local legado = nil
+		for viejo, nuevo in GuerreroConfig.Legado do
+			if nuevo == h.Id then
+				legado = viejo
+			end
+		end
+		VisualConfig[h.Id] = estilos[h.Id] or (if legado then VisualConfig[legado] else nil) or { Anim = "Tajo" }
+	end
+end
+
 -- Archimago (25/12): solo la animación del cuerpo; los efectos los dibuja
 -- VfxMagoElemental con sus recetas (VfxElementalConfig).
 local ArchimagoConfig = require(script.Parent.ArchimagoConfig)

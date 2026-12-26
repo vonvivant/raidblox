@@ -25,6 +25,7 @@ local HealerConfig = require(script.Parent.HealerConfig)
 local ArcanistaConfig = require(script.Parent.ArcanistaConfig)
 local ChamanConfig = require(script.Parent.ChamanConfig)
 local ArchimagoConfig = require(script.Parent.ArchimagoConfig)
+local GuerreroConfig = require(script.Parent.GuerreroConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -158,63 +159,19 @@ local Clases: { [string]: DefinicionClase } = {
 		},
 	},
 
+	-- Guerrero (orden del 22/12, docs/guerrero.md): mismas estadísticas de
+	-- siempre; 30 habilidades (las cuatro viejas, con sus números, son
+	-- GUERRERO_001–004).
 	Guerrero = {
 		Nombre = "Guerrero",
 		Rol = "Daño cuerpo a cuerpo",
-		Descripcion = "Golpes poderosos de cerca y gritos que animan al grupo.",
+		Descripcion = "Berserker de filo: Furia, combos, hemorragias y golpes devastadores de cerca.",
 		Base = stats(130, 50, 2, 16, 3, 12, 0.1),
 		PorNivel = stats(14, 3, 0.1, 2.5, 0.3, 1.5, 0),
 		MultiplicadorAmenaza = 1,
-		Habilidades = {
-			{
-				Id = "Tajo",
-				Nombre = "Tajo",
-				Descripcion = "Ataque básico con el arma.",
-				CostoMana = 0,
-				Cooldown = 1.5,
-				Rango = 8,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 12, Escala = "Ataque", Factor = 1.0 } },
-			},
-			{
-				Id = "GolpeBrutal",
-				Nombre = "Golpe Brutal",
-				Descripcion = "Un golpe que hace mucho daño.",
-				CostoMana = 15,
-				Cooldown = 6,
-				Rango = 8,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 25, Escala = "Ataque", Factor = 1.6 } },
-			},
-			{
-				Id = "Torbellino",
-				Nombre = "Torbellino",
-				Descripcion = "Gira y golpea a todos los enemigos cercanos.",
-				CostoMana = 20,
-				Cooldown = 10,
-				Rango = 0,
-				TiempoCasteo = 0,
-				Objetivo = "AreaEnemigos",
-				Centro = "Propio",
-				Radio = 10,
-				Efectos = { { Tipo = "Danio", Escuela = "Fisico", Base = 15, Escala = "Ataque", Factor = 0.9 } },
-			},
-			{
-				Id = "GritoGuerra",
-				Nombre = "Grito de Guerra",
-				Descripcion = "+25% de ataque para vos y tus aliados cercanos durante 8 s.",
-				CostoMana = 20,
-				Cooldown = 25,
-				Rango = 0,
-				TiempoCasteo = 0,
-				Objetivo = "AreaAliados",
-				Centro = "Propio",
-				Radio = 20,
-				Efectos = { { Tipo = "Aura", Stat = "Ataque", Porcentaje = 25, Duracion = 8 } },
-			},
-		},
+		Barras = 4,
+		Categorias = GuerreroConfig.Categorias,
+		Habilidades = GuerreroConfig.Habilidades,
 	},
 
 	-- Archimago (25/12): la evolución del Mago, con las mismas estadísticas.
@@ -651,6 +608,9 @@ end
 function ClassConfig.HabilidadCanonica(clase: string, id: string): string
 	if clase == ArchimagoConfig.ClaseId then
 		return ArchimagoConfig.Legado[id] or id
+	end
+	if clase == GuerreroConfig.ClaseId then
+		return GuerreroConfig.Legado[id] or id
 	end
 	return id
 end

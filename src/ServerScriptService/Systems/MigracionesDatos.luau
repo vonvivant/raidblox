@@ -92,7 +92,9 @@ local MIGRACIONES: { [number]: (any) -> any } = {
 		end
 		return datos
 	end,
-	-- v7 -> v8: el Mago pasa a ser el Archimago (25/12, docs/archimago.md).
+	-- v7 -> v8: el Mago pasa a ser el Archimago (25/12, docs/archimago.md), y
+	-- las cuatro habilidades del Guerrero toman sus ids GUERRERO_001–004
+	-- (docs/guerrero.md; misma habilidad, mismos números).
 	-- La clase, las barras y las recargas largas de la clase vieja pasan a la
 	-- nueva con los ids del catálogo de 30. Nivel, experiencia, inventario,
 	-- equipo, oro, talentos (mismos ids en el árbol del Archimago) y todo lo
@@ -112,9 +114,21 @@ local MIGRACIONES: { [number]: (any) -> any } = {
 			NovaEscarcha = "ARCHIMAGO_006",
 			Meteoro = "ARCHIMAGO_009",
 		}
+		local MAPA_GUERRERO: { [string]: string } = {
+			Tajo = "GUERRERO_001",
+			GolpeBrutal = "GUERRERO_002",
+			Torbellino = "GUERRERO_003",
+			GritoGuerra = "GUERRERO_004",
+		}
 		local function nuevoId(x: any): any
 			if typeof(x) == "string" then
-				return MAPA[x] or x
+				return MAPA[x] or MAPA_GUERRERO[x] or x
+			end
+			return x
+		end
+		local function idGuerrero(x: any): any
+			if typeof(x) == "string" then
+				return MAPA_GUERRERO[x] or x
 			end
 			return x
 		end
@@ -194,10 +208,29 @@ local MIGRACIONES: { [number]: (any) -> any } = {
 			end
 			bv.Mago = nil
 		end
+		-- Guerrero: sus barras, con los ids nuevos (en el mismo lugar).
+		if typeof(bpc) == "table" and typeof(bpc.Guerrero) == "table" then
+			for i, v in bpc.Guerrero do
+				bpc.Guerrero[i] = idGuerrero(v)
+			end
+		end
+		if typeof(bv) == "table" and typeof(bv.Guerrero) == "table" and typeof(bv.Guerrero.Barras) == "table" then
+			for _, botones in bv.Guerrero.Barras do
+				if typeof(botones) == "table" then
+					for boton, id in botones do
+						botones[boton] = idGuerrero(id)
+					end
+				end
+			end
+		end
 		-- Recargas largas guardadas (vencimiento por id).
 		local largos = datos.CooldownsLargos
 		if typeof(largos) == "table" then
-			for viejo, nuevo in MAPA do
+			local todos: { [string]: string } = table.clone(MAPA)
+			for k, v in MAPA_GUERRERO do
+				todos[k] = v
+			end
+			for viejo, nuevo in todos do
 				local v = largos[viejo]
 				if v ~= nil then
 					largos[viejo] = nil

@@ -1675,6 +1675,437 @@ local function archimago()
 end
 
 ------------------------------------------------------------------------
+-- Guerrero (orden del 25/12): -Solo Guerrero. Las 30 habilidades por el
+-- remote real del cliente, midiendo lo que cada una cambia: vida, Furia,
+-- combos, dosis de hemorragia, posición, estados.
+------------------------------------------------------------------------
+
+local function guerrero()
+	local GuerreroConfig = require(Configs.GuerreroConfig)
+	local GB = GuerreroConfig.Balance
+	local GuerreroManager = require(Systems.Combate.GuerreroManager)
+	local defG = ClassConfig.Clases.Guerrero
+	local idx: { [string]: number } = {}
+	for i, h in defG.Habilidades do
+		idx[h.Id] = i
+	end
+	local function T(): number
+		return CombatManager.Ahora()
+	end
+
+	elegir("Guerrero")
+	local okClase = esperar(function()
+		local d = DataManager.GetData(jugador)
+		return d ~= nil and d.Clase == "Guerrero" and c() ~= nil
+	end, 6)
+	comprobar("GUE-00", okClase, `clase {tostring(DataManager.GetData(jugador) and DataManager.GetData(jugador).Clase)}`)
+	DataManager.AddExperience(jugador, 10 ^ 9)
+	task.wait(1)
+	reiniciar()
+	local x = c()
+	if not x then
+		comprobar("GUE-01", false, "sin personaje")
+		return
+	end
+	local cf = x.Raiz.CFrame
+	local piso = Instance.new("Part")
+	piso.Name = "QA_PisoGuerrero"
+	piso.Anchored = true
+	piso.Size = Vector3.new(160, 1, 160)
+	local pies = x.Raiz.Position.Y - x.Humanoid.HipHeight - x.Raiz.Size.Y / 2
+	piso.CFrame = CFrame.new(cf.Position.X, pies - 0.5, cf.Position.Z)
+	piso.Parent = workspace
+
+	local muniecos: { any } = {}
+	local function muniecoEn(nombre: string, donde: CFrame, anclado: boolean, defensa: number?, rango: string?): any
+		local modelo = Instance.new("Model")
+		modelo.Name = nombre
+		local raiz = Instance.new("Part")
+		raiz.Name = "HumanoidRootPart"
+		raiz.Size = Vector3.new(2, 2, 1)
+		raiz.Anchored = anclado
+		raiz.CanCollide = true
+		raiz.CFrame = donde
+		raiz.Parent = modelo
+		local cabeza = Instance.new("Part")
+		cabeza.Name = "Head"
+		cabeza.Size = Vector3.new(1, 1, 1)
+		cabeza.Anchored = anclado
+		cabeza.CanCollide = false
+		cabeza.CFrame = donde * CFrame.new(0, 1.5, 0)
+		cabeza.Parent = modelo
+		if not anclado then
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = raiz
+			w.Part1 = cabeza
+			w.Parent = raiz
+		end
+		local hum = Instance.new("Humanoid")
+		hum.HipHeight = 1
+		hum.Parent = modelo
+		modelo.PrimaryPart = raiz
+		if rango then
+			modelo:SetAttribute("Rango", rango)
+		end
+		modelo.Parent = workspace
+		local m = CombatManager.RegistrarNpc(modelo, nombre, 10, Estadisticas.DeEnemigo(1000000, 20, defensa or 0))
+		table.insert(muniecos, m)
+		return m
+	end
+	local function delante(d: number, lado: number?): CFrame
+		return cf * CFrame.new(lado or 0, 0, -d) * CFrame.Angles(0, math.pi, 0)
+	end
+	local A = muniecoEn("QA_GueA", delante(4), true)
+	local Bm = muniecoEn("QA_GueB", delante(4, 4), true)
+
+	local function vida(m: any): number
+		return m.Humanoid.Health
+	end
+	local function sanarMuniecos()
+		for _, m in muniecos do
+			if m.Modelo.Parent then
+				m.Humanoid.Health = m.Humanoid.MaxHealth
+				m.AturdidoHasta = 0
+				m.InmuneAturdirHasta = 0
+				table.clear(m.Periodicos)
+				if m.Estado == "Stunned" then
+					m.Estado = "Idle"
+				end
+			end
+		end
+	end
+	local function preparar(furia: number?)
+		x = c()
+		if not x then
+			return
+		end
+		GuerreroManager.Limpiar(jugador)
+		x.Raiz.CFrame = cf
+		curarTodo(x)
+		listoParaLanzar(x)
+		CombatManager.FijarRecurso(x, 1)
+		sanarMuniecos()
+		task.wait(0.3)
+		GuerreroManager.FijarFuria(x, furia or 0)
+		avisos()
+	end
+	local function usar(id: string, objetivo: Instance?, punto: Vector3?)
+		cliente("Usar", idx[id], objetivo, punto)
+	end
+	local function furia(): number
+		local f = GuerreroManager.Estado(x)
+		return f
+	end
+	local function combos(): number
+		local _, n = GuerreroManager.Estado(x)
+		return n
+	end
+	local function dosis(m: any): number
+		local n = 0
+		for _, p in m.Periodicos do
+			if p.Veneno == GB.Hemorragia.Nombre then
+				n += p.Dosis or 1
+			end
+		end
+		return n
+	end
+	local golpesDe: { [any]: number } = {}
+	local conGolpes = CombatManager.DanioAplicado:Connect(function(fuente, objetivo, final)
+		if fuente == x and final > 0 then
+			golpesDe[objetivo] = (golpesDe[objetivo] or 0) + 1
+		end
+	end)
+	-- Furia ganada con un Tajo (sin crítico forzado: 6 o 10 por el crítico).
+	local function furiaDeTajo(): number
+		listoParaLanzar(x)
+		local f0 = furia()
+		usar("GUERRERO_001", A.Modelo)
+		task.wait(0.5)
+		return furia() - f0
+	end
+
+	-- 001 Tajo: daño y Furia (6, o 10 con crítico); el HUD la recibe.
+	preparar()
+	local v0 = vida(A)
+	local g1 = furiaDeTajo()
+	local hud = jugador:GetAttribute("FuriaGuerrero")
+	comprobar("GUE-001", vida(A) < v0 and (g1 == 6 or g1 == 10) and hud == furia(), `daño {math.floor(v0 - vida(A))}, Furia +{g1}, HUD {tostring(hud)}; avisos [{avisos()}]`)
+
+	-- 002 Golpe Brutal: daño.
+	preparar()
+	v0 = vida(A)
+	usar("GUERRERO_002", A.Modelo)
+	task.wait(0.5)
+	comprobar("GUE-002", vida(A) < v0, `daño {math.floor(v0 - vida(A))}; avisos [{avisos()}]`)
+
+	-- 003 Torbellino: los dos de alrededor.
+	preparar()
+	local va, vb = vida(A), vida(Bm)
+	usar("GUERRERO_003")
+	task.wait(0.5)
+	comprobar("GUE-003", vida(A) < va and vida(Bm) < vb, `A {math.floor(va - vida(A))}, B {math.floor(vb - vida(Bm))}; avisos [{avisos()}]`)
+
+	-- 004 Grito de Guerra: el buff de ataque en el Guerrero (Party).
+	preparar()
+	usar("GUERRERO_004")
+	task.wait(0.4)
+	local e4 = efectos(x)
+	comprobar("GUE-004", string.find(e4, "Grito") ~= nil, `efectos [{listaEfectos(x)}]; avisos [{avisos()}]`)
+
+	-- 005 Estocada: un combo.
+	preparar()
+	usar("GUERRERO_005", A.Modelo)
+	task.wait(0.5)
+	local c5 = combos()
+	comprobar("GUE-005", c5 == 1 and jugador:GetAttribute("CombosGuerrero") == 1, `combos {c5}; avisos [{avisos()}]`)
+
+	-- 006 Corte Desgarrante: una dosis de hemorragia.
+	preparar()
+	usar("GUERRERO_006", A.Modelo)
+	task.wait(0.5)
+	comprobar("GUE-006", dosis(A) == 1, `dosis {dosis(A)}; avisos [{avisos()}]`)
+
+	-- 007 Paso Ofensivo: queda frente al objetivo lejano.
+	preparar()
+	local lejos = muniecoEn("QA_GueLejos", delante(13), true)
+	usar("GUERRERO_007", lejos.Modelo)
+	task.wait(0.6)
+	local d7 = (x.Raiz.Position - lejos.Raiz.Position).Magnitude
+	comprobar("GUE-007", d7 <= GB.Paso.Frente + 1.5, `distancia {string.format("%.1f", d7)}; avisos [{avisos()}]`)
+	lejos.Modelo:Destroy()
+
+	-- 008 Corte Ascendente: daño y aturdimiento corto.
+	preparar()
+	v0 = vida(A)
+	usar("GUERRERO_008", A.Modelo)
+	task.wait(0.2)
+	comprobar("GUE-008", vida(A) < v0 and A.AturdidoHasta > T(), `daño {math.floor(v0 - vida(A))}, aturdido {tostring(A.AturdidoHasta > T())}; avisos [{avisos()}]`)
+
+	-- 009 Herida Profunda: 20 de Furia, 3 dosis; sin Furia no sale.
+	preparar(0)
+	v0 = vida(A)
+	usar("GUERRERO_009", A.Modelo)
+	task.wait(0.5)
+	local sinFuria = dosis(A) == 0
+	preparar(50)
+	usar("GUERRERO_009", A.Modelo)
+	task.wait(0.5)
+	comprobar("GUE-009", sinFuria and dosis(A) == 3 and math.abs(furia() - 30) < 0.01, `sin Furia no salió {tostring(sinFuria)}, dosis {dosis(A)}, Furia {furia()}; avisos [{avisos()}]`)
+
+	-- 010 Frenesí: la Furia rinde ×1,5.
+	preparar()
+	usar("GUERRERO_010")
+	task.wait(0.3)
+	local g10 = furiaDeTajo()
+	comprobar("GUE-010", g10 == 9 or g10 == 15, `Furia +{g10}; efectos [{listaEfectos(x)}]`)
+
+	-- 011 Media Luna: el de adelante sí, el de atrás no.
+	preparar()
+	local atras = muniecoEn("QA_GueAtras", cf * CFrame.new(0, 0, 4), true)
+	va = vida(A)
+	local vt = vida(atras)
+	usar("GUERRERO_011", nil, A.Raiz.Position)
+	task.wait(0.5)
+	comprobar("GUE-011", vida(A) < va and vida(atras) == vt, `adelante {math.floor(va - vida(A))}, atrás {math.floor(vt - vida(atras))}; avisos [{avisos()}]`)
+	atras.Modelo:Destroy()
+
+	-- 012 Rompearmaduras: −20 % de defensa.
+	preparar()
+	local duro = muniecoEn("QA_GueDuro", delante(4, -4), true, 100)
+	usar("GUERRERO_012", duro.Modelo)
+	task.wait(0.5)
+	local ef12 = efectos(duro)
+	comprobar("GUE-012", ef12 ~= "", `efectos del objetivo [{listaEfectos(duro)}]; avisos [{avisos()}]`)
+
+	-- 013 Embestida: 10 de Furia, llega y golpea.
+	preparar(40)
+	local lejos2 = muniecoEn("QA_GueLejos2", delante(14, -3), true)
+	v0 = vida(lejos2)
+	usar("GUERRERO_013", lejos2.Modelo)
+	task.wait(0.7)
+	local d13 = (x.Raiz.Position - lejos2.Raiz.Position).Magnitude
+	comprobar("GUE-013", d13 <= GB.Paso.Frente + 1.5 and vida(lejos2) < v0 and math.abs(furia() - 30) < 0.01 + GB.Furia.PorGolpe + GB.Furia.ExtraCritico, `distancia {string.format("%.1f", d13)}, daño {math.floor(v0 - vida(lejos2))}, Furia {furia()}; avisos [{avisos()}]`)
+	lejos2.Modelo:Destroy()
+
+	-- 014 Remate: consume los combos; sin combos no sale.
+	preparar()
+	usar("GUERRERO_005", A.Modelo)
+	task.wait(0.4)
+	listoParaLanzar(x)
+	usar("GUERRERO_005", A.Modelo)
+	task.wait(0.4)
+	local antes14 = combos()
+	listoParaLanzar(x)
+	v0 = vida(A)
+	usar("GUERRERO_014", A.Modelo)
+	task.wait(0.5)
+	comprobar("GUE-014", antes14 == 2 and combos() == 0 and vida(A) < v0, `combos {antes14} -> {combos()}, daño {math.floor(v0 - vida(A))}; avisos [{avisos()}]`)
+
+	-- 015 Cruce de Filos: pide las Dagas Gemelas; con ellas, dos golpes.
+	preparar()
+	v0 = vida(A)
+	usar("GUERRERO_015", A.Modelo)
+	task.wait(0.5)
+	local sinDagas = vida(A) == v0
+	DataManager.AddItem(jugador, "DagasGemelas", 1)
+	local dd = DataManager.GetData(jugador)
+	for _, it in dd.Inventario.Slots do
+		if it.ItemId == "DagasGemelas" then
+			cliente("Equipar", it.Uid)
+			break
+		end
+	end
+	task.wait(0.8)
+	preparar()
+	golpesDe[A] = 0
+	usar("GUERRERO_015", A.Modelo)
+	task.wait(0.7)
+	comprobar("GUE-015", sinDagas and (golpesDe[A] or 0) == GB.Cruce.Golpes, `sin dagas no salió {tostring(sinDagas)}, golpes con dagas {golpesDe[A] or 0}; avisos [{avisos()}]`)
+
+	-- 016 Golpe Interruptor: daño (la interrupción la hace el motor).
+	preparar()
+	v0 = vida(A)
+	usar("GUERRERO_016", A.Modelo)
+	task.wait(0.5)
+	comprobar("GUE-016", vida(A) < v0, `daño {math.floor(v0 - vida(A))}; avisos [{avisos()}]`)
+
+	-- 017 Danza: 40 de Furia, golpea a los dos varias veces.
+	preparar(100)
+	golpesDe[A] = 0
+	va, vb = vida(A), vida(Bm)
+	usar("GUERRERO_017")
+	task.wait(GB.Danza.Golpes * GB.Danza.Intervalo + 0.6)
+	comprobar("GUE-017", (golpesDe[A] or 0) >= GB.Danza.Golpes - 1 and vida(Bm) < vb and furia() < 100 - 40 + 25, `golpes a A {golpesDe[A] or 0}, B {math.floor(vb - vida(Bm))}, Furia {furia()}; avisos [{avisos()}]`)
+
+	-- 018 Furia Desatada: Furia ×1,5 y su estado.
+	preparar()
+	usar("GUERRERO_018")
+	task.wait(0.3)
+	local g18 = furiaDeTajo()
+	comprobar("GUE-018", (g18 == 9 or g18 == 15) and nombresEfectos(x)["Furia Desatada"] == true, `Furia +{g18}; efectos [{listaEfectos(x)}]`)
+
+	-- 019 Tormenta de Sangre: 2 dosis como mucho por objetivo.
+	preparar(100)
+	usar("GUERRERO_019")
+	task.wait(GB.TormentaSangre.Pulsos * GB.TormentaSangre.Intervalo + 0.6)
+	comprobar("GUE-019", dosis(A) == GB.TormentaSangre.MaxDosis and dosis(Bm) == GB.TormentaSangre.MaxDosis, `dosis A {dosis(A)}, B {dosis(Bm)}; avisos [{avisos()}]`)
+
+	-- 020 Ejecución Perforante: 30 de Furia, daño a uno con defensa.
+	preparar(100)
+	v0 = vida(duro)
+	usar("GUERRERO_020", duro.Modelo)
+	task.wait(0.5)
+	comprobar("GUE-020", vida(duro) < v0 and furia() < 100, `daño {math.floor(v0 - vida(duro))}, Furia {furia()}; avisos [{avisos()}]`)
+
+	-- 021 Duelista: cada Estocada da 2 combos.
+	preparar()
+	usar("GUERRERO_021")
+	task.wait(0.3)
+	listoParaLanzar(x)
+	usar("GUERRERO_005", A.Modelo)
+	task.wait(0.4)
+	comprobar("GUE-021", combos() == 2, `combos {combos()}; efectos [{listaEfectos(x)}]`)
+
+	-- 022 Remolino: empuja al suelto.
+	preparar(100)
+	local suelto = muniecoEn("QA_GueSuelto", delante(6, -6), false)
+	task.wait(0.4)
+	local p0 = suelto.Raiz.Position
+	v0 = vida(suelto)
+	usar("GUERRERO_022")
+	task.wait(0.6)
+	local mov = (suelto.Raiz.Position - p0).Magnitude
+	comprobar("GUE-022", vida(suelto) < v0 and mov >= 2, `daño {math.floor(v0 - vida(suelto))}, empujado {string.format("%.1f", mov)}; avisos [{avisos()}]`)
+	suelto.Modelo:Destroy()
+
+	-- 023 Quebrantahuesos: −40 % de velocidad.
+	preparar(100)
+	local ws0 = A.Humanoid.WalkSpeed
+	usar("GUERRERO_023", A.Modelo)
+	task.wait(0.5)
+	comprobar("GUE-023", math.abs(A.Humanoid.WalkSpeed - ws0 * 0.6) < 0.6, `velocidad {ws0} -> {A.Humanoid.WalkSpeed}; avisos [{avisos()}]`)
+
+	-- 024 Juramento de Acero: el estado en el Guerrero.
+	preparar()
+	usar("GUERRERO_024")
+	task.wait(0.4)
+	comprobar("GUE-024", nombresEfectos(x)["Juramento de Acero"] == true, `efectos [{listaEfectos(x)}]`)
+
+	-- 025 Avatar: Furia ×2.
+	preparar()
+	usar("GUERRERO_025")
+	task.wait(0.3)
+	local g25 = furiaDeTajo()
+	comprobar("GUE-025", g25 == 12 or g25 == 20, `Furia +{g25}; efectos [{listaEfectos(x)}]`)
+
+	-- 026 Corte del Fin: gasta toda la Furia y los combos; tope contra jefes.
+	preparar(100)
+	local jefe = muniecoEn("QA_GueJefe", delante(4, -4) * CFrame.new(0, 0, 0.1), true, 0, "Jefe")
+	duro.Modelo:Destroy()
+	v0 = vida(jefe)
+	usar("GUERRERO_026", jefe.Modelo)
+	task.wait(0.5)
+	local quito = v0 - vida(jefe)
+	comprobar("GUE-026", quito > 0 and quito <= jefe.Humanoid.MaxHealth * GB.CorteFin.TopeJefe + 1 and furia() == 0, `daño {math.floor(quito)} (tope {math.floor(jefe.Humanoid.MaxHealth * GB.CorteFin.TopeJefe)}), Furia {furia()}; avisos [{avisos()}]`)
+	jefe.Modelo:Destroy()
+
+	-- 027 Mil Filos: 3 dosis como mucho.
+	preparar(100)
+	usar("GUERRERO_027")
+	task.wait(GB.MilFilos.Pulsos * GB.MilFilos.Intervalo + 0.6)
+	comprobar("GUE-027", dosis(A) == GB.MilFilos.MaxDosis, `dosis A {dosis(A)}; avisos [{avisos()}]`)
+
+	-- 028 Dominio del Duelo: la marca y un combo extra contra el marcado.
+	preparar()
+	usar("GUERRERO_028", A.Modelo)
+	task.wait(0.3)
+	local marcado = nombresEfectos(A)["Dominio del Duelo"] == true
+	listoParaLanzar(x)
+	usar("GUERRERO_005", A.Modelo)
+	task.wait(0.4)
+	comprobar("GUE-028", marcado and combos() == 2, `marcado {tostring(marcado)}, combos {combos()}; avisos [{avisos()}]`)
+
+	-- 029 Apocalipsis: detona las hemorragias (una vez, nada queda).
+	preparar(100)
+	usar("GUERRERO_009", A.Modelo)
+	task.wait(0.4)
+	local d29 = dosis(A)
+	listoParaLanzar(x)
+	GuerreroManager.FijarFuria(x, 100)
+	v0 = vida(A)
+	usar("GUERRERO_029")
+	task.wait(0.4)
+	comprobar("GUE-029", d29 == 3 and dosis(A) == 0 and vida(A) < v0, `dosis {d29} -> {dosis(A)}, daño {math.floor(v0 - vida(A))}; avisos [{avisos()}]`)
+
+	-- 030 Legado: combo y dosis extra.
+	preparar(100)
+	usar("GUERRERO_030")
+	task.wait(0.3)
+	listoParaLanzar(x)
+	usar("GUERRERO_005", A.Modelo)
+	task.wait(0.4)
+	local c30 = combos()
+	listoParaLanzar(x)
+	GuerreroManager.FijarFuria(x, 100)
+	usar("GUERRERO_009", A.Modelo)
+	task.wait(0.4)
+	comprobar("GUE-030", c30 == 2 and dosis(A) == 4, `combos {c30}, dosis {dosis(A)}; efectos [{listaEfectos(x)}]`)
+
+	-- Furia fuera de combate: al limpiar queda en 0 y el HUD se vacía.
+	GuerreroManager.Limpiar(jugador)
+	task.wait(0.3)
+	comprobar("GUE-31", jugador:GetAttribute("FuriaGuerrero") == nil and furia() == 0, `HUD {tostring(jugador:GetAttribute("FuriaGuerrero"))}`)
+
+	conGolpes:Disconnect()
+	for _, m in muniecos do
+		if m.Modelo.Parent then
+			m.Modelo:Destroy()
+		end
+	end
+	piso:Destroy()
+end
+
+------------------------------------------------------------------------
 -- Barra de casteo sobre la cabeza (pedido del 25/12): -Solo BarraCasteo.
 -- Un casteo que sale y otro que se corta moviéndose, leyendo la barra en el
 -- cliente a mitad de camino.
@@ -3494,6 +3925,20 @@ local ok, err = pcall(function()
 		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
 		task.wait(1)
 		archimago()
+		return
+	end
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Guerrero" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoG = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoG, "Cliente de QA conectado por remote")
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		guerrero()
 		return
 	end
 	if marcaSolo and marcaSolo:GetAttribute("Solo") == "BarraCasteo" then
