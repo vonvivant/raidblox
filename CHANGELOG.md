@@ -10,6 +10,12 @@ nada publicado desde la sesión de pruebas del 08/11.
 ---
 
 
+## 25/12 — Profeta: bendiciones de 10 min, íconos y ventana de buffs
+
+- 32 bendiciones de 10 min estilo Lineage 2 (PROFETA_031–062): sin selección a la Party, con selección a ese jugador.
+- Motor: Dormir y Miedo, resistencia mental, daño crítico, defensa contra críticos, elemento del arma (Sagrado, Oscuridad), control por tipo y respiración bajo el agua.
+- Íconos en vector armados con EditableImage, y ventana de buffs recibidos. Studio `-Solo Profeta` 67/67.
+
 ## 25/12 — Profeta (antes Buffer)
 
 - El Buffer pasa a ser el Profeta, con 30 habilidades (`docs/profeta.md`). Datos v9: el perfil Buffer migra a Profeta con barras, recargas y talentos. El Buffer del Summoner no cambia.

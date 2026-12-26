@@ -67,6 +67,78 @@ Orden del 25/12 («RAIDBLOX_PROFETA_PROMPT_IMPLEMENTACION_FINAL»). El Profeta e
 
   Nunca da los cuatro paquetes. Un solo Legado por receptor.
 
+## Bendiciones de 10 minutos (031–062, pedido del 25/12)
+
+Estilo Lineage 2, en una categoría V sin barra propia: se ponen en las barras 2 a 6 y se ven en K.
+- **A quién:** sin selección, a vos y tu Party (40 studs). Con una selección válida (vos o cualquier jugador aliado, misma instancia, 40 studs), solo a ese. Un enemigo seleccionado se rechaza sin gastar.
+- **Reglas:** duran 10 min, recarga 4 s, sin acumular (vale la más fuerte por familia, como las demás).
+- **Excluyentes:** Greater Might y Greater Shield se excluyen entre sí.
+- **Berserker Spirit:** resta 10 % de defensa (física y mágica: el motor no tiene un debuff negativo por escuela) y 4 pp de evasión.
+- **Ninguna entra en el Avatar ni en el Pacto.**
+
+| # | Nombre | Efecto (provisional) |
+| --- | --- | --- |
+| 031 | Might | +15 % ataque |
+| 032 | Shield | +15 % defensa física |
+| 033 | Wind Walk | +20 % movimiento |
+| 034 | Concentration | 30 % de no cortar el casteo |
+| 035 | Focus | +5 pp crítico físico |
+| 036 | Mental Shield | 40 % de resistir Dormir, Miedo e Inmovilizar |
+| 037 | Kiss of Eva | doble de aire bajo el agua |
+| 038 | Regeneration | +20 % regeneración de vida |
+| 039 | Resist Aqua | +15 % resistencia al agua |
+| 040 | Acumen | +20 % casteo |
+| 041 | Haste | +20 % velocidad de ataque |
+| 042 | Death Whisper | +30 % daño crítico |
+| 043 | Guidance | +8 pp precisión |
+| 044 | Bless the Body | +15 % vida máxima (no cura) |
+| 045 | Bless the Soul | +15 % maná máximo (no da maná) |
+| 046 | Berserker Spirit | +8 % ataque, +16 % poder, +8 % ataque/casteo/movimiento; −10 % defensa, −4 pp evasión |
+| 047 | Magic Barrier | +20 % defensa mágica |
+| 048 | Agility | +4 pp evasión |
+| 049 | Invigor | −30 % daño de sangrado |
+| 050 | Vitalize | cura 30 + Poder y quita veneno y sangrado (recarga 10 s) |
+| 051 | Return | 5 s de casteo, al punto de aparición neutral más cercano; solo en el mundo abierto y fuera de combate (recarga 60 s) |
+| 052 | Resist Fire | +15 % fuego |
+| 053 | Resist Wind | +15 % viento |
+| 054 | Resist Poison | +15 % veneno |
+| 055 | Resist Shock | −30 % duración de aturdimientos |
+| 056 | Holy Weapon | golpes físicos de elemento Sagrado |
+| 057 | Greater Might | +25 % ataque (excluye 058) |
+| 058 | Greater Shield | +25 % defensa física (excluye 057) |
+| 059 | Elemental Protection | +10 % fuego, agua, viento y tierra |
+| 060 | Arcane Protection | −20 % duración de debuffs; la mitad de lo que te disipen |
+| 061 | Divine Protection | +15 % Sagrado y Oscuridad |
+| 062 | Counter Critical | −30 % daño crítico recibido; un golpe ≥ 10 % de la vida dobla tu daño crítico 8 s |
+
+**Lo mínimo nuevo que pedían** (genérico, apagado sin el Profeta):
+- **Dormir y Miedo:** usan el estado del aturdimiento; Dormir se corta con el primer daño.
+- **Resistencia mental.**
+- **Daño crítico y defensa contra críticos.**
+- **Elemento del arma**, con los elementos nuevos Sagrado y Oscuridad.
+- **Duración de control por tipo.**
+- **Quitar daños en el tiempo.**
+- **Respiración bajo el agua** (`Systems/Respiracion`, con su barra):
+  - 30 s de aire con la cabeza en el agua del terreno;
+  - sin aire, 10 % de la vida por segundo.
+
+  Esto vale para todos los jugadores.
+- Hoy ninguna habilidad duerme ni asusta: el estado existe para cuando se use.
+
+## Íconos y ventana de buffs recibidos
+
+- **62 íconos** dibujados en vector: `tools/iconos/render.py` y `catalogo.py`, con cairo a 256 px, reducidos a 64 px.
+  - Tienen volumen, brillo, sombra y marco por categoría; las legendarias llevan gemas.
+  - Los png y un atlas están en `assets/iconos-profeta`.
+- **Cómo llegan al juego:** `tools/iconos/embeber.py` mete sus píxeles en `Modules/IconosDatos`, y el cliente los arma con EditableImage, sin subir nada.
+  - En un juego **publicado**, EditableImage necesita la opción de las APIs de imagen y un dueño con ID verificada.
+  - Si no está, se ven los íconos simples.
+  - La otra salida es subir `atlas-64.png`.
+- **Dónde se ven:** en la ventana K, en las tarjetas de las barras y en la **ventana de buffs recibidos** (`BuffsRecibidosUI`).
+  - La ventana tiene ícono y tiempo de cada efecto que tenés, de cualquier fuente.
+  - Muestra el nombre al pasar el mouse o tocar, y se arrastra por el título.
+- **Studio `-Solo Profeta`:** 67/67, con la ventana (3 buffs con su ícono) y 19 íconos armados con píxeles. Regresión del motor (Paladín de un jugador): 156/0, igual que la línea base.
+
 ## Provisional (no aprobado expresamente)
 
 Costos propuestos, topes del Profeta (descuento 50 %, mitigación 30 %, precisión 0,25, evasión 0,15, vida 30 %), nivel de disipación 3, umbrales del Legado, pesos del targeting, la regla de precisión del motor y la política «aura aplicada».
