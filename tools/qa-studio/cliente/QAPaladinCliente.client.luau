@@ -261,7 +261,8 @@ function acciones.BuffsRecibidos()
 	for _, b in grilla:GetChildren() do
 		if b.Name == "Buff" then
 			total += 1
-			if b:FindFirstChild("Glifo", true) then
+			local icono = b:FindFirstChild("Icono", true)
+			if icono and (icono:GetAttribute("Fuente") == "Pixeles" or icono:FindFirstChild("Glifo")) then
 				conGlifo += 1
 			end
 			local t = b:FindFirstChild("Tiempo")
@@ -276,15 +277,18 @@ end
 -- Íconos en las tarjetas de las barras y en la ventana K.
 function acciones.IconosTarjetas()
 	local pg = jugador:FindFirstChildOfClass("PlayerGui")
-	local n = 0
+	local n, pixeles = 0, 0
 	if pg then
 		for _, d in pg:GetDescendants() do
-			if d.Name == "Icono" and d:FindFirstChild("Glifo") then
+			if d.Name == "Icono" and d:GetAttribute("Fuente") ~= nil then
 				n += 1
+				if d:GetAttribute("Fuente") == "Pixeles" then
+					pixeles += 1
+				end
 			end
 		end
 	end
-	return { Iconos = n }
+	return { Iconos = n, Pixeles = pixeles }
 end
 
 function acciones.VfxConteo()

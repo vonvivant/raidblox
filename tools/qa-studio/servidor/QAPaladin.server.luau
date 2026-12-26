@@ -2550,7 +2550,7 @@ local function profeta()
 	local ic = cliente("IconosTarjetas")
 	local okV = typeof(vb) == "table" and vb.Existe == true and vb.Visible == true and (vb.ConGlifo or 0) >= 3
 	comprobar("PRO-UI1", okV, `ventana {HttpService:JSONEncode(vb)}`)
-	comprobar("PRO-UI2", typeof(ic) == "table" and (ic.Iconos or 0) >= 1, `íconos en pantalla {HttpService:JSONEncode(ic)}`)
+	comprobar("PRO-UI2", typeof(ic) == "table" and (ic.Pixeles or 0) >= 1, `íconos en pantalla {HttpService:JSONEncode(ic)}`)
 
 	-- Morir quita todo.
 	preparar()

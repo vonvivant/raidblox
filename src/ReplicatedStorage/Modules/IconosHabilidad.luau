@@ -1,14 +1,21 @@
 --!strict
--- IconosHabilidad: íconos dibujados por código (sin imágenes subidas) para
--- las habilidades del Profeta y los efectos que se ven en la ventana de buffs
--- recibidos. Un ícono es un cuadrado con degradé de dos colores, un borde del
--- color de la categoría, un anillo de runas y un símbolo.
+-- IconosHabilidad: los íconos de las habilidades del Profeta y de los efectos
+-- que se ven en la ventana de buffs recibidos, sin imágenes subidas.
+--   * Se dibujan en vector fuera del juego (tools/iconos) y sus píxeles viajan
+--     en IconosDatos; el cliente los arma con EditableImage (uno por
+--     habilidad, compartido por todas las tarjetas que lo muestran).
+--   * Si EditableImage no está disponible (un juego publicado sin la opción
+--     de las APIs de imagen), cae al ícono simple de siempre: degradé, borde,
+--     anillo y símbolo.
 --
 -- Solo presentación: no decide nada. Lo usan la ventana de Habilidades (K),
 -- las tarjetas de las barras y BuffsRecibidosUI.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AssetService = game:GetService("AssetService")
+
+local IconosDatos = require(script.Parent.IconosDatos)
 local ProfetaConfig = require(ReplicatedStorage.Configs.ProfetaConfig)
 
 local IconosHabilidad = {}
@@ -115,6 +122,83 @@ for _, h in ProfetaConfig.Habilidades do
 	CATEGORIA[h.Id] = h.Categoria or 1
 end
 
+-- Base64 -> buffer.
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local VALOR: { [number]: number } = {}
+for k = 1, #B64 do
+	VALOR[string.byte(B64, k)] = k - 1
+end
+
+local function decodificar(texto: string): buffer
+	local largo = #texto
+	local relleno = 0
+	if string.sub(texto, -2) == "==" then
+		relleno = 2
+	elseif string.sub(texto, -1) == "=" then
+		relleno = 1
+	end
+	local salida = buffer.create(largo // 4 * 3 - relleno)
+	local o = 0
+	for k = 1, largo, 4 do
+		local a = VALOR[string.byte(texto, k)] or 0
+		local b = VALOR[string.byte(texto, k + 1)] or 0
+		local c3 = VALOR[string.byte(texto, k + 2)] or 0
+		local d = VALOR[string.byte(texto, k + 3)] or 0
+		local n = a * 262144 + b * 4096 + c3 * 64 + d
+		for _, v in { n // 65536, (n // 256) % 256, n % 256 } do
+			if o < buffer.len(salida) then
+				buffer.writeu8(salida, o, v)
+				o += 1
+			end
+		end
+	end
+	return salida
+end
+
+local LADO = 64
+local imagenes: { [string]: EditableImage | false } = {}
+local sinImagenes = false
+
+-- La imagen de un ícono (armada una vez). nil si no hay píxeles o no se
+-- puede usar EditableImage.
+local function imagenDe(id: string): EditableImage?
+	if sinImagenes then
+		return nil
+	end
+	local hecha = imagenes[id]
+	if hecha == false then
+		return nil
+	elseif hecha then
+		return hecha :: EditableImage
+	end
+	local texto = IconosDatos[id]
+	if not texto then
+		imagenes[id] = false
+		return nil
+	end
+	local ok, img = pcall(function(): EditableImage
+		local datos = decodificar(texto)
+		local n = buffer.readu8(datos, 0) + 1
+		local base = 1 + n * 4
+		local pixeles = buffer.create(LADO * LADO * 4)
+		for k = 0, LADO * LADO - 1 do
+			local color = buffer.readu8(datos, base + k)
+			buffer.writeu32(pixeles, k * 4, buffer.readu32(datos, 1 + color * 4))
+		end
+		local e = AssetService:CreateEditableImage({ Size = Vector2.new(LADO, LADO) })
+		e:WritePixelsBuffer(Vector2.zero, Vector2.new(LADO, LADO), pixeles)
+		return e
+	end)
+	if ok and img then
+		imagenes[id] = img
+		return img
+	end
+	-- Una vez que falla (APIs de imagen apagadas), no se vuelve a intentar.
+	sinImagenes = true
+	warn(`[Iconos] sin EditableImage, se usan los íconos simples: {tostring(img)}`)
+	return nil
+end
+
 function IconosHabilidad.Tiene(id: string): boolean
 	return POR_ID[id] ~= nil
 end
@@ -132,7 +216,7 @@ end
 
 -- Dibuja el ícono dentro de `padre`, ocupándolo entero (detrás de lo que ya
 -- tenga: ZIndex 0). Devuelve el marco o nil si no hay ícono para ese id.
-function IconosHabilidad.Pintar(padre: GuiObject, id: string): Frame?
+function IconosHabilidad.Pintar(padre: GuiObject, id: string): GuiObject?
 	local d = POR_ID[id]
 	if not d then
 		return nil
@@ -141,8 +225,23 @@ function IconosHabilidad.Pintar(padre: GuiObject, id: string): Frame?
 	if viejo then
 		viejo:Destroy()
 	end
+	local img = imagenDe(id)
+	if img then
+		local foto = Instance.new("ImageLabel")
+		foto.Name = "Icono"
+		foto.Size = UDim2.fromScale(1, 1)
+		foto.BackgroundTransparency = 1
+		foto.ZIndex = 0
+		foto.Active = false
+		foto.ScaleType = Enum.ScaleType.Fit
+		foto.ImageContent = Content.fromObject(img)
+		foto:SetAttribute("Fuente", "Pixeles")
+		foto.Parent = padre
+		return foto :: any
+	end
 	local marco = Instance.new("Frame")
 	marco.Name = "Icono"
+	marco:SetAttribute("Fuente", "Simple")
 	marco.Size = UDim2.fromScale(1, 1)
 	marco.BackgroundColor3 = Color3.new(1, 1, 1)
 	marco.BorderSizePixel = 0
