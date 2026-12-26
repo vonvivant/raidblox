@@ -300,7 +300,8 @@ local function pieza(
 	color: Color3,
 	forma: Enum.PartType?,
 	vida: number,
-	padre: Instance?
+	padre: Instance?,
+	habId: string?
 ): Part
 	local p = Instance.new("Part")
 	p.Name = nombre
@@ -316,6 +317,12 @@ local function pieza(
 	p.Size = tam
 	p.CFrame = cf
 	p:SetAttribute("Temporal", true)
+	-- Para el cliente (VfxMagoElemental): de qué habilidad es la pieza, así la
+	-- viste con el efecto de verdad. Se pone antes de emparentar para que
+	-- llegue junto con la pieza.
+	if habId then
+		p:SetAttribute("Habilidad", habId)
+	end
 	p.Parent = padre or carpetaEfectos()
 	if vida > 0 then
 		task.delay(vida, function()
@@ -328,12 +335,21 @@ local function pieza(
 end
 
 -- Rayo visual entre dos puntos.
-local function rayo(desde: Vector3, hasta: Vector3, color: Color3, ancho: number, vida: number)
+local function rayo(desde: Vector3, hasta: Vector3, color: Color3, ancho: number, vida: number, habId: string?)
 	local largo = (hasta - desde).Magnitude
 	if largo < 0.1 then
 		return
 	end
-	pieza("Rayo", CFrame.lookAt((desde + hasta) / 2, hasta), Vector3.new(ancho, ancho, largo), color, nil, vida, nil)
+	pieza(
+		"Rayo",
+		CFrame.lookAt((desde + hasta) / 2, hasta),
+		Vector3.new(ancho, ancho, largo),
+		color,
+		nil,
+		vida,
+		nil,
+		habId
+	)
 end
 
 ------------------------------------------------------------------------
@@ -483,7 +499,8 @@ local function crearZona(
 				Color3.fromRGB(110, 80, 50),
 				nil,
 				0,
-				pz
+				pz,
+				hab.Id
 			)
 			tronco.Material = Enum.Material.Wood
 			tronco.Transparency = 0
@@ -494,7 +511,8 @@ local function crearZona(
 				colorDe(hab),
 				Enum.PartType.Ball,
 				0,
-				pz
+				pz,
+				hab.Id
 			)
 		end
 	end
@@ -591,7 +609,7 @@ local function cadena(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
 	local anterior = c.Raiz.Position
 	for i, cand in lista do
 		local o = cand.Clave :: Combatiente
-		rayo(anterior, o.Raiz.Position, colorDe(hab), 0.35, 0.3)
+		rayo(anterior, o.Raiz.Position, colorDe(hab), 0.35, 0.3, hab.Id)
 		anterior = o.Raiz.Position
 		golpear(c, o, cd.Efectos, hab, ReglasElementales.CaidaCadena(i, cd.Caida))
 	end
@@ -638,7 +656,7 @@ local function linea(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apu
 	for i = 1, math.min(#impactados, ln.Max) do
 		golpear(c, impactados[i].o, ln.Efectos, hab, nil)
 	end
-	rayo(origen, origen + dir * largo, colorDe(hab), ln.Ancho * 0.5, 0.35)
+	rayo(origen, origen + dir * largo, colorDe(hab), ln.Ancho * 0.5, 0.35, hab.Id)
 end
 
 local function epidemia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
@@ -677,7 +695,7 @@ local function epidemia(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
 	-- contagia (no hay recursión: esto no vuelve a correr por un contagio).
 	for i = 2, #lista do
 		local o = lista[i].Clave :: Combatiente
-		rayo(anterior, o.Raiz.Position, colorDe(hab), 0.25, 0.3)
+		rayo(anterior, o.Raiz.Position, colorDe(hab), 0.25, 0.3, hab.Id)
 		anterior = o.Raiz.Position
 		local copias: { Efecto } = {}
 		for _ = 1, dosis do
@@ -729,12 +747,15 @@ local function dash(c: Combatiente, hab: Habilidad, _objetivo: Combatiente?, apu
 	if not cf then
 		cf = destinoDash(c, hab, apunte)
 	end
+	-- El rayo va de donde estaba a donde llega: el origen se toma antes de
+	-- moverlo (después, los dos puntos eran el mismo y no se dibujaba nada).
+	local desde = c.Raiz.Position
 	if not cf or not Desplazamiento.Mover(c, cf :: CFrame) then
 		CombatManager.Reembolsar(c, hab)
 		CombatManager.Anunciar(c, "No hay lugar seguro hacia ahí.")
 		return
 	end
-	rayo(c.Raiz.Position, (cf :: CFrame).Position, colorDe(hab), 0.6, 0.25)
+	rayo(desde, (cf :: CFrame).Position, colorDe(hab), 0.6, 0.25, hab.Id)
 end
 
 local paramsMuro = OverlapParams.new()
@@ -847,6 +868,7 @@ local function muro(c: Combatiente, hab: Habilidad)
 	m.Color = colorDe(hab)
 	m:SetAttribute("Temporal", true)
 	m:SetAttribute("Duenio", player.UserId)
+	m:SetAttribute("Habilidad", hab.Id)
 	m.Parent = carpetaEfectos()
 	CombatManager.RegistrarBarrera(m)
 	table.insert(a.Muros, m)
@@ -1082,7 +1104,16 @@ local function detonar(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
 	end
 	CombatManager.AgresionPvP(c, objetivo)
 	CombatManager.DanioDirecto(c, objetivo, danio, "Magico", false)
-	pieza("Reaccion", CFrame.new(objetivo.Raiz.Position), Vector3.one * 6, colorDe(hab), Enum.PartType.Ball, 0.3, nil)
+	pieza(
+		"Reaccion",
+		CFrame.new(objetivo.Raiz.Position),
+		Vector3.one * 6,
+		colorDe(hab),
+		Enum.PartType.Ball,
+		0.3,
+		nil,
+		hab.Id
+	)
 end
 
 local function debilitar(c: Combatiente, hab: Habilidad, objetivo: Combatiente?)
@@ -1135,7 +1166,8 @@ local function meteoro(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, a
 		colorDe(hab),
 		Enum.PartType.Ball,
 		mt.Aviso + 0.2,
-		nil
+		nil,
+		hab.Id
 	)
 	task.spawn(function()
 		local pasos = 10
@@ -1154,7 +1186,16 @@ local function meteoro(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, a
 		for _, o in enemigosValidos(c, centro, mt.Radio) do
 			golpear(c, o, mt.Efectos, hab, nil)
 		end
-		pieza("Impacto", CFrame.new(centro), Vector3.one * mt.Radio * 2, colorDe(hab), Enum.PartType.Ball, 0.4, nil)
+		pieza(
+			"Impacto",
+			CFrame.new(centro),
+			Vector3.one * mt.Radio * 2,
+			colorDe(hab),
+			Enum.PartType.Ball,
+			0.4,
+			nil,
+			hab.Id
+		)
 		crearZona(c, hab, mt.Residuo, centro, gen, nil)
 	end)
 end
@@ -1176,7 +1217,8 @@ local function ola(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, apunt
 		colorDe(hab),
 		nil,
 		ol.Duracion + 0.5,
-		nil
+		nil,
+		hab.Id
 	)
 	task.spawn(function()
 		local anterior = 0
@@ -1248,7 +1290,8 @@ local function sombras(c: Combatiente, hab: Habilidad, objetivo: Combatiente?, a
 					Color3.fromRGB(40, 20, 60),
 					nil,
 					0,
-					pz
+					pz,
+					hab.Id
 				)
 				s.Material = Enum.Material.ForceField
 				table.insert(espectros, s)

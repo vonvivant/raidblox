@@ -278,14 +278,14 @@ end)
 prueba("024 desarme: compatible con otras clases (solo frena lo que usa arma)", function()
 	local def = ClassConfig.Clases
 	local bloqueadas, libres = 0, 0
-	for _, h in def.Mago.Habilidades do
+	for _, h in def.Archimago.Habilidades do
 		if E.BloqueadaPorDesarme(h) then
 			bloqueadas += 1
 		else
 			libres += 1
 		end
 	end
-	exigir(libres > 0, "el Mago conserva sus hechizos")
+	exigir(libres > 0, "el Archimago conserva sus hechizos")
 	local conArma = 0
 	for _, h in AsesinoConfig.Habilidades do
 		if h.RequiereArma then

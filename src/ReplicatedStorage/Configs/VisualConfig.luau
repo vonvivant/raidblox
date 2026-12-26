@@ -230,6 +230,7 @@ local VisualConfig: { [string]: Visual } = {
 -- no el arte final: zonas, rayos, muros, meteorito, ola y sombras además
 -- tienen piezas temporales del servidor (MagoElementalManager).
 local MagoElementalConfig = require(script.Parent.MagoElementalConfig)
+local VfxElementalConfig = require(script.Parent.VfxElementalConfig)
 
 local IMPACTO_ELEMENTO: { [string]: string } = {
 	FIRE = "Explosion",
@@ -254,6 +255,19 @@ for _, h in MagoElementalConfig.Habilidades do
 		AnimCasteo = if h.TiempoCasteo > 0 then "Conjurar" else nil,
 		Casteo = if h.TiempoCasteo > 0 then color else nil,
 	}
+	-- Con efecto propio (VfxElementalConfig + VfxMagoElemental, 25/12): acá
+	-- queda solo la animación del cuerpo; los efectos los dibuja ese script.
+	if VfxElementalConfig.Recetas[h.Id] then
+		local tipoVfx = ficha.Vfx
+		v.Casteo = nil
+		v.Anim = if tipoVfx == "Propio"
+			then "Guardia"
+			elseif tipoVfx == "Haz" then "Bendecir"
+			elseif tipoVfx == "Area" and h.Centro == "Propio" then "Pisoton"
+			else "Lanzar"
+		VisualConfig[h.Id] = v
+		continue
+	end
 	local tipo = ficha.Vfx
 	if tipo == "Proyectil" then
 		v.Anim = "Lanzar"
@@ -276,6 +290,81 @@ for _, h in MagoElementalConfig.Habilidades do
 		v.Anim = "Lanzar"
 	end
 	VisualConfig[h.Id] = v
+end
+
+-- Profeta (25/12, antes Buffer): runas y círculos dorados y azules. El golpe
+-- es el del Buffer; las bendiciones, animación de bendecir con su color.
+do
+	local ORO_P = Color3.fromRGB(255, 215, 120)
+	local AZUL_P = Color3.fromRGB(120, 190, 255)
+	local ProfetaConfig = require(script.Parent.ProfetaConfig)
+	for i, h in ProfetaConfig.Habilidades do
+		if i == 1 then
+			VisualConfig[h.Id] = VisualConfig.GolpeRunico
+		elseif i <= 8 then
+			VisualConfig[h.Id] =
+				{ Anim = "Bendecir", Impacto = { Estilo = "Curacion", Color = if i % 2 == 0 then ORO_P else AZUL_P } }
+		else
+			VisualConfig[h.Id] =
+				{ Anim = "Grito", Area = { Estilo = "Aura", Color = if h.Categoria == 4 then ORO_P else AZUL_P } }
+		end
+	end
+end
+
+-- Guerrero (25/12): las cuatro de siempre con su visual, y el resto con las
+-- animaciones y efectos de cuerpo a cuerpo que ya existen. Provisional.
+do
+	local ACERO = Color3.fromRGB(235, 235, 245)
+	local SANGRE = Color3.fromRGB(200, 30, 40)
+	local FURIA = Color3.fromRGB(255, 110, 40)
+	local GuerreroConfig = require(script.Parent.GuerreroConfig)
+	local estilos: { [string]: Visual } = {
+		GUERRERO_005 = { Anim = "Estocada", Arma = ACERO, Impacto = { Estilo = "Chispas", Color = ACERO } },
+		GUERRERO_006 = { Anim = "Tajo", Arma = SANGRE, Impacto = { Estilo = "Veneno", Color = SANGRE } },
+		GUERRERO_007 = { Anim = "Estocada", Arma = ACERO },
+		GUERRERO_008 = { Anim = "Golpe", Arma = ACERO, Impacto = { Estilo = "Chispas", Color = FURIA } },
+		GUERRERO_009 = { Anim = "Pesado", Arma = SANGRE, Impacto = { Estilo = "Veneno", Color = SANGRE } },
+		GUERRERO_010 = { Anim = "Grito", Area = { Estilo = "Aura", Color = FURIA } },
+		GUERRERO_011 = { Anim = "Giro", Arma = ACERO, Area = { Estilo = "Torbellino", Color = ACERO } },
+		GUERRERO_012 = { Anim = "Pesado", Arma = ACERO, Impacto = { Estilo = "Explosion", Color = ACERO } },
+		GUERRERO_013 = { Anim = "Estocada", Arma = FURIA, Impacto = { Estilo = "Explosion", Color = FURIA } },
+		GUERRERO_014 = { Anim = "Pesado", Arma = SANGRE, Impacto = { Estilo = "Explosion", Color = SANGRE } },
+		GUERRERO_015 = { Anim = "Tajo", Arma = ACERO, Impacto = { Estilo = "Chispas", Color = ACERO } },
+		GUERRERO_016 = { Anim = "Golpe", Arma = ACERO, Impacto = { Estilo = "Chispas", Color = ACERO } },
+		GUERRERO_017 = { Anim = "Giro", Arma = ACERO, Area = { Estilo = "Torbellino", Color = ACERO } },
+		GUERRERO_018 = { Anim = "Grito", Area = { Estilo = "Aura", Color = FURIA } },
+		GUERRERO_019 = { Anim = "Giro", Arma = SANGRE, Area = { Estilo = "Torbellino", Color = SANGRE } },
+		GUERRERO_020 = { Anim = "Pesado", Arma = FURIA, Impacto = { Estilo = "Explosion", Color = FURIA } },
+		GUERRERO_021 = { Anim = "Guardia", Area = { Estilo = "Aura", Color = ACERO } },
+		GUERRERO_022 = { Anim = "Giro", Arma = FURIA, Area = { Estilo = "Torbellino", Color = FURIA } },
+		GUERRERO_023 = { Anim = "Pesado", Arma = ACERO, Impacto = { Estilo = "Explosion", Color = ACERO } },
+		GUERRERO_024 = { Anim = "Grito", Area = { Estilo = "Aura", Color = ACERO } },
+		GUERRERO_025 = { Anim = "Grito", Area = { Estilo = "Aura", Color = FURIA } },
+		GUERRERO_026 = { Anim = "Pesado", Arma = FURIA, Impacto = { Estilo = "Explosion", Color = FURIA } },
+		GUERRERO_027 = { Anim = "Giro", Arma = SANGRE, Area = { Estilo = "Torbellino", Color = SANGRE } },
+		GUERRERO_028 = { Anim = "Grito", Impacto = { Estilo = "Raices", Color = FURIA } },
+		GUERRERO_029 = { Anim = "Pisoton", Area = { Estilo = "Onda", Color = SANGRE } },
+		GUERRERO_030 = { Anim = "Grito", Area = { Estilo = "Aura", Color = FURIA } },
+	}
+	for _, h in GuerreroConfig.Habilidades do
+		local legado = nil
+		for viejo, nuevo in GuerreroConfig.Legado do
+			if nuevo == h.Id then
+				legado = viejo
+			end
+		end
+		VisualConfig[h.Id] = estilos[h.Id] or (if legado then VisualConfig[legado] else nil) or { Anim = "Tajo" }
+	end
+end
+
+-- Archimago (25/12): solo la animación del cuerpo; los efectos los dibuja
+-- VfxMagoElemental con sus recetas (VfxElementalConfig).
+local ArchimagoConfig = require(script.Parent.ArchimagoConfig)
+for _, h in ArchimagoConfig.Habilidades do
+	VisualConfig[h.Id] = {
+		AnimCasteo = if h.TiempoCasteo > 0 then "Conjurar" else nil,
+		Anim = if h.Objetivo == "Enemigo" or h.UsaApunte then "Lanzar" elseif h.Radio then "Pisoton" else "Guardia",
+	}
 end
 
 -- Paladín (30): visual dorado provisional por tipo de objetivo. Ninguna lleva

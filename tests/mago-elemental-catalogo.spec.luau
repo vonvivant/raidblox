@@ -373,7 +373,10 @@ end)
 prueba("mago elemental: clase propia, distinta del Mago, en el selector y fuera de profesiones", function()
 	local def = ClassConfig.Clases.MagoElemental
 	exigir(def ~= nil and def.Elemental == true, "falta la clase")
-	exigir(ClassConfig.Clases.Mago ~= nil and ClassConfig.Clases.Mago.Elemental == nil, "el Mago tradicional cambió")
+	exigir(
+		ClassConfig.Clases.Archimago ~= nil and ClassConfig.Clases.Archimago.Elemental == nil,
+		"el Archimago (antes Mago) cambió"
+	)
 	exigir(def.Habilidades == M.Habilidades and #def.Habilidades == 80, "el catálogo de la clase no es el de 80")
 	exigir(def.Recurso == "Maná" and def.Barras == 4, "recurso y barras")
 	exigir(table.find(ClassConfig.Orden, "MagoElemental") ~= nil, "no está en el selector")
@@ -381,8 +384,8 @@ prueba("mago elemental: clase propia, distinta del Mago, en el selector y fuera 
 	for clave in ProfesionesConfig do
 		exigir(clave ~= "MagoElemental", "el Mago Elemental no es una profesión")
 	end
-	for _, h in ClassConfig.Clases.Mago.Habilidades do
-		exigir(h.ElementId == nil, "el Mago tradicional no tiene habilidades por elemento")
+	for _, h in ClassConfig.Clases.Archimago.Habilidades do
+		exigir(h.ElementId == nil, "el Archimago no tiene habilidades por elemento")
 	end
 end)
 

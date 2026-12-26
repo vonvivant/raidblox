@@ -8,12 +8,14 @@ export type Clase =
 	"SinClase"
 	| "Tanque"
 	| "Guerrero"
-	| "Mago"
+	| "Mago" -- legado: los perfiles viejos; la migración v7→v8 lo pasa a Archimago
+	| "Archimago"
 	| "Arquero"
 	| "Asesino"
 	| "Healer"
 	| "Druida"
-	| "Buffer"
+	| "Buffer" -- legado: la migración v8→v9 lo pasa a Profeta
+	| "Profeta"
 	| "Chatarrero"
 	| "Summoner"
 	| "BardoBufon"

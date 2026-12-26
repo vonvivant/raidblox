@@ -149,6 +149,139 @@ function acciones.Equipar(uid, ranura)
 	return NetworkBridge.Client.Invoke("EquiparItem", uid, ranura)
 end
 
+-- VFX (25/12): cámara fija para las capturas. `desde` nil la devuelve al jugador.
+function acciones.Camara(desde: Vector3?, mirar: Vector3?)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return { Ok = false }
+	end
+	if desde and mirar then
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.CFrame = CFrame.lookAt(desde, mirar)
+	else
+		cam.CameraType = Enum.CameraType.Custom
+	end
+	return { Ok = true }
+end
+
+-- VFX (25/12): cuántas piezas creó el cliente desde la consulta anterior
+-- (los efectos cortos ya no están cuando se pregunta).
+local vfxCreadas: { [string]: number } = { Piezas = 0, Emisores = 0, Luces = 0, Haces = 0 }
+local function vigilarVfx(f: Instance)
+	f.DescendantAdded:Connect(function(d: Instance)
+		if d:IsA("BasePart") then
+			vfxCreadas.Piezas += 1
+		elseif d:IsA("ParticleEmitter") then
+			vfxCreadas.Emisores += 1
+		elseif d:IsA("PointLight") then
+			vfxCreadas.Luces += 1
+		elseif d:IsA("Beam") or d:IsA("Trail") then
+			vfxCreadas.Haces += 1
+		end
+	end)
+end
+local vfxAcciones: { string } = {}
+NetworkBridge.Client.OnEvent("CombateEvento", function(tipo: any, _modelo: any, valor: any)
+	if (tipo == "Accion" or tipo == "Casteo") and typeof(valor) == "string" and #vfxAcciones < 6 then
+		table.insert(vfxAcciones, `{tipo}:{valor}`)
+	end
+end)
+if workspace:FindFirstChild("VfxLocal") then
+	vigilarVfx(workspace.VfxLocal)
+end
+workspace.ChildAdded:Connect(function(h: Instance)
+	if h.Name == "VfxLocal" then
+		vigilarVfx(h)
+	end
+end)
+
+-- VFX (25/12): cuánto dibujó el cliente ahora mismo (evidencia de que el
+-- efecto existe), lo creado desde la consulta anterior y cuántas piezas del
+-- servidor ocultó.
+-- Efectos en las manos del personaje propio (Mago Elemental): cuántos
+-- adjuntos y emisores encendidos hay ahora.
+function acciones.VfxManos()
+	local personaje = jugador.Character
+	local adjuntos, emisores, estelas = 0, 0, 0
+	if personaje then
+		for _, d in personaje:GetDescendants() do
+			if d:IsA("Attachment") and d.Name == "VfxMano" then
+				adjuntos += 1
+				for _, e in d:GetChildren() do
+					if e:IsA("ParticleEmitter") and e.Enabled then
+						emisores += 1
+					end
+				end
+			elseif d:IsA("Trail") then
+				estelas += 1
+			end
+		end
+	end
+	return { Adjuntos = adjuntos, Emisores = emisores, Estelas = estelas }
+end
+
+-- Barra de casteo sobre la cabeza propia: estado, llenado y textos.
+function acciones.BarraCasteo()
+	local pg = jugador:FindFirstChildOfClass("PlayerGui")
+	local personaje = jugador.Character
+	if not pg or not personaje then
+		return { Existe = false }
+	end
+	for _, g in pg:GetChildren() do
+		if g:IsA("BillboardGui") and g.Name == "BarraCasteo" and g.Adornee and g.Adornee:IsDescendantOf(personaje) then
+			local relleno = g:FindFirstChild("Relleno", true)
+			local nombre = g:FindFirstChild("Nombre", true)
+			local tiempo = g:FindFirstChild("Tiempo", true)
+			return {
+				Existe = true,
+				Estado = g:GetAttribute("Estado"),
+				Progreso = if relleno and relleno:IsA("Frame") then relleno.Size.X.Scale else -1,
+				Nombre = if nombre and nombre:IsA("TextLabel") then nombre.Text else "",
+				Tiempo = if tiempo and tiempo:IsA("TextLabel") then tiempo.Text else "",
+				Ancla = g.Adornee.Name,
+				Altura = g.StudsOffsetWorldSpace.Y,
+			}
+		end
+	end
+	return { Existe = false }
+end
+
+function acciones.VfxConteo()
+	local creadas: { [string]: any } = table.clone(vfxCreadas)
+	creadas.Eventos = table.concat(vfxAcciones, ",")
+	table.clear(vfxAcciones)
+	for k in vfxCreadas do
+		vfxCreadas[k] = 0
+	end
+	local carpeta = workspace:FindFirstChild("VfxLocal")
+	local piezas, emisores, luces, haces = 0, 0, 0, 0
+	if carpeta then
+		for _, d in carpeta:GetDescendants() do
+			if d:IsA("BasePart") then
+				piezas += 1
+			elseif d:IsA("ParticleEmitter") then
+				emisores += 1
+			elseif d:IsA("PointLight") then
+				luces += 1
+			elseif d:IsA("Beam") or d:IsA("Trail") then
+				haces += 1
+			end
+		end
+	end
+	local ocultas = 0
+	for _, nombre in { "EfectosElementales", "ZonasCombate" } do
+		local f = workspace:FindFirstChild(nombre)
+		if f then
+			for _, d in f:GetDescendants() do
+				if d:IsA("BasePart") and d.LocalTransparencyModifier >= 1 then
+					ocultas += 1
+				end
+			end
+		end
+	end
+	return { Piezas = piezas, Emisores = emisores, Luces = luces, Haces = haces, Ocultas = ocultas, Creadas = creadas }
+end
+
 -- Gemas y joyería (25/12): fabricar una receta por el remote real.
 function acciones.Craftear(recetaId)
 	return NetworkBridge.Client.Invoke("CraftearIniciar", recetaId)

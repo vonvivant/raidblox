@@ -9,7 +9,40 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ---
 
+
+## 25/12 — Profeta (antes Buffer)
+
+- El Buffer pasa a ser el Profeta, con 30 habilidades (`docs/profeta.md`). Datos v9: el perfil Buffer migra a Profeta con barras, recargas y talentos. El Buffer del Summoner no cambia.
+- Motor: precisión, esquiva extra, regeneración de vida, resistencia elemental extra, duración de controles, curas hechas, vida máxima que conserva la vida absoluta e `ImpactoEnCurso`. Todos genéricos y apagados para las demás clases.
+- Studio: `-Solo Profeta` 34/34 (un jugador).
+
+## 25/12 — Guerrero
+
+- 30 habilidades GUERRERO_001–030 con Furia, combos propios y hemorragias del motor (`docs/guerrero.md`). Tajo, Golpe Brutal, Torbellino y Grito de Guerra conservan números y recargas; Grito pasa a ser solo de Party.
+- HUD de Furia y combos. Migración v8 de los ids viejos del Guerrero (barras, barras visuales, recargas).
+- Sin armas a dos manos en el catálogo: doble arma = Dagas Gemelas.
+- Studio: `-Solo Guerrero` 33/33.
+
+## 25/12 — Archimago (antes Mago)
+
+- El Mago pasa a ser el Archimago, con 30 hechizos (`docs/archimago.md`). Datos v8: el perfil Mago migra a Archimago con barras, recargas y talentos.
+- Motor: casteo instantáneo, costo cero, maná máximo temporal, invulnerabilidad de clase e impactos marcados, todos genéricos y apagados para las demás clases.
+- Studio: `-Solo Archimago` 34/34; Paladín de un jugador 156/0 tras los cambios del motor.
+- Barra de casteo sobre la cabeza y efectos en las manos del Mago Elemental.
 ## Sin fusionar — rama `fase-4-economia`
+
+### 2026-12-25 · VFX del Mago Elemental
+
+- Las 80 habilidades tienen efecto propio en el cliente:
+  - carga del casteo y proyectiles con estela;
+  - explosiones con ondas, escombros, luz, sacudida y pulso de pantalla;
+  - rayos quebrados, zonas vivas (tormentas, tornado, lluvia, terremoto, árbol, noche, plaga);
+  - meteorito, tsunami, sombras y muro que sube.
+  [VFX](docs/vfx.md).
+- Paquete de 13 texturas propias para subir (`assets/vfx`). Mientras no se suban, se usan las de Roblox.
+- Arreglo: el remote de habilidades aceptaba solo los índices 1 a 40. Las 40 habilidades de Electricidad, Vida,
+  Muerte y Veneno del Mago Elemental no se podían usar nunca.
+- Studio `-Solo VfxMago`: las 80 lanzadas por el remote real, con lo que dibujó el cliente en cada una.
 
 ### 2026-12-25 · Gemas, Joyería y equipo de 18 ranuras
 

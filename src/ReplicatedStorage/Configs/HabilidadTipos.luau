@@ -204,6 +204,9 @@ export type Habilidad = {
 	-- servidor solo la deja lanzar si coincide con el elemento consagrado
 	-- del jugador (ReglasElementales.Autoriza), antes de cobrar nada.
 	ElementId: string?,
+	-- Tiempo de casteo FIJO (canal de la Meditación de Maná del Archimago):
+	-- ninguna velocidad de casteo ni casteo instantáneo lo acorta.
+	CasteoFijo: boolean?,
 }
 
 -- Parámetros de un disparo balístico. El perfil del arma (ArqueroConfig.
