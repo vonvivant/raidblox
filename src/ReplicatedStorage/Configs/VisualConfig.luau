@@ -292,6 +292,16 @@ for _, h in MagoElementalConfig.Habilidades do
 	VisualConfig[h.Id] = v
 end
 
+-- Archimago (25/12): solo la animación del cuerpo; los efectos los dibuja
+-- VfxMagoElemental con sus recetas (VfxElementalConfig).
+local ArchimagoConfig = require(script.Parent.ArchimagoConfig)
+for _, h in ArchimagoConfig.Habilidades do
+	VisualConfig[h.Id] = {
+		AnimCasteo = if h.TiempoCasteo > 0 then "Conjurar" else nil,
+		Anim = if h.Objetivo == "Enemigo" or h.UsaApunte then "Lanzar" elseif h.Radio then "Pisoton" else "Guardia",
+	}
+end
+
 -- Paladín (30): visual dorado provisional por tipo de objetivo. Ninguna lleva
 -- proyectil ofensivo. No es arte final.
 local PaladinConfig = require(script.Parent.PaladinConfig)

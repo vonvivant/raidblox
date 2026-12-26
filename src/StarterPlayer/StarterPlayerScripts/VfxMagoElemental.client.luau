@@ -22,6 +22,7 @@ local NetworkBridge = require(ReplicatedStorage.Modules.NetworkBridge)
 local K = require(ReplicatedStorage.Modules.VfxKit)
 local Cfg = require(ReplicatedStorage.Configs.VfxElementalConfig)
 local MagoElementalConfig = require(ReplicatedStorage.Configs.MagoElementalConfig)
+local ArchimagoConfig = require(ReplicatedStorage.Configs.ArchimagoConfig)
 
 type Paleta = Cfg.Paleta
 type Receta = Cfg.Receta
@@ -34,12 +35,29 @@ local habilidades: { [string]: any } = {}
 for _, h in MagoElementalConfig.Habilidades do
 	habilidades[h.Id] = h
 end
+for _, h in ArchimagoConfig.Habilidades do
+	habilidades[h.Id] = h
+end
+
+-- Archimago: su elemento sale del catálogo (no del prefijo del id).
+local function elementoArchimago(id: string): string?
+	local base = string.match(id, "^(ARCHIMAGO_%d+)")
+	return if base then ArchimagoConfig.Elementos[base] else nil
+end
 
 local function elementoDe(id: string): string
+	local a = elementoArchimago(id)
+	if a then
+		return (Cfg.ArchimagoParticulas :: any)[a] or "LIGHTNING"
+	end
 	return string.match(id, "^(%u+)_") or "FIRE"
 end
 
 local function paletaDe(id: string): Paleta
+	local a = elementoArchimago(id)
+	if a then
+		return Cfg.Paletas[(Cfg.ArchimagoPaleta :: any)[a] or "ARCANE"] or Cfg.Paletas.FIRE
+	end
 	return Cfg.Paletas[elementoDe(id)] or Cfg.Paletas.FIRE
 end
 
@@ -2428,6 +2446,221 @@ end
 vigilar("EfectosElementales", alPiezaElemental)
 vigilar("ZonasCombate", alPiezaZona)
 
+------------------------------------------------------------------------
+-- Archimago: oveja (Polimorfia), bloque de hielo (Prisión) y el elemental
+------------------------------------------------------------------------
+-- Siguen a atributos que pone el servidor (`Polimorfia`, `PrisionHielo`:
+-- vencimiento) y a la invocación de su carpeta. Solo dibujan.
+
+local function mostrar(modelo: Model, visible: boolean)
+	for _, d in modelo:GetDescendants() do
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			(d :: any).LocalTransparencyModifier = if visible then 0 else 1
+		end
+	end
+end
+
+local function nubeTransformacion(pos: Vector3, pal: Paleta)
+	K.Rafaga(pos, humo("AIR", pal, 0.7), 14)
+	K.Rafaga(pos, secundaria("LIFE", pal, 0.6), 18)
+	K.Destello(pos, pal.Principal, 3, 12, 0.25)
+end
+
+local ovejas: { [Model]: boolean } = {}
+local function oveja(modelo: Model)
+	if ovejas[modelo] then
+		return
+	end
+	local hasta = modelo:GetAttribute("Polimorfia")
+	local raiz = K.Raiz(modelo)
+	if typeof(hasta) ~= "number" or not raiz then
+		return
+	end
+	ovejas[modelo] = true
+	local pal = Cfg.Paletas.ARCANE
+	nubeTransformacion(raiz.Position, pal)
+	mostrar(modelo, false)
+	local partes: { BasePart } = {}
+	local blanco = Color3.fromRGB(245, 245, 240)
+	local function lana(tam: Vector3, off: CFrame)
+		local p = K.Parte(tam, blanco, Enum.Material.Sand, Enum.PartType.Ball)
+		p.Parent = K.Carpeta()
+		K.Seguir(p, modelo, off, 30)
+		table.insert(partes, p)
+		return p
+	end
+	lana(Vector3.new(3, 2.4, 2.4), CFrame.new(0, -0.6, 0))
+	lana(Vector3.new(1.6, 1.6, 1.6), CFrame.new(1.1, 0.2, 0))
+	lana(Vector3.new(1.4, 1.4, 1.4), CFrame.new(-1.1, 0, 0.3))
+	local cabeza =
+		K.Parte(Vector3.new(0.9, 1, 0.8), Color3.fromRGB(60, 55, 55), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	cabeza.Parent = K.Carpeta()
+	K.Seguir(cabeza, modelo, CFrame.new(0, 0.1, -1.6), 30)
+	table.insert(partes, cabeza)
+	for _, xz in { { 0.8, 0.6 }, { -0.8, 0.6 }, { 0.8, -0.6 }, { -0.8, -0.6 } } do
+		local pata = K.Parte(Vector3.new(0.3, 1.1, 0.3), Color3.fromRGB(60, 55, 55), Enum.Material.SmoothPlastic)
+		pata.Parent = K.Carpeta()
+		K.Seguir(pata, modelo, CFrame.new(xz[1], -2.2, xz[2]), 30)
+		table.insert(partes, pata)
+	end
+	local brillo = K.Ancla(raiz.CFrame, 30)
+	K.Seguir(brillo, modelo, CFrame.new(0, 1.6, 0), 30)
+	table.insert(partes, brillo)
+	local chispas = secundaria("LIFE", pal, 0.4)
+	chispas.Ritmo = 6
+	table.insert(partes, K.Chorro(brillo, chispas, 30) :: any)
+	local function terminar()
+		if not ovejas[modelo] then
+			return
+		end
+		ovejas[modelo] = nil
+		for _, p in partes do
+			if p.Parent then
+				p:Destroy()
+			end
+		end
+		if modelo.Parent then
+			mostrar(modelo, true)
+			local r = K.Raiz(modelo)
+			if r then
+				nubeTransformacion(r.Position, pal)
+			end
+		end
+	end
+	local con: RBXScriptConnection? = nil
+	con = modelo:GetAttributeChangedSignal("Polimorfia"):Connect(function()
+		if modelo:GetAttribute("Polimorfia") == nil then
+			terminar()
+			if con then
+				con:Disconnect()
+			end
+		end
+	end)
+	task.delay(math.clamp(hasta - Workspace:GetServerTimeNow(), 0, 30) + 0.3, function()
+		terminar()
+		if con then
+			con:Disconnect()
+		end
+	end)
+end
+
+local prisiones: { [Model]: boolean } = {}
+local function bloqueHielo(modelo: Model)
+	if prisiones[modelo] then
+		return
+	end
+	local hasta = modelo:GetAttribute("PrisionHielo")
+	local raiz = K.Raiz(modelo)
+	if typeof(hasta) ~= "number" or not raiz then
+		return
+	end
+	prisiones[modelo] = true
+	local pal = Cfg.Paletas.ICE
+	local dura = math.clamp(hasta - Workspace:GetServerTimeNow(), 0.2, 10)
+	local tam = modelo:GetExtentsSize() + Vector3.new(1.4, 1, 1.4)
+	local bloque = K.Parte(tam * 0.4, pal.Principal, Enum.Material.Glass)
+	bloque.Transparency = 0.35
+	bloque.Reflectance = 0.25
+	bloque.Parent = K.Carpeta()
+	K.Vida(bloque, dura + 0.5)
+	K.Seguir(bloque, modelo, CFrame.new(0, 0, 0), dura + 0.5)
+	K.Tween(bloque, 0.18, { Size = tam }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local nucleo = K.Parte(tam * 0.85, pal.Acento, Enum.Material.Ice)
+	nucleo.Transparency = 0.6
+	nucleo.Parent = K.Carpeta()
+	K.Vida(nucleo, dura + 0.5)
+	K.Seguir(nucleo, modelo, CFrame.new(0, 0, 0), dura + 0.5)
+	local escarcha = secundaria("WATER", pal, 0.6)
+	escarcha.Ritmo = 10
+	K.Chorro(bloque, escarcha, dura)
+	K.Luz(bloque, pal.Principal, 1.5, 10, dura)
+	K.Rafaga(raiz.Position, humo("WATER", pal, 0.8), 10)
+	task.delay(dura, function()
+		prisiones[modelo] = nil
+		local r = K.Raiz(modelo)
+		local pos = if r then r.Position else bloque.Position
+		K.Escombros(pos, 14, pal.Principal, Enum.Material.Glass, 26, NumberRange.new(0.3, 0.9))
+		K.Rafaga(pos, humo("WATER", pal, 0.9), 12)
+		sonido("Agua", pos, 0.6, 1.4)
+	end)
+end
+
+local function vigilarArchimago(modelo: Model)
+	if modelo:GetAttribute("Polimorfia") then
+		oveja(modelo)
+	end
+	if modelo:GetAttribute("PrisionHielo") then
+		bloqueHielo(modelo)
+	end
+	modelo:GetAttributeChangedSignal("Polimorfia"):Once(function()
+		if modelo:GetAttribute("Polimorfia") then
+			oveja(modelo)
+		end
+	end)
+	modelo:GetAttributeChangedSignal("PrisionHielo"):Once(function()
+		if modelo:GetAttribute("PrisionHielo") then
+			bloqueHielo(modelo)
+		end
+	end)
+end
+
+-- El elemental de fuego: un cuerpo de llamas que sigue a sus piezas.
+local function vestirElemental(m: Instance)
+	if not m:IsA("Model") or not m:GetAttribute("ElementalArchimago") then
+		return
+	end
+	local torso = m:WaitForChild("Torso", 3)
+	if not torso or not torso:IsA("BasePart") then
+		return
+	end
+	mostrar(m, false)
+	local pal = Cfg.Paletas.FIRE
+	local cuerpo = principal("FIRE", pal, 0.55)
+	cuerpo.Mundo = true
+	cuerpo.Velocidad = NumberRange.new(2, 5)
+	cuerpo.Ritmo = 55
+	cuerpo.Forma = Enum.ParticleEmitterShape.Sphere
+	K.Chorro(torso, cuerpo, 60)
+	local brasas = secundaria("FIRE", pal, 0.5)
+	brasas.Ritmo = 18
+	K.Chorro(torso, brasas, 60)
+	local nucleo = K.Emisor(torso, {
+		Textura = T("Brillo"),
+		Color = seq(pal.Nucleo, pal.Principal),
+		Tamano = num(3, 4, 3),
+		Transparencia = num(0.3, 0.1, 1),
+		Vida = NumberRange.new(0.25, 0.35),
+		Luz = 1,
+		Brillo = 3,
+		Mundo = false,
+		Ritmo = 20,
+	})
+	nucleo.Enabled = true
+	K.Luz(torso, pal.Principal, 2.5, 14, 60)
+	K.Rafaga(torso.Position, principal("FIRE", pal, 1.2), 24)
+	sonido("Explosion", torso.Position, 0.4, 1.2)
+end
+
+do
+	local function conectarInv(carpeta: Instance)
+		for _, h in carpeta:GetChildren() do
+			task.spawn(vestirElemental, h)
+		end
+		carpeta.ChildAdded:Connect(function(h: Instance)
+			task.defer(vestirElemental, h)
+		end)
+	end
+	local existente = Workspace:FindFirstChild("InvocacionesArchimago")
+	if existente then
+		conectarInv(existente)
+	end
+	Workspace.ChildAdded:Connect(function(h: Instance)
+		if h.Name == "InvocacionesArchimago" and h:IsA("Folder") then
+			conectarInv(h)
+		end
+	end)
+end
+
 local function alAccion(lanzador: Model, id: string, extra: any)
 	local r = Cfg.Recetas[id]
 	if not r then
@@ -2501,6 +2734,12 @@ NetworkBridge.Client.OnEvent("CombateEvento", function(tipo: any, modelo: any, v
 		local ok, err = pcall(function()
 			if tipo == "Accion" then
 				alAccion(modelo, valor, extra)
+				if (valor == "ARCHIMAGO_013" or valor == "ARCHIMAGO_018") and typeof(extra) == "table" then
+					local obj = extra.Objetivo
+					if typeof(obj) == "Instance" and obj:IsA("Model") then
+						vigilarArchimago(obj)
+					end
+				end
 			elseif tipo == "Casteo" then
 				local d = if typeof(extra) == "table" and typeof(extra.Duracion) == "number"
 					then extra.Duracion

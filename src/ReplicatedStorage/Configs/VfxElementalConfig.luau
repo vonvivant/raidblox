@@ -69,7 +69,26 @@ VfxElementalConfig.Paletas = {
 		Oscuro = Color3.fromRGB(45, 70, 20),
 		Acento = Color3.fromRGB(190, 90, 220),
 	},
+	-- Archimago (25/12): hielo cristalino y magia arcana.
+	ICE = {
+		Nucleo = Color3.fromRGB(240, 252, 255),
+		Principal = Color3.fromRGB(150, 215, 255),
+		Oscuro = Color3.fromRGB(40, 80, 130),
+		Acento = Color3.fromRGB(200, 240, 255),
+	},
+	ARCANE = {
+		Nucleo = Color3.fromRGB(245, 225, 255),
+		Principal = Color3.fromRGB(185, 95, 255),
+		Oscuro = Color3.fromRGB(45, 15, 80),
+		Acento = Color3.fromRGB(110, 190, 255),
+	},
 } :: { [string]: Paleta }
+
+-- Archimago: qué partículas (elemento del Mago Elemental) y qué paleta usa
+-- cada elemento de sus hechizos. El arcano usa las chispas del rayo.
+VfxElementalConfig.ArchimagoParticulas =
+	{ Fuego = "FIRE", Hielo = "WATER", Electrico = "LIGHTNING", Arcano = "LIGHTNING" }
+VfxElementalConfig.ArchimagoPaleta = { Fuego = "FIRE", Hielo = "ICE", Electrico = "LIGHTNING", Arcano = "ARCANE" }
 
 -- Texturas del paquete propio (assets/vfx). Pegá el "rbxassetid://..." de cada
 -- una después de subirla; vacío = se usa la de Roblox indicada en Respaldo.
@@ -257,6 +276,39 @@ VfxElementalConfig.Recetas = {
 	POISON_008 = { Forma = "Pieza", Estilo = "Lanzamiento", Pieza = "Reaccion" },
 	POISON_009 = { Forma = "Pieza", Estilo = "Lanzamiento", Pieza = "Epidemia" },
 	POISON_010 = { Forma = "Area", Estilo = "Encendido", Zona = "Plaga" },
+
+	-- Archimago (25/12): reusa el mismo lenguaje con sus paletas.
+	ARCHIMAGO_001 = { Forma = "Proyectil", Estilo = "Ascua", Vel = 70, Tam = 0.95, Persiste = 4 },
+	ARCHIMAGO_002 = { Forma = "Proyectil", Estilo = "Aguja", Vel = 85, Tam = 0.8 },
+	ARCHIMAGO_003 = { Forma = "Pieza", Estilo = "Lanzamiento", Pieza = "Arco" },
+	ARCHIMAGO_004 = { Forma = "Aura", Estilo = "Obsidiana", Persiste = 8 },
+	ARCHIMAGO_005 = { Forma = "Pieza", Estilo = "Impulso", Pieza = "Voltaje" },
+	ARCHIMAGO_006 = { Forma = "Area", Estilo = "Oleada" },
+	ARCHIMAGO_007 = { Forma = "Proyectil", Estilo = "Dardo", Vel = 60, Tam = 0.65 },
+	ARCHIMAGO_008 = { Forma = "Aura", Estilo = "Pacto", Persiste = 2 },
+	ARCHIMAGO_009 = { Forma = "Pieza", Estilo = "Invocacion" },
+	ARCHIMAGO_010 = { Forma = "Area", Estilo = "Encendido", Zona = "Lluvia" },
+	ARCHIMAGO_011 = { Forma = "Pieza", Estilo = "Lanzamiento", Pieza = "Red" },
+	ARCHIMAGO_012 = { Forma = "Aura", Estilo = "Granito", Persiste = 6 },
+	ARCHIMAGO_013 = { Forma = "Impacto", Estilo = "Grilletes", Persiste = 1 },
+	ARCHIMAGO_014 = { Forma = "Pieza", Estilo = "Impulso" },
+	ARCHIMAGO_015 = { Forma = "Area", Estilo = "Encendido", Zona = "Charco" },
+	ARCHIMAGO_016 = { Forma = "Area", Estilo = "Vendaval" },
+	ARCHIMAGO_017 = { Forma = "Area", Estilo = "Encendido", Zona = "TormentaFuego" },
+	ARCHIMAGO_018 = { Forma = "Impacto", Estilo = "Prision", Persiste = 5 },
+	ARCHIMAGO_019 = { Forma = "Aura", Estilo = "Pacto", Persiste = 10 },
+	ARCHIMAGO_020 = { Forma = "Area", Estilo = "Abanico" },
+	ARCHIMAGO_021 = { Forma = "Area", Estilo = "Invocacion" },
+	ARCHIMAGO_021_Ataque = { Forma = "Proyectil", Estilo = "Bola", Vel = 60, Tam = 0.7 },
+	ARCHIMAGO_022 = { Forma = "Area", Estilo = "Encendido", Zona = "Abismo" },
+	ARCHIMAGO_023 = { Forma = "Aura", Estilo = "Pacto", Persiste = 10 },
+	ARCHIMAGO_024 = { Forma = "Aura", Estilo = "Obsidiana", Persiste = 8 },
+	ARCHIMAGO_025 = { Forma = "Aura", Estilo = "Pacto", Persiste = 20 },
+	ARCHIMAGO_026 = { Forma = "Area", Estilo = "Supernova" },
+	ARCHIMAGO_027 = { Forma = "Party", Estilo = "Bastion", Radio = 35 },
+	ARCHIMAGO_028 = { Forma = "Pieza", Estilo = "Invocacion" },
+	ARCHIMAGO_029 = { Forma = "Aura", Estilo = "Granito", Persiste = 6 },
+	ARCHIMAGO_030 = { Forma = "Party", Estilo = "Resurgimiento", Radio = 30 },
 } :: { [string]: Receta }
 
 return VfxElementalConfig
