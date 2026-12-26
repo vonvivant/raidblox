@@ -15,6 +15,7 @@ nada publicado desde la sesión de pruebas del 08/11.
 - 30 habilidades GUERRERO_001–030 con Furia, combos propios y hemorragias del motor (`docs/guerrero.md`). Tajo, Golpe Brutal, Torbellino y Grito de Guerra conservan números y recargas; Grito pasa a ser solo de Party.
 - HUD de Furia y combos. Migración v8 de los ids viejos del Guerrero (barras, barras visuales, recargas).
 - Sin armas a dos manos en el catálogo: doble arma = Dagas Gemelas.
+- Studio: `-Solo Guerrero` 33/33.
 
 ## 25/12 — Archimago (antes Mago)
 
