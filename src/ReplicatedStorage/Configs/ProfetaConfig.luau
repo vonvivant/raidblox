@@ -13,7 +13,7 @@ local B = require(script.Parent.ProfetaBalanceConfig)
 
 local CLASE = "Profeta"
 
-type Forma = "Enemigo" | "Bendicion" | "Grupo" | "Propio"
+type Forma = "Enemigo" | "Bendicion" | "Grupo" | "Propio" | "Diez"
 
 type Entrada = {
 	Id: string,
@@ -242,6 +242,263 @@ local entradas: { Entrada } = {
 		Forma = "Propio",
 		Especial = "PR_Legado",
 	},
+	-- V · Bendiciones de 10 minutos (pedido del 25/12)
+	{
+		Id = "PROFETA_031",
+		Nombre = "Might",
+		Descripcion = "+15 % de ataque físico. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_032",
+		Nombre = "Shield",
+		Descripcion = "+15 % de defensa física. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_033",
+		Nombre = "Wind Walk",
+		Descripcion = "+20 % de velocidad de movimiento. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_034",
+		Nombre = "Concentration",
+		Descripcion = "30 % de probabilidad de que un golpe no te corte el casteo. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_035",
+		Nombre = "Focus",
+		Descripcion = "+5 pp de crítico físico. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_036",
+		Nombre = "Mental Shield",
+		Descripcion = "40 % de resistir sueño, miedo e inmovilización. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_037",
+		Nombre = "Kiss of Eva",
+		Descripcion = "Aguantás el doble de tiempo la respiración bajo el agua. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_038",
+		Nombre = "Regeneration",
+		Descripcion = "+20 % de regeneración natural de vida. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_039",
+		Nombre = "Resist Aqua",
+		Descripcion = "+15 % de resistencia al agua. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_040",
+		Nombre = "Acumen",
+		Descripcion = "+20 % de velocidad de casteo. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_041",
+		Nombre = "Haste",
+		Descripcion = "+20 % de velocidad de ataque. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_042",
+		Nombre = "Death Whisper",
+		Descripcion = "+30 % de daño crítico. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_043",
+		Nombre = "Guidance",
+		Descripcion = "+8 pp de precisión. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_044",
+		Nombre = "Bless the Body",
+		Descripcion = "+15 % de vida máxima (no cura). 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_045",
+		Nombre = "Bless the Soul",
+		Descripcion = "+15 % de maná máximo (no da maná). 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_046",
+		Nombre = "Berserker Spirit",
+		Descripcion = "+8 % ataque, +16 % poder, +8 % velocidad de ataque, casteo y movimiento; −10 % defensa y −4 pp evasión. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_047",
+		Nombre = "Magic Barrier",
+		Descripcion = "+20 % de defensa mágica. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_048",
+		Nombre = "Agility",
+		Descripcion = "+4 pp de evasión. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_049",
+		Nombre = "Invigor",
+		Descripcion = "−30 % de daño de sangrado. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_050",
+		Nombre = "Vitalize",
+		Descripcion = "Cura 30 + Poder y quita veneno y sangrado.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Vitalizar",
+	},
+	{
+		Id = "PROFETA_051",
+		Nombre = "Return",
+		Descripcion = "Vuelve a la ciudad más cercana (5 s, fuera de combate). Sin selección, con tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Retorno",
+	},
+	{
+		Id = "PROFETA_052",
+		Nombre = "Resist Fire",
+		Descripcion = "+15 % de resistencia al fuego. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_053",
+		Nombre = "Resist Wind",
+		Descripcion = "+15 % de resistencia al viento. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_054",
+		Nombre = "Resist Poison",
+		Descripcion = "+15 % de resistencia al veneno. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_055",
+		Nombre = "Resist Shock",
+		Descripcion = "−30 % de duración de aturdimientos. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_056",
+		Nombre = "Holy Weapon",
+		Descripcion = "Los golpes físicos son de elemento Sagrado. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_057",
+		Nombre = "Greater Might",
+		Descripcion = "+25 % de ataque físico. Excluye a Greater Shield. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_058",
+		Nombre = "Greater Shield",
+		Descripcion = "+25 % de defensa física. Excluye a Greater Might. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_059",
+		Nombre = "Elemental Protection",
+		Descripcion = "+10 % de resistencia a fuego, agua, viento y tierra. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_060",
+		Nombre = "Arcane Protection",
+		Descripcion = "−20 % de duración de debuffs y la mitad de probabilidad de que te cancelen un buff. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_061",
+		Nombre = "Divine Protection",
+		Descripcion = "+15 % de resistencia a Sagrado y Oscuridad. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
+	{
+		Id = "PROFETA_062",
+		Nombre = "Counter Critical",
+		Descripcion = "−30 % de daño crítico recibido; un golpe fuerte duplica tu daño crítico 8 s. 10 min. Sin selección, a vos y tu Party.",
+		Calidad = "Inusual",
+		Forma = "Diez",
+		Especial = "PR_Diez",
+	},
 }
 
 local categorias = {
@@ -251,9 +508,19 @@ local categorias = {
 	{ Nombre = "IV · Legendarias", Recarga = "20 min" },
 }
 
+-- Categorías aparte de las cuatro barras (no traen barra ni teclas: se ponen
+-- en las barras 2 a 6). Las muestra la ventana de Habilidades.
+local categoriasExtra = {
+	[5] = { Nombre = "V · Bendiciones de 10 min", Recarga = "4 s" },
+}
+
 local RECARGAS = { 0, 120, 600, 1200 }
 
 local function radioDe(id: string): number?
+	local n = tonumber(string.sub(id, -3))
+	if n and n >= 31 then
+		return B.RadioDiez
+	end
 	if id == "PROFETA_029" then
 		return B.Pacto.Radio
 	elseif id == "PROFETA_030" then
@@ -263,10 +530,28 @@ local function radioDe(id: string): number?
 	return if f then f.Radio else nil
 end
 
+local function costoDiez(id: string): number
+	if id == "PROFETA_050" then
+		return B.Vitalizar.Costo
+	elseif id == "PROFETA_051" then
+		return B.Retorno.Costo
+	end
+	return B.Diez[id].Costo
+end
+
+local function recargaDiez(id: string): number
+	if id == "PROFETA_050" then
+		return B.Vitalizar.Recarga
+	elseif id == "PROFETA_051" then
+		return B.Retorno.Recarga
+	end
+	return B.RecargaDiez
+end
+
 local habilidades: { Tipos.Habilidad } = {}
 for i, e in entradas do
-	local cat = if i <= 8 then 1 elseif i <= 16 then 2 elseif i <= 24 then 3 else 4
 	local forma = e.Forma
+	local cat = if forma == "Diez" then 5 elseif i <= 8 then 1 elseif i <= 16 then 2 elseif i <= 24 then 3 else 4
 	local golpe = forma == "Enemigo"
 	habilidades[i] = {
 		Id = e.Id,
@@ -276,11 +561,15 @@ for i, e in entradas do
 		Descripcion = e.Descripcion,
 		Calidad = e.Calidad,
 		Categoria = cat,
-		CostoMana = B.Costo[e.Id],
-		Cooldown = if cat == 1 then B.RecargaCatI[e.Id] else RECARGAS[cat],
-		RecargaExacta = cat > 1,
-		Rango = if golpe then B.GolpeRunico.Rango elseif forma == "Bendicion" then B.AlcanceBendicion else 0,
-		TiempoCasteo = 0,
+		CostoMana = if forma == "Diez" then costoDiez(e.Id) else B.Costo[e.Id],
+		Cooldown = if forma == "Diez" then recargaDiez(e.Id) elseif cat == 1 then B.RecargaCatI[e.Id] else RECARGAS[cat],
+		RecargaExacta = cat > 1 and cat < 5,
+		Rango = if golpe
+			then B.GolpeRunico.Rango
+			elseif forma == "Bendicion" then B.AlcanceBendicion
+			elseif forma == "Diez" then B.AlcanceDiez
+			else 0,
+		TiempoCasteo = if e.Id == "PROFETA_051" then B.Retorno.Casteo else 0,
 		Objetivo = if golpe then "Enemigo" else "Propio",
 		Radio = radioDe(e.Id),
 		Efectos = if golpe
@@ -302,7 +591,7 @@ for i, e in entradas do
 		ResuelveEspecial = if golpe then nil else true,
 		-- Las bendiciones individuales validan su objetivo en el Profeta:
 		-- sin selección eligen solas; una selección inválida se rechaza.
-		ObjetivoLibre = if forma == "Bendicion" then true else nil,
+		ObjetivoLibre = if forma == "Bendicion" or forma == "Diez" then true else nil,
 		MismaInstancia = true,
 		AtaqueBasico = if golpe then true else nil,
 		RompeSigilo = golpe,
@@ -320,6 +609,7 @@ local LEGADO: { [string]: string } = {
 return {
 	ClaseId = CLASE,
 	Categorias = categorias,
+	CategoriasExtra = categoriasExtra,
 	Habilidades = habilidades,
 	Legado = LEGADO,
 	Balance = B,

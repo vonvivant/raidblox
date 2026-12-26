@@ -56,22 +56,105 @@ local function porId()
 	return t
 end
 
-prueba("profeta: 30 habilidades únicas, en orden, 8/8/8/6, 6 legendarias", function()
+local DIEZ = {
+	"Might",
+	"Shield",
+	"Wind Walk",
+	"Concentration",
+	"Focus",
+	"Mental Shield",
+	"Kiss of Eva",
+	"Regeneration",
+	"Resist Aqua",
+	"Acumen",
+	"Haste",
+	"Death Whisper",
+	"Guidance",
+	"Bless the Body",
+	"Bless the Soul",
+	"Berserker Spirit",
+	"Magic Barrier",
+	"Agility",
+	"Invigor",
+	"Vitalize",
+	"Return",
+	"Resist Fire",
+	"Resist Wind",
+	"Resist Poison",
+	"Resist Shock",
+	"Holy Weapon",
+	"Greater Might",
+	"Greater Shield",
+	"Elemental Protection",
+	"Arcane Protection",
+	"Divine Protection",
+	"Counter Critical",
+}
+
+prueba("profeta: 30 del catálogo (8/8/8/6, 6 legendarias) y 32 de 10 min", function()
 	local h = P.Habilidades
-	exigir(#h == 30, `son {#h}`)
-	local porCat = { 0, 0, 0, 0 }
+	exigir(#h == 30 + #DIEZ, `son {#h}`)
+	local porCat = { 0, 0, 0, 0, 0 }
 	for i, x in h do
 		exigir(x.Id == string.format("PROFETA_%03d", i), `{i}: {x.Id}`)
-		exigir(x.Nombre == NOMBRES[i], `{x.Id}: {x.Nombre}`)
+		local esperado = if i <= 30 then NOMBRES[i] else DIEZ[i - 30]
+		exigir(x.Nombre == esperado, `{x.Id}: {x.Nombre}`)
 		porCat[x.Categoria] += 1
 		exigir((x.Calidad == "Legendaria") == (x.Categoria == 4), `{x.Id}: calidad`)
+		exigir((i > 30) == (x.Categoria == 5), `{x.Id}: categoría {x.Categoria}`)
 	end
 	exigir(porCat[1] == 8 and porCat[2] == 8 and porCat[3] == 8 and porCat[4] == 6, "no es 8/8/8/6")
+	exigir(porCat[5] == 32, "32 de 10 min")
+	local def = ClassConfig.Clases.Profeta
+	exigir(def.Barras == 4 and def.CategoriasExtra[5] ~= nil, "la V no tiene barra propia")
+	local defecto = ClassConfig.BarrasPorDefecto("Profeta")
+	for _, id in defecto do
+		exigir(tonumber(string.sub(id, -3)) <= 30, `{id} en las barras por defecto`)
+	end
+end)
+
+prueba("profeta: las de 10 min, sus fichas y reglas", function()
+	local p = porId()
+	for i = 31, 62 do
+		local id = string.format("PROFETA_%03d", i)
+		local x = p[id]
+		exigir(x.ObjetivoLibre == true and x.Rango == B.AlcanceDiez, `{id}: objetivo`)
+		exigir(x.Radio == B.RadioDiez and not x.RecargaExacta, `{id}: radio/recarga`)
+		if id == "PROFETA_050" then
+			exigir(x.Especial == "PR_Vitalizar" and x.Cooldown == B.Vitalizar.Recarga, "Vitalize")
+		elseif id == "PROFETA_051" then
+			exigir(x.Especial == "PR_Retorno" and x.TiempoCasteo == B.Retorno.Casteo, "Return")
+		else
+			local f = B.Diez[id]
+			exigir(f and x.Especial == "PR_Diez" and x.Cooldown == B.RecargaDiez, `{id}: ficha`)
+			exigir(x.CostoMana == f.Costo and f.Costo > 0, `{id}: costo`)
+			exigir(f.Componentes.RegenMana == nil, `{id}: maná a otros`)
+			for fam, v in f.Componentes do
+				exigir(finito(v) and v > 0, `{id} {fam}`)
+			end
+		end
+	end
+	exigir(B.DuracionDiez == 600, "10 minutos")
+	exigir(
+		B.Diez.PROFETA_057.Excluye == "PROFETA_058" and B.Diez.PROFETA_058.Excluye == "PROFETA_057",
+		"Greater excluyentes"
+	)
+	exigir(
+		B.Diez.PROFETA_046.Componentes.Pen_Defensa > 0 and B.Diez.PROFETA_046.Componentes.Pen_Evasion > 0,
+		"Berserker resta"
+	)
+	-- Ninguna de 10 min entra en el Avatar ni en el Pacto (no son bendiciones de la orden).
+	for i = 31, 62 do
+		local id = string.format("PROFETA_%03d", i)
+		exigir(not B.Avatar.Potencia[id] and not B.Pacto.Elegibles[id], `{id}: Avatar/Pacto`)
+	end
 end)
 
 prueba("profeta: recargas, costos, alcances y manejadores", function()
 	for _, x in P.Habilidades do
-		if x.Categoria == 1 then
+		if x.Categoria == 5 then
+			continue
+		elseif x.Categoria == 1 then
 			exigir(x.Cooldown >= 2 and x.Cooldown <= 3 and not x.RecargaExacta, `{x.Id}: {x.Cooldown}`)
 		else
 			local esperado = ({ 120, 600, 1200 })[x.Categoria - 1]

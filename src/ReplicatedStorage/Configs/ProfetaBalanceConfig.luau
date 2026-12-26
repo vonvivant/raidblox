@@ -191,6 +191,77 @@ B.Legado = {
 	} :: { [string]: Componentes },
 }
 
+-- Bendiciones de 10 minutos (pedido del 25/12, estilo Lineage 2): PROFETA_031+.
+-- Sin selección van a vos y tu Party dentro de `RadioDiez`; con una selección
+-- válida (vos o un jugador aliado), solo a ese. Números provisionales.
+-- Familias nuevas: ResisteInterrupcion (0..1), ResMental (0..1), Respiracion
+-- (% de aire extra), Res_<Elemento> (0..1), ReduccionAturdir (%), ResSangrado
+-- (%), DanioCritico (%), ManaMax (%), Pen_Defensa (% que resta), Pen_Evasion
+-- (pp que resta), ArmaSagrada (1 = sí), ResCancel (0..1), DefensaCritico (%),
+-- ContraCritico (1 = sí).
+B.DuracionDiez = 600
+B.RadioDiez = 40
+B.AlcanceDiez = 40
+B.RecargaDiez = 4
+
+type FichaDiez = { Costo: number, Componentes: Componentes, Excluye: string? }
+
+B.Diez = {
+	PROFETA_031 = { Costo = 15, Componentes = { Ataque = 15 } }, -- Might
+	PROFETA_032 = { Costo = 15, Componentes = { DefensaFisica = 15 } }, -- Shield
+	PROFETA_033 = { Costo = 15, Componentes = { VelMovimiento = 20 } }, -- Wind Walk
+	PROFETA_034 = { Costo = 15, Componentes = { ResisteInterrupcion = 0.30 } }, -- Concentration
+	PROFETA_035 = { Costo = 15, Componentes = { CritFisico = 0.05 } }, -- Focus
+	PROFETA_036 = { Costo = 20, Componentes = { ResMental = 0.40 } }, -- Mental Shield
+	PROFETA_037 = { Costo = 10, Componentes = { Respiracion = 100 } }, -- Kiss of Eva
+	PROFETA_038 = { Costo = 20, Componentes = { RegenVida = 20 } }, -- Regeneration
+	PROFETA_039 = { Costo = 15, Componentes = { Res_Agua = 0.15 } }, -- Resist Aqua
+	PROFETA_040 = { Costo = 20, Componentes = { VelCasteo = 20 } }, -- Acumen
+	PROFETA_041 = { Costo = 20, Componentes = { VelAtaque = 20 } }, -- Haste
+	PROFETA_042 = { Costo = 20, Componentes = { DanioCritico = 30 } }, -- Death Whisper
+	PROFETA_043 = { Costo = 15, Componentes = { Precision = 0.08 } }, -- Guidance
+	PROFETA_044 = { Costo = 20, Componentes = { VidaMax = 15 } }, -- Bless the Body
+	PROFETA_045 = { Costo = 20, Componentes = { ManaMax = 15 } }, -- Bless the Soul
+	PROFETA_046 = { -- Berserker Spirit
+		Costo = 30,
+		Componentes = {
+			Ataque = 8,
+			Poder = 16,
+			VelAtaque = 8,
+			VelCasteo = 8,
+			VelMovimiento = 8,
+			Pen_Defensa = 10,
+			Pen_Evasion = 0.04,
+		},
+	},
+	PROFETA_047 = { Costo = 20, Componentes = { ResMagica = 20 } }, -- Magic Barrier
+	PROFETA_048 = { Costo = 15, Componentes = { Evasion = 0.04 } }, -- Agility
+	PROFETA_049 = { Costo = 15, Componentes = { ResSangrado = 30 } }, -- Invigor
+	PROFETA_052 = { Costo = 15, Componentes = { Res_Fuego = 0.15 } }, -- Resist Fire
+	PROFETA_053 = { Costo = 15, Componentes = { Res_Aire = 0.15 } }, -- Resist Wind
+	PROFETA_054 = { Costo = 15, Componentes = { Res_Veneno = 0.15 } }, -- Resist Poison
+	PROFETA_055 = { Costo = 15, Componentes = { ReduccionAturdir = 30 } }, -- Resist Shock
+	PROFETA_056 = { Costo = 25, Componentes = { ArmaSagrada = 1 } }, -- Holy Weapon
+	PROFETA_057 = { Costo = 30, Componentes = { Ataque = 25 }, Excluye = "PROFETA_058" }, -- Greater Might
+	PROFETA_058 = { Costo = 30, Componentes = { DefensaFisica = 25 }, Excluye = "PROFETA_057" }, -- Greater Shield
+	PROFETA_059 = { -- Elemental Protection
+		Costo = 30,
+		Componentes = { Res_Fuego = 0.10, Res_Agua = 0.10, Res_Aire = 0.10, Res_Tierra = 0.10 },
+	},
+	PROFETA_060 = { Costo = 25, Componentes = { ReduccionDebuff = 20, ResCancel = 0.5 } }, -- Arcane Protection
+	PROFETA_061 = { Costo = 25, Componentes = { Res_Sagrado = 0.15, Res_Oscuridad = 0.15 } }, -- Divine Protection
+	PROFETA_062 = { Costo = 25, Componentes = { DefensaCritico = 30, ContraCritico = 1 } }, -- Counter Critical
+} :: { [string]: FichaDiez }
+
+-- Vitalize (050): cura y quita veneno y sangrado; no es un buff.
+B.Vitalizar = { Costo = 30, Recarga = 10, CuraBase = 30, CuraFactor = 1.0 }
+-- Return (051): a la ciudad más cercana (el punto de aparición neutral más
+-- cercano). Solo en el mundo abierto y fuera de combate.
+B.Retorno = { Costo = 20, Recarga = 60, Casteo = 5 }
+-- Counter Critical: un golpe de al menos esta fracción de la vida máxima
+-- duplica el daño crítico durante `Duracion` segundos.
+B.ContraCritico = { Umbral = 0.10, Duracion = 8, Factor = 2 }
+
 -- Topes propios del Profeta por familia (provisionales; el motor aplica
 -- además los suyos: crítico, esquiva, velocidad, costo, vida máxima).
 B.Topes = {
@@ -202,6 +273,15 @@ B.Topes = {
 	Evasion = 0.15,
 	ResElemental = 0.5,
 	VidaMax = 30,
+	ResisteInterrupcion = 0.35,
+	ResMental = 0.6,
+	Respiracion = 300,
+	ReduccionAturdir = 50,
+	ResSangrado = 60,
+	DanioCritico = 100,
+	ManaMax = 30,
+	ResCancel = 0.8,
+	DefensaCritico = 50,
 }
 
 -- Resistencia elemental: con el aura nunca se llega a la inmunidad.

@@ -29,7 +29,9 @@ local ProfetaConfig = require(ReplicatedStorage.Configs.ProfetaConfig)
 local ReglasBardo = require(ReplicatedStorage.Modules.ReglasBardo)
 local ReglasProfeta = require(ReplicatedStorage.Modules.ReglasProfeta)
 local CombatManager = require(script.Parent.CombatManager)
+local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local DataManager = require(script.Parent.Parent.DataManager)
+local Respiracion = require(script.Parent.Parent.Respiracion)
 local GrupoManager = require(script.Parent.Parent.GrupoManager)
 
 type Combatiente = CombatManager.Combatiente
@@ -83,6 +85,11 @@ local destinos: { [Combatiente]: Combatiente } = debil()
 -- recalcular solo cuando cambia.
 local ultimaVida: { [Combatiente]: number } = debil()
 local ultimoMovimiento: { [Combatiente]: number } = debil()
+local ultimoMana: { [Combatiente]: number } = debil()
+-- Counter Critical disparado: hasta cuándo dobla el daño crítico.
+local contraCritico: { [Combatiente]: number } = debil()
+-- Objetivo pedido de una bendición de 10 min (false = la Party).
+local pedidosDiez: { [Combatiente]: Combatiente | false } = debil()
 local contadorLinaje = 0
 
 local function claveEmisor(c: Combatiente): string
@@ -148,8 +155,10 @@ local function refrescar(receptor: Combatiente)
 		return
 	end
 	local vida = familia(receptor, "VidaMax")
-	if vida ~= (ultimaVida[receptor] or 0) then
+	local mana = familia(receptor, "ManaMax")
+	if vida ~= (ultimaVida[receptor] or 0) or mana ~= (ultimoMana[receptor] or 0) then
 		ultimaVida[receptor] = vida
+		ultimoMana[receptor] = mana
 		local p = receptor.Player
 		if p then
 			CombatManager.RecalcularJugador(p)
@@ -174,8 +183,9 @@ local function quitarTodo(receptor: Combatiente)
 		ultimoMovimiento[receptor] = nil
 		CombatManager.QuitarFactorVelocidad(receptor, "ProfetaMovimiento")
 	end
-	if (ultimaVida[receptor] or 0) ~= 0 then
+	if (ultimaVida[receptor] or 0) ~= 0 or (ultimoMana[receptor] or 0) ~= 0 then
 		ultimaVida[receptor] = nil
+		ultimoMana[receptor] = nil
 		local p = receptor.Player
 		if p and CombatManager.EstaVivo(receptor) then
 			CombatManager.RecalcularJugador(p)
@@ -591,6 +601,162 @@ local function legado(c: Combatiente, hab: Habilidad)
 end
 
 ------------------------------------------------------------------------
+-- Bendiciones de 10 minutos (031–062): sin selección, a vos y tu Party;
+-- con una selección válida (vos o un jugador aliado), solo a ese.
+------------------------------------------------------------------------
+
+local function validoDiez(c: Combatiente, o: Combatiente, alcance: number): string?
+	if not CombatManager.EstaVivo(o) then
+		return "Ese jugador no está disponible."
+	end
+	if o == c then
+		return nil
+	end
+	if not o.Player or o.EsInvocacion then
+		return "Solo podés bendecir a jugadores."
+	end
+	if not CombatManager.PuedeAsistir(c, o) then
+		return "No podés bendecir a un enemigo."
+	end
+	if not CombatManager.MismaInstancia(c, o) then
+		return "Ese jugador no está disponible."
+	end
+	if (o.Raiz.Position - c.Raiz.Position).Magnitude > alcance + ClassConfig.ToleranciaRango then
+		return "Está demasiado lejos."
+	end
+	return nil
+end
+
+-- Receptores de una de 10 min al ejecutarse (revalidados).
+local function receptoresDiez(c: Combatiente, hab: Habilidad): { Combatiente }
+	local pedido = pedidosDiez[c]
+	pedidosDiez[c] = nil
+	if pedido then
+		local o = pedido :: Combatiente
+		if validoDiez(c, o, math.max(hab.Rango, 1)) then
+			return {}
+		end
+		return { o }
+	end
+	return partyEn(c, math.max(CombatManager.RadioDe(c, hab), 1))
+end
+
+local function puedeDiez(c: Combatiente, hab: Habilidad, pedido: Combatiente?): string?
+	if pedido then
+		local motivo = validoDiez(c, pedido, math.max(hab.Rango, 1))
+		if motivo then
+			return motivo
+		end
+	end
+	pedidosDiez[c] = pedido or false
+	return nil
+end
+
+local function diez(c: Combatiente, hab: Habilidad)
+	local ficha = B.Diez[hab.Id]
+	local receptores = receptoresDiez(c, hab)
+	if #receptores == 0 then
+		CombatManager.Reembolsar(c, hab)
+		CombatManager.Anunciar(c, "Ya no hay a quién bendecir.")
+		return
+	end
+	for _, o in receptores do
+		-- Greater Might y Greater Shield se excluyen: el nuevo saca al otro.
+		local excluye = ficha.Excluye
+		local tabla = aplicaciones[o]
+		if excluye and tabla then
+			for k, a in tabla do
+				if a.Skill == excluye then
+					tabla[k] = nil
+				end
+			end
+		end
+		aplicar(c, o, hab.Id, { Componentes = ficha.Componentes, Duracion = B.DuracionDiez })
+		CombatManager.EmitirVisual(o.Raiz.Position, "Estado", o.Modelo, hab.Nombre)
+	end
+end
+
+-- Vitalize: cura y quita veneno y sangrado (los daños físicos en el tiempo y
+-- los venenos con nombre que no son quemaduras).
+local function esVenenoOSangrado(escuela: string, veneno: string?): boolean
+	if escuela == "Fisico" then
+		return true
+	end
+	return veneno ~= nil and string.find(veneno, "Quemadura", 1, true) == nil
+end
+
+local function vitalizar(c: Combatiente, hab: Habilidad)
+	local v = B.Vitalizar
+	for _, o in receptoresDiez(c, hab) do
+		CombatManager.QuitarDanioTiempo(o, esVenenoOSangrado)
+		CombatManager.AplicarEfecto(
+			c,
+			o,
+			{ Tipo = "Cura", Base = v.CuraBase, Factor = v.CuraFactor } :: any,
+			hab.Id,
+			hab
+		)
+	end
+end
+
+-- Return: al punto de aparición neutral más cercano, solo en el mundo abierto.
+local function motivoRetorno(o: Combatiente): string?
+	local p = o.Player
+	if not p then
+		return "Solo jugadores."
+	end
+	if CombatManager.EnCombate(p) then
+		return "No se puede volver en combate."
+	end
+	if CombatManager.InstanciaDe(o) ~= nil or p:GetAttribute("EnGuerra") or p:GetAttribute("EnArena") then
+		return "Desde acá no se puede volver a la ciudad."
+	end
+	return nil
+end
+
+local function ciudadMasCercana(desde: Vector3): BasePart?
+	local mejor: BasePart? = nil
+	local dist = math.huge
+	for _, x in workspace:GetDescendants() do
+		if x:IsA("SpawnLocation") and x.Enabled and x.Neutral then
+			local d = (x.Position - desde).Magnitude
+			if d < dist then
+				mejor, dist = x, d
+			end
+		end
+	end
+	return mejor
+end
+
+local function puedeRetorno(c: Combatiente, hab: Habilidad, pedido: Combatiente?): string?
+	local motivo = motivoRetorno(c)
+	if motivo then
+		return motivo
+	end
+	if not ciudadMasCercana(c.Raiz.Position) then
+		return "No hay una ciudad a la que volver."
+	end
+	return puedeDiez(c, hab, pedido)
+end
+
+local function retorno(c: Combatiente, hab: Habilidad)
+	local n = 0
+	for _, o in receptoresDiez(c, hab) do
+		local p = o.Player
+		local destino = ciudadMasCercana(o.Raiz.Position)
+		if p and destino and not motivoRetorno(o) then
+			if AntiCheat.Mover(p, CFrame.new(destino.Position + Vector3.new(0, 4, 0))) then
+				n += 1
+			end
+		end
+	end
+	if n == 0 then
+		CombatManager.Reembolsar(c, hab)
+		CombatManager.Anunciar(c, "Nadie pudo volver a la ciudad.")
+	end
+end
+
+------------------------------------------------------------------------
 -- API
 ------------------------------------------------------------------------
 
@@ -602,6 +768,8 @@ function ProfetaManager.Disipar(receptor: Combatiente, limite: number): number
 		return 0
 	end
 	local t = ahora()
+	-- Arcane Protection: la mitad (o lo que diga) de lo que se iba a quitar.
+	limite = math.floor(limite * (1 - familia(receptor, "ResCancel")))
 	local claves: { string } = {}
 	for k, a in tabla do
 		if a.Hasta > t and a.ProtegidoHasta <= t then
@@ -688,6 +856,30 @@ function ProfetaManager.Init()
 			pacto(c, hab)
 		end,
 	})
+	CombatManager.RegistrarEspecial("PR_Diez", {
+		Puede = function(c, hab, pedido)
+			return puedeDiez(c, hab, pedido)
+		end,
+		Hacer = function(c, hab)
+			diez(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("PR_Vitalizar", {
+		Puede = function(c, hab, pedido)
+			return puedeDiez(c, hab, pedido)
+		end,
+		Hacer = function(c, hab)
+			vitalizar(c, hab)
+		end,
+	})
+	CombatManager.RegistrarEspecial("PR_Retorno", {
+		Puede = function(c, hab, pedido)
+			return puedeRetorno(c, hab, pedido)
+		end,
+		Hacer = function(c, hab)
+			retorno(c, hab)
+		end,
+	})
 	CombatManager.RegistrarEspecial("PR_Legado", {
 		Hacer = function(c, hab)
 			legado(c, hab)
@@ -700,8 +892,34 @@ function ProfetaManager.Init()
 				return familia(c, "Ataque")
 			elseif stat == "Poder" then
 				return familia(c, "Poder")
+			elseif stat == "Defensa" then
+				-- Berserker Spirit: resta defensa (física y mágica).
+				return -familia(c, "Pen_Defensa")
 			end
 			return 0
+		end,
+		ResisteInterrupcion = function(c: Combatiente): number
+			return familia(c, "ResisteInterrupcion")
+		end,
+		ResistenciaMental = function(c: Combatiente): number
+			return familia(c, "ResMental")
+		end,
+		DanioCritico = function(f: Combatiente): number
+			local x = 1 + familia(f, "DanioCritico") / 100
+			local h = contraCritico[f]
+			if h and h > ahora() then
+				x *= B.ContraCritico.Factor
+			end
+			return x
+		end,
+		DefensaCritico = function(o: Combatiente): number
+			return 1 - familia(o, "DefensaCritico") / 100
+		end,
+		ElementoAtaque = function(f: Combatiente): string?
+			return if familia(f, "ArmaSagrada") > 0 then "Sagrado" else nil
+		end,
+		ManaMaxima = function(c: Combatiente): number
+			return 1 + familia(c, "ManaMax") / 100
 		end,
 		Defensa = function(o: Combatiente, escuela: any): number
 			return if escuela == "Magico" then familia(o, "ResMagica") else familia(o, "DefensaFisica")
@@ -714,7 +932,7 @@ function ProfetaManager.Init()
 			return familia(f, "Precision")
 		end,
 		Esquiva = function(c: Combatiente): number
-			return familia(c, "Evasion")
+			return familia(c, "Evasion") - familia(c, "Pen_Evasion")
 		end,
 		RegenVida = function(c: Combatiente): number
 			return 1 + familia(c, "RegenVida") / 100
@@ -722,21 +940,32 @@ function ProfetaManager.Init()
 		RegenMana = function(c: Combatiente): number
 			return 1 + regenManaPropia(c) / 100
 		end,
-		ResistenciaElemental = function(o: Combatiente): number
-			return familia(o, "ResElemental")
+		ResistenciaElemental = function(o: Combatiente, elemento: string): number
+			return math.max(familia(o, "ResElemental"), familia(o, `Res_{elemento}`))
 		end,
 		DuracionDebuff = function(c: Combatiente): number
 			return 1 - familia(c, "ReduccionDebuff") / 100
 		end,
-		DuracionControl = function(c: Combatiente): number
+		DuracionControl = function(c: Combatiente, tipo: string?): number
+			-- Resist Shock: solo aturdimientos; vale la mayor reducción.
+			local aturdir = if tipo == "Aturdir" then familia(c, "ReduccionAturdir") else 0
 			-- Con la protección de la Purificación no se suma otra reducción.
 			if familia(c, "ReduccionDebuff") > 0 then
-				return 1
+				return 1 - aturdir / 100
 			end
-			return 1 - familia(c, "ReduccionControl") / 100
+			return 1 - math.max(familia(c, "ReduccionControl"), aturdir) / 100
 		end,
-		Recibido = function(o: Combatiente): number
-			return 1 - familia(o, "Mitigacion") / 100
+		Recibido = function(o: Combatiente, escuela: any): number
+			local f = 1 - familia(o, "Mitigacion") / 100
+			-- Invigor: los ticks físicos (sangrado) duelen menos.
+			local sangrado = familia(o, "ResSangrado")
+			if sangrado > 0 and escuela == "Fisico" then
+				local imp = CombatManager.ImpactoEnCurso()
+				if imp and imp.Periodico then
+					f *= 1 - sangrado / 100
+				end
+			end
+			return f
 		end,
 		Infligido = function(f: Combatiente): number
 			local x = familia(f, "DanioFinal")
@@ -818,6 +1047,7 @@ function ProfetaManager.Init()
 			if
 				cambio
 				or familia(receptor, "VidaMax") ~= (ultimaVida[receptor] or 0)
+				or familia(receptor, "ManaMax") ~= (ultimoMana[receptor] or 0)
 				or familia(receptor, "VelMovimiento") ~= (ultimoMovimiento[receptor] or 0)
 			then
 				refrescar(receptor)
@@ -828,11 +1058,29 @@ function ProfetaManager.Init()
 		end
 	end)
 
+	-- Counter Critical: un golpe fuerte (vida sacada) dobla el daño crítico.
+	CombatManager.ImpactoResuelto:Connect(function(imp: CombatManager.Impacto)
+		local o = imp.Objetivo
+		if imp.AHp > 0 and familia(o, "ContraCritico") > 0 then
+			if imp.AHp >= o.Humanoid.MaxHealth * B.ContraCritico.Umbral then
+				contraCritico[o] = ahora() + B.ContraCritico.Duracion
+				CombatManager.EmitirVisual(o.Raiz.Position, "Estado", o.Modelo, "Counter Critical")
+			end
+		end
+	end)
+	-- Kiss of Eva: más aire bajo el agua.
+	Respiracion.RegistrarFactor(function(player: Player): number
+		local c = CombatManager.DeJugador(player)
+		return if c then 1 + familia(c, "Respiracion") / 100 else 1
+	end)
+
 	CombatManager.Murio:Connect(function(c: Combatiente)
 		-- El receptor pierde sus bendiciones (no vuelven al revivir).
 		aplicaciones[c] = nil
 		ultimaVida[c] = nil
 		ultimoMovimiento[c] = nil
+		ultimoMana[c] = nil
+		contraCritico[c] = nil
 		-- El emisor pierde su Avatar.
 		terminarAvatar(c)
 	end)
@@ -842,6 +1090,12 @@ function ProfetaManager.Init()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		ProfetaManager.Limpiar(player)
 	end)
+end
+
+-- ¿Está disparado el Counter Critical de `c`? (QA)
+function ProfetaManager.ContraCriticoActivo(c: Combatiente): boolean
+	local h = contraCritico[c]
+	return h ~= nil and h > ahora()
 end
 
 -- Solo para pruebas de Studio: termina el Avatar ya.

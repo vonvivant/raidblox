@@ -101,6 +101,10 @@ export type Combatiente = {
 	Estado: Estado,
 	BloqueoHasta: number,
 	AturdidoHasta: number,
+	-- Profeta (25/12): dormido (se corta al recibir daño) o con miedo. Usan el
+	-- mismo estado que el aturdimiento.
+	DormidoHasta: number?,
+	MiedoHasta: number?,
 	ParryHasta: number,
 	ParryListo: number,
 	InvisibleHasta: number,
@@ -297,11 +301,23 @@ export type Modificadores = {
 	--   CuraHecha           factor de las curas que hace la fuente (1..1,5).
 	--   VidaMaximaAbsoluta  factor de vida máxima (1..1,5) que conserva la
 	--                       vida ABSOLUTA al cambiar (no cura al subir).
+	--   DanioCritico        factor extra del daño crítico de la fuente (1..3).
+	--   DefensaCritico      factor del daño crítico que recibe (0,5..1).
+	--   ElementoAtaque      elemento de los golpes físicos sin elemento (arma
+	--                       sagrada).
+	--   ResistenciaMental   probabilidad (0..0,9) de resistir Dormir, Miedo e
+	--                       Inmovilizar.
+	--   DuracionControl recibe además el tipo ("Aturdir", "Inmovilizar",
+	--   "Silenciar", "Dormir", "Miedo").
+	DanioCritico: ((fuente: Combatiente) -> number)?,
+	DefensaCritico: ((objetivo: Combatiente) -> number)?,
+	ElementoAtaque: ((fuente: Combatiente, hab: Habilidad?) -> string?)?,
+	ResistenciaMental: ((c: Combatiente) -> number)?,
 	Precision: ((fuente: Combatiente) -> number)?,
 	Esquiva: ((c: Combatiente) -> number)?,
 	RegenVida: ((c: Combatiente) -> number)?,
 	ResistenciaElemental: ((objetivo: Combatiente, elemento: string) -> number)?,
-	DuracionControl: ((c: Combatiente) -> number)?,
+	DuracionControl: ((c: Combatiente, tipo: string?) -> number)?,
 	CuraHecha: ((fuente: Combatiente) -> number)?,
 	VidaMaximaAbsoluta: ((c: Combatiente) -> number)?,
 }
@@ -620,7 +636,7 @@ local function probabilidad(c: Combatiente, stat: "Critico" | "Esquiva", extra: 
 		for _, m in modificadores do
 			local fn = m.Esquiva
 			if fn then
-				extra = (extra or 0) + numeroMod(fn, 0, 0, 0.5, c)
+				extra = (extra or 0) + numeroMod(fn, 0, -0.5, 0.5, c)
 			end
 		end
 	end
@@ -1246,6 +1262,10 @@ aplicarDanio = function(
 	end
 	CombatManager.DanioAplicado:Fire(fuente, objetivo, final, amenaza)
 	imp.AHp = final
+	-- Dormido: el primer daño que saca vida lo despierta.
+	if final > 0 and (objetivo.DormidoHasta or 0) > t then
+		(CombatManager :: any).Despertar(objetivo)
+	end
 	CombatManager.ImpactoResuelto:Fire(imp)
 
 	if h.Health <= 0 then
@@ -1395,6 +1415,20 @@ local function calcularDanio(
 	end
 	if critico then
 		mult *= ClassConfig.MultiplicadorCritico
+		-- Daño crítico de la fuente y defensa contra críticos del objetivo
+		-- (Profeta): vale el mayor de cada uno.
+		local masCritico, menosCritico = 1, 1
+		for _, m in modificadores do
+			local fd = m.DanioCritico
+			if fd then
+				masCritico = math.max(masCritico, numeroMod(fd, 1, 1, 3, fuente))
+			end
+			local fdef = m.DefensaCritico
+			if fdef then
+				menosCritico = math.min(menosCritico, numeroMod(fdef, 1, 0.5, 1, objetivo))
+			end
+		end
+		mult *= masCritico * menosCritico
 		-- Vulnerabilidad crítica (Chamán): solo críticos de quien el
 		-- modificador autoriza (su Party). Vale el mayor.
 		local extraCritico = 1
@@ -1429,16 +1463,32 @@ end
 -- `ignorarResistencia` (Dominio del Tiempo del Chamán): ni la reducción de
 -- los jefes ni la ventana de rendimientos. La protección de fase
 -- (`Invulnerable`) y la inmunidad a control otorgada siguen valiendo.
--- Factor de duración de controles (Profecía de Supervivencia): el menor.
-local function factorControl(c: Combatiente): number
+-- Factor de duración de controles (Profecía de Supervivencia, Resist Shock): el menor.
+local function factorControl(c: Combatiente, tipo: string?): number
 	local f = 1
 	for _, m in modificadores do
 		local fn = m.DuracionControl
 		if fn then
-			f = math.min(f, numeroMod(fn, 1, 0.5, 1, c))
+			f = math.min(f, numeroMod(fn, 1, 0.5, 1, c, tipo))
 		end
 	end
 	return f
+end
+
+-- ¿Resiste un control mental (Dormir, Miedo, Inmovilizar)? Tira una vez.
+local function resisteMental(c: Combatiente): boolean
+	local p = 0
+	for _, m in modificadores do
+		local fn = m.ResistenciaMental
+		if fn then
+			p = math.max(p, numeroMod(fn, 0, 0, 0.9, c))
+		end
+	end
+	if p > 0 and math.random() < p then
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Resistido")
+		return true
+	end
+	return false
 end
 
 function CombatManager.Aturdir(c: Combatiente, duracion: number, ignorarResistencia: boolean?)
@@ -1456,7 +1506,7 @@ function CombatManager.Aturdir(c: Combatiente, duracion: number, ignorarResisten
 		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
 		return
 	end
-	local factor = if ignorarResistencia then 1 else c.ReduccionAturdir * factorControl(c)
+	local factor = if ignorarResistencia then 1 else c.ReduccionAturdir * factorControl(c, "Aturdir")
 	c.AturdidoHasta = math.max(c.AturdidoHasta, t + duracion * factor)
 	c.InmuneAturdirHasta = c.AturdidoHasta + ClassConfig.InmunidadAturdir
 	c.Estado = "Stunned"
@@ -1466,6 +1516,81 @@ function CombatManager.Aturdir(c: Combatiente, duracion: number, ignorarResisten
 	if player then
 		NetworkBridge.Server.FireClient("HabilidadEstado", player, { Cancelado = true })
 	end
+end
+
+-- Controles mentales (Profeta, 25/12). Usan el estado del aturdimiento (no
+-- actúa, se corta el casteo) con su propia duración; los resiste la
+-- resistencia mental. Dormir se corta con el primer daño.
+local function controlMental(c: Combatiente, duracion: number, campo: "DormidoHasta" | "MiedoHasta", texto: string)
+	if not vivo(c) or not (duracion > 0 and duracion < math.huge) then
+		return
+	end
+	if inmuneControl(c) then
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
+		return
+	end
+	if resisteMental(c) then
+		return
+	end
+	local t = ahora()
+	local tipo = if campo == "DormidoHasta" then "Dormir" else "Miedo"
+	local hasta = t + duracion * c.ReduccionAturdir * factorControl(c, tipo)
+	if campo == "DormidoHasta" then
+		c.DormidoHasta = math.max(c.DormidoHasta or 0, hasta)
+	else
+		c.MiedoHasta = math.max(c.MiedoHasta or 0, hasta)
+	end
+	c.AturdidoHasta = math.max(c.AturdidoHasta, hasta)
+	c.Estado = "Stunned"
+	c.Casteo = nil
+	emitir(c.Raiz.Position, "Estado", c.Modelo, texto)
+	local player = c.Player
+	if player then
+		NetworkBridge.Server.FireClient("HabilidadEstado", player, { Cancelado = true })
+	end
+	CombatManager.PublicarEfectos(c)
+end
+
+function CombatManager.Dormir(c: Combatiente, duracion: number)
+	controlMental(c, duracion, "DormidoHasta", "Dormido")
+end
+
+function CombatManager.Asustar(c: Combatiente, duracion: number)
+	controlMental(c, duracion, "MiedoHasta", "Miedo")
+end
+
+-- Despierta a un dormido (primer daño). Solo corta lo que puso el sueño.
+function CombatManager.Despertar(c: Combatiente)
+	local d = c.DormidoHasta
+	local t = ahora()
+	if d and d > t then
+		c.DormidoHasta = 0
+		if c.AturdidoHasta <= d + 1e-6 and (c.MiedoHasta or 0) <= t then
+			c.AturdidoHasta = t
+			if c.Estado == "Stunned" then
+				c.Estado = "Idle"
+			end
+		end
+		emitir(c.Raiz.Position, "Estado", c.Modelo, "Despierto")
+		CombatManager.PublicarEfectos(c)
+	end
+end
+
+-- Quita daños en el tiempo que cumplan `filtro` (Vitalize: veneno y
+-- sangrado). Devuelve cuántos quitó.
+function CombatManager.QuitarDanioTiempo(c: Combatiente, filtro: (escuela: Escuela, veneno: string?) -> boolean): number
+	local n = 0
+	for i = #c.Periodicos, 1, -1 do
+		local p = c.Periodicos[i]
+		if p.Tipo == "Danio" and filtro(p.Escuela, p.Veneno) then
+			table.remove(c.Periodicos, i)
+			n += 1
+		end
+	end
+	if n > 0 then
+		CombatManager.PublicarEfectos(c)
+	end
+	return n
 end
 
 ------------------------------------------------------------------------
@@ -1558,7 +1683,15 @@ local function publicarEfectos(c: Combatiente)
 			table.insert(partes, `{nombre}|{math.floor(hasta * 10 + 0.5) / 10}|{if bueno then "B" else "D"}`)
 		end
 	end
-	agregar("Aturdido", c.AturdidoHasta, false)
+	local dormido = c.DormidoHasta or 0
+	local miedo = c.MiedoHasta or 0
+	if dormido > t then
+		agregar("Dormido", dormido, false)
+	elseif miedo > t then
+		agregar("Miedo", miedo, false)
+	else
+		agregar("Aturdido", c.AturdidoHasta, false)
+	end
 	agregar("Provocado", if c.ProvocadoPor then c.ProvocadoHasta else 0, false)
 	agregar("Invisible", c.InvisibleHasta, true)
 	agregar("Silenciado", c.SilenciadoHasta, false, silenciosDisipables[c])
@@ -1689,6 +1822,20 @@ local function aplicarEfecto(
 	-- Los controles con elemento (congelar, electrocutar) solo los frena la
 	-- inmunidad a su elemento; una resistencia parcial no acorta el control.
 	local elemento = if EfectosCombate.AdmiteElemento(efecto.Tipo) then (efecto :: any).Elemento else nil
+	-- Arma encantada (Holy Weapon del Profeta): los golpes físicos sin
+	-- elemento llevan el del arma.
+	if elemento == nil and efecto.Tipo == "Danio" and efecto.Escuela == "Fisico" then
+		for _, m in modificadores do
+			local fn = m.ElementoAtaque
+			if fn then
+				local ok, e = pcall(fn, fuente, hab)
+				if ok and typeof(e) == "string" then
+					elemento = e
+					break
+				end
+			end
+		end
+	end
 	if elemento then
 		local resistencia = objetivo.Modelo:GetAttribute(`Resistencia{elemento}`)
 		-- Juicio de los Espíritus (Chamán): resistencia elemental efectiva en
@@ -1815,6 +1962,10 @@ local function aplicarEfecto(
 		end
 	elseif efecto.Tipo == "Aturdir" then
 		CombatManager.Aturdir(objetivo, efecto.Duracion)
+	elseif efecto.Tipo == "Dormir" then
+		CombatManager.Dormir(objetivo, efecto.Duracion)
+	elseif efecto.Tipo == "Miedo" then
+		CombatManager.Asustar(objetivo, efecto.Duracion)
 	elseif efecto.Tipo == "Provocar" then
 		if objetivo.Player == nil then
 			objetivo.ProvocadoPor = fuente
@@ -2298,7 +2449,7 @@ function CombatManager.Silenciar(
 	end
 	local o: OpcionesControl = opciones or {}
 	local t = ahora()
-	local d = duracion * factorControl(c)
+	local d = duracion * factorControl(c, "Silenciar")
 	if o.ReduccionJefes then
 		d = EfectosCombate.DuracionControl(
 			d,
@@ -2351,9 +2502,12 @@ function CombatManager.Inmovilizar(c: Combatiente, duracion: number)
 		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
 		return
 	end
+	if resisteMental(c) then
+		return
+	end
 	local t = ahora()
 	local previo = inmoviles[c]
-	local hasta = math.max(if previo then previo.Hasta else 0, t + duracion * factorControl(c))
+	local hasta = math.max(if previo then previo.Hasta else 0, t + duracion * factorControl(c, "Inmovilizar"))
 	inmoviles[c] = { Hasta = hasta }
 	CombatManager.AplicarFactorVelocidad(c, "Inmovil", 0, hasta - t)
 	emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmóvil")

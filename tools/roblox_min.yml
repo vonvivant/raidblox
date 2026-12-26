@@ -15,6 +15,7 @@ globals:
   warn: {args: [{type: "..."}]}
   typeof: {args: [{type: any}]}
   OverlapParams: {any: true}
+  Region3: {any: true}
   Color3: {any: true}
   ColorSequence: {any: true}
   NumberSequence: {any: true}

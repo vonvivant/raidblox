@@ -35,6 +35,7 @@ local EstadoCliente = require(ReplicatedStorage.Modules.EstadoCliente)
 local Hud = require(ReplicatedStorage.Modules.Hud)
 local UIKit = require(ReplicatedStorage.Modules.UIKit)
 local HabilidadTipos = require(ReplicatedStorage.Configs.HabilidadTipos)
+local IconosHabilidad = require(ReplicatedStorage.Modules.IconosHabilidad)
 local ItemCatalog = require(ReplicatedStorage.Configs.ItemCatalog)
 local ConsumiblesConfig = require(ReplicatedStorage.Configs.ConsumiblesConfig)
 local ControlesGamepad = require(ReplicatedStorage.Configs.ControlesGamepad)
@@ -1107,6 +1108,10 @@ local function ranuraTarjeta(
 		padre
 	)
 	r.Fila, r.Slot, r.SkillId = fila, slot, if hab or itemId then id else nil
+	-- Ícono dibujado por código (Profeta): ocupa la tarjeta y reemplaza al nombre.
+	if hab and IconosHabilidad.Pintar(r.Boton, hab.Id) then
+		r.Nombre.Visible = false
+	end
 	r.Ejecutable = if itemId then true else hab ~= nil and BarrasVisuales.Ejecutable(clase, id, fila, equipadas)
 	if itemId then
 		local pocion = ItemCatalog[itemId]
@@ -1750,17 +1755,19 @@ local function disponerFila(fila: GuiObject, compacto: boolean)
 	if not (nombre and datos and desc and colocar) then
 		return
 	end
+	-- Con ícono a la izquierda, el texto arranca después de él.
+	local x = if fila:GetAttribute("ConIcono") then 56 else 10
 	if compacto then
 		fila.Size = UDim2.new(1, 0, 0, if colocar.Visible then 118 else 84)
-		nombre.Size, nombre.Position = UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 4)
-		datos.Size, datos.Position = UDim2.new(1, -20, 0, 16), UDim2.fromOffset(10, 25)
-		desc.Size, desc.Position = UDim2.new(1, -20, 0, 38), UDim2.fromOffset(10, 43)
+		nombre.Size, nombre.Position = UDim2.new(1, -10 - x, 0, 20), UDim2.fromOffset(x, 4)
+		datos.Size, datos.Position = UDim2.new(1, -10 - x, 0, 16), UDim2.fromOffset(x, 25)
+		desc.Size, desc.Position = UDim2.new(1, -10 - x, 0, 38), UDim2.fromOffset(x, 43)
 		colocar.Size, colocar.Position = UDim2.fromOffset(110, 30), UDim2.new(1, -120, 0, 82)
 	else
 		fila.Size = UDim2.new(1, 0, 0, 58)
-		nombre.Size, nombre.Position = UDim2.new(0.5, 0, 0, 20), UDim2.fromOffset(10, 4)
+		nombre.Size, nombre.Position = UDim2.new(0.5, 10 - x, 0, 20), UDim2.fromOffset(x, 4)
 		datos.Size, datos.Position = UDim2.new(0.26, 0, 0, 18), UDim2.new(0.5, 10, 0, 5)
-		desc.Size, desc.Position = UDim2.new(0.78, -10, 0, 30), UDim2.fromOffset(10, 25)
+		desc.Size, desc.Position = UDim2.new(0.78, -x, 0, 30), UDim2.fromOffset(x, 25)
 		colocar.Size, colocar.Position = UDim2.new(0.2, -10, 0, 34), UDim2.new(0.8, 0, 0, 12)
 	end
 end
@@ -1800,19 +1807,35 @@ local function dibujarHabilidades()
 		aviso.LayoutOrder = 0
 		orden += 1
 	end
+	-- Las barras y, después, las categorías sin barra propia (Profeta).
+	local bloques: { number } = {}
 	for b = 1, def.Barras or 1 do
+		table.insert(bloques, b)
+	end
+	local extra = def.CategoriasExtra
+	if extra then
+		local claves: { number } = {}
+		for k in extra do
+			table.insert(claves, k)
+		end
+		table.sort(claves)
+		for _, k in claves do
+			table.insert(bloques, k)
+		end
+	end
+	for _, b in bloques do
 		orden += 1
-		local cat = ClassConfig.Categorias(claveVistaActual())[b]
+		local cat = ClassConfig.Categorias(claveVistaActual())[b] or (if extra then extra[b] else nil)
+		local teclas = NOMBRES_TECLAS[b]
 		local titulo = UIKit.Texto(
 			listaHab,
-			`Barra {if cat then cat.Nombre else tostring(b)}  ·  recarga {if cat then cat.Recarga else "?"}  ·  teclas {table.concat(
-				NOMBRES_TECLAS[b],
-				" "
-			)}`,
+			`{if teclas then "Barra " else ""}{if cat then cat.Nombre else tostring(b)}  ·  recarga {if cat
+				then cat.Recarga
+				else "?"}  ·  {if teclas then "teclas " .. table.concat(teclas, " ") else "en las barras 2 a 6"}`,
 			UDim2.new(1, 0, 0, 24)
 		)
 		titulo.TextXAlignment = Enum.TextXAlignment.Left
-		titulo.TextColor3 = COLORES_BARRA[b]
+		titulo.TextColor3 = COLORES_BARRA[b] or Color3.fromRGB(120, 210, 255)
 		titulo.LayoutOrder = orden
 		-- Mago Elemental: solo las diez de su elemento consagrado (las otras
 		-- setenta no se dibujan ni se pueden colocar).
@@ -1888,6 +1911,19 @@ local function dibujarHabilidades()
 			colocar.Active = editando
 			colocar.Selectable = editando
 			disponerFila(fila, compactoHab)
+			-- Ícono de la habilidad a la izquierda (Profeta).
+			local marcoIcono = Instance.new("Frame")
+			marcoIcono.Name = "MarcoIcono"
+			marcoIcono.BackgroundTransparency = 1
+			marcoIcono.Size = UDim2.fromOffset(44, 44)
+			marcoIcono.Position = UDim2.fromOffset(6, 7)
+			marcoIcono.Parent = fila
+			if IconosHabilidad.Pintar(marcoIcono, hab.Id) then
+				fila:SetAttribute("ConIcono", true)
+				disponerFila(fila, compactoHab)
+			else
+				marcoIcono:Destroy()
+			end
 			colocar.Activated:Connect(function()
 				if editando then
 					colocarDesdeHabilidades(id)

@@ -246,6 +246,47 @@ function acciones.BarraCasteo()
 	return { Existe = false }
 end
 
+-- Ventana de buffs recibidos: cuántos íconos hay, cuántos son del Profeta
+-- (con glifo) y los tiempos que muestran.
+function acciones.BuffsRecibidos()
+	local pg = jugador:FindFirstChildOfClass("PlayerGui")
+	local gui = pg and pg:FindFirstChild("BuffsRecibidos")
+	local marco = gui and gui:FindFirstChild("BuffsRecibidos")
+	local grilla = marco and marco:FindFirstChild("Grilla")
+	if not (marco and grilla and marco:IsA("Frame")) then
+		return { Existe = false }
+	end
+	local total, conGlifo = 0, 0
+	local tiempos = {}
+	for _, b in grilla:GetChildren() do
+		if b.Name == "Buff" then
+			total += 1
+			if b:FindFirstChild("Glifo", true) then
+				conGlifo += 1
+			end
+			local t = b:FindFirstChild("Tiempo")
+			if t and t:IsA("TextLabel") then
+				table.insert(tiempos, t.Text)
+			end
+		end
+	end
+	return { Existe = true, Visible = marco.Visible, Total = total, ConGlifo = conGlifo, Tiempos = table.concat(tiempos, ",") }
+end
+
+-- Íconos en las tarjetas de las barras y en la ventana K.
+function acciones.IconosTarjetas()
+	local pg = jugador:FindFirstChildOfClass("PlayerGui")
+	local n = 0
+	if pg then
+		for _, d in pg:GetDescendants() do
+			if d.Name == "Icono" and d:FindFirstChild("Glifo") then
+				n += 1
+			end
+		end
+	end
+	return { Iconos = n }
+end
+
 function acciones.VfxConteo()
 	local creadas: { [string]: any } = table.clone(vfxCreadas)
 	creadas.Eventos = table.concat(vfxAcciones, ",")

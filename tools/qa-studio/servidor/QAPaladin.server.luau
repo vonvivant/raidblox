@@ -2372,6 +2372,186 @@ local function profeta()
 	usar("PROFETA_030")
 	comprobar("PRO-030", F("CuraHecha") == 20 and F("RegenMana") == 30 and F("Eficiencia") == 15 and F("Ataque") == 0, `cura +{F("CuraHecha")}, maná +{F("RegenMana")}, costo −{F("Eficiencia")}, ataque {F("Ataque")}; efectos [{listaEfectos(x)}]`)
 
+	-- Bendiciones de 10 min (031–062): sin Party caen en él; un enemigo
+	-- seleccionado se rechaza sin gastar.
+	preparar()
+	local g31 = costoDe(function()
+		usar("PROFETA_031", A.Modelo)
+	end)
+	local rechazo31 = F("Ataque") == 0 and g31 == 0
+	usar("PROFETA_031")
+	local hasta31 = 0
+	for _, a in ProfetaManager.Aplicaciones(x) do
+		if a.Skill == "PROFETA_031" then
+			hasta31 = a.Hasta - CombatManager.Ahora()
+		end
+	end
+	comprobar("PRO-031", rechazo31 and F("Ataque") == 15 and hasta31 > 590, `enemigo rechazado {tostring(rechazo31)}, ataque +{F("Ataque")}, dura {math.floor(hasta31)} s`)
+
+	local familias10: { { any } } = {
+		{ "PROFETA_032", "DefensaFisica", 15 },
+		{ "PROFETA_034", "ResisteInterrupcion", 0.3 },
+		{ "PROFETA_035", "CritFisico", 0.05 },
+		{ "PROFETA_038", "RegenVida", 20 },
+		{ "PROFETA_039", "Res_Agua", 0.15 },
+		{ "PROFETA_040", "VelCasteo", 20 },
+		{ "PROFETA_041", "VelAtaque", 20 },
+		{ "PROFETA_042", "DanioCritico", 30 },
+		{ "PROFETA_043", "Precision", 0.08 },
+		{ "PROFETA_047", "ResMagica", 20 },
+		{ "PROFETA_048", "Evasion", 0.04 },
+		{ "PROFETA_049", "ResSangrado", 30 },
+		{ "PROFETA_052", "Res_Fuego", 0.15 },
+		{ "PROFETA_053", "Res_Aire", 0.15 },
+		{ "PROFETA_054", "Res_Veneno", 0.15 },
+		{ "PROFETA_059", "Res_Tierra", 0.1 },
+		{ "PROFETA_060", "ResCancel", 0.5 },
+		{ "PROFETA_061", "Res_Oscuridad", 0.15 },
+	}
+	for _, cs in familias10 do
+		preparar()
+		local id, fam, valor = cs[1] :: string, cs[2] :: string, cs[3] :: number
+		usar(id)
+		comprobar(`PRO-{string.sub(id, -3)}`, aprox(F(fam), valor), `{fam} {F(fam)}; avisos [{avisos()}]`)
+	end
+
+	-- 033 Wind Walk: movimiento ×1,2.
+	preparar()
+	local ws33 = x.Humanoid.WalkSpeed
+	usar("PROFETA_033")
+	comprobar("PRO-033", aprox(x.Humanoid.WalkSpeed, ws33 * 1.2, 0.3), `movimiento {ws33} -> {x.Humanoid.WalkSpeed}`)
+
+	-- 036 Mental Shield: sin él el sueño entra y el daño lo corta; con él se
+	-- resiste a veces.
+	preparar()
+	CombatManager.Dormir(x, 3)
+	local dormido = (x.DormidoHasta or 0) > CombatManager.Ahora()
+	munieco = A
+	golpe(1, "Fisico")
+	local desperto = (x.DormidoHasta or 0) <= CombatManager.Ahora() and x.AturdidoHasta <= CombatManager.Ahora() + 0.05
+	usar("PROFETA_036")
+	local resistidos = 0
+	for _ = 1, 40 do
+		x.DormidoHasta, x.MiedoHasta, x.AturdidoHasta = 0, 0, 0
+		CombatManager.Asustar(x, 1)
+		if (x.MiedoHasta or 0) <= CombatManager.Ahora() then
+			resistidos += 1
+		end
+	end
+	x.DormidoHasta, x.MiedoHasta, x.AturdidoHasta, x.Estado = 0, 0, 0, "Idle"
+	comprobar("PRO-036", dormido and desperto and resistidos >= 6 and resistidos <= 28, `durmió {tostring(dormido)}, despertó con daño {tostring(desperto)}, resistió {resistidos}/40 con el escudo`)
+
+	-- 037 Kiss of Eva: el doble de aire.
+	preparar()
+	local Respiracion = require(Systems.Respiracion)
+	local _, aire0 = Respiracion.Estado(jugador)
+	usar("PROFETA_037")
+	local _, aire1 = Respiracion.Estado(jugador)
+	comprobar("PRO-037", aprox(aire1, aire0 * 2, 0.01), `aire máximo {aire0} -> {aire1} s`)
+
+	-- 044 y 045: vida y maná máximos ×1,15 sin regalar nada.
+	preparar()
+	enCombate()
+	local v44, m45 = x.Humanoid.MaxHealth, x.Stats.ManaMax
+	x.Humanoid.Health = v44 * 0.5
+	local h44 = x.Humanoid.Health
+	usar("PROFETA_044")
+	usar("PROFETA_045")
+	task.wait(0.3)
+	comprobar("PRO-044", aprox(x.Humanoid.MaxHealth, v44 * 1.15, 1) and aprox(x.Humanoid.Health, h44, 1), `vida máxima {math.floor(v44)} -> {math.floor(x.Humanoid.MaxHealth)}, vida {math.floor(h44)} -> {math.floor(x.Humanoid.Health)}`)
+	comprobar("PRO-045", aprox(x.Stats.ManaMax, m45 * 1.15, 1), `maná máximo {math.floor(m45)} -> {math.floor(x.Stats.ManaMax)}`)
+
+	-- 046 Berserker Spirit: suma y resta.
+	preparar()
+	usar("PROFETA_046")
+	comprobar("PRO-046", F("Poder") == 16 and F("Pen_Defensa") == 10 and aprox(F("Pen_Evasion"), 0.04), `poder +{F("Poder")}, defensa −{F("Pen_Defensa")}, evasión −{F("Pen_Evasion")}`)
+
+	-- 050 Vitalize: quita el sangrado y cura.
+	preparar()
+	enCombate()
+	CombatManager.AplicarEfecto(A, x, { Tipo = "DanioTiempo", Escuela = "Fisico", Base = 1, Escala = "Ataque", Factor = 0, Duracion = 20, Intervalo = 1 } :: any, "QA")
+	x.Humanoid.Health = x.Humanoid.MaxHealth * 0.5
+	local h50 = x.Humanoid.Health
+	local antes50 = #x.Periodicos
+	usar("PROFETA_050")
+	comprobar("PRO-050", antes50 >= 1 and #x.Periodicos == 0 and x.Humanoid.Health > h50, `periódicos {antes50} -> {#x.Periodicos}, vida {math.floor(h50)} -> {math.floor(x.Humanoid.Health)}`)
+
+	-- 051 Return: en combate no; afuera, a la ciudad (punto neutral) tras 5 s.
+	preparar()
+	local spawnNeutral: BasePart? = nil
+	for _, o in workspace:GetDescendants() do
+		if o:IsA("SpawnLocation") and o.Enabled and o.Neutral then
+			spawnNeutral = o
+			break
+		end
+	end
+	if spawnNeutral then
+		enCombate()
+		usar("PROFETA_051")
+		local avisoCombate = avisos()
+		x.UltimoCombate = 0
+		x.Raiz.CFrame = cf * CFrame.new(40, 0, 0)
+		task.wait(0.5)
+		listoParaLanzar(x)
+		cliente("Usar", idx["PROFETA_051"], nil, nil)
+		task.wait(5.8)
+		local d51 = (x.Raiz.Position - spawnNeutral.Position).Magnitude
+		comprobar("PRO-051", string.find(avisoCombate, "combate") ~= nil and d51 < 12, `en combate: [{avisoCombate}], después a {math.floor(d51)} studs del punto neutral`)
+		x.Raiz.CFrame = cf
+	else
+		caso("PRO-051", "NO_APLICA", "el place de QA no tiene un SpawnLocation neutral")
+	end
+
+	-- 055 Resist Shock: aturdir 2 s dura 1,4 s.
+	preparar()
+	usar("PROFETA_055")
+	x.InmuneAturdirHasta = 0
+	local t55 = CombatManager.Ahora()
+	CombatManager.Aturdir(x, 2)
+	local dur55 = x.AturdidoHasta - t55
+	x.AturdidoHasta, x.Estado = 0, "Idle"
+	comprobar("PRO-055", aprox(dur55, 2 * 0.7 * x.ReduccionAturdir, 0.05), `aturdimiento de 2 s duró {string.format("%.2f", dur55)} s`)
+
+	-- 056 Holy Weapon: un golpe físico contra quien es inmune a lo Sagrado no entra.
+	preparar()
+	A.Modelo:SetAttribute("ResistenciaSagrado", 1)
+	local golpeFisico = { Tipo = "Danio", Escuela = "Fisico", Base = 50, Escala = "Ataque", Factor = 0 } :: any
+	local va56 = A.Humanoid.Health
+	CombatManager.AplicarEfecto(x, A, golpeFisico, "QA")
+	local sinArma = va56 - A.Humanoid.Health
+	usar("PROFETA_056")
+	local vb56 = A.Humanoid.Health
+	CombatManager.AplicarEfecto(x, A, golpeFisico, "QA")
+	local conArma = vb56 - A.Humanoid.Health
+	A.Modelo:SetAttribute("ResistenciaSagrado", nil)
+	comprobar("PRO-056", sinArma > 0 and conArma == 0, `sin el arma sagrada quitó {math.floor(sinArma)}, con ella {math.floor(conArma)} (inmune a Sagrado)`)
+
+	-- 057 y 058 se excluyen.
+	preparar()
+	usar("PROFETA_057")
+	local a57 = F("Ataque")
+	usar("PROFETA_058")
+	comprobar("PRO-057", a57 == 25 and F("Ataque") == 0 and F("DefensaFisica") == 25, `Greater Might +{a57}; con Greater Shield ataque +{F("Ataque")}, defensa +{F("DefensaFisica")}`)
+
+	-- 062 Counter Critical: menos daño crítico y un golpe fuerte lo dispara.
+	preparar()
+	usar("PROFETA_062")
+	munieco = A
+	golpe(x.Humanoid.MaxHealth * 0.15, "Fisico")
+	comprobar("PRO-062", F("DefensaCritico") == 30 and ProfetaManager.ContraCriticoActivo(x), `defensa crítica −{F("DefensaCritico")} %, disparado {tostring(ProfetaManager.ContraCriticoActivo(x))}`)
+
+	-- Ventana de buffs recibidos e íconos (cliente real).
+	preparar()
+	usar("PROFETA_031")
+	usar("PROFETA_041")
+	usar("PROFETA_017")
+	task.wait(1)
+	local vb = cliente("BuffsRecibidos")
+	local ic = cliente("IconosTarjetas")
+	local okV = typeof(vb) == "table" and vb.Existe == true and vb.Visible == true and (vb.ConGlifo or 0) >= 3
+	comprobar("PRO-UI1", okV, `ventana {HttpService:JSONEncode(vb)}`)
+	comprobar("PRO-UI2", typeof(ic) == "table" and (ic.Iconos or 0) >= 1, `íconos en pantalla {HttpService:JSONEncode(ic)}`)
+
 	-- Morir quita todo.
 	preparar()
 	usar("PROFETA_017")

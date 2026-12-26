@@ -62,6 +62,8 @@ export type DefinicionClase = {
 	-- Nombre y recarga típica de cada barra, para la interfaz. Una clase con
 	-- `Barras` las define; sin esto la interfaz numera las barras y nada más.
 	Categorias: { { Nombre: string, Recarga: string } }?,
+	-- Categorías sin barra propia (Profeta: bendiciones de 10 min).
+	CategoriasExtra: { [number]: { Nombre: string, Recarga: string } }?,
 	-- Barras derivadas en sesión (Summoner): lo que hay en cada barra lo
 	-- decide la invocación activa, no una lista guardada. No tiene barras por
 	-- defecto ni se pueden editar (docs/summoner.md H10).
@@ -334,6 +336,7 @@ local Clases: { [string]: DefinicionClase } = {
 		MultiplicadorAmenaza = 1,
 		Barras = 4,
 		Categorias = ProfetaConfig.Categorias,
+		CategoriasExtra = ProfetaConfig.CategoriasExtra,
 		Habilidades = ProfetaConfig.Habilidades,
 	},
 }
@@ -651,6 +654,10 @@ function ClassConfig.BarrasPorDefecto(claseId: string?): { string }
 	local cuenta: { [number]: number } = {}
 	for _, h in ClassConfig.HabilidadesVista(claseId) do
 		local cat = h.Categoria or 1
+		-- Las categorías aparte (CategoriasExtra) no tienen barra propia.
+		if def.Barras and cat > def.Barras then
+			continue
+		end
 		if (cuenta[cat] or 0) < 4 then
 			cuenta[cat] = (cuenta[cat] or 0) + 1
 			table.insert(lista, h.Id)

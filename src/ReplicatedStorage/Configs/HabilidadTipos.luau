@@ -18,7 +18,19 @@ export type Stat = "Ataque" | "Poder" | "Defensa"
 -- cambiar los cuatro de siempre (el Arquero sigue igual). Vida es curación:
 -- no se mitiga como daño. La resistencia se lee igual para todos, en un
 -- solo lugar del motor (EfectosCombate.FactorElemental).
-export type Elemento = "Fuego" | "Hielo" | "Electrico" | "Veneno" | "Aire" | "Tierra" | "Agua" | "Vida" | "Muerte"
+-- Profeta (25/12): Sagrado y Oscuridad (arma sagrada, protección divina).
+export type Elemento =
+	"Fuego"
+	| "Hielo"
+	| "Electrico"
+	| "Veneno"
+	| "Aire"
+	| "Tierra"
+	| "Agua"
+	| "Vida"
+	| "Muerte"
+	| "Sagrado"
+	| "Oscuridad"
 
 export type Disipacion = { Nivel: number, Disipable: boolean }
 
@@ -43,6 +55,11 @@ export type Efecto =
 		Disipacion: Disipacion?,
 	}
 	| { Tipo: "Aturdir", Duracion: number, Elemento: Elemento? }
+	-- Profeta (25/12): controles mentales. Dormir no deja actuar y se corta
+	-- al recibir daño; Miedo no deja actuar. Los resiste la resistencia
+	-- mental (Mental Shield).
+	| { Tipo: "Dormir", Duracion: number }
+	| { Tipo: "Miedo", Duracion: number }
 	| { Tipo: "Provocar", Duracion: number }
 	-- Porcentaje negativo = debilita (se muestra como debuff).
 	| { Tipo: "Aura", Stat: Stat, Porcentaje: number, Duracion: number, Disipacion: Disipacion? }
