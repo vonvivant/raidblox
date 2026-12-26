@@ -75,36 +75,36 @@ Costos propuestos, topes del Profeta (descuento 50 %, mitigación 30 %, precisi�
 
 | # | Nombre | Cat | Recarga | Objetivo | Caso QA | Studio |
 | --- | --- | --- | --- | --- | --- | --- |
-| 001 | Golpe Rúnico | I | 2–3 s | enemigo | PRO-001 | pendiente |
-| 002 | Bendición de Fuerza | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-002 | pendiente |
-| 003 | Bendición de Sabiduría | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-003 | pendiente |
-| 004 | Bendición de Fortaleza | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-004 | pendiente |
-| 005 | Bendición de Resistencia Mágica | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-005 | pendiente |
-| 006 | Bendición de Agilidad | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-006 | pendiente |
-| 007 | Bendición de Precisión | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-007 | pendiente |
-| 008 | Bendición de Vitalidad | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-008 | pendiente |
-| 009 | Aura de Fuerza | II | 120 s | emisor + Party en radio (snapshot) | PRO-009 | pendiente |
-| 010 | Aura de Protección | II | 120 s | emisor + Party en radio (snapshot) | PRO-010 | pendiente |
-| 011 | Inspiración | II | 120 s | emisor + Party en radio (snapshot) | PRO-011 | pendiente |
-| 012 | Aura de Celeridad | II | 120 s | emisor + Party en radio (snapshot) | PRO-012 | pendiente |
-| 013 | Aura de Concentración | II | 120 s | emisor + Party en radio (snapshot) | PRO-013 | pendiente |
-| 014 | Aura de Resistencia Elemental | II | 120 s | emisor + Party en radio (snapshot) | PRO-014 | pendiente |
-| 015 | Bendición del Guerrero | II | 120 s | emisor + Party en radio (snapshot) | PRO-015 | pendiente |
-| 016 | Bendición del Hechicero | II | 120 s | emisor + Party en radio (snapshot) | PRO-016 | pendiente |
-| 017 | Aura de Supremacía Física | III | 600 s | emisor + Party en radio (snapshot) | PRO-017 | pendiente |
-| 018 | Aura de Supremacía Arcana | III | 600 s | emisor + Party en radio (snapshot) | PRO-018 | pendiente |
-| 019 | Aura de la Fortaleza Eterna | III | 600 s | emisor + Party en radio (snapshot) | PRO-019 | pendiente |
-| 020 | Aura de Renovación Espiritual | III | 600 s | emisor + Party en radio (snapshot) | PRO-020 | pendiente |
-| 021 | Purificación Colectiva | III | 600 s | emisor + Party en radio (snapshot) | PRO-021 | pendiente |
-| 022 | Consagración de Batalla | III | 600 s | emisor + Party en radio (snapshot) | PRO-022 | pendiente |
-| 023 | Profecía de Supervivencia | III | 600 s | emisor + Party en radio (snapshot) | PRO-023 | pendiente |
-| 024 | Revelación del Destino | III | 600 s | emisor + Party en radio (snapshot) | PRO-024 | pendiente |
-| 025 | Avatar del Profeta | IV | 1200 s | personal | PRO-025 | pendiente |
-| 026 | Profecía de la Victoria | IV | 1200 s | emisor + Party en radio (snapshot) | PRO-026 | pendiente |
-| 027 | Bendición de los Inmortales | IV | 1200 s | emisor + Party en radio (snapshot) | PRO-027 | pendiente |
-| 028 | Comunión Divina | IV | 1200 s | emisor + Party en radio (snapshot) | PRO-028 | pendiente |
-| 029 | Pacto de la Eternidad | IV | 1200 s | emisor + Party en radio (snapshot) | PRO-029 | pendiente |
-| 030 | El Legado del Primer Profeta | IV | 1200 s | emisor + Party en radio (snapshot) | PRO-030 | pendiente |
+| 001 | Golpe Rúnico | I | 2–3 s | enemigo | PRO-001 | aprobado (un jugador) |
+| 002 | Bendición de Fuerza | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-002 | aprobado (un jugador) |
+| 003 | Bendición de Sabiduría | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-003 | aprobado (un jugador) |
+| 004 | Bendición de Fortaleza | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-004 | aprobado (un jugador) |
+| 005 | Bendición de Resistencia Mágica | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-005 | aprobado (un jugador) |
+| 006 | Bendición de Agilidad | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-006 | aprobado (un jugador) |
+| 007 | Bendición de Precisión | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-007 | aprobado (un jugador) |
+| 008 | Bendición de Vitalidad | I | 2–3 s | self / Party (manual o inteligente, 40 studs) | PRO-008 | aprobado (un jugador) |
+| 009 | Aura de Fuerza | II | 120 s | emisor + Party en radio (snapshot) | PRO-009 | aprobado (un jugador) |
+| 010 | Aura de Protección | II | 120 s | emisor + Party en radio (snapshot) | PRO-010 | aprobado (un jugador) |
+| 011 | Inspiración | II | 120 s | emisor + Party en radio (snapshot) | PRO-011 | aprobado (un jugador) |
+| 012 | Aura de Celeridad | II | 120 s | emisor + Party en radio (snapshot) | PRO-012 | aprobado (un jugador) |
+| 013 | Aura de Concentración | II | 120 s | emisor + Party en radio (snapshot) | PRO-013 | aprobado (un jugador) |
+| 014 | Aura de Resistencia Elemental | II | 120 s | emisor + Party en radio (snapshot) | PRO-014 | aprobado (un jugador) |
+| 015 | Bendición del Guerrero | II | 120 s | emisor + Party en radio (snapshot) | PRO-015 | aprobado (un jugador) |
+| 016 | Bendición del Hechicero | II | 120 s | emisor + Party en radio (snapshot) | PRO-016 | aprobado (un jugador) |
+| 017 | Aura de Supremacía Física | III | 600 s | emisor + Party en radio (snapshot) | PRO-017 | aprobado (un jugador) |
+| 018 | Aura de Supremacía Arcana | III | 600 s | emisor + Party en radio (snapshot) | PRO-018 | aprobado (un jugador) |
+| 019 | Aura de la Fortaleza Eterna | III | 600 s | emisor + Party en radio (snapshot) | PRO-019 | aprobado (un jugador) |
+| 020 | Aura de Renovación Espiritual | III | 600 s | emisor + Party en radio (snapshot) | PRO-020 | aprobado (un jugador) |
+| 021 | Purificación Colectiva | III | 600 s | emisor + Party en radio (snapshot) | PRO-021 | aprobado (un jugador) |
+| 022 | Consagración de Batalla | III | 600 s | emisor + Party en radio (snapshot) | PRO-022 | aprobado (un jugador) |
+| 023 | Profecía de Supervivencia | III | 600 s | emisor + Party en radio (snapshot) | PRO-023 | aprobado (un jugador) |
+| 024 | Revelación del Destino | III | 600 s | emisor + Party en radio (snapshot) | PRO-024 | aprobado (un jugador) |
+| 025 | Avatar del Profeta | IV | 1200 s | personal | PRO-025 | aprobado (un jugador) |
+| 026 | Profecía de la Victoria | IV | 1200 s | emisor + Party en radio (snapshot) | PRO-026 | aprobado (un jugador) |
+| 027 | Bendición de los Inmortales | IV | 1200 s | emisor + Party en radio (snapshot) | PRO-027 | aprobado (un jugador) |
+| 028 | Comunión Divina | IV | 1200 s | emisor + Party en radio (snapshot) | PRO-028 | aprobado (un jugador) |
+| 029 | Pacto de la Eternidad | IV | 1200 s | emisor + Party en radio (snapshot) | PRO-029 | aprobado (un jugador) |
+| 030 | El Legado del Primer Profeta | IV | 1200 s | emisor + Party en radio (snapshot) | PRO-030 | aprobado (un jugador) |
 
 **Sin ejecutar** (necesitan multijugador o sesiones reales):
 - Party de 2–3 jugadores y 2–3 Profetas.
@@ -114,4 +114,12 @@ Costos propuestos, topes del Profeta (descuento 50 %, mitigación 30 %, precisi�
 - UI táctil o de gamepad.
 - Carga con muchas Parties.
 
-La QA de un jugador (`-Solo Profeta`) cubre el camino propio de las 30.
+La QA de un jugador (`-Solo Profeta`) cubre el camino propio de las 30. Ejecución real del 25/12: 34/34 aprobados, 0 errores. Regresión del motor (suite Paladín de un jugador, informe `informe-paladin-20261225-221546.txt`): 156 aprobados, 0 fallas (4 observados y 9 pendientes, igual que la línea base).
+
+Cómo llegó a 34/34:
+- La primera pasada no arrancó: un tipo de tabla que el Luau de Studio no acepta en el script de la QA.
+- La segunda dio 28/34:
+  - cuatro fallas venían de la regeneración de maná y de vida, que tapaba lo medido;
+  - una venía de medir el aura después de disiparla;
+  - una venía del ayudante de pruebas que terminaba el Avatar: no quitaba el overlay. Esto sí se corrigió en el código: el fin del Avatar antes de tiempo, por muerte, ahora usa la misma rutina.
+- Además se agregó un piso de costo: el motor redondea para abajo, así que un costo positivo nunca queda en 0 por un descuento.

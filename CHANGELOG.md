@@ -14,6 +14,7 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 - El Buffer pasa a ser el Profeta, con 30 habilidades (`docs/profeta.md`). Datos v9: el perfil Buffer migra a Profeta con barras, recargas y talentos. El Buffer del Summoner no cambia.
 - Motor: precisión, esquiva extra, regeneración de vida, resistencia elemental extra, duración de controles, curas hechas, vida máxima que conserva la vida absoluta e `ImpactoEnCurso`. Todos genéricos y apagados para las demás clases.
+- Studio: `-Solo Profeta` 34/34 (un jugador).
 
 ## 25/12 — Guerrero
 
