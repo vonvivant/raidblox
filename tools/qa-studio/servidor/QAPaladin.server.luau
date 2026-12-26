@@ -2273,7 +2273,7 @@ local function profeta()
 	comprobar("PRO-013", c13 > 10 and c13 < 12 and F("RegenMana") == 20, `Fuerza costó {string.format("%.2f", c13)}, regeneración +{F("RegenMana")}`)
 
 	-- 014–020 y 022, 024, 026–028: sus familias.
-	local casos: { { string, string, number } } = {
+	local casos: { { any } } = {
 		{ "PROFETA_014", "ResElemental", 0.2 },
 		{ "PROFETA_015", "CritFisico", 0.05 },
 		{ "PROFETA_016", "CritMagico", 0.05 },
@@ -2288,8 +2288,9 @@ local function profeta()
 	}
 	for _, cs in casos do
 		preparar()
-		usar(cs[1])
-		comprobar(`PRO-{string.sub(cs[1], -3)}`, aprox(F(cs[2]), cs[3]), `{cs[2]} {F(cs[2])}; avisos [{avisos()}]`)
+		local id, fam, valor = cs[1] :: string, cs[2] :: string, cs[3] :: number
+		usar(id)
+		comprobar(`PRO-{string.sub(id, -3)}`, aprox(F(fam), valor), `{fam} {F(fam)}; avisos [{avisos()}]`)
 	end
 
 	-- 021 Purificación: quita un debuff disipable y acorta los nuevos.
