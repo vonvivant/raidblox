@@ -9,6 +9,13 @@ nada publicado desde la sesión de pruebas del 08/11.
 
 ---
 
+
+## 25/12 — Archimago (antes Mago)
+
+- El Mago pasa a ser el Archimago, con 30 hechizos (`docs/archimago.md`). Datos v8: el perfil Mago migra a Archimago con barras, recargas y talentos.
+- Motor: casteo instantáneo, costo cero, maná máximo temporal, invulnerabilidad de clase e impactos marcados, todos genéricos y apagados para las demás clases.
+- Studio: `-Solo Archimago` 34/34; Paladín de un jugador 156/0 tras los cambios del motor.
+- Barra de casteo sobre la cabeza y efectos en las manos del Mago Elemental.
 ## Sin fusionar — rama `fase-4-economia`
 
 ### 2026-12-25 · VFX del Mago Elemental

@@ -1451,6 +1451,12 @@ local function archimago()
 	CombatManager.Revelar(x, "QA")
 
 	-- 015 Pozo: maná propio dentro y −10 % a la recarga de un básico.
+	-- Primero la recarga de la flecha SIN pozo (prisa, talentos y cadencia
+	-- del personaje ya la cambian), para comparar.
+	preparar()
+	usar("ARCHIMAGO_002", A.Modelo)
+	task.wait(0.4)
+	local cdSin = (x.Cooldowns.ARCHIMAGO_002 or 0) - T() + 0.4
 	preparar()
 	CombatManager.FijarRecurso(x, 0.2)
 	usar("ARCHIMAGO_015", nil, x.Raiz.Position)
@@ -1461,8 +1467,13 @@ local function archimago()
 	listoParaLanzar(x)
 	usar("ARCHIMAGO_002", A.Modelo)
 	task.wait(0.4)
-	local cd2 = (x.Cooldowns.ARCHIMAGO_002 or 0) - T()
-	comprobar("ARC-015", ganadoPozo >= x.Stats.ManaMax * 0.03 * 2.5 and cd2 > 1.8 and cd2 <= 2.26, `maná en 3 s +{math.floor(ganadoPozo)} (regen sola {x.Stats.RegenMana}/s), recarga de la flecha {string.format("%.2f", cd2)} s (base 2,5)`)
+	local cd2 = (x.Cooldowns.ARCHIMAGO_002 or 0) - T() + 0.4
+	local razon = if cdSin > 0 then cd2 / cdSin else 0
+	comprobar(
+		"ARC-015",
+		ganadoPozo >= x.Stats.ManaMax * 0.03 * 2.5 and math.abs(razon - 0.9) < 0.05,
+		`maná en 3 s +{math.floor(ganadoPozo)} (regen sola {x.Stats.RegenMana}/s), recarga de la flecha {string.format("%.2f", cdSin)} s sin pozo y {string.format("%.2f", cd2)} s con pozo (×{string.format("%.2f", razon)})`
+	)
 
 	-- 016 Onda de Choque: empuja a un enemigo suelto a 5 studs.
 	preparar()
