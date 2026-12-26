@@ -292,6 +292,25 @@ for _, h in MagoElementalConfig.Habilidades do
 	VisualConfig[h.Id] = v
 end
 
+-- Profeta (25/12, antes Buffer): runas y círculos dorados y azules. El golpe
+-- es el del Buffer; las bendiciones, animación de bendecir con su color.
+do
+	local ORO_P = Color3.fromRGB(255, 215, 120)
+	local AZUL_P = Color3.fromRGB(120, 190, 255)
+	local ProfetaConfig = require(script.Parent.ProfetaConfig)
+	for i, h in ProfetaConfig.Habilidades do
+		if i == 1 then
+			VisualConfig[h.Id] = VisualConfig.GolpeRunico
+		elseif i <= 8 then
+			VisualConfig[h.Id] =
+				{ Anim = "Bendecir", Impacto = { Estilo = "Curacion", Color = if i % 2 == 0 then ORO_P else AZUL_P } }
+		else
+			VisualConfig[h.Id] =
+				{ Anim = "Grito", Area = { Estilo = "Aura", Color = if h.Categoria == 4 then ORO_P else AZUL_P } }
+		end
+	end
+end
+
 -- Guerrero (25/12): las cuatro de siempre con su visual, y el resto con las
 -- animaciones y efectos de cuerpo a cuerpo que ya existen. Provisional.
 do

@@ -247,6 +247,120 @@ local MIGRACIONES: { [number]: (any) -> any } = {
 		end
 		return datos
 	end,
+	-- v8 -> v9 (25/12): el Buffer pasa a ser el Profeta, con las mismas reglas
+	-- que el Mago -> Archimago: "Buffer" exacto (el Buffer del Summoner y
+	-- cualquier otro uso de la palabra no se tocan), barras traducidas sin
+	-- pisar ni duplicar (lo que no entra queda en `_Legado_Buffer`), recargas
+	-- largas con la que vence más tarde y lo corrupto descartado. Nivel,
+	-- experiencia, inventario, equipo, oro y talentos (mismos ids) no cambian.
+	[8] = function(datos)
+		local MAPA: { [string]: string } = {
+			GolpeRunico = "PROFETA_001",
+			AuraFuerza = "PROFETA_009",
+			AuraProteccion = "PROFETA_010",
+			Inspiracion = "PROFETA_011",
+		}
+		local function nuevoId(x: any): any
+			if typeof(x) == "string" then
+				return MAPA[x] or x
+			end
+			return x
+		end
+		local eraBuffer = datos.Clase == "Buffer"
+		if eraBuffer then
+			datos.Clase = "Profeta"
+		end
+		-- Lista vieja única: solo si el perfil era del Buffer (los mismos
+		-- nombres no existen en otras clases, pero así no se toca nada ajeno).
+		if eraBuffer and typeof(datos.Barras) == "table" then
+			for i, v in datos.Barras do
+				datos.Barras[i] = nuevoId(v)
+			end
+		end
+		local bpc = datos.BarrasPorClase
+		if typeof(bpc) == "table" and typeof(bpc.Buffer) == "table" then
+			local mapeada = {}
+			for i, v in bpc.Buffer do
+				mapeada[i] = nuevoId(v)
+			end
+			if typeof(bpc.Profeta) ~= "table" then
+				bpc.Profeta = mapeada
+			else
+				bpc._Legado_Buffer = mapeada
+			end
+			bpc.Buffer = nil
+		end
+		local bv = datos.BarrasVisualesPorClase
+		if typeof(bv) == "table" and typeof(bv.Buffer) == "table" then
+			local vieja = bv.Buffer
+			local filasViejas = if typeof(vieja.Barras) == "table" then vieja.Barras else {}
+			local mapeadas = {}
+			for fila, botones in filasViejas do
+				if typeof(botones) == "table" then
+					local f = {}
+					for boton, id in botones do
+						f[boton] = nuevoId(id)
+					end
+					mapeadas[fila] = f
+				end
+			end
+			local actual = bv.Profeta
+			if typeof(actual) ~= "table" or typeof(actual.Barras) ~= "table" then
+				vieja.Barras = mapeadas
+				bv.Profeta = vieja
+			else
+				local presentes: { [any]: boolean } = {}
+				for _, botones in actual.Barras do
+					if typeof(botones) == "table" then
+						for _, id in botones do
+							presentes[id] = true
+						end
+					end
+				end
+				local sobrantes = {}
+				for fila, botones in mapeadas do
+					local destino = actual.Barras[fila]
+					if typeof(destino) ~= "table" then
+						destino = {}
+						actual.Barras[fila] = destino
+					end
+					for boton, id in botones do
+						if presentes[id] then
+							continue
+						end
+						if destino[boton] == nil then
+							destino[boton] = id
+							presentes[id] = true
+						else
+							table.insert(sobrantes, id)
+						end
+					end
+				end
+				if #sobrantes > 0 then
+					bv._Legado_Buffer = { Sobrantes = sobrantes }
+				end
+			end
+			bv.Buffer = nil
+		end
+		local largos = datos.CooldownsLargos
+		if typeof(largos) == "table" then
+			for viejo, nuevo in MAPA do
+				local v = largos[viejo]
+				if v ~= nil then
+					largos[viejo] = nil
+					if typeof(v) == "number" and v == v and v > -math.huge and v < math.huge then
+						local previo = largos[nuevo]
+						if typeof(previo) == "number" and previo == previo and previo < math.huge then
+							largos[nuevo] = math.max(previo, v)
+						else
+							largos[nuevo] = v
+						end
+					end
+				end
+			end
+		end
+		return datos
+	end,
 }
 
 -- Lleva `datos` (en el lugar) hasta `versionActual`. Falla si los datos son de

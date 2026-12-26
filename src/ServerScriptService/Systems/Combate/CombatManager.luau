@@ -110,6 +110,7 @@ export type Combatiente = {
 	ReduccionAturdir: number,
 	-- Factor de maná máximo aplicado en el último recálculo (Avatar).
 	FactorManaAplicado: number?,
+	FactorVidaAbsolutaAplicado: number?,
 	TransparenciasOriginales: { [Instance]: number }?,
 	Casteo: Casteo?,
 	-- Hasta cuándo no puede EMPEZAR un hechizo con tiempo de lanzamiento (la
@@ -282,6 +283,27 @@ export type Modificadores = {
 	CostoCero: ((c: Combatiente, hab: Habilidad) -> boolean)?,
 	ManaMaxima: ((c: Combatiente) -> number)?,
 	Invulnerable: ((objetivo: Combatiente) -> boolean)?,
+	-- Profeta (25/12), genéricos y apagados para las demás clases:
+	--   Precision           puntos de impacto (0..0,5) que restan a la falla
+	--                       por nivel y a la esquiva del objetivo (nunca más
+	--                       de la mitad de cada una).
+	--   Esquiva             puntos de esquiva extra (0..0,5); el tope del motor
+	--                       sigue valiendo.
+	--   RegenVida           factor de la regeneración natural de vida (1..2).
+	--   ResistenciaElemental  resistencia extra (0..0,5) a un elemento; nunca
+	--                       llega a la inmunidad (tope 0,9 si no la tenía).
+	--   DuracionControl     factor de duración de aturdir, inmovilizar y
+	--                       silenciar (0,5..1); vale el menor.
+	--   CuraHecha           factor de las curas que hace la fuente (1..1,5).
+	--   VidaMaximaAbsoluta  factor de vida máxima (1..1,5) que conserva la
+	--                       vida ABSOLUTA al cambiar (no cura al subir).
+	Precision: ((fuente: Combatiente) -> number)?,
+	Esquiva: ((c: Combatiente) -> number)?,
+	RegenVida: ((c: Combatiente) -> number)?,
+	ResistenciaElemental: ((objetivo: Combatiente, elemento: string) -> number)?,
+	DuracionControl: ((c: Combatiente) -> number)?,
+	CuraHecha: ((fuente: Combatiente) -> number)?,
+	VidaMaximaAbsoluta: ((c: Combatiente) -> number)?,
 }
 
 local CombatManager = {}
@@ -594,6 +616,14 @@ end
 -- Probabilidad efectiva de crítico o esquiva, con bonos y tope.
 local function probabilidad(c: Combatiente, stat: "Critico" | "Esquiva", extra: number?): number
 	local tope = if stat == "Critico" then ClassConfig.CriticoMaximo else ClassConfig.EsquivaMaximaTemporal
+	if stat == "Esquiva" then
+		for _, m in modificadores do
+			local fn = m.Esquiva
+			if fn then
+				extra = (extra or 0) + numeroMod(fn, 0, 0, 0.5, c)
+			end
+		end
+	end
 	return EfectosCombate.Probabilidad(c.Stats[stat] + (extra or 0), c.Bonos, stat, ahora(), tope)
 end
 
@@ -919,6 +949,9 @@ local contadorImpactos = 0
 -- Etiqueta del próximo golpe que entra a aplicarDanio (se pone y se saca en el
 -- mismo paso, sin ceder el hilo): tick periódico o reflejo.
 local etiquetaImpacto: { Periodico: boolean?, Reflejo: boolean? }? = nil
+-- La etiqueta del golpe que está resolviendo aplicarDanio ahora (la leen los
+-- modificadores de daño: un reflejo no se amplifica). Ver ImpactoEnCurso.
+local etiquetaEnCurso: { Periodico: boolean?, Reflejo: boolean? }? = nil
 
 -- ¿Algún modificador lo hace inmune ahora? (Barrera de Invulnerabilidad).
 local function invulnerablePorModificador(objetivo: Combatiente): boolean
@@ -979,6 +1012,15 @@ local function curar(fuente: Combatiente, objetivo: Combatiente, cantidad: numbe
 		end
 	end
 	cantidad *= math.min(factor, 1.35)
+	-- Curas más fuertes de quien cura (Legado del Profeta): vale la mayor.
+	local hecha = 1
+	for _, m in modificadores do
+		local fn = m.CuraHecha
+		if fn then
+			hecha = math.max(hecha, numeroMod(fn, 1, 1, 1.5, fuente))
+		end
+	end
+	cantidad *= hecha
 	local h = objetivo.Humanoid
 	local real = math.min(math.floor(cantidad), math.floor(h.MaxHealth - h.Health), math.floor(tope or math.huge))
 	if real <= 0 then
@@ -1002,6 +1044,7 @@ aplicarDanio = function(
 	-- La etiqueta es de ESTE golpe, aunque salga antes de tiempo.
 	local etiqueta = etiquetaImpacto
 	etiquetaImpacto = nil
+	etiquetaEnCurso = etiqueta
 	if not vivo(objetivo) then
 		return 0
 	end
@@ -1239,14 +1282,29 @@ local function evitado(fuente: Combatiente, objetivo: Combatiente, escuela: Escu
 			return "Fallo"
 		end
 	end
+	-- Precisión (Profeta): resta a la falla por nivel y a la esquiva, nunca
+	-- más de la mitad de cada una (no garantiza el golpe).
+	local precision = 0
+	for _, m in modificadores do
+		local fn = m.Precision
+		if fn then
+			precision += numeroMod(fn, 0, 0, 0.5, fuente)
+		end
+	end
+	local function conPrecision(p: number): number
+		if precision <= 0 then
+			return p
+		end
+		return math.max(p * 0.5, p - precision)
+	end
 	local diferencia = objetivo.Nivel - fuente.Nivel
 	if diferencia > 0 then
-		local p = math.min(ClassConfig.FalloMaximo, diferencia * ClassConfig.FalloPorNivel)
+		local p = conPrecision(math.min(ClassConfig.FalloMaximo, diferencia * ClassConfig.FalloPorNivel))
 		if math.random() < p then
 			return "Fallo"
 		end
 	end
-	if escuela == "Fisico" and math.random() < probabilidad(objetivo, "Esquiva") then
+	if escuela == "Fisico" and math.random() < conPrecision(probabilidad(objetivo, "Esquiva")) then
 		return "Esquivado"
 	end
 	return nil
@@ -1371,6 +1429,18 @@ end
 -- `ignorarResistencia` (Dominio del Tiempo del Chamán): ni la reducción de
 -- los jefes ni la ventana de rendimientos. La protección de fase
 -- (`Invulnerable`) y la inmunidad a control otorgada siguen valiendo.
+-- Factor de duración de controles (Profecía de Supervivencia): el menor.
+local function factorControl(c: Combatiente): number
+	local f = 1
+	for _, m in modificadores do
+		local fn = m.DuracionControl
+		if fn then
+			f = math.min(f, numeroMod(fn, 1, 0.5, 1, c))
+		end
+	end
+	return f
+end
+
 function CombatManager.Aturdir(c: Combatiente, duracion: number, ignorarResistencia: boolean?)
 	if not vivo(c) then
 		return
@@ -1386,7 +1456,7 @@ function CombatManager.Aturdir(c: Combatiente, duracion: number, ignorarResisten
 		emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmune")
 		return
 	end
-	local factor = if ignorarResistencia then 1 else c.ReduccionAturdir
+	local factor = if ignorarResistencia then 1 else c.ReduccionAturdir * factorControl(c)
 	c.AturdidoHasta = math.max(c.AturdidoHasta, t + duracion * factor)
 	c.InmuneAturdirHasta = c.AturdidoHasta + ClassConfig.InmunidadAturdir
 	c.Estado = "Stunned"
@@ -1630,6 +1700,23 @@ local function aplicarEfecto(
 				if ok and si == true then
 					resistencia = nil
 					break
+				end
+			end
+		end
+		-- Resistencia extra (Profeta): suma sin llegar a la inmunidad. La vida
+		-- (curación) no se mitiga.
+		if elemento ~= "Vida" then
+			local extraRes = 0
+			for _, m in modificadores do
+				local fn = m.ResistenciaElemental
+				if fn then
+					extraRes += numeroMod(fn, 0, 0, 0.5, objetivo, elemento)
+				end
+			end
+			if extraRes > 0 then
+				local base = if typeof(resistencia) == "number" and resistencia == resistencia then resistencia else 0
+				if base < 1 then
+					resistencia = math.min(base + extraRes, math.max(base, 0.9))
 				end
 			end
 		end
@@ -2211,7 +2298,7 @@ function CombatManager.Silenciar(
 	end
 	local o: OpcionesControl = opciones or {}
 	local t = ahora()
-	local d = duracion
+	local d = duracion * factorControl(c)
 	if o.ReduccionJefes then
 		d = EfectosCombate.DuracionControl(
 			d,
@@ -2266,7 +2353,7 @@ function CombatManager.Inmovilizar(c: Combatiente, duracion: number)
 	end
 	local t = ahora()
 	local previo = inmoviles[c]
-	local hasta = math.max(if previo then previo.Hasta else 0, t + duracion)
+	local hasta = math.max(if previo then previo.Hasta else 0, t + duracion * factorControl(c))
 	inmoviles[c] = { Hasta = hasta }
 	CombatManager.AplicarFactorVelocidad(c, "Inmovil", 0, hasta - t)
 	emitir(c.Raiz.Position, "Estado", c.Modelo, "Inmóvil")
@@ -3598,11 +3685,27 @@ function CombatManager.RecalcularJugador(player: Player)
 			factorVida *= numeroMod(fn, 1, 1, 1.5, c)
 		end
 	end
-	local vidaMax = c.Stats.VidaMax * math.min(factorVida, 1.5)
+	-- Vida máxima temporal que conserva la vida ABSOLUTA (Profeta): al subir
+	-- no cura, al bajar solo recorta. Sin cambio de ese factor, la regla de
+	-- siempre (el porcentaje).
+	local factorAbs = 1
+	for _, m in modificadores do
+		local fn = m.VidaMaximaAbsoluta
+		if fn then
+			factorAbs = math.max(factorAbs, numeroMod(fn, 1, 1, 1.5, c))
+		end
+	end
+	local vidaAntes = c.Humanoid.Health
+	local vidaMax = c.Stats.VidaMax * math.min(factorVida, 1.5) * factorAbs
 	c.Humanoid.MaxHealth = vidaMax
 	if c.Estado ~= "Dead" then
-		c.Humanoid.Health = math.max(1, vidaMax * fraccionVida)
+		if factorAbs ~= (c.FactorVidaAbsolutaAplicado or 1) then
+			c.Humanoid.Health = math.clamp(vidaAntes, 1, vidaMax)
+		else
+			c.Humanoid.Health = math.max(1, vidaMax * fraccionVida)
+		end
 	end
+	c.FactorVidaAbsolutaAplicado = factorAbs
 	-- Maná máximo temporal (Avatar del Archimago): si cambió el factor, se
 	-- conserva el maná absoluto (no se rellena al subir ni se recupera una
 	-- foto al bajar); solo se recorta lo que sobra. Sin cambio de factor,
@@ -4167,6 +4270,12 @@ end
 
 -- Jefe de mazmorra o Raid Boss. Es la única fuente de verdad de «es jefe»
 -- para inmunidades, resistencias, amenaza y detección.
+-- ¿El golpe que se está resolviendo es un reflejo o un tick? Solo tiene
+-- sentido dentro de un modificador de daño (Infligido / Recibido).
+function CombatManager.ImpactoEnCurso(): { Periodico: boolean?, Reflejo: boolean? }?
+	return etiquetaEnCurso
+end
+
 function CombatManager.EsJefe(c: Combatiente): boolean
 	return esJefe(c)
 end
@@ -5026,7 +5135,14 @@ local function tick(dt: number): nil
 			end
 			local h = c.Humanoid
 			if t - c.UltimoCombate >= ClassConfig.SegundosParaFueraDeCombate and h.Health < h.MaxHealth then
-				h.Health = math.min(h.MaxHealth, h.Health + h.MaxHealth * ClassConfig.RegenVidaFueraCombate)
+				local regenVida = 1
+				for _, m in modificadores do
+					local fn = m.RegenVida
+					if fn then
+						regenVida = math.max(regenVida, numeroMod(fn, 1, 1, 2, c))
+					end
+				end
+				h.Health = math.min(h.MaxHealth, h.Health + h.MaxHealth * ClassConfig.RegenVidaFueraCombate * regenVida)
 			end
 		end
 	end

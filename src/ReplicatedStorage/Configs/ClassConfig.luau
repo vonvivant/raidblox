@@ -26,6 +26,7 @@ local ArcanistaConfig = require(script.Parent.ArcanistaConfig)
 local ChamanConfig = require(script.Parent.ChamanConfig)
 local ArchimagoConfig = require(script.Parent.ArchimagoConfig)
 local GuerreroConfig = require(script.Parent.GuerreroConfig)
+local ProfetaConfig = require(script.Parent.ProfetaConfig)
 
 export type Stat = HabilidadTipos.Stat
 export type Efecto = HabilidadTipos.Efecto
@@ -322,68 +323,18 @@ local Clases: { [string]: DefinicionClase } = {
 		},
 	},
 
-	Buffer = {
-		Nombre = "Buffer",
+	-- Profeta (25/12, antes Buffer): las mismas estadísticas y amenaza de
+	-- siempre; 30 habilidades (las cuatro del Buffer son PROFETA_001/009/010/011).
+	Profeta = {
+		Nombre = "Profeta",
 		Rol = "Apoyo",
-		Descripcion = "Auras que potencian a todo el grupo.",
+		Descripcion = "Maestro de Auras y Oráculo: bendiciones, auras largas y profecías que potencian a la Party.",
 		Base = stats(105, 120, 5, 8, 12, 9, 0.06),
 		PorNivel = stats(11, 9, 0.3, 1, 2, 1.1, 0),
 		MultiplicadorAmenaza = 1,
-		Habilidades = {
-			{
-				Id = "GolpeRunico",
-				Nombre = "Golpe Rúnico",
-				Descripcion = "Ataque mágico básico.",
-				CostoMana = 3,
-				Cooldown = 1.5,
-				Rango = 30,
-				TiempoCasteo = 0,
-				Objetivo = "Enemigo",
-				Efectos = { { Tipo = "Danio", Escuela = "Magico", Base = 9, Escala = "Poder", Factor = 0.7 } },
-			},
-			{
-				Id = "AuraFuerza",
-				Nombre = "Aura de Fuerza",
-				Descripcion = "+20% de ataque al grupo cercano durante 12 s.",
-				CostoMana = 25,
-				Cooldown = 20,
-				Rango = 0,
-				TiempoCasteo = 0,
-				Objetivo = "AreaAliados",
-				Centro = "Propio",
-				Radio = 25,
-				Efectos = { { Tipo = "Aura", Stat = "Ataque", Porcentaje = 20, Duracion = 12 } },
-			},
-			{
-				Id = "AuraProteccion",
-				Nombre = "Aura de Protección",
-				Descripcion = "+25% de defensa al grupo cercano durante 12 s.",
-				CostoMana = 25,
-				Cooldown = 20,
-				Rango = 0,
-				TiempoCasteo = 0,
-				Objetivo = "AreaAliados",
-				Centro = "Propio",
-				Radio = 25,
-				Efectos = { { Tipo = "Aura", Stat = "Defensa", Porcentaje = 25, Duracion = 12 } },
-			},
-			{
-				Id = "Inspiracion",
-				Nombre = "Inspiración",
-				Descripcion = "+30% de poder y una pequeña cura al grupo cercano.",
-				CostoMana = 40,
-				Cooldown = 30,
-				Rango = 0,
-				TiempoCasteo = 0,
-				Objetivo = "AreaAliados",
-				Centro = "Propio",
-				Radio = 25,
-				Efectos = {
-					{ Tipo = "Aura", Stat = "Poder", Porcentaje = 30, Duracion = 10 },
-					{ Tipo = "Cura", Base = 10, Factor = 0.5 },
-				},
-			},
-		},
+		Barras = 4,
+		Categorias = ProfetaConfig.Categorias,
+		Habilidades = ProfetaConfig.Habilidades,
 	},
 }
 
@@ -497,7 +448,7 @@ local ClassConfig = {
 		"Asesino",
 		"Healer",
 		"Druida",
-		"Buffer",
+		"Profeta",
 		"Chatarrero",
 		"Summoner",
 		"BardoBufon",
@@ -594,6 +545,7 @@ local ClassConfig = {
 -- y la elección de clase; el resto del juego ya ve solo la canónica.
 local ALIAS_CLASE: { [string]: string } = {
 	[ArchimagoConfig.ClaseLegado] = ArchimagoConfig.ClaseId,
+	Buffer = ProfetaConfig.ClaseId,
 }
 
 function ClassConfig.Canonica(id: unknown): unknown
@@ -611,6 +563,9 @@ function ClassConfig.HabilidadCanonica(clase: string, id: string): string
 	end
 	if clase == GuerreroConfig.ClaseId then
 		return GuerreroConfig.Legado[id] or id
+	end
+	if clase == ProfetaConfig.ClaseId then
+		return ProfetaConfig.Legado[id] or id
 	end
 	return id
 end

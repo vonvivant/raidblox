@@ -68,7 +68,7 @@ local function perfilV5(faccion)
 end
 
 prueba("migraciones: la config y los pasos llegan a la misma versión", function()
-	exigir(V == 8, `VersionEsquema es {V}, esperaba 8`)
+	exigir(V == 9, `VersionEsquema es {V}, esperaba 9`)
 	exigir(M.Ultima() == V, `los pasos llegan a v{M.Ultima()}, la config dice v{V}`)
 end)
 
@@ -77,9 +77,9 @@ prueba("migraciones: un perfil v5 Violeta queda Neutral y todo lo demás intacto
 	local d = copia(antes)
 	M.Migrar(d, V)
 	exigir(d.Faccion == "Neutral", `quedó {tostring(d.Faccion)}`)
-	exigir(d.Version == 8, `versión {d.Version}`)
+	exigir(d.Version == V, `versión {d.Version}`)
 	local esperado = copia(antes)
-	esperado.Faccion, esperado.Version = "Neutral", 8
+	esperado.Faccion, esperado.Version = "Neutral", V
 	local ok, donde = iguales(d, esperado)
 	exigir(ok, `la migración tocó otra cosa: {donde}`)
 end)
@@ -119,7 +119,7 @@ prueba("migraciones: un perfil v1 recorre v1 → v8 y termina Neutral", function
 	-- El paso v3 → v4 (histórico) escribe "Violeta"; el v5 → v6 lo normaliza.
 	local d = { Version = 1, Faccion = "Ninguna", Oro = 50, Inventario = {} }
 	M.Migrar(d, V)
-	exigir(d.Version == 8, `versión {d.Version}`)
+	exigir(d.Version == V, `versión {d.Version}`)
 	exigir(d.Faccion == "Neutral", `quedó {tostring(d.Faccion)}`)
 	exigir(d.Oro == 50, "tocó el oro")
 	local r = { Version = 1, Faccion = "Rojo", Inventario = {} }
@@ -129,10 +129,10 @@ end)
 
 prueba("migraciones: datos de una versión más nueva no se cargan", function()
 	local d = perfilV5("Rojo")
-	d.Version = 9
+	d.Version = V + 1
 	local ok = pcall(M.Migrar, d, V)
-	exigir(not ok, "cargó datos v9 en un servidor v8")
-	exigir(d.Version == 9 and d.Faccion == "Rojo", "tocó datos que no podía cargar")
+	exigir(not ok, `cargó datos v{V + 1} en un servidor v{V}`)
+	exigir(d.Version == V + 1 and d.Faccion == "Rojo", "tocó datos que no podía cargar")
 end)
 
 -- v6 → v7 (25/12): las dos ranuras de accesorio pasan a ser los dos primeros anillos.
@@ -202,7 +202,7 @@ prueba("migraciones: v7 → v8 pasa el Mago a Archimago sin perder nada", functi
 	local antes = perfilMagoV7()
 	local d = copia(antes)
 	M.Migrar(d, V)
-	exigir(d.Version == 8, `versión {d.Version}`)
+	exigir(d.Version == V, `versión {d.Version}`)
 	exigir(d.Clase == "Archimago", `quedó {tostring(d.Clase)}`)
 	exigir(d.Nivel == 42 and d.Experiencia == 7777 and d.Oro == 3210, "tocó nivel, experiencia u oro")
 	exigir(d.Talentos.ManoRapida == 2 and d.Talentos.LlamaViva == 1, "perdió los talentos")

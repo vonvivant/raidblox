@@ -14,7 +14,8 @@ export type Clase =
 	| "Asesino"
 	| "Healer"
 	| "Druida"
-	| "Buffer"
+	| "Buffer" -- legado: la migración v8→v9 lo pasa a Profeta
+	| "Profeta"
 	| "Chatarrero"
 	| "Summoner"
 	| "BardoBufon"

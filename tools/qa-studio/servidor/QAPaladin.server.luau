@@ -2113,6 +2113,257 @@ local function guerrero()
 end
 
 ------------------------------------------------------------------------
+-- Profeta (orden del 25/12, antes Buffer): -Solo Profeta. Un jugador (sin
+-- Party: las de grupo caen en él), las 30 por el remote real, midiendo lo
+-- que el motor ve: vida máxima, movimiento, costo, daño recibido, cura,
+-- purificación, vencimientos y el Pacto.
+------------------------------------------------------------------------
+
+local function profeta()
+	local ProfetaConfig = require(Configs.ProfetaConfig)
+	local PB = ProfetaConfig.Balance
+	local ProfetaManager = require(Systems.Combate.ProfetaManager)
+	local defP = ClassConfig.Clases.Profeta
+	local idx: { [string]: number } = {}
+	for i, h in defP.Habilidades do
+		idx[h.Id] = i
+	end
+
+	-- Alias: un cliente que pide "Buffer" recibe el Profeta.
+	cliente("ElegirClase", "Buffer")
+	local okAlias = esperar(function()
+		local d = DataManager.GetData(jugador)
+		return d ~= nil and d.Clase == "Profeta" and c() ~= nil
+	end, 6)
+	comprobar("PRO-00", okAlias, `pedir "Buffer" da {tostring(DataManager.GetData(jugador) and DataManager.GetData(jugador).Clase)}`)
+	if not okAlias then
+		elegir("Profeta")
+	end
+	DataManager.AddExperience(jugador, 10 ^ 9)
+	task.wait(1)
+	reiniciar()
+	local x = c()
+	if not x then
+		comprobar("PRO-01", false, "sin personaje")
+		return
+	end
+	local cf = x.Raiz.CFrame
+	local modelo = Instance.new("Model")
+	modelo.Name = "QA_ProA"
+	local raiz = Instance.new("Part")
+	raiz.Name = "HumanoidRootPart"
+	raiz.Size = Vector3.new(2, 2, 1)
+	raiz.Anchored = true
+	raiz.CFrame = cf * CFrame.new(0, 0, -10) * CFrame.Angles(0, math.pi, 0)
+	raiz.Parent = modelo
+	local cabeza = Instance.new("Part")
+	cabeza.Name = "Head"
+	cabeza.Size = Vector3.new(1, 1, 1)
+	cabeza.Anchored = true
+	cabeza.CanCollide = false
+	cabeza.CFrame = raiz.CFrame * CFrame.new(0, 1.5, 0)
+	cabeza.Parent = modelo
+	local hum = Instance.new("Humanoid")
+	hum.Parent = modelo
+	modelo.PrimaryPart = raiz
+	modelo.Parent = workspace
+	local A = CombatManager.RegistrarNpc(modelo, "QA_ProA", 10, Estadisticas.DeEnemigo(1000000, 20, 0))
+
+	local function preparar()
+		x = c()
+		if not x then
+			return
+		end
+		ProfetaManager.Limpiar(jugador)
+		x.Raiz.CFrame = cf
+		curarTodo(x)
+		listoParaLanzar(x)
+		CombatManager.FijarRecurso(x, 1)
+		A.Humanoid.Health = A.Humanoid.MaxHealth
+		task.wait(0.6)
+		avisos()
+	end
+	local function usar(id: string, objetivo: Instance?)
+		listoParaLanzar(x)
+		cliente("Usar", idx[id], objetivo, nil)
+		task.wait(0.4)
+	end
+	local function F(nombre: string): number
+		return ProfetaManager.Familia(x, nombre)
+	end
+	local function aprox(a: number, b: number, tol: number?): boolean
+		return math.abs(a - b) <= (tol or 0.01)
+	end
+
+	-- 001 Golpe Rúnico: daño mágico, 3 de maná.
+	preparar()
+	local v0 = A.Humanoid.Health
+	local m0 = x.Mana
+	usar("PROFETA_001", A.Modelo)
+	task.wait(0.6)
+	comprobar("PRO-001", A.Humanoid.Health < v0 and aprox(m0 - x.Mana, 3, 0.6), `daño {math.floor(v0 - A.Humanoid.Health)}, maná {string.format("%.1f", m0 - x.Mana)}; avisos [{avisos()}]`)
+
+	-- 002 Fuerza: sin selección cae en él; con un enemigo seleccionado se rechaza sin gastar.
+	preparar()
+	m0 = x.Mana
+	usar("PROFETA_002", A.Modelo)
+	local rechazo = F("Ataque") == 0 and aprox(x.Mana, m0, 0.6)
+	local av = avisos()
+	usar("PROFETA_002")
+	comprobar("PRO-002", rechazo and F("Ataque") == 15, `enemigo rechazado {tostring(rechazo)} [{av}], ataque +{F("Ataque")}`)
+
+	-- 003–005, 007: su familia.
+	for id, par in { PROFETA_003 = { "Poder", 15 }, PROFETA_004 = { "DefensaFisica", 15 }, PROFETA_005 = { "ResMagica", 15 }, PROFETA_007 = { "Precision", 0.10 } } do
+		preparar()
+		usar(id, x.Modelo)
+		comprobar(`PRO-{string.sub(id, -3)}`, aprox(F(par[1] :: string), par[2] :: number), `{par[1]} {F(par[1] :: string)} (objetivo propio explícito); avisos [{avisos()}]`)
+	end
+
+	-- 006 Agilidad: movimiento ×1,10 por el motor, +5 pp de evasión.
+	preparar()
+	local ws0 = x.Humanoid.WalkSpeed
+	usar("PROFETA_006")
+	comprobar("PRO-006", aprox(x.Humanoid.WalkSpeed, ws0 * 1.1, 0.3) and aprox(F("Evasion"), 0.05), `movimiento {ws0} -> {x.Humanoid.WalkSpeed}, evasión {F("Evasion")}`)
+
+	-- 008 Vitalidad: vida máxima ×1,10 sin curar (vida absoluta).
+	preparar()
+	local max0 = x.Humanoid.MaxHealth
+	x.Humanoid.Health = max0 * 0.5
+	local h0 = x.Humanoid.Health
+	usar("PROFETA_008")
+	task.wait(0.3)
+	comprobar("PRO-008", aprox(x.Humanoid.MaxHealth, max0 * 1.1, 1) and aprox(x.Humanoid.Health, h0, 1), `máxima {math.floor(max0)} -> {math.floor(x.Humanoid.MaxHealth)}, vida {math.floor(h0)} -> {math.floor(x.Humanoid.Health)}`)
+	-- Al terminar vuelve, sin bajar de más ni curar.
+	ProfetaManager.Limpiar(jugador)
+	task.wait(0.3)
+	comprobar("PRO-008b", aprox(x.Humanoid.MaxHealth, max0, 1) and x.Humanoid.Health <= x.Humanoid.MaxHealth, `al quitar: máxima {math.floor(x.Humanoid.MaxHealth)}, vida {math.floor(x.Humanoid.Health)}`)
+
+	-- 009: con Fuerza (15) y Aura de Fuerza (20) vale 20, no 35.
+	preparar()
+	usar("PROFETA_002")
+	usar("PROFETA_009")
+	comprobar("PRO-009", F("Ataque") == 20, `ataque +{F("Ataque")}`)
+
+	-- 010.
+	preparar()
+	usar("PROFETA_010")
+	comprobar("PRO-010", F("DefensaFisica") == 25, `defensa +{F("DefensaFisica")}`)
+
+	-- 011 Inspiración: cura una vez y +30 % de poder.
+	preparar()
+	x.Humanoid.Health = x.Humanoid.MaxHealth * 0.5
+	local h11 = x.Humanoid.Health
+	usar("PROFETA_011")
+	local cura = x.Humanoid.Health - h11
+	task.wait(1)
+	local cura2 = x.Humanoid.Health - h11
+	comprobar("PRO-011", cura >= 10 and math.abs(cura2 - cura) < 1 and F("Poder") == 30, `cura {math.floor(cura)} (después {math.floor(cura2)}), poder +{F("Poder")}`)
+
+	-- 012.
+	preparar()
+	usar("PROFETA_012")
+	comprobar("PRO-012", F("VelAtaque") == 15 and F("VelCasteo") == 15, `ataque {F("VelAtaque")}, casteo {F("VelCasteo")}`)
+
+	-- 013 Concentración: −10 % al costo (Fuerza 12 -> 10,8) y maná propio.
+	preparar()
+	usar("PROFETA_013")
+	m0 = x.Mana
+	usar("PROFETA_002")
+	local c13 = m0 - x.Mana
+	comprobar("PRO-013", c13 > 10 and c13 < 12 and F("RegenMana") == 20, `Fuerza costó {string.format("%.2f", c13)}, regeneración +{F("RegenMana")}`)
+
+	-- 014–020 y 022, 024, 026–028: sus familias.
+	local casos: { { string, string, number } } = {
+		{ "PROFETA_014", "ResElemental", 0.2 },
+		{ "PROFETA_015", "CritFisico", 0.05 },
+		{ "PROFETA_016", "CritMagico", 0.05 },
+		{ "PROFETA_017", "Ataque", 30 },
+		{ "PROFETA_018", "Poder", 30 },
+		{ "PROFETA_019", "ResMagica", 30 },
+		{ "PROFETA_020", "RegenVida", 25 },
+		{ "PROFETA_022", "DanioFinal", 15 },
+		{ "PROFETA_024", "Precision", 0.15 },
+		{ "PROFETA_026", "Ataque", 35 },
+		{ "PROFETA_028", "Eficiencia", 30 },
+	}
+	for _, cs in casos do
+		preparar()
+		usar(cs[1])
+		comprobar(`PRO-{string.sub(cs[1], -3)}`, aprox(F(cs[2]), cs[3]), `{cs[2]} {F(cs[2])}; avisos [{avisos()}]`)
+	end
+
+	-- 021 Purificación: quita un debuff disipable y acorta los nuevos.
+	preparar()
+	CombatManager.AplicarEfecto(A, x, { Tipo = "Ralentizar", Porcentaje = 40, Duracion = 20, Disipacion = { Nivel = 1, Disipable = true } } :: any, "QA")
+	task.wait(0.2)
+	local lento = x.Humanoid.WalkSpeed
+	usar("PROFETA_021")
+	local libre = x.Humanoid.WalkSpeed
+	comprobar("PRO-021", libre > lento + 1 and F("ReduccionDebuff") == 25, `velocidad {lento} -> {libre}, protección {F("ReduccionDebuff")}`)
+
+	-- 023 y 027: daño recibido −15 % (no se suman: 85 de 100).
+	preparar()
+	usar("PROFETA_023")
+	usar("PROFETA_027")
+	munieco = A
+	local p23 = golpe(100, "Fisico")
+	comprobar("PRO-023", p23 >= 80 and p23 <= 86 and F("Mitigacion") == 15, `perdió {p23} de 100 (defensa incluida)`)
+	comprobar("PRO-027", aprox(F("VidaMax"), 25) and F("DefensaFisica") == 35, `vida +{F("VidaMax")}, defensa +{F("DefensaFisica")}`)
+
+	-- 025 Avatar: bendición nueva ×1,25 y a mitad de costo; al terminar vuelve a la base.
+	preparar()
+	usar("PROFETA_025")
+	m0 = x.Mana
+	usar("PROFETA_002")
+	local c25 = m0 - x.Mana
+	local conAvatar = F("Ataque")
+	ProfetaManager.TerminarAvatar(x)
+	task.wait(0.2)
+	comprobar("PRO-025", aprox(conAvatar, 18.75) and aprox(c25, 6, 0.6) and F("Ataque") == 15, `ataque +{conAvatar} -> +{F("Ataque")}, Fuerza costó {string.format("%.1f", c25)}`)
+
+	-- 029 Pacto: +50 % de lo que queda, una sola vez; protege de disipar.
+	preparar()
+	usar("PROFETA_002")
+	usar("PROFETA_009")
+	local function hastaDe(skill: string): number
+		for _, a in ProfetaManager.Aplicaciones(x) do
+			if a.Skill == skill then
+				return a.Hasta
+			end
+		end
+		return 0
+	end
+	local t0 = CombatManager.Ahora()
+	local h2 = hastaDe("PROFETA_002")
+	local h9 = hastaDe("PROFETA_009")
+	usar("PROFETA_029")
+	local t1 = CombatManager.Ahora()
+	local h2b = hastaDe("PROFETA_002")
+	local esperado = h2 + 0.5 * (h2 - t1)
+	usar("PROFETA_029")
+	local h2c = hastaDe("PROFETA_002")
+	local quitadas = ProfetaManager.Disipar(x, 5)
+	local _ = t0
+	comprobar("PRO-029", aprox(h2b, esperado, 0.6) and aprox(h2c, h2b, 0.01) and aprox(hastaDe("PROFETA_009"), h9, 0.01) and quitadas == 1 and F("Ataque") == 15, `Fuerza {string.format("%.1f", h2 - t1)} s -> +{string.format("%.1f", h2b - h2)}, segundo Pacto +{string.format("%.2f", h2c - h2b)}, aura sin cambio {tostring(aprox(hastaDe("PROFETA_009"), h9, 0.01))}, disipadas {quitadas} (la protegida quedó)`)
+
+	-- 030 Legado: el Profeta es de soporte.
+	preparar()
+	usar("PROFETA_030")
+	comprobar("PRO-030", F("CuraHecha") == 20 and F("RegenMana") == 30 and F("Eficiencia") == 15 and F("Ataque") == 0, `cura +{F("CuraHecha")}, maná +{F("RegenMana")}, costo −{F("Eficiencia")}, ataque {F("Ataque")}; efectos [{listaEfectos(x)}]`)
+
+	-- Morir quita todo.
+	preparar()
+	usar("PROFETA_017")
+	usar("PROFETA_027")
+	x.Humanoid.Health = 0
+	task.wait(1)
+	comprobar("PRO-31", #ProfetaManager.Aplicaciones(x) == 0, `quedaron {#ProfetaManager.Aplicaciones(x)}`)
+	reiniciar()
+
+	modelo:Destroy()
+end
+
+------------------------------------------------------------------------
 -- Barra de casteo sobre la cabeza (pedido del 25/12): -Solo BarraCasteo.
 -- Un casteo que sale y otro que se corta moviéndose, leyendo la barra en el
 -- cliente a mitad de camino.
@@ -3932,6 +4183,20 @@ local ok, err = pcall(function()
 		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
 		task.wait(1)
 		archimago()
+		return
+	end
+	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Profeta" then
+		esperar(function()
+			return DataManager.GetData(jugador) ~= nil and c() ~= nil
+		end, 30)
+		local listoP = esperar(function()
+			local r = cliente("Hola")
+			return typeof(r) == "table" and r.Hola == true
+		end, 20)
+		comprobar("ARR-06", listoP, "Cliente de QA conectado por remote")
+		DataManager.SetAjuste(jugador, "IgnorarGuerra", true)
+		task.wait(1)
+		profeta()
 		return
 	end
 	if marcaSolo and marcaSolo:GetAttribute("Solo") == "Guerrero" then

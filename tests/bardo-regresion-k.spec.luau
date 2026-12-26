@@ -17,7 +17,7 @@ local CLASES = {
 	"Archimago",
 	"Healer",
 	"Druida",
-	"Buffer",
+	"Profeta",
 	"Chatarrero",
 	"Arquero",
 	"Asesino",

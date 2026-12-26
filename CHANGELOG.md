@@ -10,6 +10,11 @@ nada publicado desde la sesión de pruebas del 08/11.
 ---
 
 
+## 25/12 — Profeta (antes Buffer)
+
+- El Buffer pasa a ser el Profeta, con 30 habilidades (`docs/profeta.md`). Datos v9: el perfil Buffer migra a Profeta con barras, recargas y talentos. El Buffer del Summoner no cambia.
+- Motor: precisión, esquiva extra, regeneración de vida, resistencia elemental extra, duración de controles, curas hechas, vida máxima que conserva la vida absoluta e `ImpactoEnCurso`. Todos genéricos y apagados para las demás clases.
+
 ## 25/12 — Guerrero
 
 - 30 habilidades GUERRERO_001–030 con Furia, combos propios y hemorragias del motor (`docs/guerrero.md`). Tajo, Golpe Brutal, Torbellino y Grito de Guerra conservan números y recargas; Grito pasa a ser solo de Party.
